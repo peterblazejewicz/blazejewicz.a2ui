@@ -585,7 +585,7 @@ public sealed class V10AvaloniaPhaseTests
         Version? coreVersion = typeof(SurfaceManager).Assembly.GetName().Version;
         Assert.NotNull(coreVersion);
         Assert.Equal(0, coreVersion.Major);
-        Assert.True(coreVersion >= new Version(0, 2, 0, 0), $"Expected version >= 0.2.0.0, actual: {coreVersion}");
+        Assert.True(coreVersion >= new Version(0, 3, 0, 0), $"Expected version >= 0.3.0.0, actual: {coreVersion}");
         Assert.Equal(coreVersion, typeof(SseEventParser).Assembly.GetName().Version);
         Assert.Equal(coreVersion, typeof(A2UiSurface).Assembly.GetName().Version);
 

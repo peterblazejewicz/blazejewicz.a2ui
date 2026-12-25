@@ -35,12 +35,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
 {
     private readonly Dictionary<string, Surface> _surfaces = [];
 
-    // Use System.Threading.Lock on .NET 9+ and object monitor on .NET 8.
-#if NET9_0_OR_GREATER
     private readonly Lock _lock = new();
-#else
-    private readonly object _lock = new();
-#endif
     private readonly ILogger<SurfaceManager> _logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<SurfaceManager>();
     private readonly SurfaceManagerOptions _options = options ?? new SurfaceManagerOptions();
 
