@@ -4,7 +4,7 @@ description: How to build, test, and format .NET projects in the A2UI repository
 ---
 
 - See `../project-structure/SKILL.md` for project structure details.
-- Core SDK and test projects (`A2Ui.Core`, `AgUi.Protocol`, `A2Ui.TestHelpers`, `A2Ui.Core.Tests`, `AgUi.Protocol.Tests`) multi-target `net8.0;net10.0`; Avalonia projects (`A2Ui.Avalonia`, `A2Ui.Avalonia.Tests`, `Gallery`, `Shell`) target `net10.0`.
+- All 9 projects target `net10.0` exclusively (built and tested with the `.NET 11.0.101` SDK pinned in `global.json`).
 
 ## Build, Test, and Format Commands
 

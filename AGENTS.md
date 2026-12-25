@@ -28,17 +28,17 @@ Authority rule:
 
 ## 3. Codebase and repository structure
 
-The repository is structured around the .NET 10 SDK and native Avalonia desktop renderer:
+The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json`, outputting `net10.0` LTS) and native Avalonia desktop renderer:
 
 * `src/`: Library packages (`lock-step:a2ui` train).
-  * `A2Ui.Core/` (`Blazejewicz.A2Ui.Core`): Core protocol DTOs, version adapters, `SurfaceManager`, RFC 6901 `DataModel`, `DynamicValue` evaluation, 26 built-in functions (`FunctionRegistry`, `BuiltInFunctions`, `ExpressionParser`), `RpcHandler`, and validation engines (`CompositionValidator`, `Uax31Validator`, `RegexSubset`) (`net8.0;net10.0`).
-  * `AgUi.Protocol/` (`Blazejewicz.AgUi.Protocol`): Streaming SSE parser (`SseEventParser`) and tool-call accumulator (`ToolCallArgsAccumulator`) built on `AGUI.Abstractions` (`1.0.1`) (`net8.0;net10.0`).
+  * `A2Ui.Core/` (`Blazejewicz.A2Ui.Core`): Core protocol DTOs, version adapters, `SurfaceManager`, RFC 6901 `DataModel`, `DynamicValue` evaluation, 26 built-in functions (`FunctionRegistry`, `BuiltInFunctions`, `ExpressionParser`), `RpcHandler`, and validation engines (`CompositionValidator`, `Uax31Validator`, `RegexSubset`) (`net10.0`).
+  * `AgUi.Protocol/` (`Blazejewicz.AgUi.Protocol`): Streaming SSE parser (`SseEventParser`) and tool-call accumulator (`ToolCallArgsAccumulator`) built on `AGUI.Abstractions` (`1.0.1`) (`net10.0`).
   * `A2Ui.Avalonia/` (`Blazejewicz.A2Ui.Avalonia`): Native Avalonia `12.1.5` renderer with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`), render-time version scoping, media URL security filtering, and event bridge (`AgentEventBridge`) (`net10.0`).
 * `tests/`: Automated test projects and shared test utilities.
-  * `A2Ui.Core.Tests/`: Unit tests and telemetry scenario tests for core functionality (`net8.0;net10.0`).
-  * `AgUi.Protocol.Tests/`: Unit tests for AG-UI streaming and accumulator logic (`net8.0;net10.0`).
+  * `A2Ui.Core.Tests/`: Unit tests and telemetry scenario tests for core functionality (`net10.0`).
+  * `AgUi.Protocol.Tests/`: Unit tests for AG-UI streaming and accumulator logic (`net10.0`).
   * `A2Ui.Avalonia.Tests/`: Headless Avalonia UI tests and specification integration suites (`net10.0`).
-  * `A2Ui.TestHelpers/`: Shared `TestLoggerProvider` and `TestActivityListener` capture utilities (`net8.0;net10.0`).
+  * `A2Ui.TestHelpers/`: Shared `TestLoggerProvider` and `TestActivityListener` capture utilities (`net10.0`).
 * `samples/`: Avalonia desktop applications (`net10.0`).
   * `A2Ui.Avalonia.Gallery/`: Offline specification replay gallery with 79 examples across `v0.9`, `v0.9.1`, and `v1.0`.
   * `A2Ui.Avalonia.Shell/`: Connected desktop client communicating with A2A agents over JSON-RPC via `A2A.V0_3` (`1.0.0-preview4`).
@@ -51,10 +51,10 @@ The repository is structured around the .NET 10 SDK and native Avalonia desktop 
 
 ## 4. Engineering standards and tooling
 
-All projects in this repository use modern .NET 10 conventions:
+All projects in this repository build on the .NET 11 SDK (`11.0.101` via `global.json`) and target .NET 10 LTS exclusively:
 
 * Solution format: Microsoft Solution File (`A2Ui.slnx`).
-* Target frameworks: Core SDK and test projects target .NET 8 and .NET 10 (`net8.0;net10.0`); Avalonia renderer and desktop applications target .NET 10 (`net10.0`), all using C# 14 language version.
+* Target frameworks: All 9 projects target .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs).
 * Central Package Management (CPM): Dependencies and package versions are managed centrally in `Directory.Packages.props`. Do not declare package versions in individual `.csproj` files.
 * Build and packaging settings: Shared build configuration in `Directory.Build.props` enforces `Nullable` reference types, `TreatWarningsAsErrors=true`, `EnforceCodeStyleInBuild=true`, and lockstep `0.x` versioning (`VersionPrefix` + `VersionSuffix`). `Directory.Build.targets` pins intra-repository `<ProjectReference>` dependencies to exact `[version]` ranges in generated `.nuspec` files.
 * Testing platform: Tests run on the Microsoft Testing Platform (MTP) with xUnit v3.

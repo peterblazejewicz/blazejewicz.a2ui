@@ -2,7 +2,7 @@
 
 ## Overview
 
-`Blazejewicz.A2Ui` is a .NET (`net8.0` and `net10.0`) / C# 14 client SDK and native Avalonia `12.1.5` (`net10.0`) renderer implementing the [A2UI (Agent-to-User Interface)](https://github.com/google/A2UI) protocol (`v0.9`, `v0.9.1`, and `v1.0`).
+`Blazejewicz.A2Ui` is a .NET 10 (`net10.0`, built on `.NET 11.0.101` SDK) / C# 14 client SDK and native Avalonia `12.1.5` (`net10.0`) renderer implementing the [A2UI (Agent-to-User Interface)](https://github.com/google/A2UI) protocol (`v0.9`, `v0.9.1`, and `v1.0`).
 
 A2UI is a declarative protocol that allows autonomous agents and large language models to send streaming, updatable user interfaces across process and network boundaries. `Blazejewicz.A2Ui` provides state management, data binding, protocol version normalization, validation, remote procedure call execution, and desktop UI controls for .NET applications.
 
@@ -89,15 +89,15 @@ The solution (`A2Ui.slnx`) contains 9 projects:
 
 | Project / Package ID | Target Framework(s) | Path | Description |
 |----------------------|---------------------|------|-------------|
-| `Blazejewicz.A2Ui.Core` | `net8.0;net10.0` | `src/A2Ui.Core/` | Core protocol models, version adapters, surface state, data model, 26 built-in functions, validation, and RPC handler |
-| `Blazejewicz.AgUi.Protocol` | `net8.0;net10.0` | `src/AgUi.Protocol/` | AG-UI SSE stream parser and tool-call delta accumulator built on `AGUI.Abstractions` |
+| `Blazejewicz.A2Ui.Core` | `net10.0` | `src/A2Ui.Core/` | Core protocol models, version adapters, surface state, data model, 26 built-in functions, validation, and RPC handler |
+| `Blazejewicz.AgUi.Protocol` | `net10.0` | `src/AgUi.Protocol/` | AG-UI SSE stream parser and tool-call delta accumulator built on `AGUI.Abstractions` |
 | `Blazejewicz.A2Ui.Avalonia` | `net10.0` | `src/A2Ui.Avalonia/` | Native Avalonia `12.1.5` renderer, 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`), and event bridge |
 | `Blazejewicz.A2Ui.Avalonia.Gallery` | `net10.0` | `samples/A2Ui.Avalonia.Gallery/` | Offline desktop gallery with 79 specification examples across `v0.9`, `v0.9.1`, and `v1.0` |
 | `Blazejewicz.A2Ui.Avalonia.Shell` | `net10.0` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
-| `Blazejewicz.A2Ui.Core.Tests` | `net8.0;net10.0` | `tests/A2Ui.Core.Tests/` | Unit and integration tests for core protocol, adapters, data model, and RPC |
-| `Blazejewicz.AgUi.Protocol.Tests` | `net8.0;net10.0` | `tests/AgUi.Protocol.Tests/` | Unit tests for AG-UI event parsing and accumulator logic |
+| `Blazejewicz.A2Ui.Core.Tests` | `net10.0` | `tests/A2Ui.Core.Tests/` | Unit and integration tests for core protocol, adapters, data model, and RPC |
+| `Blazejewicz.AgUi.Protocol.Tests` | `net10.0` | `tests/AgUi.Protocol.Tests/` | Unit tests for AG-UI event parsing and accumulator logic |
 | `Blazejewicz.A2Ui.Avalonia.Tests` | `net10.0` | `tests/A2Ui.Avalonia.Tests/` | Headless renderer tests, component tests, and specification example verifications |
-| `Blazejewicz.A2Ui.TestHelpers` | `net8.0;net10.0` | `tests/A2Ui.TestHelpers/` | Shared testing utilities, test logger provider, and activity listener |
+| `Blazejewicz.A2Ui.TestHelpers` | `net10.0` | `tests/A2Ui.TestHelpers/` | Shared testing utilities, test logger provider, and activity listener |
 
 ## Build, test, pack, and run
 

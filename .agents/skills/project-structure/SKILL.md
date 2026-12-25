@@ -11,7 +11,7 @@ A2UI/                               <- repo root
 +-- Directory.Build.props            <- shared MSBuild (Nullable, TreatWarningsAsErrors, VersionPrefix)
 +-- Directory.Build.targets          <- exact [version] intra-repo dependency pinning
 +-- Directory.Packages.props         <- central package management
-+-- global.json                      <- .NET SDK pin (10.0.x)
++-- global.json                      <- .NET SDK pin (11.0.101, outputs net10.0)
 +-- AGENTS.md                        <- authoritative repository guide
 +-- README.md                        <- architecture, catalog overview, and quickstart
 +-- TELEMETRY.md                     <- ActivitySource and LoggerMessage observability guide
