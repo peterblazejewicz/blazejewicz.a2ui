@@ -46,7 +46,4 @@ public static class A2UiErrorCodes
 
     /// <summary>Unrecognized or misplaced <c>@</c>-prefixed reserved key in a component or <c>DynamicValue</c> object.</summary>
     public const string InvalidReservedKey = "INVALID_RESERVED_KEY";
-
-    // Draft (upstream PR #4045) — intentionally omitted from default strict v1.0 emissions:
-    // public const string UrlBlocked = "URL_BLOCKED";
 }

@@ -11,6 +11,8 @@ using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
+using Blazejewicz.A2Ui.TestHelpers;
+using Microsoft.Extensions.Logging;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
 
@@ -939,6 +941,41 @@ public sealed class RpcHandlerTests
         Assert.NotNull(response.RendererFunctionResponse?.Error);
         Assert.Equal(A2UiErrorCodes.InvalidFunctionCall, response.RendererFunctionResponse!.Error!.Code);
         Assert.Contains("rendererOnly", response.RendererFunctionResponse.Error.Message);
+    }
+
+    [Fact]
+    public void HandleCallRendererFunction_UnhandledException_LogsErrorAndSanitizesWireMessage()
+    {
+        using var logProvider = new TestLoggerProvider();
+        using var handler = new RpcHandler(logProvider.CreateFactory());
+        var thrown = new InvalidOperationException("sensitive-internal-detail");
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "failingFunc",
+                CatalogId = "basic",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                Implementation = _ => throw thrown,
+            }
+        );
+
+        var response = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-log-err",
+                CallFunction = new FunctionCallValue { Call = "failingFunc", CatalogId = "basic" },
+            }
+        );
+
+        Assert.NotNull(response.RendererFunctionResponse?.Error);
+        Assert.Equal(A2UiErrorCodes.ExecutionError, response.RendererFunctionResponse!.Error!.Code);
+        Assert.Equal("An error occurred during function execution.", response.RendererFunctionResponse.Error.Message);
+
+        TestLogEntry entry = Assert.Single(logProvider.Entries);
+        Assert.Equal(LogLevel.Error, entry.Level);
+        Assert.Same(thrown, entry.Exception);
+        Assert.Contains("failingFunc", entry.Message);
+        Assert.Contains("call-log-err", entry.Message);
     }
 
     private static JsonElement BuildNestedObject(int depth)

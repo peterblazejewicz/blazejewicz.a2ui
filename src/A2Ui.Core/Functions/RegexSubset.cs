@@ -1130,6 +1130,17 @@ public static class RegexSubset
         return result;
     }
 
+    private static List<CodePointRange> PrependFollow(
+        RegexNode item,
+        IReadOnlyList<CodePointRange> follow
+    )
+    {
+        List<CodePointRange> itemFirst = FirstWithLookahead(item);
+        return Nullable(item)
+            ? NormalizeRanges(follow.Concat(itemFirst))
+            : itemFirst;
+    }
+
     private static long InternalAmbiguityFactor(RegexNode node, IReadOnlyList<CodePointRange> follow)
     {
         switch (node)
@@ -1164,10 +1175,7 @@ public static class RegexSubset
                         return BudgetSentinel;
                     }
 
-                    List<CodePointRange> itemFirst = FirstWithLookahead(item);
-                    curFollow = Nullable(item)
-                        ? NormalizeRanges(curFollow.Concat(itemFirst))
-                        : itemFirst;
+                    curFollow = PrependFollow(item, curFollow);
                 }
 
                 return prod;
@@ -1222,10 +1230,7 @@ public static class RegexSubset
                         return true;
                     }
 
-                    List<CodePointRange> itemFirst = FirstWithLookahead(item);
-                    curFollow = Nullable(item)
-                        ? NormalizeRanges(curFollow.Concat(itemFirst))
-                        : itemFirst;
+                    curFollow = PrependFollow(item, curFollow);
                 }
 
                 return false;
@@ -1343,10 +1348,7 @@ public static class RegexSubset
                         return BudgetSentinel;
                     }
 
-                    List<CodePointRange> itemFirst = FirstWithLookahead(item);
-                    curFollow = Nullable(item)
-                        ? NormalizeRanges(curFollow.Concat(itemFirst))
-                        : itemFirst;
+                    curFollow = PrependFollow(item, curFollow);
                 }
 
                 return prod;
@@ -1406,10 +1408,7 @@ public static class RegexSubset
                         return true;
                     }
 
-                    List<CodePointRange> itemFirst = FirstWithLookahead(item);
-                    curFollow = Nullable(item)
-                        ? NormalizeRanges(curFollow.Concat(itemFirst))
-                        : itemFirst;
+                    curFollow = PrependFollow(item, curFollow);
                 }
 
                 return false;
@@ -1548,10 +1547,7 @@ public static class RegexSubset
                         return WorkSentinel;
                     }
 
-                    List<CodePointRange> itemFirst = FirstWithLookahead(item);
-                    curFollow = Nullable(item)
-                        ? NormalizeRanges(curFollow.Concat(itemFirst))
-                        : itemFirst;
+                    curFollow = PrependFollow(item, curFollow);
                 }
 
                 return seqWork;

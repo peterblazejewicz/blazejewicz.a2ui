@@ -899,4 +899,38 @@ public sealed class SurfaceManagerTests
         Assert.Empty(reported);
         Assert.False(deletedFired);
     }
+
+    [Fact]
+    public void Process_MalformedJsonString_ReportErrorsOnly_EmitsValidationFailedWithoutThrowing()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { ReportErrorsOnly = true }
+        );
+        var reported = new List<RendererToAgentMessage>();
+        sm.ErrorReported += (_, err) => reported.Add(err);
+
+        sm.Process("{bad");
+
+        Assert.Single(reported);
+        Assert.NotNull(reported[0].Error);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, reported[0].Error!.Code);
+        Assert.Equal("", reported[0].Error!.SurfaceId);
+    }
+
+    [Fact]
+    public void Process_MalformedJsonString_StrictThrowingMode_EmitsValidationFailedAndRethrows()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { ReportErrorsOnly = false }
+        );
+        var reported = new List<RendererToAgentMessage>();
+        sm.ErrorReported += (_, err) => reported.Add(err);
+
+        Assert.ThrowsAny<JsonException>(() => sm.Process("{bad"));
+
+        Assert.Single(reported);
+        Assert.NotNull(reported[0].Error);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, reported[0].Error!.Code);
+        Assert.Equal("", reported[0].Error!.SurfaceId);
+    }
 }

@@ -8,6 +8,8 @@ using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Blazejewicz.A2Ui.Core.Rpc;
 
@@ -15,12 +17,13 @@ namespace Blazejewicz.A2Ui.Core.Rpc;
 /// Manages catalog function definitions and bidirectional Remote Procedure Calls (RPC)
 /// between the renderer and the agent per A2UI Protocol v1.0.
 /// </summary>
-public sealed class RpcHandler : IDisposable
+public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : IDisposable
 {
     private const int MaxStructuralDepth = 50;
     private const int MaxExpressionDepth = 100;
     private const string IndexOutOfScopeMessage = "@index function can only be evaluated inside a collection template iteration scope.";
     private static readonly ExpressionParser s_expressionParser = new();
+    private readonly ILogger _logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<RpcHandler>();
     private readonly ConcurrentDictionary<string, FunctionDefinition> _functions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _registeredCatalogIds = new(StringComparer.Ordinal);
     private readonly FunctionRegistry _functionRegistry = FunctionRegistry.CreateDefault();
@@ -203,8 +206,9 @@ public sealed class RpcHandler : IDisposable
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.FunctionExecutionFailed(this._logger, call.CallFunction.Call, call.FunctionCallId, ex);
             return CreateErrorResponse(
                 call.FunctionCallId,
                 A2UiErrorCodes.ExecutionError,
@@ -242,8 +246,9 @@ public sealed class RpcHandler : IDisposable
         {
             throw;
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.FunctionExecutionFailed(this._logger, call.CallFunction.Call, call.FunctionCallId, ex);
             return CreateErrorResponse(
                 call.FunctionCallId,
                 A2UiErrorCodes.ExecutionError,
@@ -1284,4 +1289,19 @@ public sealed class RpcHandler : IDisposable
                 Error = new FunctionError { Code = code, Message = message },
             },
         };
+
+    private static partial class Log
+    {
+        [LoggerMessage(
+            EventId = 1,
+            Level = LogLevel.Error,
+            Message = "Renderer function '{FunctionName}' (callId={FunctionCallId}) threw an unhandled exception"
+        )]
+        public static partial void FunctionExecutionFailed(
+            ILogger logger,
+            string functionName,
+            string functionCallId,
+            Exception exception
+        );
+    }
 }

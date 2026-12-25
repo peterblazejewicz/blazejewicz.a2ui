@@ -148,8 +148,24 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     public void Process(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
-        using var doc = JsonDocument.Parse(json);
-        this.Process(doc.RootElement);
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(json);
+        }
+        catch (JsonException ex)
+        {
+            if (!this.ReportValidationFailure(ex, "", A2UiProtocol.Version10))
+            {
+                throw;
+            }
+            return;
+        }
+
+        using (doc)
+        {
+            this.Process(doc.RootElement);
+        }
     }
 
     /// <summary>

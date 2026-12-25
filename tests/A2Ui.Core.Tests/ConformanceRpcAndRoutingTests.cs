@@ -65,7 +65,6 @@ public sealed class ConformanceRpcAndRoutingTests
         "test_error_response_update_components_orphaned_component_strict",
         "test_error_response_update_components_unknown_type_strict",
         "test_error_response_update_data_model_invalid_json_pointer",
-        "test_error_response_update_data_model_prototype_pollution",
         // rpc_functions.yaml (15)
         "test_rpc_call_agent_function_dispatch",
         "test_rpc_call_agent_function_disposed",

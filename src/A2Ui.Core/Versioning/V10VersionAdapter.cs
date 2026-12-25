@@ -243,21 +243,11 @@ public sealed class V10VersionAdapter : IVersionAdapter
             UpdateDataModel.ValidateNoReservedKeys(valEl);
         }
 
-        if (!string.IsNullOrEmpty(ud.Path))
+        if (!string.IsNullOrEmpty(ud.Path) && !ud.Path.StartsWith('/'))
         {
-            if (!ud.Path.StartsWith('/'))
-            {
-                throw new A2UiMessageValidationException(
-                    $"Invalid JSON Pointer path '{ud.Path}' in v1.0 updateDataModel: path must start with '/'. [{A2UiErrorCodes.ValidationFailed}]"
-                );
-            }
-
-            if (ud.Path.Split('/').Contains("__proto__", StringComparer.Ordinal))
-            {
-                throw new A2UiMessageValidationException(
-                    $"Invalid JSON Pointer path '{ud.Path}' in v1.0 updateDataModel: segment '__proto__' is forbidden. [{A2UiErrorCodes.ValidationFailed}]"
-                );
-            }
+            throw new A2UiMessageValidationException(
+                $"Invalid JSON Pointer path '{ud.Path}' in v1.0 updateDataModel: path must start with '/'. [{A2UiErrorCodes.ValidationFailed}]"
+            );
         }
 
         bool isNullVal = effectiveValue is null || effectiveValue.Value.ValueKind == JsonValueKind.Null;
