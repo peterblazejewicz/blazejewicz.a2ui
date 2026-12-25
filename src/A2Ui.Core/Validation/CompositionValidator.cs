@@ -43,14 +43,28 @@ public sealed class CatalogSchemaDefinition
                 IReadOnlyList<string>? allowedParents = null;
                 IReadOnlyList<string>? allowedChildren = null;
 
-                if (compDef.TryGetProperty("allowedParents", out var ap) && ap.ValueKind == JsonValueKind.Array)
+                if (compDef.TryGetProperty("allowedParents", out var ap))
                 {
-                    allowedParents = [.. ap.EnumerateArray().Select(x => x.GetString()!)];
+                    if (ap.ValueKind != JsonValueKind.Array)
+                    {
+                        throw new A2UiMessageValidationException(
+                            $"Component '{compProp.Name}' property 'allowedParents' must be a JSON array."
+                        );
+                    }
+
+                    allowedParents = [.. ap.EnumerateArray().Select(ReadConstraintComponentName)];
                 }
 
-                if (compDef.TryGetProperty("allowedChildren", out var ac) && ac.ValueKind == JsonValueKind.Array)
+                if (compDef.TryGetProperty("allowedChildren", out var ac))
                 {
-                    allowedChildren = [.. ac.EnumerateArray().Select(x => x.GetString()!)];
+                    if (ac.ValueKind != JsonValueKind.Array)
+                    {
+                        throw new A2UiMessageValidationException(
+                            $"Component '{compProp.Name}' property 'allowedChildren' must be a JSON array."
+                        );
+                    }
+
+                    allowedChildren = [.. ac.EnumerateArray().Select(ReadConstraintComponentName)];
                 }
 
                 if (allowedParents is not null || allowedChildren is not null)
@@ -65,6 +79,18 @@ public sealed class CatalogSchemaDefinition
         }
 
         return schema;
+    }
+
+    private static string ReadConstraintComponentName(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.String)
+        {
+            throw new A2UiMessageValidationException(
+                "Composition constraint entries must be JSON strings."
+            );
+        }
+
+        return element.GetString()!;
     }
 }
 

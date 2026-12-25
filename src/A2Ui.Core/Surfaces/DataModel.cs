@@ -199,6 +199,11 @@ public sealed class DataModel
 
         var segments = string.IsNullOrEmpty(path) ? [] : SplitPath(path);
 
+        if (Array.Exists(segments, static s => string.Equals(s, "__proto__", StringComparison.Ordinal)))
+        {
+            throw new JsonException("Invalid JSON Pointer path: segment '__proto__' is forbidden.");
+        }
+
         // Null or root path → replace entire model with any JSON value, or reset to {}
         if (segments.Length == 0)
         {

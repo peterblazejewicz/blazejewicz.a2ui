@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Validation;
@@ -242,6 +243,23 @@ public sealed class V10VersionAdapter : IVersionAdapter
             UpdateDataModel.ValidateNoReservedKeys(valEl);
         }
 
+        if (!string.IsNullOrEmpty(ud.Path))
+        {
+            if (!ud.Path.StartsWith('/'))
+            {
+                throw new A2UiMessageValidationException(
+                    $"Invalid JSON Pointer path '{ud.Path}' in v1.0 updateDataModel: path must start with '/'. [{A2UiErrorCodes.ValidationFailed}]"
+                );
+            }
+
+            if (ud.Path.Split('/').Contains("__proto__", StringComparer.Ordinal))
+            {
+                throw new A2UiMessageValidationException(
+                    $"Invalid JSON Pointer path '{ud.Path}' in v1.0 updateDataModel: segment '__proto__' is forbidden. [{A2UiErrorCodes.ValidationFailed}]"
+                );
+            }
+        }
+
         bool isNullVal = effectiveValue is null || effectiveValue.Value.ValueKind == JsonValueKind.Null;
         bool deleteOnNull = isNullVal && !string.IsNullOrEmpty(ud.Path) && ud.Path != "/";
 
@@ -353,10 +371,47 @@ public sealed class V10VersionAdapter : IVersionAdapter
                 );
             }
 
-            if (comp is TextComponent tc && tc.Variant is "h1" or "h2" or "h3" or "h4" or "h5")
+            if (comp is TextComponent tc && tc.Variant is not (null or "caption" or "body"))
             {
                 throw new A2UiMessageValidationException(
-                    $"Component '{comp.Id}': Text variant '{tc.Variant}' is only supported in v0.9 and forbidden in v1.0. Use 'caption' or 'body' instead. [{A2UiErrorCodes.ValidationFailed}]"
+                    $"Component '{comp.Id}': Text variant '{tc.Variant}' is not valid in v1.0. Allowed values are 'caption' or 'body'. [{A2UiErrorCodes.ValidationFailed}]"
+                );
+            }
+
+            if (comp is TabsComponent tabs && (tabs.Tabs is null || tabs.Tabs.Length == 0))
+            {
+                throw new A2UiMessageValidationException(
+                    $"Component '{comp.Id}': Tabs must define at least one tab item in v1.0. [{A2UiErrorCodes.ValidationFailed}]"
+                );
+            }
+
+            if (comp is SliderComponent slider && slider.Steps is not null)
+            {
+                bool validSteps = slider.Steps switch
+                {
+                    DynamicValue.PathValue or DynamicValue.FunctionValue => true,
+                    DynamicValue.NumberValue n => double.IsFinite(n.Value)
+                        && n.Value >= 1
+                        && Math.Truncate(n.Value) == n.Value,
+                    _ => false,
+                };
+                if (!validSteps)
+                {
+                    throw new A2UiMessageValidationException(
+                        $"Component '{comp.Id}': Slider 'steps' must be an integer >= 1, DataBinding, or FunctionCall in v1.0. [{A2UiErrorCodes.ValidationFailed}]"
+                    );
+                }
+            }
+
+            if (
+                comp is IconComponent icon
+                && icon.Name is DynamicValue.ObjectValue iconObj
+                && iconObj.Value.TryGetValue("svgPath", out object? svgPathVal)
+                && svgPathVal is not (string or DynamicValue.PathValue or DynamicValue.FunctionValue)
+            )
+            {
+                throw new A2UiMessageValidationException(
+                    $"Component '{comp.Id}': Icon 'svgPath' must be a string, DataBinding, or FunctionCall in v1.0. [{A2UiErrorCodes.ValidationFailed}]"
                 );
             }
 

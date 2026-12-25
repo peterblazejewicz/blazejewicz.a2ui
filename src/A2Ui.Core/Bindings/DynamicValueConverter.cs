@@ -211,8 +211,32 @@ public sealed class DynamicValueConverter(string? fixedProtocolVersion) : JsonCo
             );
         }
 
-        string? catalogId = element.TryGetProperty("catalogId", out var catEl) ? catEl.GetString() : null;
-        string? returnType = element.TryGetProperty("returnType", out var retEl) ? retEl.GetString() : null;
+        string? catalogId = null;
+        if (element.TryGetProperty("catalogId", out var catEl))
+        {
+            if (catEl.ValueKind != JsonValueKind.String)
+            {
+                throw new JsonException("FunctionCall 'catalogId' must be a string.");
+            }
+
+            catalogId = catEl.GetString();
+        }
+
+        if (callName == "@index" && catalogId is not null)
+        {
+            throw new JsonException("System function '@index' must not specify 'catalogId'.");
+        }
+
+        string? returnType = null;
+        if (element.TryGetProperty("returnType", out var retEl))
+        {
+            if (retEl.ValueKind != JsonValueKind.String)
+            {
+                throw new JsonException("FunctionCall 'returnType' must be a string.");
+            }
+
+            returnType = retEl.GetString();
+        }
 
         if (returnType is not null && !s_validReturnTypes.Contains(returnType))
         {
@@ -236,6 +260,13 @@ public sealed class DynamicValueConverter(string? fixedProtocolVersion) : JsonCo
                 {
                     throw new JsonException(
                         $"FunctionCall argument name '{argProp.Name}' does not conform to UAX 31 identifier syntax."
+                    );
+                }
+
+                if (callName == "@index" && argProp.Name != "offset")
+                {
+                    throw new JsonException(
+                        $"System function '@index' does not accept argument '{argProp.Name}'. Only 'offset' is allowed."
                     );
                 }
 

@@ -737,9 +737,11 @@ public static partial class BuiltInFunctions
 
     private static string TranslateUnquoted(string chunk)
     {
+        // Map Unicode TR35 week-year token YYYY to .NET yyyy (avoiding literal "YYYY").
+        string r = chunk.Replace("YYYY", "yyyy");
+
         // Use placeholders so EEEE → dddd (and E → ddd) does not collide with
         // dd/d token handling by .NET; the mapping order is otherwise irrelevant.
-        string r = chunk;
         r = r.Replace("EEEE", "\x01FULL_DOW\x01");
         r = r.Replace("E", "\x01SHORT_DOW\x01");
         r = r.Replace("\x01FULL_DOW\x01", "dddd");

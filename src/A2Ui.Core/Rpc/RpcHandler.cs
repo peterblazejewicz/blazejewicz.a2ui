@@ -203,9 +203,13 @@ public sealed class RpcHandler : IDisposable
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return CreateErrorResponse(call.FunctionCallId, "EXECUTION_ERROR", ex.Message);
+            return CreateErrorResponse(
+                call.FunctionCallId,
+                A2UiErrorCodes.ExecutionError,
+                "An error occurred during function execution."
+            );
         }
     }
 
@@ -238,9 +242,13 @@ public sealed class RpcHandler : IDisposable
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return CreateErrorResponse(call.FunctionCallId, "EXECUTION_ERROR", ex.Message);
+            return CreateErrorResponse(
+                call.FunctionCallId,
+                A2UiErrorCodes.ExecutionError,
+                "An error occurred during function execution."
+            );
         }
     }
 
@@ -348,6 +356,7 @@ public sealed class RpcHandler : IDisposable
                 if (!this.PreCheckArgJsonElement(
                     arg,
                     call.CallFunction.CatalogId,
+                    userActivationPresent,
                     depth: 0,
                     out string? errorCode,
                     out string? errorMessage))
@@ -371,7 +380,11 @@ public sealed class RpcHandler : IDisposable
                             v,
                             A2UiJsonUtilities.V10Context.DynamicValue
                         );
-                        resolvedArgs[k] = this.ResolveArgDynamicValue(dv, dataModel);
+                        resolvedArgs[k] = this.ResolveArgDynamicValue(
+                            dv,
+                            dataModel,
+                            call.CallFunction.CatalogId
+                        );
                     }
                     catch (A2UiEvaluationException ex)
                     {
@@ -398,7 +411,12 @@ public sealed class RpcHandler : IDisposable
         return true;
     }
 
-    private string? ResolveArgDynamicValue(DynamicValue? dv, DataModel dataModel, int depth = 0)
+    private string? ResolveArgDynamicValue(
+        DynamicValue? dv,
+        DataModel dataModel,
+        string? enclosingCatalogId = null,
+        int depth = 0
+    )
     {
         if (depth > MaxExpressionDepth)
         {
@@ -415,13 +433,18 @@ public sealed class RpcHandler : IDisposable
 
         if (dv is DynamicValue.FunctionValue fv)
         {
-            return this.ResolveArgFunctionCall(fv.Call, dataModel, depth);
+            return this.ResolveArgFunctionCall(fv.Call, dataModel, enclosingCatalogId, depth);
         }
 
         return dataModel.Resolve(dv);
     }
 
-    private string? ResolveArgFunctionCall(FunctionCallValue fc, DataModel dataModel, int depth = 0)
+    private string? ResolveArgFunctionCall(
+        FunctionCallValue fc,
+        DataModel dataModel,
+        string? enclosingCatalogId = null,
+        int depth = 0
+    )
     {
         if (depth > MaxExpressionDepth)
         {
@@ -435,6 +458,8 @@ public sealed class RpcHandler : IDisposable
         {
             throw new A2UiEvaluationException(IndexOutOfScopeMessage);
         }
+
+        string? effectiveCatalogId = !string.IsNullOrEmpty(fc.CatalogId) ? fc.CatalogId : enclosingCatalogId;
 
         if (fc.Call == "formatString")
         {
@@ -451,7 +476,7 @@ public sealed class RpcHandler : IDisposable
                         valEl,
                         A2UiJsonUtilities.V10Context.DynamicValue
                     );
-                    template = this.ResolveArgDynamicValue(valDv, dataModel, depth + 1);
+                    template = this.ResolveArgDynamicValue(valDv, dataModel, effectiveCatalogId, depth + 1);
                 }
             }
 
@@ -460,20 +485,11 @@ public sealed class RpcHandler : IDisposable
                 return string.Empty;
             }
 
-            IReadOnlyList<ExpressionToken> tokens = s_expressionParser.Parse(template);
+            IReadOnlyList<ExpressionToken> tokens = s_expressionParser.Parse(template, catalogId: effectiveCatalogId);
             var sb = new StringBuilder();
             foreach (ExpressionToken token in tokens)
             {
-                string? part = token switch
-                {
-                    LiteralToken lit => lit.Value,
-                    PathToken pt => pt.Path == "@index"
-                        ? throw new A2UiEvaluationException(IndexOutOfScopeMessage)
-                        : dataModel.Resolve(DynamicValue.FromPath(pt.Path)),
-                    NumberToken nlt => nlt.Value.ToString("G", CultureInfo.InvariantCulture),
-                    BoolToken blt => blt.Value ? "true" : "false",
-                    _ => null,
-                };
+                string? part = this.EvaluateExpressionToken(token, dataModel, effectiveCatalogId, depth + 1);
                 if (part is not null)
                 {
                     sb.Append(part);
@@ -489,11 +505,91 @@ public sealed class RpcHandler : IDisposable
             foreach (var (k, v) in fc.Args)
             {
                 DynamicValue? argDv = JsonSerializer.Deserialize(v, A2UiJsonUtilities.V10Context.DynamicValue);
-                nestedArgs[k] = this.ResolveArgDynamicValue(argDv, dataModel, depth + 1);
+                nestedArgs[k] = this.ResolveArgDynamicValue(argDv, dataModel, effectiveCatalogId, depth + 1);
             }
         }
 
+        if (this.TryResolveFunction(fc.Call, fc.CatalogId, enclosingCatalogId, out FunctionDefinition? def)
+            && def.Implementation is not null)
+        {
+            if (def.AllowedCallers == AllowedCallers.RendererOnly)
+            {
+                throw new A2UiEvaluationException(
+                    $"Function '{fc.Call}' cannot be called by agent (allowedCallers is rendererOnly)."
+                )
+                {
+                    ErrorCode = A2UiErrorCodes.InvalidFunctionCall,
+                };
+            }
+
+            return def.Implementation(nestedArgs);
+        }
+
         return this._functionRegistry.Evaluate(fc.Call, nestedArgs);
+    }
+
+    private string? EvaluateExpressionToken(
+        ExpressionToken token,
+        DataModel dataModel,
+        string? enclosingCatalogId,
+        int depth
+    )
+    {
+        if (depth > MaxExpressionDepth)
+        {
+            throw new A2UiEvaluationException($"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.")
+            {
+                ErrorCode = A2UiErrorCodes.RecursionLimitExceeded,
+            };
+        }
+
+        switch (token)
+        {
+            case LiteralToken lit:
+                return lit.Value;
+            case PathToken pt:
+                return pt.Path == "@index"
+                    ? throw new A2UiEvaluationException(IndexOutOfScopeMessage)
+                    : dataModel.Resolve(DynamicValue.FromPath(pt.Path));
+            case NumberToken nlt:
+                return nlt.Value.ToString("G", CultureInfo.InvariantCulture);
+            case BoolToken blt:
+                return blt.Value ? "true" : "false";
+            case NullToken:
+                return null;
+            case FunctionCallToken fct:
+                if (fct.Name == "@index")
+                {
+                    throw new A2UiEvaluationException(IndexOutOfScopeMessage);
+                }
+
+                string? effectiveCatalogId = !string.IsNullOrEmpty(fct.CatalogId) ? fct.CatalogId : enclosingCatalogId;
+                var nestedArgs = new Dictionary<string, string?>(StringComparer.Ordinal);
+                foreach (var (k, v) in fct.Args)
+                {
+                    nestedArgs[k] = this.EvaluateExpressionToken(v, dataModel, effectiveCatalogId, depth + 1);
+                }
+
+                if (this.TryResolveFunction(fct.Name, fct.CatalogId, enclosingCatalogId, out FunctionDefinition? def)
+                    && def.Implementation is not null)
+                {
+                    if (def.AllowedCallers == AllowedCallers.RendererOnly)
+                    {
+                        throw new A2UiEvaluationException(
+                            $"Function '{fct.Name}' cannot be called by agent (allowedCallers is rendererOnly)."
+                        )
+                        {
+                            ErrorCode = A2UiErrorCodes.InvalidFunctionCall,
+                        };
+                    }
+
+                    return def.Implementation(nestedArgs);
+                }
+
+                return this._functionRegistry.Evaluate(fct.Name, nestedArgs);
+            default:
+                return null;
+        }
     }
 
     private static RendererToAgentMessage CreateSuccessResponse(
@@ -794,6 +890,7 @@ public sealed class RpcHandler : IDisposable
     private bool PreCheckArgJsonElement(
         JsonElement el,
         string? enclosingCatalogId,
+        bool userActivationPresent,
         int depth,
         [NotNullWhen(false)] out string? errorCode,
         [NotNullWhen(false)] out string? errorMessage
@@ -816,12 +913,21 @@ public sealed class RpcHandler : IDisposable
                     childCatalogId = cat;
                 }
 
-                if (this.TryResolveFunction(call, cat, enclosingCatalogId, out FunctionDefinition? def)
-                    && def.AllowedCallers == AllowedCallers.RendererOnly)
+                if (this.TryResolveFunction(call, cat, enclosingCatalogId, out FunctionDefinition? def))
                 {
-                    errorCode = A2UiErrorCodes.InvalidFunctionCall;
-                    errorMessage = $"Function '{call}' cannot be called by agent (allowedCallers is rendererOnly).";
-                    return false;
+                    if (def.AllowedCallers == AllowedCallers.RendererOnly)
+                    {
+                        errorCode = A2UiErrorCodes.InvalidFunctionCall;
+                        errorMessage = $"Function '{call}' cannot be called by agent (allowedCallers is rendererOnly).";
+                        return false;
+                    }
+
+                    if (def.RequiresUserActivation && !userActivationPresent)
+                    {
+                        errorCode = A2UiErrorCodes.InvalidFunctionCall;
+                        errorMessage = $"Function '{call}' requires user activation context to execute.";
+                        return false;
+                    }
                 }
             }
 
@@ -830,6 +936,7 @@ public sealed class RpcHandler : IDisposable
                 if (!this.PreCheckArgJsonElement(
                     prop.Value,
                     childCatalogId,
+                    userActivationPresent,
                     depth + 1,
                     out errorCode,
                     out errorMessage))
@@ -845,6 +952,90 @@ public sealed class RpcHandler : IDisposable
                 if (!this.PreCheckArgJsonElement(
                     item,
                     enclosingCatalogId,
+                    userActivationPresent,
+                    depth + 1,
+                    out errorCode,
+                    out errorMessage))
+                {
+                    return false;
+                }
+            }
+        }
+        else if (el.ValueKind == JsonValueKind.String)
+        {
+            string? text = el.GetString();
+            if (!string.IsNullOrEmpty(text) && text.Contains("${", StringComparison.Ordinal))
+            {
+                try
+                {
+                    foreach (ExpressionToken token in s_expressionParser.Parse(text, catalogId: enclosingCatalogId))
+                    {
+                        if (!this.PreCheckExpressionToken(
+                            token,
+                            enclosingCatalogId,
+                            userActivationPresent,
+                            depth + 1,
+                            out errorCode,
+                            out errorMessage))
+                        {
+                            return false;
+                        }
+                    }
+                }
+                catch (A2UiExpressionException)
+                {
+                    // Let normal evaluation handle syntax errors.
+                }
+            }
+        }
+
+        errorCode = null;
+        errorMessage = null;
+        return true;
+    }
+
+    private bool PreCheckExpressionToken(
+        ExpressionToken token,
+        string? enclosingCatalogId,
+        bool userActivationPresent,
+        int depth,
+        [NotNullWhen(false)] out string? errorCode,
+        [NotNullWhen(false)] out string? errorMessage
+    )
+    {
+        if (depth > MaxExpressionDepth)
+        {
+            errorCode = A2UiErrorCodes.RecursionLimitExceeded;
+            errorMessage = $"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.";
+            return false;
+        }
+
+        if (token is FunctionCallToken fct)
+        {
+            string? effectiveCatalogId = !string.IsNullOrEmpty(fct.CatalogId) ? fct.CatalogId : enclosingCatalogId;
+            if (this.TryResolveFunction(fct.Name, fct.CatalogId, enclosingCatalogId, out FunctionDefinition? def))
+            {
+                if (def.AllowedCallers == AllowedCallers.RendererOnly)
+                {
+                    errorCode = A2UiErrorCodes.InvalidFunctionCall;
+                    errorMessage = $"Function '{fct.Name}' cannot be called by agent (allowedCallers is rendererOnly).";
+                    return false;
+                }
+
+                if (def.RequiresUserActivation && !userActivationPresent)
+                {
+                    errorCode = A2UiErrorCodes.InvalidFunctionCall;
+                    errorMessage = $"Function '{fct.Name}' requires user activation context to execute.";
+                    return false;
+                }
+            }
+
+            foreach (ExpressionToken arg in fct.Args.Values)
+            {
+                if (!this.PreCheckExpressionToken(
+                    arg,
+                    effectiveCatalogId,
+                    userActivationPresent,
                     depth + 1,
                     out errorCode,
                     out errorMessage))

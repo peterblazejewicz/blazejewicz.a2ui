@@ -4,6 +4,7 @@ using Blazejewicz.A2Ui.Core.Bindings;
 namespace Blazejewicz.A2Ui.Core.Validation;
 
 /// <summary>Client-side validation rule.</summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public sealed record CheckRule
 {
     /// <summary>Condition expression that must evaluate to true for the check to pass.</summary>

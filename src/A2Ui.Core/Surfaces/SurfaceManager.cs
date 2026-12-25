@@ -170,6 +170,14 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             }
             return;
         }
+        catch (JsonException ex)
+        {
+            if (!this.ReportValidationFailure(ex, element))
+            {
+                throw;
+            }
+            return;
+        }
 
         this.Process(op);
     }
@@ -595,7 +603,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
     }
 
-    private bool ReportValidationFailure(A2UiMessageValidationException ex, JsonElement element)
+    private bool ReportValidationFailure(Exception ex, JsonElement element)
     {
         string version =
             element.ValueKind == JsonValueKind.Object
@@ -625,7 +633,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         return this.ReportValidationFailure(ex, surfaceId, version);
     }
 
-    private bool ReportValidationFailure(A2UiMessageValidationException ex, string surfaceId, string version)
+    private bool ReportValidationFailure(Exception ex, string surfaceId, string version)
     {
         string code = ex.Message.Contains(A2UiErrorCodes.InvalidReservedKey, StringComparison.Ordinal)
             ? A2UiErrorCodes.InvalidReservedKey
@@ -673,6 +681,26 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                 pendingException = new A2UiMessageValidationException(msg);
             }
             return null;
+        }
+
+        var batchIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var comp in uc.Components)
+        {
+            if (!batchIds.Add(comp.Id))
+            {
+                string msg = $"Duplicate component ID '{comp.Id}' in updateComponents batch for surface '{uc.SurfaceId}'.";
+                reportedError = BuildRendererError(
+                    A2UiErrorCodes.IntegrityError,
+                    uc.SurfaceId,
+                    msg,
+                    version: surface.ProtocolVersion ?? uc.ProtocolVersion
+                );
+                if (!this._options.ReportErrorsOnly)
+                {
+                    pendingException = new A2UiMessageValidationException(msg);
+                }
+                return null;
+            }
         }
 
         if (surface.ComponentConstraints?.Count > 0)
