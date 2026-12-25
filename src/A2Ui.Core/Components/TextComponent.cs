@@ -10,7 +10,7 @@ public sealed record TextComponent : A2UiComponent
     [JsonIgnore]
     public override string Component { get; init; } = "Text";
 
-    /// <summary>Text variant: h1, h2, h3, h4, h5, caption, body.</summary>
+    /// <summary>Text variant: <c>caption</c> or <c>body</c> in v1.0 (<c>h1</c>–<c>h5</c> are supported in v0.9/v0.9.1 only and rejected in v1.0).</summary>
     [JsonPropertyName("variant")]
     public string? Variant { get; init; }
 

@@ -31,6 +31,11 @@
       {"$ref": "#/$defs/CreateProcessorTest"},
       {"$ref": "#/$defs/EvaluateFunctionTest"},
       {"$ref": "#/$defs/DispatchActionTest"},
+      {"$ref": "#/$defs/UrlPolicyCheckTest"},
+      {"$ref": "#/$defs/UrlPolicyResolutionTest"},
+      {"$ref": "#/$defs/UrlPolicyEntriesTest"},
+      {"$ref": "#/$defs/UrlPolicyCatalogTest"},
+      {"$ref": "#/$defs/UrlRedactTest"},
       {"$ref": "#/$defs/RouteAgentFunctionTest"},
       {"$ref": "#/$defs/DeriveTest"},
       {"$ref": "#/$defs/RenderSurfaceTest"},
@@ -41,14 +46,27 @@
       {"$ref": "#/$defs/ValidatePayloadTest"},
       {"$ref": "#/$defs/ProcessRendererMessageTest"},
       {"$ref": "#/$defs/CallRendererFunctionTest"},
-      {"$ref": "#/$defs/MarkdownSubsetTest"}
+      {"$ref": "#/$defs/ReadRendererCapabilitiesTest"},
+      {"$ref": "#/$defs/CatalogInspectorTest"},
+      {"$ref": "#/$defs/MarkdownSubsetTest"},
+      {"$ref": "#/$defs/E2eScenarioTest"}
     ]
   },
   "$defs": {
+    "FeatureTags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^F-(CORE|AGT|RND|BP)-[0-9]{2}$"
+      },
+      "uniqueItems": true,
+      "description": "Feature registry IDs exercised by this test case."
+    },
     "TestCase": {
       "type": "object",
       "required": ["name", "action"],
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {
           "type": "string",
           "description": "Unique name of the test case."
@@ -69,6 +87,7 @@
             "data_model",
             "decompile",
             "dispatch_action",
+            "e2e_scenario",
             "evaluate_function",
             "execute_tool",
             "export_to_directory",
@@ -95,6 +114,7 @@
             "process_messages",
             "provide_catalog",
             "prune",
+            "read_renderer_capabilities",
             "render",
             "render_markdown",
             "resolve_catalogs",
@@ -263,16 +283,16 @@
           },
           "description": "Paths observed for the duration of the case. A path may repeat to attach more than one observer."
         },
-        "expected_file": {
-          "type": "string",
-          "description": "File path to file containing expected text or markdown content."
+        "expected_frontmatter": {
+          "$ref": "#/$defs/SkillFrontmatter",
+          "description": "What the YAML a generated skill writes between its `---` lines parses to."
         },
         "expected_skills": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "List of expected skill filenames or keys."
+          "description": "The filenames a generated SkillSet holds, in order."
         }
       },
       "allOf": [
@@ -345,6 +365,24 @@
           "then": {
             "$ref": "#/$defs/HandleRpcTest"
           }
+        },
+        {
+          "if": {
+            "properties": {"action": {"const": "read_renderer_capabilities"}},
+            "required": ["action"]
+          },
+          "then": {
+            "$ref": "#/$defs/ReadRendererCapabilitiesTest"
+          }
+        },
+        {
+          "if": {
+            "properties": {"action": {"const": "catalog_inspector"}},
+            "required": ["action"]
+          },
+          "then": {
+            "$ref": "#/$defs/CatalogInspectorTest"
+          }
         }
       ],
       "additionalProperties": false
@@ -353,6 +391,7 @@
       "type": "object",
       "description": "Deriving a catalog with `Catalog.derive`: the case loads `catalog` with `fromJson`, derives a catalog from it with `args`, and checks `expect` against the derived catalog, or `expectError` against what `derive` raises.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {
           "type": "string"
         },
@@ -670,6 +709,13 @@
         "payload": {
           "description": "Payload or messages for this step."
         },
+        "addCatalogPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Repository-relative paths of catalogs that a process_messages step adds to the processor. The harness loads each with fromJson and passes it to addCatalog before it processes the step's messages, and gives the case no stand-in catalog under the id of a catalog that a step adds."
+        },
         "chunk": {
           "type": "string",
           "description": "Stream chunk string."
@@ -774,6 +820,7 @@
     "NodeResolutionTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "resolve_nodes"},
@@ -794,6 +841,7 @@
     "EvaluateFunctionTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "evaluate_function"},
@@ -849,9 +897,334 @@
       },
       "additionalProperties": false
     },
+    "UrlContext": {
+      "enum": ["media", "navigation", "embed"],
+      "description": "How a renderer uses a URL: loaded automatically (media), opened on a user action (navigation), or embedded (embed)."
+    },
+    "UrlHostList": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Allowed hosts for one context. An entry is a hostname (compared on any port), host:port, *.example.com (subdomains at any depth, not the apex), a dotted-decimal IPv4 address, or a bracketed IPv6 literal. Omitting a context defaults to [] (fail-closed for http(s) and relative URLs)."
+    },
+    "UrlSecurityPolicyConfig": {
+      "type": "object",
+      "description": "The URL security policy a url_policy_check or url_policy_resolution case runs under. Every policy runs the built-in baseline first.",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "enum": ["permissive", "allowlist"],
+          "description": "permissive allows every URL the baseline allows. allowlist adds per-context host lists and optional rewrites."
+        },
+        "allowedMediaDataTypes": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Extra data: media types (e.g. image/svg+xml) allowed in the media context, matched case-insensitively without parameters."
+        },
+        "media": {"$ref": "#/$defs/UrlHostList"},
+        "navigation": {"$ref": "#/$defs/UrlHostList"},
+        "embed": {"$ref": "#/$defs/UrlHostList"},
+        "allowRelative": {
+          "type": "array",
+          "items": {"enum": ["media", "navigation"]},
+          "uniqueItems": true,
+          "description": "Contexts that opt into relative URLs (navigation in permissive; media and/or navigation in allowlist). embed never allows relative URLs."
+        },
+        "allowHttp": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/UrlContext"},
+          "uniqueItems": true,
+          "description": "Contexts that allow plaintext http: URLs to match the host list in an allowlist policy. Omitted contexts allow https: only."
+        },
+        "rewrite": {
+          "type": "object",
+          "description": "Per-context rewrite applied after the host check. The rewritten URL is checked by the baseline again.",
+          "propertyNames": {"$ref": "#/$defs/UrlContext"},
+          "additionalProperties": {
+            "type": "object",
+            "required": ["prefix"],
+            "properties": {
+              "prefix": {
+                "type": "string",
+                "description": "An allowed absolute http(s) URL becomes prefix + the URL percent-encoded as by JavaScript encodeURIComponent. Other allowed URLs are unchanged."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "if": {"properties": {"type": {"const": "permissive"}}},
+      "then": {
+        "properties": {
+          "type": true,
+          "allowedMediaDataTypes": true,
+          "allowRelative": true
+        },
+        "additionalProperties": false
+      },
+      "additionalProperties": false
+    },
+    "UrlPolicyCheckTest": {
+      "type": "object",
+      "description": "Checks URLs directly against a URL security policy.",
+      "required": ["name", "action", "policy", "steps"],
+      "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "action": {"const": "url_policy_check"},
+        "policy": {"$ref": "#/$defs/UrlSecurityPolicyConfig"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["url", "context", "expect"],
+            "properties": {
+              "url": {"type": "string", "description": "The URL passed to the policy."},
+              "context": {"$ref": "#/$defs/UrlContext"},
+              "expect": {
+                "type": ["string", "null"],
+                "description": "The URL the policy returns (the input unchanged, or its rewrite), or null when the URL is blocked."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlPolicyEntriesTest": {
+      "type": "object",
+      "description": "Creates an allowlist policy with one media host entry per step and checks whether the SDK accepts or rejects the entry.",
+      "required": ["name", "action", "steps"],
+      "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "action": {"const": "url_policy_entries"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["entry", "valid"],
+            "properties": {
+              "entry": {
+                "type": "string",
+                "description": "The host entry, passed as the only item of the media host list."
+              },
+              "valid": {
+                "type": "boolean",
+                "description": "True if creating the policy succeeds, false if it fails with the SDK's error for an invalid entry."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlPolicyCatalogTest": {
+      "type": "object",
+      "description": "Loads inline catalogs with Catalog.fromJson and checks whether x-a2ui-url-context validation accepts or rejects each catalog.",
+      "required": ["name", "action", "protocolVersion", "steps"],
+      "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "action": {"const": "url_policy_catalog"},
+        "protocolVersion": {"enum": ["v0.9", "v0.9.1", "1.0"]},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["catalog", "valid"],
+            "properties": {
+              "description": {"type": "string"},
+              "catalog": {"$ref": "#/$defs/Catalog"},
+              "valid": {
+                "type": "boolean",
+                "description": "True if loading the catalog succeeds, false if catalog loading rejects it for an invalid or unsupported x-a2ui-url-context annotation."
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlRedactTest": {
+      "type": "object",
+      "description": "Checks the redacted form of a URL that URL_BLOCKED warnings carry.",
+      "required": ["name", "action", "steps"],
+      "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "action": {"const": "url_redact"},
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["url", "expect"],
+            "properties": {
+              "url": {"type": "string"},
+              "expect": {"type": "string", "description": "The redacted form."}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlPolicyResolutionComponentsExpect": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "object",
+          "description": "Component ID on surface 'main' to the resolved props to check. Only named props are checked, each compared in full. An expected null on an object property (recursively inside nested objects and arrays) matches an absent key or a null value.",
+          "additionalProperties": {"type": "object"}
+        },
+        "theme": {
+          "type": "object",
+          "description": "Optional resolved theme properties to check, for a v0.9 or v0.9.1 surface whose catalog declares a theme schema (v1.0 surfaces have no theme). Only named keys are checked; an expected null matches an absent key or null value."
+        },
+        "warnings": {
+          "type": "array",
+          "description": "Optional local-only surface warnings expected during resolution, matched as an unordered multiset of exact length. Omitting this field skips warning assertions; an empty array [] asserts zero warnings. Each entry checks only the keys it names; message is a regular expression.",
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "code": {"type": "string"},
+              "surfaceId": {"type": "string"},
+              "message": {"type": "string"}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlPolicyResolutionExpect": {
+      "type": "object",
+      "properties": {
+        "components": {
+          "type": "object",
+          "description": "Component ID on surface 'main' to the resolved props to check. Only named props are checked, each compared in full. An expected null on an object property (recursively inside nested objects and arrays) matches an absent key or a null value.",
+          "additionalProperties": {"type": "object"}
+        },
+        "openedUrls": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "The exact URLs that reached the host's open-URL handler during the step. Only in dispatchAction steps; defaults to []."
+        },
+        "errors": {
+          "type": "array",
+          "description": "The exact surface errors reported during the step. Each entry checks only the keys it names; message is a regular expression. Only in dispatchAction steps; defaults to [].",
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "code": {"type": "string"},
+              "surfaceId": {"type": "string"},
+              "message": {"type": "string"}
+            },
+            "additionalProperties": false
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "description": "Optional local-only surface warnings expected during the step, matched as an unordered multiset of exact length. Omitting this field skips warning assertions; an empty array [] asserts zero warnings. Each entry checks only the keys it names; message is a regular expression.",
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "code": {"type": "string"},
+              "surfaceId": {"type": "string"},
+              "message": {"type": "string"}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "UrlPolicyResolutionTest": {
+      "type": "object",
+      "description": "Processes messages under a URL security policy and checks how URL props resolve and how openUrl behaves.",
+      "required": ["name", "action", "protocolVersion", "policy", "messages", "expect"],
+      "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "action": {"const": "url_policy_resolution"},
+        "protocolVersion": {"enum": ["v0.9", "v0.9.1", "1.0"]},
+        "catalogPaths": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Catalog JSON paths relative to the repository root."
+        },
+        "catalogs": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/Catalog"},
+          "description": "Inline catalog documents. Their component props may carry x-a2ui-url-context."
+        },
+        "policy": {"$ref": "#/$defs/UrlSecurityPolicyConfig"},
+        "messages": {
+          "type": "array",
+          "items": {"type": "object"},
+          "description": "Messages processed in order before the first expectation."
+        },
+        "expect": {"$ref": "#/$defs/UrlPolicyResolutionComponentsExpect"},
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["expect"],
+            "properties": {
+              "messages": {
+                "type": "array",
+                "items": {"type": "object"},
+                "description": "Messages to process."
+              },
+              "dispatchAction": {
+                "type": "object",
+                "description": "Dispatches the action prop of a component, as a user would.",
+                "required": ["surfaceId", "componentId"],
+                "properties": {
+                  "surfaceId": {"type": "string"},
+                  "componentId": {"type": "string"},
+                  "userActivation": {
+                    "type": "boolean",
+                    "description": "Whether a user gesture triggered the action. Defaults to true."
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expect": {"type": "object"}
+            },
+            "oneOf": [{"required": ["messages"]}, {"required": ["dispatchAction"]}],
+            "if": {"required": ["dispatchAction"]},
+            "then": {
+              "properties": {"expect": {"$ref": "#/$defs/UrlPolicyResolutionExpect"}}
+            },
+            "else": {
+              "properties": {"expect": {"$ref": "#/$defs/UrlPolicyResolutionComponentsExpect"}}
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "anyOf": [{"required": ["catalogPaths"]}, {"required": ["catalogs"]}],
+      "additionalProperties": false
+    },
     "DispatchActionTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "dispatch_action"},
@@ -929,6 +1302,7 @@
       "type": "object",
       "description": "Evaluates function calls on surface `main`, created through a message processor, and answers the `callAgentFunction` messages the processor sends, to check the fallback routing of calls to the agent. After each step the harness lets pending asynchronous work run, then checks the step's expectations.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {
           "type": "string"
         },
@@ -1373,79 +1747,236 @@
       ],
       "unevaluatedProperties": false
     },
+    "SkillFrontmatter": {
+      "type": "object",
+      "description": "A skill's frontmatter fields, compared with what the YAML the skill writes parses to, so that SDKs may quote and wrap the same values differently.",
+      "properties": {
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "metadata": {"type": "object"}
+      },
+      "required": ["name", "description"],
+      "additionalProperties": false
+    },
     "FromFormatTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {
           "const": "from_format"
         },
-        "args": {
-          "type": "object"
+        "args": {"$ref": "#/$defs/FromFormatArgs"},
+        "expected_frontmatter": {
+          "$ref": "#/$defs/SkillFrontmatter",
+          "description": "What the skill's frontmatter parses to. Without `args.skill_catalogs`, its body must be the format's prompt snippet, trimmed; with them, the base rules, those catalogs' instructions and their distinct examples."
         },
-        "expected_file": {
-          "type": "string"
+        "expected_filename": {
+          "type": "string",
+          "description": "The skill's filename, relative to the directory a SkillSet is exported to."
+        },
+        "expect_contains": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Substrings the skill's body must carry."
+        },
+        "expect_absent": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Substrings the skill's body must not carry."
         }
       },
-      "required": ["action", "args", "expected_file"]
+      "required": ["action", "args", "expected_frontmatter"]
     },
     "CoreSyntaxTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {
           "const": "core_syntax"
         },
-        "args": {
-          "type": "object"
+        "args": {"$ref": "#/$defs/CoreSyntaxArgs"},
+        "expected_frontmatter": {
+          "$ref": "#/$defs/SkillFrontmatter",
+          "description": "What the skill's frontmatter parses to. Its body must be `generate_base_rules()`, trimmed."
         },
-        "expected_file": {
-          "type": "string"
+        "expected_filename": {
+          "type": "string",
+          "description": "The skill's filename, relative to the directory a SkillSet is exported to."
+        },
+        "expect_contains": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Substrings the skill's body must carry."
+        },
+        "expect_absent": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Substrings the skill's body must not carry."
         }
       },
-      "required": ["action", "args", "expected_file"]
+      "required": ["action", "args", "expected_frontmatter"]
     },
     "FromCatalogTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {
           "const": "from_catalog"
         },
-        "args": {
-          "type": "object"
+        "args": {"$ref": "#/$defs/FromCatalogArgs"},
+        "expected_frontmatter": {
+          "$ref": "#/$defs/SkillFrontmatter",
+          "description": "What the skill's frontmatter parses to. Its body must be `generate_catalog_instructions(catalog)`, followed by `### Examples:` and `generate_examples(catalog)` when `include_examples` is not false and that renders anything, trimmed."
         },
-        "expected_file": {
-          "type": "string"
+        "expected_filename": {
+          "type": "string",
+          "description": "The skill's filename, relative to the directory a SkillSet is exported to."
+        },
+        "expect_contains": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Substrings the skill's body must carry."
+        },
+        "expect_absent": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Substrings the skill's body must not carry."
         }
       },
-      "required": ["action", "args", "expected_file"]
+      "required": ["action", "args", "expected_frontmatter"]
     },
     "SkillSetTest": {
       "type": "object",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {
           "const": "skill_set"
         },
-        "args": {
-          "type": "object"
-        },
+        "args": {"$ref": "#/$defs/SkillSetArgs"},
         "expected_skills": {
           "type": "array",
-          "description": "Filenames the SkillSet must contain.",
+          "description": "The SkillSet's filenames, in order. Its core skill must equal the `core_syntax` skill named `args.core_name`, or with the default name without it, and each catalog skill the `from_catalog` skill for its catalog.",
           "items": {
             "type": "string"
           }
         },
-        "expected_skill_files": {
+        "expected_lookups": {
           "type": "object",
-          "description": "Golden file, relative to the repository root, that each listed skill's markdown must equal byte for byte. Keys are skill filenames.",
-          "additionalProperties": {"type": "string"}
+          "additionalProperties": {"type": ["string", "null"]},
+          "description": "Maps a query to the filename of the skill `SkillSet.get(query)` returns, or to null when it returns none."
         }
       },
       "required": ["action", "args", "expected_skills"]
+    },
+    "SkillFormatArgs": {
+      "description": "The format a skill case builds and the catalogs and examples it is built with. Paths are relative to the repository root.",
+      "type": "object",
+      "properties": {
+        "format": {"$ref": "#/$defs/InferenceFormatName"},
+        "catalog": {
+          "type": "string",
+          "description": "The format's one catalog."
+        },
+        "catalogs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"type": "string"},
+          "description": "The format's catalogs, in order."
+        },
+        "examples": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Prompt examples the format is built with, each a JSON file holding the messages of one turn."
+        }
+      },
+      "required": ["format"]
+    },
+    "FromFormatArgs": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/SkillFormatArgs"}],
+      "properties": {
+        "format": true,
+        "catalog": true,
+        "catalogs": true,
+        "examples": true,
+        "name": {
+          "type": "string",
+          "description": "Passed to `generate_skill`, whose default is `a2ui`."
+        },
+        "description": {"type": "string", "description": "Passed to `generate_skill`."},
+        "skill_catalogs": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Passed to `generate_skill` as `catalogs`, each one of the format's catalogs."
+        }
+      },
+      "additionalProperties": false
+    },
+    "CoreSyntaxArgs": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/SkillFormatArgs"}],
+      "properties": {
+        "format": true,
+        "catalog": true,
+        "catalogs": true,
+        "examples": true,
+        "name": {
+          "type": "string",
+          "description": "Passed to `generate_core_skill`, whose default is `a2ui-core`."
+        },
+        "description": {"type": "string", "description": "Passed to `generate_core_skill`."}
+      },
+      "additionalProperties": false
+    },
+    "FromCatalogArgs": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/SkillFormatArgs"}],
+      "properties": {
+        "format": true,
+        "catalog": true,
+        "catalogs": true,
+        "examples": true,
+        "skill_catalog": {
+          "type": "string",
+          "description": "Passed to `generate_catalog_skill` as `catalog`, one of the format's catalogs. Without it, the skill is for the format's first catalog."
+        },
+        "name": {
+          "type": "string",
+          "description": "Passed to `generate_catalog_skill`, whose default is `a2ui-<catalog name>`."
+        },
+        "description": {"type": "string", "description": "Passed to `generate_catalog_skill`."},
+        "include_examples": {
+          "type": "boolean",
+          "description": "Passed to `generate_catalog_skill`, whose default is true."
+        }
+      },
+      "additionalProperties": false
+    },
+    "SkillSetArgs": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/SkillFormatArgs"}],
+      "properties": {
+        "format": true,
+        "catalog": true,
+        "catalogs": true,
+        "examples": true,
+        "skill_catalogs": {
+          "type": "array",
+          "items": {"type": "string"},
+          "description": "Passed to `generate_skillset` as `catalogs`, each one of the format's catalogs."
+        },
+        "core_name": {
+          "type": "string",
+          "description": "Passed to `generate_skillset`, whose default is `a2ui-core`."
+        }
+      },
+      "additionalProperties": false
     },
     "ExportToDirectoryTest": {
       "type": "object",
       "description": "Exports a SkillSet built from literal skills into a fresh temporary directory pre-populated with `pre_existing_files`, then checks which paths exist afterwards. Pins the cleanup scope of `export_to_directory`: only the directory that holds each skill file is removed, never an ancestor, a sibling, or the output directory itself.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {
           "const": "export_to_directory"
         },
@@ -1498,6 +2029,7 @@
       "type": "object",
       "description": "Builds one format from the listed catalogs and checks that its monolithic skill's body equals its prompt snippet.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {
           "const": "monolithic_skill_equals_prompt_snippet"
         },
@@ -1636,6 +2168,7 @@
       "type": "object",
       "description": "Applying catalog transformers to a pristine catalog.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "transform_catalog"},
         "args": {
           "type": "object",
@@ -1658,6 +2191,7 @@
       "type": "object",
       "description": "Loading a catalog document through a catalog provider, including the identity and version checks the provider performs.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "provide_catalog"},
         "args": {
           "type": "object",
@@ -1692,6 +2226,7 @@
       "type": "object",
       "description": "Negotiating renderer capabilities against the catalogs an agent registered, and returning the transformed catalogs that are active for the session.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "resolve_catalogs"},
         "args": {
           "type": "object",
@@ -1738,6 +2273,7 @@
       "type": "object",
       "description": "Rendering the system prompt snippet for a format and a set of active catalogs.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "generate_prompt_snippet"},
         "args": {
           "type": "object",
@@ -1788,6 +2324,7 @@
       "type": "object",
       "description": "Checking whether a model response carries a block written in a format.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "has_format_content"},
         "args": {
           "type": "object",
@@ -1807,6 +2344,7 @@
       "type": "object",
       "description": "Tokenizing a model response into ordered raw parts, before any payload is compiled.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "unwrap"},
         "args": {
           "type": "object",
@@ -1828,6 +2366,7 @@
       "type": "object",
       "description": "Writing raw parts back out as a model would have emitted them, which is how examples and transcripts are produced.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "wrap"},
         "args": {
           "type": "object",
@@ -1856,6 +2395,7 @@
       "type": "object",
       "description": "Compiling one raw format block into A2UI messages.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "compile"},
         "args": {
           "type": "object",
@@ -1893,6 +2433,7 @@
       "type": "object",
       "description": "Writing A2UI messages back into a format's own notation.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "decompile"},
         "args": {
           "type": "object",
@@ -1928,6 +2469,7 @@
       "type": "object",
       "description": "Parsing a whole model response into the text and payload parts an agent hands on, in the order the model emitted them.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "parse_response"},
         "args": {
           "type": "object",
@@ -1958,8 +2500,9 @@
     },
     "ParseChunkTest": {
       "type": "object",
-      "description": "Feeding a response to a parser one chunk at a time. Each step states the parts that chunk yields, so a case fixes both what is emitted and when.",
+      "description": "Feeding a response to a stream one chunk at a time. Each step states the parts that chunk yields, so a case fixes both what is emitted and when. The action keeps the name of the method it was written against: a harness calls `Parser.open_stream` once with `args.wrapped` (and `after_rejected_block`, or `openContinuingStream` when `after_rejected_block` is `\"continue\"`), then `ResponseStream.feed` with the `input` of each step, then `close`, checking `expect_close` when present and adding what `close` returns to the parts compared under `expect_matches_single_shot`. On a step with `expect_error`, `feed` (or `close` if the error occurs at EOF) must raise and carry any `expect_partial_results`; the harness stops after a failing `feed` without calling `close`.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "parse_chunk"},
         "args": {
           "type": "object",
@@ -2051,6 +2594,7 @@
       "type": "object",
       "description": "Reading a streamed answer into a renderer's message processor, for an app that is both the agent and the renderer. Each step states the answer's parts after the chunk, as a whole.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "stream_answer"},
@@ -2138,12 +2682,13 @@
     },
     "MeasuredOperation": {
       "enum": ["parse_chunk", "compile", "process_messages"],
-      "description": "The call a timing case times. `parse_chunk` hands a new parser the response `<a2ui-json>`, payload, `</a2ui-json>`, in chunks of `chunk_size` characters. `compile` hands a new parser the payload whole. `process_messages` hands a new processor the messages of the payload, a JSON list decoded before the timing starts, in one call."
+      "description": "The call a timing case times. `parse_chunk` opens a stream on a new parser, feeds it the response `<a2ui-json>`, payload, `</a2ui-json>`, in chunks of `chunk_size` characters, and closes it, as `ParseChunkTest` describes, except that the harness may first seed the state with the surfaces the payload updates and ignore the final tree check. `compile` hands a new parser the payload whole. `process_messages` hands a new processor the messages of the payload, a JSON list decoded before the timing starts, in one call."
     },
     "MeasureGrowthTest": {
       "type": "object",
       "description": "Timing one operation on the payload written at two sizes, to show that its cost grows in proportion to the payload rather than with its square.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "measure_growth"},
@@ -2183,6 +2728,7 @@
       "type": "object",
       "description": "Timing streaming a payload against compiling it whole, to show that streaming costs at most a fixed multiple of compiling.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "measure_overhead"},
@@ -2219,6 +2765,7 @@
       "type": "object",
       "description": "Building an inference format from its factory and checking what the format hands back.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "create_format"},
         "args": {
           "type": "object",
@@ -2268,7 +2815,7 @@
       "properties": {
         "name": {"type": "string"},
         "description": {"type": "string"},
-        "features": {"type": "array", "items": {"type": "string"}},
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "create_processor"},
         "args": {
           "type": "object",
@@ -2448,6 +2995,7 @@
       "type": "object",
       "description": "Declaring agent functions on a catalog, and what the catalog then lists.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "declare_agent_functions"},
@@ -2492,6 +3040,7 @@
       "type": "object",
       "description": "Answering one callAgentFunction message with the agent functions of `catalogs`.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "handle_agent_function"},
@@ -2544,6 +3093,7 @@
       "type": "object",
       "description": "Validating model output against catalogs that declare agent functions, as the agent does before sending it.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "validate_payload"},
@@ -2579,6 +3129,7 @@
       "type": "object",
       "description": "Processing one renderer-to-agent message with RendererToAgentMessageProcessor, built from the agent functions of `catalog` or `catalogs` (or no catalog) and the callbacks named in `callbacks`.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "process_renderer_message"},
@@ -2667,6 +3218,7 @@
       "type": "object",
       "description": "Calling renderer functions from the agent with callRendererFunction, and settling the calls with the renderer's responses, on a fake clock that only `advance_ms` steps move.",
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "action": {"const": "call_renderer_function"},
@@ -2893,7 +3445,8 @@
                 "CompilationError",
                 "DataError",
                 "ExpressionError",
-                "StateError"
+                "StateError",
+                "LookupError"
               ]
             },
             "code": {
@@ -2962,6 +3515,7 @@
       "type": "object",
       "required": ["name", "action", "steps"],
       "properties": {
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "name": {"type": "string"},
         "description": {"type": "string"},
         "protocolVersion": {"$ref": "#/$defs/ProtocolVersion"},
@@ -3079,7 +3633,7 @@
       "properties": {
         "name": {"type": "string"},
         "description": {"type": "string"},
-        "features": {"type": "array", "items": {"type": "string"}},
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "renderer_state_turns"},
         "catalogs": {
           "type": "array",
@@ -3087,6 +3641,15 @@
             "oneOf": [{"$ref": "#/$defs/AgentCatalogRef"}, {"$ref": "#/$defs/CatalogRegistration"}]
           },
           "description": "Active catalogs registered on the `RendererState` instance."
+        },
+        "assumeUnknownSurfaces": {
+          "type": "boolean",
+          "description": "Makes the `RendererState` with `assumeUnknownSurfaces`, so it accepts an update to a surface it never saw created."
+        },
+        "surfaceCatalogIds": {
+          "type": "object",
+          "additionalProperties": {"type": "string"},
+          "description": "The catalog id of each surface another agent created, keyed by surface id, passed to the `RendererState` as `surfaceCatalogIds`."
         },
         "turns": {
           "type": "array",
@@ -3122,6 +3685,16 @@
                   "additionalProperties": false
                 }
               },
+              "expect_touched": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Expected surface IDs touched by `RendererState.commit(payload)` in first-seen order."
+              },
+              "expect_surface_catalogs": {
+                "type": "object",
+                "additionalProperties": {"type": ["string", "null"]},
+                "description": "Expected snapshot of `RendererState.surfaceCatalogs` after this turn completes."
+              },
               "expectError": {"$ref": "#/$defs/ExpectError"},
               "expect_error": {"$ref": "#/$defs/ExpectError"}
             },
@@ -3131,11 +3704,18 @@
               },
               {
                 "oneOf": [
-                  {"required": ["expect_surfaces"]},
                   {"required": ["expectError"]},
-                  {"required": ["expect_error"]}
+                  {"required": ["expect_error"]},
+                  {
+                    "anyOf": [
+                      {"required": ["expect_surfaces"]},
+                      {"required": ["expect_touched"]},
+                      {"required": ["expect_surface_catalogs"]}
+                    ]
+                  }
                 ]
-              }
+              },
+              {"not": {"required": ["response", "expect_touched"]}}
             ],
             "additionalProperties": false
           }
@@ -3222,7 +3802,7 @@
       "properties": {
         "name": {"type": "string"},
         "description": {"type": "string"},
-        "features": {"type": "array", "items": {"type": "string"}},
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "handle_rpc"},
         "protocolVersion": {"$ref": "#/$defs/ProtocolVersion"},
         "catalog": {
@@ -3315,6 +3895,175 @@
       },
       "additionalProperties": false
     },
+    "ReadRendererCapabilitiesTest": {
+      "type": "object",
+      "description": "Reads and validates transport renderer capabilities metadata for a protocol version.",
+      "required": ["name", "action", "args"],
+      "properties": {
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "action": {"const": "read_renderer_capabilities"},
+        "args": {
+          "type": "object",
+          "required": ["version", "metadata"],
+          "properties": {
+            "version": {"$ref": "#/$defs/ProtocolVersion"},
+            "metadata": {"type": ["object", "null"]}
+          },
+          "additionalProperties": false
+        },
+        "expect": {"type": ["object", "null"]},
+        "expectError": {"$ref": "#/$defs/ExpectError"},
+        "expect_error": {"$ref": "#/$defs/ExpectError"}
+      },
+      "oneOf": [
+        {"required": ["expect"]},
+        {"required": ["expectError"]},
+        {"required": ["expect_error"]}
+      ],
+      "additionalProperties": false
+    },
+    "PropertyInfoExpect": {
+      "type": "object",
+      "description": "Expected `PropertyInfo` fields for a single component property.",
+      "properties": {
+        "name": {"type": "string"},
+        "required": {"type": "boolean"},
+        "kind": {
+          "type": "string",
+          "enum": [
+            "child",
+            "child_list",
+            "named_child_array",
+            "action",
+            "enum",
+            "data_value",
+            "literal",
+            "structured"
+          ]
+        },
+        "value_type": {
+          "type": ["string", "null"],
+          "enum": ["string", "number", "boolean", "array", "object", "any", null]
+        },
+        "is_integer": {"type": "boolean"},
+        "description": {"type": ["string", "null"]},
+        "enum_values": {
+          "type": ["array", "null"]
+        },
+        "child_id_key": {"type": ["string", "null"]},
+        "label_key": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "CatalogInspectorTest": {
+      "type": "object",
+      "description": "Exercises experimental `CatalogSchemaInspector`, `PropertyInfo`, and `resolveDefaultCatalogId`.",
+      "required": ["name", "action", "operation"],
+      "properties": {
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "protocolVersion": {"$ref": "#/$defs/ProtocolVersion"},
+        "action": {"const": "catalog_inspector"},
+        "operation": {
+          "type": "string",
+          "enum": [
+            "inspect",
+            "for_catalogs",
+            "resolve_default_catalog_id",
+            "lookup_component",
+            "lookup_property"
+          ]
+        },
+        "catalog": {
+          "oneOf": [{"$ref": "#/$defs/AgentCatalogRef"}, {"$ref": "#/$defs/CatalogRegistration"}]
+        },
+        "catalogs": {
+          "type": "array",
+          "items": {
+            "oneOf": [{"$ref": "#/$defs/AgentCatalogRef"}, {"$ref": "#/$defs/CatalogRegistration"}]
+          }
+        },
+        "component": {"type": "string"},
+        "property": {"type": "string"},
+        "method": {
+          "type": "string",
+          "enum": [
+            "component_description",
+            "component_properties",
+            "component_required",
+            "component_property_infos",
+            "is_checkable",
+            "custom_envelope_properties",
+            "allowed_parents",
+            "allowed_children"
+          ]
+        },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "catalog_id": {"type": "string"},
+            "protocol_version": {"$ref": "#/$defs/ProtocolVersion"},
+            "component_names": {"type": "array", "items": {"type": "string"}},
+            "catalog_ids": {"type": "array", "items": {"type": "string"}},
+            "default_catalog_id": {"type": ["string", "null"]},
+            "components": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "description": {"type": ["string", "null"]},
+                  "properties": {"type": "array", "items": {"type": "string"}},
+                  "required": {"type": "array", "items": {"type": "string"}},
+                  "is_checkable": {"type": "boolean"},
+                  "custom_envelope_properties": {"type": "array", "items": {"type": "string"}},
+                  "allowed_parents": {"type": "array", "items": {"type": "string"}},
+                  "allowed_children": {"type": "array", "items": {"type": "string"}},
+                  "property_infos": {
+                    "type": "object",
+                    "additionalProperties": {"$ref": "#/$defs/PropertyInfoExpect"}
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "expectError": {"$ref": "#/$defs/ExpectError"},
+        "expect_error": {"$ref": "#/$defs/ExpectError"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"operation": {"const": "inspect"}}},
+          "then": {"required": ["catalog"]}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "for_catalogs"}}},
+          "then": {"required": ["catalogs"]}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "resolve_default_catalog_id"}}},
+          "then": {"required": ["catalogs"]}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "lookup_component"}}},
+          "then": {"required": ["catalog", "method", "component"]}
+        },
+        {
+          "if": {"properties": {"operation": {"const": "lookup_property"}}},
+          "then": {"required": ["catalog", "component", "property"]}
+        }
+      ],
+      "oneOf": [
+        {"required": ["expect"]},
+        {"required": ["expectError"]},
+        {"required": ["expect_error"]}
+      ],
+      "additionalProperties": false
+    },
     "LastCallIdRef": {
       "type": "object",
       "properties": {
@@ -3331,6 +4080,7 @@
       "properties": {
         "name": {"type": "string"},
         "description": {"type": "string"},
+        "features": {"$ref": "#/$defs/FeatureTags"},
         "action": {"const": "render_markdown"},
         "markdown": {"type": "string"},
         "expectVisibleText": {"type": "string"},
@@ -3350,6 +4100,71 @@
         }
       },
       "additionalProperties": false
+    },
+    "E2eScenarioTest": {
+      "type": "object",
+      "description": "Golden end-to-end scenario: model chunks per inference format, the wire messages they lower to, and the view, errors, data model, and outbound messages each turn produces.",
+      "required": ["name", "action", "protocolVersion", "catalogPaths", "formats", "turns"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Unique scenario name across conformance/e2e/**."
+        },
+        "features": {"$ref": "#/$defs/FeatureTags"},
+        "action": {"const": "e2e_scenario"},
+        "description": {"type": "string"},
+        "protocolVersion": {"$ref": "#/$defs/ProtocolVersion"},
+        "catalogPaths": {"type": "array", "items": {"type": "string"}},
+        "formats": {"type": "array", "items": {"$ref": "#/$defs/InferenceFormatName"}},
+        "source": {"$ref": "#/$defs/E2eSource"},
+        "turns": {"type": "array", "items": {"$ref": "#/$defs/E2eTurn"}, "minItems": 1}
+      },
+      "additionalProperties": false
+    },
+    "E2eSource": {
+      "type": "object",
+      "required": ["kind", "from"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["hand_authored", "recorded", "generated"]},
+        "from": {"type": "string"},
+        "model": {"type": "string"},
+        "recordedAt": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "E2eTurn": {
+      "type": "object",
+      "required": ["modelChunks", "expectWire"],
+      "properties": {
+        "userText": {"type": ["string", "null"]},
+        "modelChunks": {
+          "type": "object",
+          "additionalProperties": {"type": "array", "items": {"type": "string"}}
+        },
+        "expectWire": {"type": "array", "items": {"$ref": "#/$defs/ResponsePart"}},
+        "expectViewTree": {"$ref": "#/$defs/E2eViewTrees"},
+        "expectErrors": {"type": "array", "items": {"type": "object"}},
+        "uiOps": {"type": "array", "items": {"$ref": "#/$defs/E2eUiOp"}},
+        "expectDataModel": {"type": "object"},
+        "expectOutbound": {"$ref": "#/$defs/OutboundEnvelopeList"}
+      },
+      "additionalProperties": false
+    },
+    "E2eUiOp": {
+      "type": "object",
+      "required": ["op", "surfaceId", "targetNode"],
+      "properties": {
+        "op": {"type": "string", "enum": ["user_input", "user_gesture", "programmatic_invoke"]},
+        "surfaceId": {"type": "string"},
+        "targetNode": {"type": "string"},
+        "inputValue": {},
+        "userActivation": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "E2eViewTrees": {
+      "type": "object",
+      "additionalProperties": {"type": ["object", "null"]}
     }
   }
 }

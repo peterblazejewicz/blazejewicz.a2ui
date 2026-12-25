@@ -49,7 +49,7 @@ public sealed class GalleryParityTests
 
             vm.SelectedItem = Assert.Single(
                 vm.DemoItems,
-                item => item.Filename == "30_live-invitation-builder.json"
+                item => item.Filename == "live-invitation-builder.json"
             );
 
             Assert.Empty(vm.ActionLogs);
@@ -145,12 +145,12 @@ public sealed class GalleryParityTests
         vm.ResetCommand.Execute(null);
         Assert.True(vm.ShowPlaceholder);
         manager.Process(
-            """
+            $$"""
             {
               "version": "1.0",
               "createSurface": {
                 "surfaceId": "inline-components-surface",
-                "catalogId": "https://a2ui.org/catalogs/basic/v1/catalog.json",
+                "catalogId": "{{A2UiProtocol.BasicCatalogIdV10}}",
                 "components": [
                   { "id": "root", "component": "Text", "text": "Inline Ready" }
                 ]
@@ -237,7 +237,7 @@ public sealed class GalleryParityTests
 
             vm.SelectedItem = Assert.Single(
                 vm.DemoItems,
-                item => item.Filename == "30_live-invitation-builder.json"
+                item => item.Filename == "live-invitation-builder.json"
             );
 
             Assert.NotNull(surfaceHost.Content);
@@ -586,7 +586,7 @@ public sealed class GalleryParityTests
 
             vm.SelectedItem = Assert.Single(
                 vm.DemoItems,
-                item => item.Filename == "05_product-card.json"
+                item => item.Filename == "product-card.json"
             );
 
             Assert.NotNull(vm.ActiveSurface);

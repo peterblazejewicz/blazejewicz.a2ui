@@ -25,7 +25,9 @@ public sealed class ListCatalogEntry : ICatalogEntry
         var orientation = typed.Direction == "horizontal" ? Orientation.Horizontal : Orientation.Vertical;
 
         var panel = new StackPanel { Orientation = orientation, Spacing = 4 };
-        PopulateChildren(panel, typed, orientation, context.RenderChildren(typed.Id));
+        bool allowListStyle = context is RenderContext rc
+            && rc.Surface.GetProtocolVersion() == A2UiProtocol.Version09;
+        PopulateChildren(panel, typed, orientation, context.RenderChildren(typed.Id), allowListStyle);
 
         return new ScrollViewer { Content = panel };
     }
@@ -45,7 +47,9 @@ public sealed class ListCatalogEntry : ICatalogEntry
             return false;
         }
 
-        bool isStyled = newOrientation == Orientation.Vertical && typed.ListStyle is "ordered" or "unordered";
+        bool allowListStyle = context is RenderContext rc
+            && rc.Surface.GetProtocolVersion() == A2UiProtocol.Version09;
+        bool isStyled = allowListStyle && newOrientation == Orientation.Vertical && typed.ListStyle is "ordered" or "unordered";
         var children = context.RenderChildren(typed.Id).ToList();
         if (!isStyled && LayoutHelper.SequenceReferenceEqual(panel.Children, children))
         {
@@ -53,7 +57,7 @@ public sealed class ListCatalogEntry : ICatalogEntry
         }
 
         panel.Children.Clear();
-        PopulateChildren(panel, typed, newOrientation, children);
+        PopulateChildren(panel, typed, newOrientation, children, allowListStyle);
 
         return true;
     }
@@ -62,10 +66,11 @@ public sealed class ListCatalogEntry : ICatalogEntry
         StackPanel panel,
         ListComponent typed,
         Orientation orientation,
-        IEnumerable<Control> children
+        IEnumerable<Control> children,
+        bool allowListStyle
     )
     {
-        bool isStyled = orientation == Orientation.Vertical && typed.ListStyle is "ordered" or "unordered";
+        bool isStyled = allowListStyle && orientation == Orientation.Vertical && typed.ListStyle is "ordered" or "unordered";
         int index = 0;
         foreach (var child in children)
         {

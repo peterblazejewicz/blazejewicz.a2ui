@@ -41,8 +41,8 @@ public sealed class A2AAgentClient(
             {
               "1.0": {
                 "supportedCatalogIds": [
-                  "https://a2ui.org/catalogs/basic/v1/catalog.json",
-                  "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
+                  "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                  "https://a2ui.org/catalogs/basic/v1/catalog.json"
                 ]
               }
             }

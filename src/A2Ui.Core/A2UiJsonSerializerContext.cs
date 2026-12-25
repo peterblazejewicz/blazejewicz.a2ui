@@ -65,7 +65,6 @@ namespace Blazejewicz.A2Ui.Core;
 [JsonSerializable(typeof(CheckBoxComponent))]
 [JsonSerializable(typeof(SliderComponent))]
 [JsonSerializable(typeof(TableComponent))]
-[JsonSerializable(typeof(SurfaceComponent))]
 [JsonSerializable(typeof(GenericComponent))]
 [JsonSerializable(typeof(AccessibilityAttributes))]
 [JsonSerializable(typeof(ActionEvent))]

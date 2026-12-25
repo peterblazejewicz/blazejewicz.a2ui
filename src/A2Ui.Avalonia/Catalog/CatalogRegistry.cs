@@ -180,13 +180,8 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
         {
             if (string.IsNullOrEmpty(catId))
             {
-                if (this._catalogs.Count > 0)
-                {
-                    entry = null;
-                    return false;
-                }
-
-                return this.TryGetEntry(component.Component, out entry);
+                entry = null;
+                return false;
             }
 
             if (this._catalogVersions.TryGetValue(catId, out var ver) && ver != A2UiProtocol.Version10)
@@ -232,11 +227,6 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
         {
             if (string.IsNullOrEmpty(catId))
             {
-                if (this._catalogs.Count == 0 && this.TryGetEntry(component.Component, out var defaultFallback) && defaultFallback is not null)
-                {
-                    return defaultFallback;
-                }
-
                 throw new A2UiCatalogException(
                     $"Component '{component.Id}' does not specify a catalogId and surface '{surface.SurfaceId}' has no default catalogId."
                 );

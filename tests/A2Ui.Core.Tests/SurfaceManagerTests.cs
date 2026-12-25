@@ -882,24 +882,21 @@ public sealed class SurfaceManagerTests
     [InlineData(A2UiProtocol.Version10)]
     [InlineData(A2UiProtocol.Version09)]
     [InlineData(A2UiProtocol.Version091)]
-    public void Process_DeleteUnknownSurface_StrictMode_EmitsIntegrityErrorAndThrows(string version)
+    public void Process_DeleteUnknownSurface_StrictMode_IsSilentNoOp(string version)
     {
         var sm = new SurfaceManager(
             options: new SurfaceManagerOptions { StrictMode = true, ReportErrorsOnly = false }
         );
         var reported = new List<RendererToAgentMessage>();
+        bool deletedFired = false;
         sm.ErrorReported += (_, err) => reported.Add(err);
+        sm.SurfaceDeleted += (_, _) => deletedFired = true;
 
-        Assert.Throws<A2UiMessageValidationException>(() =>
-            sm.Process(
-                $$"""{"version":"{{version}}","deleteSurface":{"surfaceId":"unknown-surface"} }"""
-            )
+        sm.Process(
+            $$"""{"version":"{{version}}","deleteSurface":{"surfaceId":"unknown-surface"} }"""
         );
 
-        RendererToAgentMessage errorMsg = Assert.Single(reported);
-        Assert.Equal(version, errorMsg.Version);
-        Assert.NotNull(errorMsg.Error);
-        Assert.Equal("INTEGRITY_ERROR", errorMsg.Error.Code);
-        Assert.Equal("unknown-surface", errorMsg.Error.SurfaceId);
+        Assert.Empty(reported);
+        Assert.False(deletedFired);
     }
 }

@@ -889,4 +889,109 @@ public sealed class DataModelTests
         Assert.Equal("beta", dm.Resolve(DynamicValue.FromPath("/tags/1")));
         Assert.Equal("42", dm.Resolve(DynamicValue.FromPath("/count")));
     }
+
+    // ── Non-object root updates & relative "." / "" scope normalization ───
+
+    [Theory]
+    [InlineData("1", "1")]
+    [InlineData("false", "false")]
+    [InlineData("0", "0")]
+    [InlineData("\"\"", "")]
+    [InlineData("\"hello\"", "hello")]
+    public void Apply_RootPath_ReplacesWithPrimitiveAndRejectsChildWrite(string json, string expectedResolved)
+    {
+        var dm = new DataModel();
+        using JsonDocument doc = JsonDocument.Parse(json);
+
+        dm.Apply("/", doc.RootElement);
+
+        Assert.Equal(expectedResolved, dm.Resolve(DynamicValue.FromPath("/")));
+        Assert.Equal(json, dm.ToJson());
+        Assert.Empty(dm.TopLevelKeys);
+
+        var ex = Assert.Throws<JsonException>(() => dm.Apply("/a", JsonSerializer.SerializeToElement(2)));
+        Assert.Contains("Cannot set path", ex.Message);
+        Assert.Equal(expectedResolved, dm.Resolve(DynamicValue.FromPath("/")));
+    }
+
+    [Fact]
+    public void Apply_RootPathWithNull_ResetsToEmptyObject()
+    {
+        var dm = new DataModel();
+        dm.Apply("/name", JsonSerializer.SerializeToElement("Alice"));
+
+        dm.Apply("/", null);
+        Assert.Equal("{}", dm.ToJson());
+        Assert.Empty(dm.TopLevelKeys);
+
+        dm.Apply("/name", JsonSerializer.SerializeToElement("Bob"));
+        using JsonDocument nullDoc = JsonDocument.Parse("null");
+        dm.Apply("/", nullDoc.RootElement);
+        Assert.Equal("{}", dm.ToJson());
+        Assert.Empty(dm.TopLevelKeys);
+    }
+
+    [Fact]
+    public void ApplyAndResolveAndDelete_ArrayRoot_SupportsIndexOperations()
+    {
+        var dm = new DataModel();
+        using JsonDocument doc = JsonDocument.Parse("""["a","b","c"]""");
+
+        dm.Apply("/", doc.RootElement);
+
+        Assert.Empty(dm.TopLevelKeys);
+        Assert.Equal(3, dm.GetArrayLength("/"));
+        Assert.Equal("""["a","b","c"]""", dm.Resolve(DynamicValue.FromPath("/")));
+        Assert.Equal("b", dm.Resolve(DynamicValue.FromPath("/1")));
+
+        dm.Apply("/1", JsonSerializer.SerializeToElement("updated"));
+        Assert.Equal("updated", dm.Resolve(DynamicValue.FromPath("/1")));
+
+        var ex = Assert.Throws<JsonException>(() => dm.Apply("/foo", JsonSerializer.SerializeToElement("x")));
+        Assert.Contains("non-numeric segment", ex.Message);
+
+        dm.Delete("/1");
+        Assert.Equal(2, dm.GetArrayLength("/"));
+        Assert.Equal("c", dm.Resolve(DynamicValue.FromPath("/1")));
+    }
+
+    [Theory]
+    [InlineData("", "/user")]
+    [InlineData("", "/user/")]
+    [InlineData(".", "/user")]
+    [InlineData(".", "/user/")]
+    public void ResolveWithBasePath_EmptyOrDotRelativePath_ResolvesToScopedBase(string path, string basePath)
+    {
+        var dm = new DataModel();
+        using JsonDocument doc = JsonDocument.Parse("""{"user":{"name":"Alice"}}""");
+        dm.SetSnapshot(doc.RootElement);
+
+        Assert.Equal("""{"name":"Alice"}""", dm.Resolve(DynamicValue.FromPath(path), basePath));
+        JsonElement? element = dm.ResolveJsonElement(DynamicValue.FromPath(path), basePath);
+        Assert.True(element.HasValue);
+        Assert.Equal("Alice", element.Value.GetProperty("name").GetString());
+    }
+
+    [Theory]
+    [InlineData("", "/")]
+    [InlineData(".", "/")]
+    public void ResolveWithBasePath_EmptyOrDotInRootContext_ResolvesToRoot(string path, string basePath)
+    {
+        var dm = new DataModel();
+        using JsonDocument doc = JsonDocument.Parse("""{"user":"Alice"}""");
+        dm.SetSnapshot(doc.RootElement);
+
+        Assert.Equal("""{"user":"Alice"}""", dm.Resolve(DynamicValue.FromPath(path), basePath));
+        JsonElement? element = dm.ResolveJsonElement(DynamicValue.FromPath(path), basePath);
+        Assert.True(element.HasValue);
+        Assert.Equal("Alice", element.Value.GetProperty("user").GetString());
+    }
+
+    [Fact]
+    public void ResolveWithBasePath_DotInArrayItemScope_ResolvesItemValue()
+    {
+        var dm = BuildTemplateFixture();
+
+        Assert.Equal("alpha", dm.Resolve(DynamicValue.FromPath("."), basePath: "/items/0/name"));
+    }
 }

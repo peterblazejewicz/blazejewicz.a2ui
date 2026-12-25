@@ -31,22 +31,22 @@
     <ProjectReference Include="../../src/A2Ui.Avalonia/A2Ui.Avalonia.csproj" />
   </ItemGroup>
 
-  <!-- Spec JSON files: linked from specification/, copied to output at build -->
+  <!-- Spec JSON files: legacy v0.9/v0.9.1 preserved locally; v1.0 linked from catalogs/basic/v1 -->
   <ItemGroup>
     <Content
-      Include="../../specification/v0_9/catalogs/minimal/examples/*.json"
+      Include="../../tests/fixtures/legacy-examples/v0_9/minimal/*.json"
       Link="Specs/minimal/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
-      Include="../../specification/v0_9_1/catalogs/basic/examples/*.json"
-      Exclude="../../specification/v0_9_1/catalogs/basic/examples/00_*.json"
+      Include="../../tests/fixtures/legacy-examples/v0_9_1/basic/*.json"
+      Exclude="../../tests/fixtures/legacy-examples/v0_9_1/basic/00_*.json"
       Link="Specs/basic/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
       Include="../../catalogs/basic/v1/examples/*.json"
-      Exclude="../../catalogs/basic/v1/examples/00_*.json"
+      Exclude="../../catalogs/basic/v1/examples/scaffold-*.json"
       Link="Specs/v1_0/basic/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />

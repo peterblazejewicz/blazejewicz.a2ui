@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Children;
 using Blazejewicz.A2Ui.Core.Components;
@@ -336,23 +337,40 @@ public sealed class LayoutCatalogEntryTests
 
     // ── List listStyle ────────────────────────────────────────
 
+    private static (A2UiRenderer Renderer, Surface Surface, Control Control) RenderVersionedList(
+        ListComponent list,
+        string protocolVersion,
+        params TextComponent[] items
+    )
+    {
+        string catalogId = protocolVersion switch
+        {
+            A2UiProtocol.Version09 => A2UiProtocol.BasicCatalogIdV09,
+            A2UiProtocol.Version091 => A2UiProtocol.BasicCatalogIdV091,
+            _ => A2UiProtocol.BasicCatalogIdV10,
+        };
+        var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
+        var surface = new Surface("s_list", catalogId) { ProtocolVersion = protocolVersion };
+        surface.UpdateComponents([list, .. items]);
+        return (renderer, surface, renderer.Render(surface));
+    }
+
     [AvaloniaFact]
     public void List_WithListStyleOrdered_RendersNumberedItems()
     {
-        var entry = new ListCatalogEntry();
-        var dm = new DataModel();
-        var t1 = new TextBlock { Text = "First" };
-        var t2 = new TextBlock { Text = "Second" };
-        var ctx = new ChildReturningRenderContext(dm, t1, t2);
-
         var component = new ListComponent
         {
-            Id = "list1",
+            Id = "root",
             ListStyle = "ordered",
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var control = entry.Create(component, dm, ctx);
+        var (_, _, control) = RenderVersionedList(
+            component,
+            A2UiProtocol.Version09,
+            new TextComponent { Id = "c1", Text = DynamicValue.FromString("First") },
+            new TextComponent { Id = "c2", Text = DynamicValue.FromString("Second") }
+        );
         var sv = Assert.IsType<ScrollViewer>(control);
         var panel = Assert.IsType<StackPanel>(sv.Content);
         Assert.Equal(2, panel.Children.Count);
@@ -362,33 +380,32 @@ public sealed class LayoutCatalogEntryTests
         Assert.Equal(6, row1.Spacing);
         var marker1 = Assert.IsType<TextBlock>(row1.Children[0]);
         Assert.Equal("1.", marker1.Text);
-        Assert.Same(t1, row1.Children[1]);
+        Assert.Equal("First", Assert.IsType<TextBlock>(row1.Children[1]).Text);
 
         var row2 = Assert.IsType<StackPanel>(panel.Children[1]);
         Assert.Equal(Orientation.Horizontal, row2.Orientation);
         Assert.Equal(6, row2.Spacing);
         var marker2 = Assert.IsType<TextBlock>(row2.Children[0]);
         Assert.Equal("2.", marker2.Text);
-        Assert.Same(t2, row2.Children[1]);
+        Assert.Equal("Second", Assert.IsType<TextBlock>(row2.Children[1]).Text);
     }
 
     [AvaloniaFact]
     public void List_WithListStyleUnordered_RendersBulletedItems()
     {
-        var entry = new ListCatalogEntry();
-        var dm = new DataModel();
-        var t1 = new TextBlock { Text = "Alpha" };
-        var t2 = new TextBlock { Text = "Beta" };
-        var ctx = new ChildReturningRenderContext(dm, t1, t2);
-
         var component = new ListComponent
         {
-            Id = "list1",
+            Id = "root",
             ListStyle = "unordered",
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var control = entry.Create(component, dm, ctx);
+        var (_, _, control) = RenderVersionedList(
+            component,
+            A2UiProtocol.Version09,
+            new TextComponent { Id = "c1", Text = DynamicValue.FromString("Alpha") },
+            new TextComponent { Id = "c2", Text = DynamicValue.FromString("Beta") }
+        );
         var sv = Assert.IsType<ScrollViewer>(control);
         var panel = Assert.IsType<StackPanel>(sv.Content);
         Assert.Equal(2, panel.Children.Count);
@@ -396,12 +413,47 @@ public sealed class LayoutCatalogEntryTests
         var row1 = Assert.IsType<StackPanel>(panel.Children[0]);
         var marker1 = Assert.IsType<TextBlock>(row1.Children[0]);
         Assert.Equal("•", marker1.Text);
-        Assert.Same(t1, row1.Children[1]);
+        Assert.Equal("Alpha", Assert.IsType<TextBlock>(row1.Children[1]).Text);
 
         var row2 = Assert.IsType<StackPanel>(panel.Children[1]);
         var marker2 = Assert.IsType<TextBlock>(row2.Children[0]);
         Assert.Equal("•", marker2.Text);
-        Assert.Same(t2, row2.Children[1]);
+        Assert.Equal("Beta", Assert.IsType<TextBlock>(row2.Children[1]).Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(A2UiProtocol.Version091, "ordered")]
+    [InlineData(A2UiProtocol.Version091, "unordered")]
+    [InlineData(A2UiProtocol.Version10, "ordered")]
+    [InlineData(A2UiProtocol.Version10, "unordered")]
+    public void List_NonV09_IgnoresListStyleOnCreateAndUpdate(string protocolVersion, string listStyle)
+    {
+        var component = new ListComponent
+        {
+            Id = "root",
+            ListStyle = listStyle,
+            Children = ChildList.FromIds(["c1", "c2"]),
+        };
+
+        var (renderer, surface, control) = RenderVersionedList(
+            component,
+            protocolVersion,
+            new TextComponent { Id = "c1", Text = DynamicValue.FromString("Item1") },
+            new TextComponent { Id = "c2", Text = DynamicValue.FromString("Item2") }
+        );
+        var sv = Assert.IsType<ScrollViewer>(control);
+        var panel = Assert.IsType<StackPanel>(sv.Content);
+        Assert.Equal(2, panel.Children.Count);
+        Assert.Equal("Item1", Assert.IsType<TextBlock>(panel.Children[0]).Text);
+        Assert.Equal("Item2", Assert.IsType<TextBlock>(panel.Children[1]).Text);
+
+        // Update with a different marker style still ignores listStyle outside v0.9
+        surface.UpdateComponents([component with { ListStyle = listStyle == "ordered" ? "unordered" : "ordered" }]);
+        var updatedControl = renderer.Render(surface);
+        Assert.Same(sv, updatedControl);
+        Assert.Equal(2, panel.Children.Count);
+        Assert.Equal("Item1", Assert.IsType<TextBlock>(panel.Children[0]).Text);
+        Assert.Equal("Item2", Assert.IsType<TextBlock>(panel.Children[1]).Text);
     }
 
     [AvaloniaTheory]
@@ -433,44 +485,42 @@ public sealed class LayoutCatalogEntryTests
     [AvaloniaFact]
     public void List_WithHorizontalDirection_IgnoresListStyle()
     {
-        var entry = new ListCatalogEntry();
-        var dm = new DataModel();
-        var t1 = new TextBlock { Text = "Item1" };
-        var ctx = new ChildReturningRenderContext(dm, t1);
-
         var component = new ListComponent
         {
-            Id = "list1",
+            Id = "root",
             Direction = "horizontal",
             ListStyle = "ordered",
             Children = ChildList.FromIds(["c1"]),
         };
 
-        var control = entry.Create(component, dm, ctx);
+        var (_, _, control) = RenderVersionedList(
+            component,
+            A2UiProtocol.Version09,
+            new TextComponent { Id = "c1", Text = DynamicValue.FromString("Item1") }
+        );
         var sv = Assert.IsType<ScrollViewer>(control);
         var panel = Assert.IsType<StackPanel>(sv.Content);
         Assert.Equal(Orientation.Horizontal, panel.Orientation);
         Assert.Single(panel.Children);
-        Assert.Same(t1, panel.Children[0]);
+        Assert.Equal("Item1", Assert.IsType<TextBlock>(panel.Children[0]).Text);
     }
 
     [AvaloniaFact]
     public void List_Update_WithListStyleChange_UpdatesMarkers()
     {
-        var entry = new ListCatalogEntry();
-        var dm = new DataModel();
-        var t1 = new TextBlock { Text = "Item1" };
-        var t2 = new TextBlock { Text = "Item2" };
-        var ctx = new ChildReturningRenderContext(dm, t1, t2);
-
         var compUnordered = new ListComponent
         {
-            Id = "list1",
+            Id = "root",
             ListStyle = "unordered",
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var control = entry.Create(compUnordered, dm, ctx);
+        var (renderer, surface, control) = RenderVersionedList(
+            compUnordered,
+            A2UiProtocol.Version09,
+            new TextComponent { Id = "c1", Text = DynamicValue.FromString("Item1") },
+            new TextComponent { Id = "c2", Text = DynamicValue.FromString("Item2") }
+        );
         var sv = Assert.IsType<ScrollViewer>(control);
         var panel = Assert.IsType<StackPanel>(sv.Content);
         Assert.Equal(2, panel.Children.Count);
@@ -479,19 +529,10 @@ public sealed class LayoutCatalogEntryTests
         Assert.Equal("•", markerUnordered.Text);
 
         // Update to ordered
-        var t1Ordered = new TextBlock { Text = "Item1" };
-        var t2Ordered = new TextBlock { Text = "Item2" };
-        var ctxOrdered = new ChildReturningRenderContext(dm, t1Ordered, t2Ordered);
-
-        var compOrdered = new ListComponent
-        {
-            Id = "list1",
-            ListStyle = "ordered",
-            Children = ChildList.FromIds(["c1", "c2"]),
-        };
-
-        bool updated = entry.Update(control, compOrdered, dm, ctxOrdered);
-        Assert.True(updated);
+        var compOrdered = compUnordered with { ListStyle = "ordered" };
+        surface.UpdateComponents([compOrdered]);
+        var updatedControl = renderer.Render(surface);
+        Assert.Same(sv, updatedControl);
         Assert.Equal(2, panel.Children.Count);
         var rowOrdered1 = Assert.IsType<StackPanel>(panel.Children[0]);
         var markerOrdered1 = Assert.IsType<TextBlock>(rowOrdered1.Children[0]);
@@ -501,22 +542,13 @@ public sealed class LayoutCatalogEntryTests
         Assert.Equal("2.", markerOrdered2.Text);
 
         // Update to none
-        var t1None = new TextBlock { Text = "Item1" };
-        var t2None = new TextBlock { Text = "Item2" };
-        var ctxNone = new ChildReturningRenderContext(dm, t1None, t2None);
-
-        var compNone = new ListComponent
-        {
-            Id = "list1",
-            ListStyle = "none",
-            Children = ChildList.FromIds(["c1", "c2"]),
-        };
-
-        bool updatedToNone = entry.Update(control, compNone, dm, ctxNone);
-        Assert.True(updatedToNone);
+        var compNone = compUnordered with { ListStyle = "none" };
+        surface.UpdateComponents([compNone]);
+        var updatedToNoneControl = renderer.Render(surface);
+        Assert.Same(sv, updatedToNoneControl);
         Assert.Equal(2, panel.Children.Count);
-        Assert.Same(t1None, panel.Children[0]);
-        Assert.Same(t2None, panel.Children[1]);
+        Assert.Equal("Item1", Assert.IsType<TextBlock>(panel.Children[0]).Text);
+        Assert.Equal("Item2", Assert.IsType<TextBlock>(panel.Children[1]).Text);
     }
 }
 

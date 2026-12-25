@@ -17,6 +17,9 @@ namespace Blazejewicz.A2Ui.Core.Rpc;
 /// </summary>
 public sealed class RpcHandler : IDisposable
 {
+    private const int MaxStructuralDepth = 50;
+    private const int MaxExpressionDepth = 100;
+    private const string IndexOutOfScopeMessage = "@index function can only be evaluated inside a collection template iteration scope.";
     private static readonly ExpressionParser s_expressionParser = new();
     private readonly ConcurrentDictionary<string, FunctionDefinition> _functions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _registeredCatalogIds = new(StringComparer.Ordinal);
@@ -108,25 +111,13 @@ public sealed class RpcHandler : IDisposable
             });
         }
 
-        Reg("capitalize", "string");
         Reg("formatNumber", "string");
         Reg("formatCurrency", "string");
         Reg("formatDate", "string");
         Reg("pluralize", "string");
-        Reg("add", "number");
-        Reg("subtract", "number");
-        Reg("multiply", "number");
-        Reg("divide", "number");
-        Reg("equals", "boolean");
-        Reg("not_equals", "boolean");
-        Reg("greater_than", "boolean");
-        Reg("less_than", "boolean");
         Reg("and", "boolean");
         Reg("or", "boolean");
         Reg("not", "boolean");
-        Reg("contains", "boolean");
-        Reg("starts_with", "boolean");
-        Reg("ends_with", "boolean");
         Reg("required", "validationResult");
         Reg("email", "validationResult");
         Reg("regex", "validationResult");
@@ -290,24 +281,31 @@ public sealed class RpcHandler : IDisposable
 
         if (!string.IsNullOrEmpty(call.CallFunction.CatalogId))
         {
-            this._functions.TryGetValue($"{call.CallFunction.CatalogId}:{funcName}", out def);
-            if (def is null && !this._registeredCatalogIds.IsEmpty && !this._registeredCatalogIds.ContainsKey(call.CallFunction.CatalogId))
+            if (!this._registeredCatalogIds.ContainsKey(call.CallFunction.CatalogId))
             {
                 errorResponse = CreateErrorResponse(
                     call.FunctionCallId,
-                    "INVALID_FUNCTION_CALL",
+                    A2UiErrorCodes.InvalidFunctionCall,
                     $"Catalog not found: {call.CallFunction.CatalogId}"
                 );
                 return false;
             }
-        }
 
-        if (def is null && (!this._functions.TryGetValue(funcName, out def) || (!string.IsNullOrEmpty(def.CatalogId) && !string.IsNullOrEmpty(call.CallFunction.CatalogId) && !string.Equals(def.CatalogId, call.CallFunction.CatalogId, StringComparison.Ordinal))))
+            if (!this._functions.TryGetValue($"{call.CallFunction.CatalogId}:{funcName}", out def))
+            {
+                errorResponse = CreateErrorResponse(
+                    call.FunctionCallId,
+                    A2UiErrorCodes.InvalidFunctionCall,
+                    $"Function not found: {funcName}"
+                );
+                return false;
+            }
+        }
+        else if (!this._functions.TryGetValue(funcName, out def))
         {
-            def = null;
             errorResponse = CreateErrorResponse(
                 call.FunctionCallId,
-                "INVALID_FUNCTION_CALL",
+                A2UiErrorCodes.InvalidFunctionCall,
                 $"Function not found: {funcName}"
             );
             return false;
@@ -317,7 +315,7 @@ public sealed class RpcHandler : IDisposable
         {
             errorResponse = CreateErrorResponse(
                 call.FunctionCallId,
-                "INVALID_FUNCTION_CALL",
+                A2UiErrorCodes.InvalidFunctionCall,
                 $"Function not found: {funcName}"
             );
             return false;
@@ -327,7 +325,7 @@ public sealed class RpcHandler : IDisposable
         {
             errorResponse = CreateErrorResponse(
                 call.FunctionCallId,
-                "INVALID_FUNCTION_CALL",
+                A2UiErrorCodes.InvalidFunctionCall,
                 $"Function '{funcName}' cannot be called by agent (allowedCallers is rendererOnly)."
             );
             return false;
@@ -337,10 +335,27 @@ public sealed class RpcHandler : IDisposable
         {
             errorResponse = CreateErrorResponse(
                 call.FunctionCallId,
-                "INVALID_FUNCTION_CALL",
+                A2UiErrorCodes.InvalidFunctionCall,
                 $"Function '{funcName}' requires user activation context to execute."
             );
             return false;
+        }
+
+        if (call.CallFunction.Args is not null)
+        {
+            foreach (JsonElement arg in call.CallFunction.Args.Values)
+            {
+                if (!this.PreCheckArgJsonElement(
+                    arg,
+                    call.CallFunction.CatalogId,
+                    depth: 0,
+                    out string? errorCode,
+                    out string? errorMessage))
+                {
+                    errorResponse = CreateErrorResponse(call.FunctionCallId, errorCode, errorMessage);
+                    return false;
+                }
+            }
         }
 
         resolvedArgs = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -360,7 +375,7 @@ public sealed class RpcHandler : IDisposable
                     }
                     catch (A2UiEvaluationException ex)
                     {
-                        errorResponse = CreateErrorResponse(call.FunctionCallId, "EXECUTION_ERROR", ex.Message);
+                        errorResponse = CreateErrorResponse(call.FunctionCallId, ex.ErrorCode, ex.Message);
                         return false;
                     }
                     catch
@@ -383,8 +398,16 @@ public sealed class RpcHandler : IDisposable
         return true;
     }
 
-    private string? ResolveArgDynamicValue(DynamicValue? dv, DataModel dataModel)
+    private string? ResolveArgDynamicValue(DynamicValue? dv, DataModel dataModel, int depth = 0)
     {
+        if (depth > MaxExpressionDepth)
+        {
+            throw new A2UiEvaluationException($"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.")
+            {
+                ErrorCode = A2UiErrorCodes.RecursionLimitExceeded,
+            };
+        }
+
         if (dv is null)
         {
             return null;
@@ -392,17 +415,25 @@ public sealed class RpcHandler : IDisposable
 
         if (dv is DynamicValue.FunctionValue fv)
         {
-            return this.ResolveArgFunctionCall(fv.Call, dataModel);
+            return this.ResolveArgFunctionCall(fv.Call, dataModel, depth);
         }
 
         return dataModel.Resolve(dv);
     }
 
-    private string? ResolveArgFunctionCall(FunctionCallValue fc, DataModel dataModel)
+    private string? ResolveArgFunctionCall(FunctionCallValue fc, DataModel dataModel, int depth = 0)
     {
+        if (depth > MaxExpressionDepth)
+        {
+            throw new A2UiEvaluationException($"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.")
+            {
+                ErrorCode = A2UiErrorCodes.RecursionLimitExceeded,
+            };
+        }
+
         if (fc.Call == "@index")
         {
-            throw new A2UiEvaluationException("Cannot evaluate @index at root DataContext.");
+            throw new A2UiEvaluationException(IndexOutOfScopeMessage);
         }
 
         if (fc.Call == "formatString")
@@ -420,7 +451,7 @@ public sealed class RpcHandler : IDisposable
                         valEl,
                         A2UiJsonUtilities.V10Context.DynamicValue
                     );
-                    template = this.ResolveArgDynamicValue(valDv, dataModel);
+                    template = this.ResolveArgDynamicValue(valDv, dataModel, depth + 1);
                 }
             }
 
@@ -437,7 +468,7 @@ public sealed class RpcHandler : IDisposable
                 {
                     LiteralToken lit => lit.Value,
                     PathToken pt => pt.Path == "@index"
-                        ? throw new A2UiEvaluationException("Cannot evaluate @index at root DataContext.")
+                        ? throw new A2UiEvaluationException(IndexOutOfScopeMessage)
                         : dataModel.Resolve(DynamicValue.FromPath(pt.Path)),
                     NumberToken nlt => nlt.Value.ToString("G", CultureInfo.InvariantCulture),
                     BoolToken blt => blt.Value ? "true" : "false",
@@ -458,7 +489,7 @@ public sealed class RpcHandler : IDisposable
             foreach (var (k, v) in fc.Args)
             {
                 DynamicValue? argDv = JsonSerializer.Deserialize(v, A2UiJsonUtilities.V10Context.DynamicValue);
-                nestedArgs[k] = this.ResolveArgDynamicValue(argDv, dataModel);
+                nestedArgs[k] = this.ResolveArgDynamicValue(argDv, dataModel, depth + 1);
             }
         }
 
@@ -690,7 +721,6 @@ public sealed class RpcHandler : IDisposable
                 case TextFieldComponent tf:
                     this.InspectDynamicValue(tf.Value);
                     this.InspectDynamicValue(tf.Placeholder);
-                    this.InspectDynamicValue(tf.Rows);
                     break;
                 case ImageComponent img:
                     this.InspectDynamicValue(img.Url);
@@ -761,41 +791,163 @@ public sealed class RpcHandler : IDisposable
         }
     }
 
-    private void InspectDynamicValue(DynamicValue? dv)
+    private bool PreCheckArgJsonElement(
+        JsonElement el,
+        string? enclosingCatalogId,
+        int depth,
+        [NotNullWhen(false)] out string? errorCode,
+        [NotNullWhen(false)] out string? errorMessage
+    )
+    {
+        if (depth > MaxStructuralDepth)
+        {
+            errorCode = A2UiErrorCodes.RecursionLimitExceeded;
+            errorMessage = $"Maximum argument nesting depth ({MaxStructuralDepth}) exceeded.";
+            return false;
+        }
+
+        if (el.ValueKind == JsonValueKind.Object)
+        {
+            string? childCatalogId = enclosingCatalogId;
+            if (TryReadFunctionCallHeader(el, out string? call, out string? cat))
+            {
+                if (!string.IsNullOrEmpty(cat))
+                {
+                    childCatalogId = cat;
+                }
+
+                if (this.TryResolveFunction(call, cat, enclosingCatalogId, out FunctionDefinition? def)
+                    && def.AllowedCallers == AllowedCallers.RendererOnly)
+                {
+                    errorCode = A2UiErrorCodes.InvalidFunctionCall;
+                    errorMessage = $"Function '{call}' cannot be called by agent (allowedCallers is rendererOnly).";
+                    return false;
+                }
+            }
+
+            foreach (JsonProperty prop in el.EnumerateObject())
+            {
+                if (!this.PreCheckArgJsonElement(
+                    prop.Value,
+                    childCatalogId,
+                    depth + 1,
+                    out errorCode,
+                    out errorMessage))
+                {
+                    return false;
+                }
+            }
+        }
+        else if (el.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement item in el.EnumerateArray())
+            {
+                if (!this.PreCheckArgJsonElement(
+                    item,
+                    enclosingCatalogId,
+                    depth + 1,
+                    out errorCode,
+                    out errorMessage))
+                {
+                    return false;
+                }
+            }
+        }
+
+        errorCode = null;
+        errorMessage = null;
+        return true;
+    }
+
+    private bool TryResolveFunction(
+        string name,
+        string? explicitCatalogId,
+        string? enclosingCatalogId,
+        [NotNullWhen(true)] out FunctionDefinition? def
+    )
+    {
+        if (!string.IsNullOrEmpty(explicitCatalogId))
+        {
+            return this._functions.TryGetValue($"{explicitCatalogId}:{name}", out def);
+        }
+
+        if (!string.IsNullOrEmpty(enclosingCatalogId)
+            && this._functions.TryGetValue($"{enclosingCatalogId}:{name}", out def))
+        {
+            return true;
+        }
+
+        return this._functions.TryGetValue(name, out def);
+    }
+
+    private static bool TryReadFunctionCallHeader(
+        JsonElement el,
+        [NotNullWhen(true)] out string? call,
+        out string? catalogId
+    )
+    {
+        call = null;
+        catalogId = null;
+        if (el.TryGetProperty("@call", out JsonElement atCall) && atCall.ValueKind == JsonValueKind.String)
+        {
+            call = atCall.GetString();
+        }
+        else if (el.TryGetProperty("call", out JsonElement legCall) && legCall.ValueKind == JsonValueKind.String)
+        {
+            call = legCall.GetString();
+        }
+
+        if (string.IsNullOrEmpty(call))
+        {
+            call = null;
+            return false;
+        }
+
+        catalogId = el.TryGetProperty("catalogId", out JsonElement catEl) && catEl.ValueKind == JsonValueKind.String
+            ? catEl.GetString()
+            : null;
+        return true;
+    }
+
+    private static void EnsureStructuralDepth(int depth)
+    {
+        if (depth > MaxStructuralDepth)
+        {
+            throw new A2UiMessageValidationException(
+                $"{A2UiErrorCodes.RecursionLimitExceeded}: Maximum structural traversal depth ({MaxStructuralDepth}) exceeded."
+            );
+        }
+    }
+
+    private void InspectDynamicValue(DynamicValue? dv, int depth = 0)
     {
         if (dv is null)
         {
             return;
         }
 
+        EnsureStructuralDepth(depth);
+
         if (dv is DynamicValue.FunctionValue fv)
         {
-            this.CheckFunctionCall(fv.Call);
+            this.CheckFunctionCall(fv.Call, depth);
         }
         else if (dv is DynamicValue.ArrayValue av)
         {
-            this.InspectJsonElement(av.Value);
+            this.InspectJsonElement(av.Value, depth);
         }
         else if (dv is DynamicValue.ObjectValue ov)
         {
-            this.InspectObjectValue(ov.Value);
+            this.InspectObjectValue(ov.Value, depth);
         }
     }
 
-    private void CheckFunctionCall(FunctionCallValue fc)
+    private void CheckFunctionCall(FunctionCallValue fc, int depth = 0)
     {
-        FunctionDefinition? def = null;
-        if (!string.IsNullOrEmpty(fc.CatalogId))
-        {
-            this._functions.TryGetValue($"{fc.CatalogId}:{fc.Call}", out def);
-        }
+        EnsureStructuralDepth(depth);
 
-        if (def is null && !this._functions.TryGetValue(fc.Call, out def))
-        {
-            // Not registered
-        }
-
-        if (def is not null && def.AllowedCallers == AllowedCallers.AgentOnly)
+        if (this.TryResolveFunction(fc.Call, fc.CatalogId, enclosingCatalogId: null, out FunctionDefinition? def)
+            && def.AllowedCallers == AllowedCallers.AgentOnly)
         {
             throw new A2UiMessageValidationException(
                 $"INVALID_FUNCTION_CALL: Function '{fc.Call}' has allowedCallers set to agentOnly and cannot be called by the renderer."
@@ -804,97 +956,75 @@ public sealed class RpcHandler : IDisposable
 
         if (fc.Args is not null)
         {
-            foreach (var arg in fc.Args.Values)
+            foreach (JsonElement arg in fc.Args.Values)
             {
-                this.InspectJsonElement(arg);
+                this.InspectJsonElement(arg, depth + 1);
             }
         }
     }
 
-    private void InspectJsonElement(JsonElement el)
+    private void InspectJsonElement(JsonElement el, int depth = 0)
     {
+        EnsureStructuralDepth(depth);
+
         if (el.ValueKind == JsonValueKind.Object)
         {
-            string? call = null;
-            if (el.TryGetProperty("@call", out var atCall) && atCall.ValueKind == JsonValueKind.String)
+            if (TryReadFunctionCallHeader(el, out string? call, out string? cat)
+                && this.TryResolveFunction(call, cat, enclosingCatalogId: null, out FunctionDefinition? def)
+                && def.AllowedCallers == AllowedCallers.AgentOnly)
             {
-                call = atCall.GetString();
-            }
-            else if (el.TryGetProperty("call", out var legCall) && legCall.ValueKind == JsonValueKind.String)
-            {
-                call = legCall.GetString();
-            }
-
-            if (!string.IsNullOrEmpty(call))
-            {
-                string? cat = el.TryGetProperty("catalogId", out var catEl) && catEl.ValueKind == JsonValueKind.String
-                    ? catEl.GetString()
-                    : null;
-
-                FunctionDefinition? def = null;
-                if (!string.IsNullOrEmpty(cat))
-                {
-                    this._functions.TryGetValue($"{cat}:{call}", out def);
-                }
-
-                if (def is null && !this._functions.TryGetValue(call, out def))
-                {
-                    // Not registered
-                }
-
-                if (def is not null && def.AllowedCallers == AllowedCallers.AgentOnly)
-                {
-                    throw new A2UiMessageValidationException(
-                        $"INVALID_FUNCTION_CALL: Function '{call}' has allowedCallers set to agentOnly and cannot be called by the renderer."
-                    );
-                }
+                throw new A2UiMessageValidationException(
+                    $"INVALID_FUNCTION_CALL: Function '{call}' has allowedCallers set to agentOnly and cannot be called by the renderer."
+                );
             }
 
-            foreach (var prop in el.EnumerateObject())
+            foreach (JsonProperty prop in el.EnumerateObject())
             {
-                this.InspectJsonElement(prop.Value);
+                this.InspectJsonElement(prop.Value, depth + 1);
             }
         }
         else if (el.ValueKind == JsonValueKind.Array)
         {
-            foreach (var item in el.EnumerateArray())
+            foreach (JsonElement item in el.EnumerateArray())
             {
-                this.InspectJsonElement(item);
+                this.InspectJsonElement(item, depth + 1);
             }
         }
     }
 
-    private void InspectObjectValue(object? val)
+    private void InspectObjectValue(object? val, int depth = 0)
     {
         if (val is null)
         {
             return;
         }
 
+        EnsureStructuralDepth(depth);
+
         if (val is DynamicValue dv)
         {
-            this.InspectDynamicValue(dv);
+            this.InspectDynamicValue(dv, depth);
         }
         else if (val is FunctionCallValue fc)
         {
-            this.CheckFunctionCall(fc);
+            this.CheckFunctionCall(fc, depth);
         }
         else if (val is JsonElement el)
         {
-            this.InspectJsonElement(el);
+            this.InspectJsonElement(el, depth);
         }
         else if (val is IReadOnlyDictionary<string, object?> dict)
         {
-            foreach (var v in dict.Values)
+            foreach (object? v in dict.Values)
             {
-                this.InspectObjectValue(v);
+                this.InspectObjectValue(v, depth + 1);
             }
         }
         else if (val is IEnumerable<object?> list)
         {
-            foreach (var item in list)
+            foreach (object? item in list)
             {
-                this.InspectObjectValue(item);
+                this.InspectObjectValue(item, depth + 1);
             }
         }
     }

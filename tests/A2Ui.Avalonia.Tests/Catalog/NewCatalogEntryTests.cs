@@ -1,7 +1,9 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
+using Blazejewicz.A2Ui.Core.Accessibility;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components;
@@ -255,5 +257,95 @@ public sealed class NewCatalogEntryTests
         var slider = (Slider)control;
         Assert.Equal(10, slider.Minimum);
         Assert.Equal(200, slider.Maximum);
+    }
+
+    // ── Image description ─────────────────────────────────────────────────
+
+    [AvaloniaFact]
+    public void ImageCatalogEntry_CreateAndUpdate_AppliesDescriptionToAutomationName()
+    {
+        var (dm, ctx) = Setup();
+        var entry = new ImageCatalogEntry();
+        var initial = new ImageComponent
+        {
+            Id = "img1",
+            Description = DynamicValue.FromString("A sunset over the ocean"),
+        };
+
+        var control = entry.Create(initial, dm, ctx);
+
+        Assert.IsType<Image>(control);
+        Assert.Equal("A sunset over the ocean", AutomationProperties.GetName(control));
+
+        var updated = new ImageComponent
+        {
+            Id = "img1",
+            Description = DynamicValue.FromString("A quiet beach"),
+        };
+        Assert.True(entry.Update(control, updated, dm, ctx));
+        Assert.Equal("A quiet beach", AutomationProperties.GetName(control));
+
+        var cleared = new ImageComponent { Id = "img1", Description = null };
+        Assert.True(entry.Update(control, cleared, dm, ctx));
+        Assert.Null(AutomationProperties.GetName(control));
+    }
+
+    [AvaloniaFact]
+    public void ImageCatalogEntry_CreateAndUpdate_DoesNotOverwriteExplicitAccessibilityLabel()
+    {
+        var (dm, ctx) = Setup();
+        var entry = new ImageCatalogEntry();
+        var accessibility = new AccessibilityAttributes { Label = DynamicValue.FromString("Explicit label") };
+        var initial = new ImageComponent
+        {
+            Id = "img2",
+            Description = DynamicValue.FromString("Fallback description"),
+            Accessibility = accessibility,
+        };
+
+        var control = entry.Create(initial, dm, ctx);
+
+        Assert.Null(AutomationProperties.GetName(control));
+
+        AutomationProperties.SetName(control, "Explicit label");
+        var updated = new ImageComponent
+        {
+            Id = "img2",
+            Description = DynamicValue.FromString("Updated fallback"),
+            Accessibility = accessibility,
+        };
+        Assert.True(entry.Update(control, updated, dm, ctx));
+        Assert.Equal("Explicit label", AutomationProperties.GetName(control));
+    }
+
+    // ── CheckBox boolean coercion ─────────────────────────────────────────
+
+    [AvaloniaTheory]
+    [InlineData("true", true)]
+    [InlineData("TRUE", true)]
+    [InlineData("1", true)]
+    [InlineData("false", false)]
+    [InlineData("0", false)]
+    [InlineData("", false)]
+    [InlineData("{\"valid\":true}", true)]
+    [InlineData("{\"valid\":false}", false)]
+    [InlineData("yes", false)]
+    public void CheckBoxCatalogEntry_CreateAndUpdate_CoercesDynamicBoolean(string rawValue, bool expected)
+    {
+        var (dm, ctx) = Setup();
+        var entry = new CheckBoxCatalogEntry();
+        var component = new CheckBoxComponent
+        {
+            Id = "cb_coerce",
+            Label = DynamicValue.FromString("Flag"),
+            Value = DynamicValue.FromString(rawValue),
+        };
+
+        var cb = Assert.IsType<CheckBox>(entry.Create(component, dm, ctx));
+        Assert.Equal(expected, cb.IsChecked);
+
+        cb.IsChecked = !expected;
+        Assert.True(entry.Update(cb, component, dm, ctx));
+        Assert.Equal(expected, cb.IsChecked);
     }
 }

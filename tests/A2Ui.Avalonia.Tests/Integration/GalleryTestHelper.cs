@@ -67,7 +67,12 @@ internal static class GalleryTestHelper
             );
 
         CatalogRegistry catalog = CatalogRegistry.CreateDefault();
-        var renderer = new A2UiRenderer(catalog, FunctionRegistry.CreateDefault(), loggerFactory);
+        // Legacy v0.9 minimal/6_capitalized_text.json invokes the non-Basic helper 'capitalize'.
+        FunctionRegistry functions = specSubPath.StartsWith("minimal/", StringComparison.OrdinalIgnoreCase)
+            || specSubPath.StartsWith(@"minimal\", StringComparison.OrdinalIgnoreCase)
+            ? new FunctionRegistryBuilder().RegisterExtendedHelpers().Build()
+            : FunctionRegistry.CreateDefault();
+        var renderer = new A2UiRenderer(catalog, functions, loggerFactory);
         var actionLog = new List<UserActionEventArgs>();
         renderer.UserActionFired += (_, args) => actionLog.Add(args);
 

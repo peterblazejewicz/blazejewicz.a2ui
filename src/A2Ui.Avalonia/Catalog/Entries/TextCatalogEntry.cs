@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Media;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 
@@ -24,7 +25,7 @@ public sealed class TextCatalogEntry : ICatalogEntry
             TextWrapping = TextWrapping.Wrap,
         };
 
-        ApplyVariant(tb, typed.Variant);
+        ApplyVariant(tb, typed.Variant, AllowsLegacyHeadings(context));
         return tb;
     }
 
@@ -38,21 +39,24 @@ public sealed class TextCatalogEntry : ICatalogEntry
         }
 
         tb.Text = context.Resolve(component.Text) ?? string.Empty;
-        ApplyVariant(tb, typed.Variant);
+        ApplyVariant(tb, typed.Variant, AllowsLegacyHeadings(context));
         return true;
     }
 
-    private static void ApplyVariant(TextBlock tb, string? variant)
+    private static bool AllowsLegacyHeadings(IRenderContext context) =>
+        context is not RenderContext rc || A2UiProtocol.IsSupportedV09Version(rc.Surface.GetProtocolVersion());
+
+    private static void ApplyVariant(TextBlock tb, string? variant, bool allowLegacyHeadings)
     {
         tb.Classes.Clear();
         tb.Classes.Add(
             variant switch
             {
-                "h1" => "Heading1",
-                "h2" => "Heading2",
-                "h3" => "Heading3",
-                "h4" => "Heading4",
-                "h5" => "Heading5",
+                "h1" when allowLegacyHeadings => "Heading1",
+                "h2" when allowLegacyHeadings => "Heading2",
+                "h3" when allowLegacyHeadings => "Heading3",
+                "h4" when allowLegacyHeadings => "Heading4",
+                "h5" when allowLegacyHeadings => "Heading5",
                 "caption" => "Caption",
                 _ => "Body",
             }

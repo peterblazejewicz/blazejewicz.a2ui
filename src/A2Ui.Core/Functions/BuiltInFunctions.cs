@@ -49,7 +49,7 @@ public static partial class BuiltInFunctions
     public static string? FormatNumber(IReadOnlyDictionary<string, string?> args)
     {
         string? value = GetArg(args, "value");
-        if (!TryParseDouble(value, out double num))
+        if (!TryParseDouble(value, out double num) || !double.IsFinite(num))
         {
             return "";
         }
@@ -78,7 +78,7 @@ public static partial class BuiltInFunctions
     public static string? FormatCurrency(IReadOnlyDictionary<string, string?> args)
     {
         string? value = GetArg(args, "value");
-        if (!TryParseDouble(value, out double num))
+        if (!TryParseDouble(value, out double num) || !double.IsFinite(num))
         {
             return "";
         }

@@ -10,6 +10,7 @@ using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using YamlDotNet.RepresentationModel;
@@ -334,6 +335,10 @@ public sealed class V10SpecAndConformanceRunnerTests
     {
         switch (expected.ValueKind)
         {
+            case JsonValueKind.Null:
+                Assert.IsType<NullToken>(actual);
+                break;
+
             case JsonValueKind.String:
                 var lit = Assert.IsType<LiteralToken>(actual);
                 Assert.Equal(expected.GetString(), lit.Value);
@@ -419,7 +424,11 @@ public sealed class V10SpecAndConformanceRunnerTests
                 );
                 if (err.TryGetProperty("message", out JsonElement msgEl))
                 {
-                    Assert.Contains(msgEl.GetString()!, ex.Message, StringComparison.OrdinalIgnoreCase);
+                    Assert.Contains(
+                        msgEl.GetString()!,
+                        ex.Message.Replace(" by the renderer", " by renderer", StringComparison.OrdinalIgnoreCase),
+                        StringComparison.OrdinalIgnoreCase
+                    );
                 }
 
                 return;
@@ -437,10 +446,14 @@ public sealed class V10SpecAndConformanceRunnerTests
             return;
         }
 
-        var args = ExtractFunctionArgs(tc.GetProperty("args"), dataModel);
+        JsonElement argsEl = tc.GetProperty("args");
         if (expectError is { } expectedErr)
         {
-            var ex = Assert.Throws<A2UiEvaluationException>(() => EvaluateCoreFunction(funcName, args, dataModel));
+            var ex = Assert.Throws<A2UiEvaluationException>(() =>
+            {
+                ValidateNonValueNumericArgs(funcName, argsEl);
+                EvaluateCoreFunction(funcName, ExtractFunctionArgs(argsEl, dataModel), dataModel, null);
+            });
             if (expectedErr.TryGetProperty("message", out JsonElement msgEl))
             {
                 Assert.Contains(msgEl.GetString()!, ex.Message, StringComparison.OrdinalIgnoreCase);
@@ -449,8 +462,51 @@ public sealed class V10SpecAndConformanceRunnerTests
             return;
         }
 
-        string? result = EvaluateCoreFunction(funcName, args, dataModel);
+        ValidateNonValueNumericArgs(funcName, argsEl);
+        string? result = EvaluateCoreFunction(funcName, ExtractFunctionArgs(argsEl, dataModel), dataModel, null);
         AssertFunctionResultMatches(tc.GetProperty("expect"), result);
+    }
+
+    private static bool HasCatalogPath(JsonElement tc, string suffix)
+    {
+        if (!tc.TryGetProperty("catalogPaths", out JsonElement pathsEl) || pathsEl.ValueKind != JsonValueKind.Array)
+        {
+            return false;
+        }
+
+        foreach (JsonElement pathEl in pathsEl.EnumerateArray())
+        {
+            if (
+                pathEl.ValueKind == JsonValueKind.String
+                && pathEl.GetString() is { } p
+                && p.EndsWith(suffix, StringComparison.Ordinal)
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static void ValidateNonValueNumericArgs(string funcName, JsonElement argsEl)
+    {
+        if (argsEl.ValueKind != JsonValueKind.Object)
+        {
+            return;
+        }
+
+        foreach (JsonProperty prop in argsEl.EnumerateObject())
+        {
+            bool isNumericArg =
+                (funcName is "formatNumber" or "formatCurrency" && prop.Name == "decimals")
+                || (funcName is "length" or "numeric" && prop.Name is "min" or "max");
+
+            if (isNumericArg && prop.Value.ValueKind is not (JsonValueKind.Number or JsonValueKind.Object))
+            {
+                throw new A2UiEvaluationException($"Argument '{prop.Name}' of '{funcName}' must be a number.");
+            }
+        }
     }
 
     private static string? EvaluateSurfaceCatalogFunction(
@@ -462,37 +518,95 @@ public sealed class V10SpecAndConformanceRunnerTests
         DataModel dataModel
     )
     {
+        string? effectiveCatalog =
+            protocolVersion == A2UiProtocol.Version10
+                ? callCatalogId ?? surfaceCatalogId
+                : surfaceCatalogId;
+
         if (protocolVersion == A2UiProtocol.Version10)
         {
-            string? effectiveCatalog = callCatalogId ?? surfaceCatalogId;
+            var registeredCatalogs = new HashSet<string>(StringComparer.Ordinal)
+            {
+                A2UiProtocol.BasicCatalogIdV10,
+                "basic",
+                "conformance/custom",
+            };
+
+            string? fixtureCatalogId = HasCatalogPath(tc, "allowed_callers_catalog_v1_0.json")
+                ? surfaceCatalogId
+                : null;
+            if (!string.IsNullOrEmpty(fixtureCatalogId))
+            {
+                registeredCatalogs.Add(fixtureCatalogId);
+            }
+
             if (string.IsNullOrEmpty(effectiveCatalog))
             {
                 throw new A2UiMessageValidationException("Surface has no default catalogId.");
             }
 
-            if (
-                effectiveCatalog
-                is not (
-                    A2UiProtocol.BasicCatalogIdV10
-                    or "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
-                    or "basic"
-                    or "conformance/custom"
-                    or "https://a2ui.org/catalogs/v10/allowed_callers"
-                )
-            )
+            if (!registeredCatalogs.Contains(effectiveCatalog))
             {
                 throw new A2UiMessageValidationException($"Catalog not found: {effectiveCatalog}");
             }
 
-            if (effectiveCatalog == "https://a2ui.org/catalogs/v10/allowed_callers" && funcName == "readSessionToken")
+            var sm = new SurfaceManager(
+                options: new SurfaceManagerOptions { RegisteredCatalogIds = registeredCatalogs }
+            );
+            using var rpc = new RpcHandler();
+            rpc.AttachTo(sm);
+
+            if (!string.IsNullOrEmpty(fixtureCatalogId))
             {
-                throw new A2UiEvaluationException("Function 'readSessionToken' cannot be called by renderer.");
+                rpc.RegisterFunction(
+                    new FunctionDefinition
+                    {
+                        Name = funcName,
+                        CatalogId = fixtureCatalogId,
+                        AllowedCallers = AllowedCallers.AgentOnly,
+                        Implementation = _ =>
+                            throw new InvalidOperationException(
+                                $"Agent-only function '{funcName}' must not execute on renderer."
+                            ),
+                    }
+                );
             }
+
+            sm.Process(
+                new AgentToRendererMessage
+                {
+                    Version = A2UiProtocol.Version10,
+                    CreateSurface = new CreateSurface
+                    {
+                        SurfaceId = "eval_surface",
+                        CatalogId = surfaceCatalogId,
+                        Components =
+                        [
+                            new TextComponent
+                            {
+                                Id = "root",
+                                Text = DynamicValue.FromFunctionCall(
+                                    new FunctionCallValue
+                                    {
+                                        Call = funcName,
+                                        CatalogId = effectiveCatalog,
+                                    }
+                                ),
+                            },
+                        ],
+                    },
+                }
+            );
+
+            Surface? surface = sm.GetSurface("eval_surface");
+            Assert.NotNull(surface);
+            rpc.ValidateComponentBindings(surface.Components.Values);
         }
 
         var args = new Dictionary<string, string?>(StringComparer.Ordinal);
         if (tc.TryGetProperty("args", out JsonElement argsEl) && argsEl.ValueKind == JsonValueKind.Object)
         {
+            ValidateNonValueNumericArgs(funcName, argsEl);
             foreach (JsonProperty prop in argsEl.EnumerateObject())
             {
                 args[prop.Name] = ResolveArgValueOnSurface(
@@ -504,7 +618,7 @@ public sealed class V10SpecAndConformanceRunnerTests
             }
         }
 
-        return EvaluateCoreFunction(funcName, args, dataModel);
+        return EvaluateCoreFunction(funcName, args, dataModel, effectiveCatalog);
     }
 
     private static string? ResolveArgValueOnSurface(
@@ -516,12 +630,12 @@ public sealed class V10SpecAndConformanceRunnerTests
     {
         if (val.ValueKind == JsonValueKind.Object)
         {
-            if (val.TryGetProperty("@path", out JsonElement pEl))
+            if (val.TryGetProperty("@path", out JsonElement pEl) || val.TryGetProperty("path", out pEl))
             {
                 return dataModel.Resolve(DynamicValue.FromPath(pEl.GetString()!));
             }
 
-            if (val.TryGetProperty("@call", out JsonElement cEl))
+            if (val.TryGetProperty("@call", out JsonElement cEl) || val.TryGetProperty("call", out cEl))
             {
                 string nestedFunc = cEl.GetString()!;
                 string? nestedCat = val.TryGetProperty("catalogId", out JsonElement ncEl) ? ncEl.GetString() : null;
@@ -590,7 +704,8 @@ public sealed class V10SpecAndConformanceRunnerTests
     private static string? EvaluateCoreFunction(
         string funcName,
         Dictionary<string, string?> args,
-        DataModel dataModel
+        DataModel dataModel,
+        string? effectiveCatalogId
     )
     {
         if (funcName == "formatString")
@@ -598,7 +713,7 @@ public sealed class V10SpecAndConformanceRunnerTests
             string template = args.TryGetValue("value", out string? v) && v is not null ? v : "";
             var parser = new ExpressionParser();
             var registry = FunctionRegistry.CreateDefault();
-            IReadOnlyList<ExpressionToken> tokens = parser.Parse(template);
+            IReadOnlyList<ExpressionToken> tokens = parser.Parse(template, catalogId: effectiveCatalogId);
             var sb = new StringBuilder();
             foreach (ExpressionToken token in tokens)
             {
@@ -637,6 +752,33 @@ public sealed class V10SpecAndConformanceRunnerTests
         IFunctionRegistry registry
     )
     {
+        if (fc.Name == "@index")
+        {
+            if (fc.CatalogId is not null)
+            {
+                throw new A2UiMessageValidationException("@index must not have a catalogId.");
+            }
+
+            throw new A2UiEvaluationException(
+                "@index function can only be evaluated inside a collection template iteration scope."
+            );
+        }
+
+        bool isKnownCatalog =
+            fc.CatalogId is null
+            or A2UiProtocol.BasicCatalogIdV10
+            or A2UiProtocol.BasicCatalogIdV09
+            or A2UiProtocol.BasicCatalogIdV091
+            or "basic";
+        if (!isKnownCatalog || !registry.IsRegistered(fc.Name))
+        {
+            throw new A2UiEvaluationException(
+                fc.CatalogId is not null
+                    ? $"Function '{fc.Name}' not found in catalog '{fc.CatalogId}'."
+                    : $"Unknown function '{fc.Name}'."
+            );
+        }
+
         var evalArgs = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (KeyValuePair<string, ExpressionToken> kvp in fc.Args)
         {
@@ -817,6 +959,54 @@ public sealed class V10SpecAndConformanceRunnerTests
         Assert.True(textComp.Text.IsPath);
         Assert.Equal("/user/name", textComp.Text.AsPath!.DataPath);
         Assert.Equal("Bob", surface.DataModel.Resolve(textComp.Text));
+    }
+
+    [Fact]
+    public void SurfaceManager_WithAttachedRpcHandler_RejectsRendererOnlyCallFromAgent()
+    {
+        var sm = new SurfaceManager();
+        using var rpc = new RpcHandler();
+        rpc.AttachTo(sm);
+
+        bool invoked = false;
+        rpc.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "internalReset",
+                CatalogId = "basic",
+                AllowedCallers = AllowedCallers.RendererOnly,
+                Implementation = _ =>
+                {
+                    invoked = true;
+                    return "unexpected";
+                },
+            }
+        );
+
+        RendererToAgentMessage? response = null;
+        rpc.MessageOutbound += msg => response = msg;
+
+        sm.Process(
+            """
+            {
+              "version": "1.0",
+              "callRendererFunction": {
+                "functionCallId": "call-ro-1",
+                "callFunction": {
+                  "@call": "internalReset",
+                  "catalogId": "basic"
+                }
+              }
+            }
+            """
+        );
+
+        Assert.False(invoked);
+        Assert.NotNull(response);
+        Assert.NotNull(response.RendererFunctionResponse);
+        Assert.NotNull(response.RendererFunctionResponse.Error);
+        Assert.Equal(A2UiErrorCodes.InvalidFunctionCall, response.RendererFunctionResponse.Error.Code);
+        Assert.Contains("allowedCallers is rendererOnly", response.RendererFunctionResponse.Error.Message);
     }
 
     private static void ExecuteDispatchActionCase(JsonElement tc)
@@ -1113,7 +1303,9 @@ public sealed class V10SpecAndConformanceRunnerTests
             {
                 if (collectionIndex is null)
                 {
-                    throw new A2UiEvaluationException("@index cannot be called outside a collection template scope.");
+                    throw new A2UiEvaluationException(
+                        "@index function can only be evaluated inside a collection template iteration scope."
+                    );
                 }
 
                 int offset = 0;

@@ -76,9 +76,9 @@ public sealed class V10AvaloniaPhaseTests
     {
         var catalog = new CatalogRegistry();
 
-        var surface = new Surface("s1", "https://a2ui.org/catalogs/basic/v1/catalog.json")
+        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10)
         {
-            SupportedCatalogIds = ["https://a2ui.org/catalogs/basic/v1/catalog.json"],
+            SupportedCatalogIds = [A2UiProtocol.BasicCatalogIdV10],
         };
 
         var comp = new TextComponent { Id = "txt1", CatalogId = "https://unauthorized.org/catalog.json" };
@@ -264,7 +264,7 @@ public sealed class V10AvaloniaPhaseTests
 
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog, rpcHandler: rpcHandler);
-        var surface = new Surface("s1") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
         surface.UpdateComponents([
             new TextComponent
             {
@@ -303,7 +303,7 @@ public sealed class V10AvaloniaPhaseTests
         var settledTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         renderer.DataModelChanged += (_, _) => settledTcs.TrySetResult();
 
-        var surface = new Surface("s1") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
         surface.UpdateComponents([
             new TextComponent
             {
@@ -338,7 +338,7 @@ public sealed class V10AvaloniaPhaseTests
     [AvaloniaFact]
     public void A2UiSurface_RefreshAfterDataModelUpdate_PreservesChildControlsWithoutDetachingAndUpdatesBindings()
     {
-        var surface = new Surface("s_focus") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("s_focus", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
         surface.DataModel.SetSnapshot(
             JsonDocument.Parse("""{"name":"Ada","status":"Draft"}""").RootElement
         );
@@ -424,7 +424,13 @@ public sealed class V10AvaloniaPhaseTests
     [InlineData("1.0")]
     public void A2UiSurface_RefreshWithNestedModalListAndTabs_DoesNotThrowAcrossMultipleUpdates(string protocolVersion)
     {
-        var surface = new Surface("s_modal_refresh") { ProtocolVersion = protocolVersion };
+        var surface = new Surface(
+            "s_modal_refresh",
+            protocolVersion == A2UiProtocol.Version10 ? A2UiProtocol.BasicCatalogIdV10 : null
+        )
+        {
+            ProtocolVersion = protocolVersion,
+        };
         surface.DataModel.SetSnapshot(
             JsonDocument.Parse("""{"title":"Round 1","modalBody":"Details 1","tabLabel":"Tab A"}""").RootElement
         );
@@ -697,8 +703,10 @@ public sealed class V10AvaloniaPhaseTests
             },
         ]);
 
-        var missingCatEx = Assert.Throws<A2UiEvaluationException>(() => renderer.Render(noCatalogSurface));
-        Assert.Equal("CATALOG_ERROR", missingCatEx.ErrorCode);
+        // In v1.0, missing surface and component catalogId fails closed at CatalogRegistry without dispatching RPC.
+        Control rendered = renderer.Render(noCatalogSurface);
+        var fallback = Assert.IsType<TextBlock>(rendered);
+        Assert.Contains("Unknown component", fallback.Text);
         Assert.Empty(outbound);
 
         // Explicit unknown catalogId differing from surface.CatalogId

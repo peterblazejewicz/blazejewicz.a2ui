@@ -16,7 +16,10 @@ public sealed record RendererError
     [JsonPropertyName("message")]
     public required string Message { get; init; }
 
-    /// <summary>Surface ID where the error occurred, mutually exclusive with <see cref="FunctionCallId"/>.</summary>
+    /// <summary>
+    /// Surface ID where the error occurred, or <c>""</c> as a sentinel for errors not associated
+    /// with a specific surface. Mutually exclusive with <see cref="FunctionCallId"/>.
+    /// </summary>
     [JsonPropertyName("surfaceId")]
     public string? SurfaceId { get; init; }
 
@@ -49,7 +52,8 @@ public sealed record RendererError
             violations.Add("Missing required 'message' property");
         }
 
-        bool hasSurfaceId = !string.IsNullOrEmpty(this.SurfaceId);
+        // Distinguish null (omitted) from "" (valid non-surface sentinel per v1.0 spec).
+        bool hasSurfaceId = this.SurfaceId is not null;
         bool hasFunctionCallId = !string.IsNullOrEmpty(this.FunctionCallId);
 
         if (!hasSurfaceId && !hasFunctionCallId)

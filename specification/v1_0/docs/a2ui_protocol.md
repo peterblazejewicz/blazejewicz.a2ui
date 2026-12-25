@@ -3,7 +3,7 @@
 <!-- markdownlint-disable MD034 -->
 <div style="text-align: center;">
   <div class="centered-logo-text-group">
-    <img src="../../../docs/public/assets/A2UI_dark.svg" alt="A2UI Protocol Logo" width="100">
+    <img src="../../../docs/assets/A2UI_dark.svg" alt="A2UI Protocol Logo" width="100">
     <h1>A2UI Protocol v1.0</h1>
   </div>
 </div>
@@ -12,8 +12,8 @@ A Specification for a JSON-Based, Streaming UI Protocol.
 
 **Version:** 1.0
 **Status:** Current
-**Created:** Nov 20, 2025
-**Last Updated:** Jun 8, 2026
+**Created:** Jun 8, 2026
+**Last Updated:** Dec 15, 2026
 
 A Specification for a JSON-Based, Streaming UI Protocol
 
@@ -21,14 +21,18 @@ A Specification for a JSON-Based, Streaming UI Protocol
 
 The A2UI Protocol is designed for dynamically rendering user interfaces from a stream of JSON objects sent from an agent. Its core philosophy emphasizes a clean separation of UI structure and application data, enabling progressive rendering as the renderer processes each message.
 
-Communication occurs via a stream of JSON objects. The renderer parses each object as a distinct message and incrementally builds or updates the UI. The agent-to-renderer protocol defines four message types:
+Communication occurs via a stream of JSON objects. The renderer parses each object as a distinct message and incrementally builds or updates the UI. The agent-to-renderer protocol defines six message types:
 
 - `createSurface`: Signals the renderer to create a new surface and begin rendering it.
 - `updateComponents`: Provides a list of component definitions to be added to or updated in a specific surface.
 - `updateDataModel`: Provides new data to be inserted into or to replace a surface's data model.
 - `deleteSurface`: Explicitly removes a surface and its contents from the UI.
+- `callRendererFunction`: Asks the renderer to execute a function from its catalog. The renderer answers with a `rendererFunctionResponse`.
+- `agentFunctionResponse`: Returns the result or error of a function that the renderer called with `callAgentFunction`.
 
-End of agent turn is signaled by [transport layer](../../../docs/public/concepts/transports.md).
+The renderer-to-agent protocol defines four message types: `action`, `callAgentFunction`, `rendererFunctionResponse`, and `error`.
+
+End of agent turn is signaled by [transport layer](../../../docs/site/src/content/docs/concepts/messages.mdx).
 
 ## Changes from previous versions
 
@@ -36,7 +40,7 @@ The major differences between version 1.0 and 0.9 (including 0.9.1) are:
 
 - **Bidirectional Function Calls**: Supports explicit, typed function invocation messages (`callRendererFunction`, `callAgentFunction`, `rendererFunctionResponse`, and `agentFunctionResponse`) verified against runtime catalog definitions.
 - **Single-Message UI Instantiation**: Allows initial component trees and data models to be embedded directly within `createSurface`, enabling complete UI composition in a single payload.
-- **Decoupled Branding**: Removes rigid theme properties (removing hardcoded brand colors) to defer visual styling entirely to the target framework's native theme. A v1.0 `createSurface` that carries `theme` is invalid.
+- **Decoupled Branding**: Removes rigid theme properties (removing hardcoded brand colors) to defer visual styling entirely to the target framework's native theme. A v1.0 `createSurface` that carries `theme` is invalid in strict validation mode (where renderers reject unrecognized properties and schema violations); in relaxed mode (where renderers accept forward-compatible payloads and ignore unknown fields), renderers drop the unrecognized `theme` property without error.
 - **Enhanced Catalog Schemas**: Refactors function definitions into object maps for direct O(1) lookups and supports standard JSON Schema metadata fields (`$schema`, `$id`) on inline catalogs.
 - **Strict Identifier & Context Standards**: Enforces Unicode (UAX #31) naming rules across all catalog entities and reserves the `@` namespace for universal system context evaluations (such as `@index`).
 
@@ -44,7 +48,7 @@ See [the evolution guide](evolution_guide.md) for a detailed explanation of the 
 
 ## Protocol overview & data flow
 
-The A2UI protocol uses a unidirectional stream of JSON messages from the agent to the renderer to describe and update the UI. The renderer consumes this stream, builds the UI, and renders it. User interactions are handled separately, typically by sending events to a different endpoint, which may in turn trigger new messages on the UI stream.
+The agent describes and updates the UI with a stream of JSON messages to the renderer. The renderer consumes this stream, builds the UI, and renders it. Messages also flow from the renderer to the agent: user interactions (`action`), function calls the renderer makes (`callAgentFunction`), its responses to the agent's calls (`rendererFunctionResponse`), and errors (`error`). These may in turn trigger new messages on the UI stream.
 
 Here is an example sequence of events (which don't have to be in exactly this order):
 
@@ -90,16 +94,16 @@ To support A2UI, a transport layer must fulfill the following contract:
 2.  **Message framing**: The transport must clearly delimit individual JSON envelope messages (e.g., using newlines in JSONL, WebSocket frames, or SSE events).
 3.  **Metadata support**: The transport must provide a mechanism to associate metadata with messages. This is critical for:
     - **Data model synchronization**: The `sendDataModel` feature requires the renderer to send the current data model state as metadata alongside user actions.
-    - **Capabilities exchange**: Renderer capabilities (supported catalogs, custom components) and Agent capabilities are exchanged via metadata or transport-specific handshakes (like Agent Cards in A2A or initialization in MCP).
-4.  **Bidirectional capability (optional)**: While the rendering stream is unidirectional (Agent -> Renderer), interactive applications require a return channel for `action` messages (Renderer -> Agent).
+    - **Capabilities exchange**: Renderer capabilities (supported catalogs, custom components) and Agent capabilities are exchanged via metadata or transport-specific mechanisms (like Agent Cards in A2A, or `server/discover`, per-request `_meta`, and session initialization in MCP).
+4.  **Bidirectional capability (optional)**: The UI is rendered from messages that flow from the agent to the renderer. Interactive applications also require a return channel (Renderer -> Agent) for `action` and `error` messages, for renderer-initiated function calls (`callAgentFunction`), and for responses to agent-initiated calls (`rendererFunctionResponse`).
 
 ### Transport bindings
 
 While A2UI is transport agnostic, it is most commonly used with the following transports.
 
-#### AG-UI (Agent-to-User Interface) binding
+#### AG-UI (Agent–User Interaction) binding
 
-**[AG-UI](https://docs.ag-ui.com/introduction)** is the standard transport binding for Agent-to-User Interaction. It provides convenient integrations into many agent frameworks and frontends, offering low-latency and shared-state message passing between frontends and agentic backends.
+**[AG-UI](https://docs.ag-ui.com/introduction)** is the standard transport binding for Agent–User Interaction. It provides convenient integrations into many agent frameworks and frontends, offering low-latency and shared-state message passing between frontends and agentic backends.
 
 #### A2A (Agent-to-Agent) binding
 
@@ -107,7 +111,7 @@ The **[A2A Extension](../extensions/a2a/docs/a2ui_extension_specification.md)** 
 
 #### MCP (Model Context Protocol) binding
 
-**[MCP](https://modelcontextprotocol.io/docs/getting-started/intro)** is a standard protocol for exposing data and tools to LLMs. A2UI can be carried over MCP tool calls, tool outputs, or resource subscriptions, allowing agents to dynamically render rich user interfaces for renderer-side applications.
+The **[MCP Extension](../extensions/mcp/docs/a2ui_extension_specification.md)** maps A2UI over the **[Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28)**. It standardizes `a2ui://` layout template resources, `_meta["org.a2ui/ui"]` (and legacy `_meta.ui`) tool-to-resource linkage, per-call `updateDataModel` tool results, capability negotiation, and bidirectional action, function, and error forwarding.
 
 #### Other transports
 
@@ -125,13 +129,13 @@ A2UI v1.0 is defined by three interacting JSON schemas.
 
 The [`common_types.json`] schema defines reusable primitives used throughout the protocol.
 
-- **`DynamicString` / `DynamicNumber` / `DynamicBoolean` / `DynamicStringList`**: The core of the data binding system. Any property that can be bound to data is defined as a `Dynamic*` type. It accepts either a literal value, a `DataBinding` (`{"@path": "..."}` using [JSON Pointer]), or a `FunctionCall` (`{"@call": "...", "args": {...}}`). When a `DynamicBoolean` resolves to a `ValidationResult` object (an object with a boolean `valid` property), it is coerced to `result.valid`; strings, numbers, `null`, objects, and arrays are coerced as defined under [`DynamicBoolean` and `CheckRule` Coercion](#dynamicboolean-and-checkrule-coercion).
+- **`DynamicString` / `DynamicNumber` / `DynamicBoolean` / `DynamicStringList`**: The core of the data binding system. Any property that can be bound to data is defined as a `Dynamic*` type. It accepts either a literal value, a `DataBinding` (`{"@path": "..."}` using [JSON Pointer]), or a `FunctionCall` (`{"@call": "...", "args": {...}}`). When a `DynamicString` resolves to a non-string value other than `null`, booleans coerce to `"true"` or `"false"`, numbers format using ECMAScript `Number.prototype.toString` rules, and plain objects and arrays serialize as compact JSON. When a `DynamicBoolean` resolves to a `ValidationResult` object (an object with a boolean `valid` property), it is coerced to `result.valid`; strings, numbers, `null`, objects, and arrays are coerced as defined under [`DynamicBoolean` and `CheckRule` Coercion](#dynamicboolean-and-checkrule-coercion).
 - **`ChildList`**: Defines how containers hold children. It supports:
   - `array`: A static array of `ComponentId` component references.
   - `object`: A template for generating children from a list in the data model (requires a template `componentId` and a JSON Pointer `path` string; note that `path` here is a plain string property on the template object, not a `DataBinding` `{"@path": "..."}` object).
 
 - **`ComponentId`**: A reference to the unique ID of another component within the same surface.
-- **`AccessibilityAttributes`**: Standardized accessibility properties attached via `ComponentCommon` to any component, supporting `label` (`DynamicString`), `description` (`DynamicString`), `live` (`"off"` | `"polite"` | `"assertive"`), and `hidden` (`DynamicBoolean`).
+- **`AccessibilityAttributes`**: Standardized accessibility properties attached via `ComponentCommon.@accessibility` to any component, supporting `label` (`DynamicString`), `description` (`DynamicString`), `live` (`"off"` | `"polite"` | `"assertive"`), and `hidden` (`DynamicBoolean`).
 
 ### Agent to renderer message structure: the envelope
 
@@ -143,14 +147,14 @@ The [`catalogs/basic/catalog.json`] schema contains the definitions for all spec
 
 **Swappable Catalogs & Validation:**
 
-The [`agent_to_renderer.json`] envelope schema is designed to be catalog-agnostic. Within its `Component` definition (referenced by `ComponentsList`), it validates base properties against `common_types.json#/$defs/ComponentCommon` and references components using a placeholder filename: `catalog.json` (specifically `$ref: "catalog.json#/$defs/anyComponent"`).
+The [`agent_to_renderer.json`] and [`common_types.json`] wire schemas are catalog-agnostic and validate the message envelope only. Within `agent_to_renderer.json`, `Component` validates base properties against `common_types.json#/$defs/ComponentCommon` and requires a non-`"Surface"` `component` discriminator, while `common_types.json#/$defs/FunctionCall` validates the call envelope (`@index` or a non-`@`-prefixed `@call` with optional `catalogId` and `args`).
 
-To validate A2UI messages:
+To validate catalog components and functions in A2UI messages:
 
-1.  **Basic Catalog**: Map `catalog.json` to `catalogs/basic/catalog.json`.
-2.  **Renderer Catalog**: Map `catalog.json` to your own catalog file (e.g., `my_company_catalog.json`).
+1.  **Multi-Catalog Renderers**: Resolve each component against its catalog (via `@catalogId` or the surface default `catalogId`) and each function call against its catalog (via `catalogId` or the surface default `catalogId`), then validate against that catalog's `$defs/anyComponent` or `$defs/anyFunction` (or individual component and function schemas).
+2.  **Single-Catalog Validators**: Compose a catalog's `$defs/anyComponent` (such as `catalogs/basic/catalog.json` or your own `my_company_catalog.json`) onto `Component` and its `$defs/anyFunction` onto `FunctionCall` when validating payloads for a single catalog.
 
-This indirection allows the same core envelope schema to be used with any compliant component catalog without modification.
+This separation allows the same core wire schemas to validate messages across single- and multi-catalog surfaces without modification.
 
 Defining your own catalog allows you to restrict the agent to using exactly the components and visual language that exist in your application. To use your own catalog, simply include it in the prompt in place of the basic catalog. It should have the same form as the basic catalog and use common elements in the [`common_types.json`] schema.
 
@@ -175,14 +179,14 @@ The envelope defines several message types, and every message streamed by the ag
 
 This message signals the renderer to create a new surface and begin rendering it. A surface must be created before any `updateComponents` or `updateDataModel` messages can be sent to it. While typically achieved by the agent sending a `createSurface` message, an agent may skip this if it knows of a preexisting surface that it has permission to modify. Once a surface is created, its `surfaceId` and default `catalogId` (if provided) are fixed; to reconfigure them, the surface must be deleted and recreated.
 
-It is a state integrity error (`code: "INTEGRITY_ERROR"`) to try to create a surface with a `surfaceId` that already exists without first deleting it via `deleteSurface`; `surfaceId` must be globally unique for the renderer's lifetime. Orchestrators with subagents are empowered to manage surface IDs as needed to prevent conflicts (e.g., prefixing the subagent's name to the `surfaceId` or requiring subagents to use UUIDs).
+It is a state integrity error (`code: "INTEGRITY_ERROR"`) to try to create a surface with a `surfaceId` that is already active without first deleting it via `deleteSurface`. A `surfaceId` MUST be unique among currently active surfaces, and MAY be reused after the previous surface with that ID has been deleted via `deleteSurface`. Orchestrators with subagents are empowered to manage surface IDs as needed to prevent conflicts (e.g., prefixing the subagent's name to the `surfaceId` or requiring subagents to use UUIDs).
 
 The `createSurface` message implicitly instantiates the canonical `Surface` container component (`common_types.json#/$defs/Surface`). The `Surface` component always has `"child": "root"` and cannot be modified using `updateComponents`. To render the component tree, one of the components sent to the surface MUST have `"id": "root"`, which mounts as the child of `Surface`.
 
 **Properties:**
 
-- `surfaceId` (string, required): The unique identifier for the UI surface to be rendered. This must be globally unique for the renderer's lifetime.
-- `catalogId` (string, optional): A string that uniquely identifies the default catalog (components and functions) used for this surface. Note that `catalogId` is a string identifier, not a resolvable URI; while it is conventionally formatted as a URI (e.g., `https://mycompany.com/1.0/somecatalog`) to avoid naming collisions across organizations, it does not need to point to any deployed resource or downloadable file. Components and function calls on this surface that do not explicitly specify their own `catalogId` will use this surface-level default `catalogId`.
+- `surfaceId` (string, required): The unique identifier for the UI surface to be rendered. This must be unique among currently active surfaces and may be reused after `deleteSurface`.
+- `catalogId` (string, optional): A string that uniquely identifies the default catalog (components and functions) used for this surface. Note that `catalogId` is a string identifier, not a resolvable URI; while it is conventionally formatted as a URI (e.g., `https://mycompany.com/1.0/somecatalog`) to avoid naming collisions across organizations, it does not need to point to any deployed resource or downloadable file. Components and function calls on this surface that do not explicitly specify their own `@catalogId` (for components) or `catalogId` (for function calls) will use this surface-level default `catalogId`.
 - `sendDataModel` (boolean, optional): If true, the renderer will send the full data model of this surface in the metadata of every message sent to the agent (via the Transport's metadata mechanism). This ensures the surface owner receives the full current state of the UI alongside the user's action or query. Defaults to false.
 - `components` (array, optional): A list containing UI components for the surface, allowing the renderer to build and populate the UI tree immediately on surface creation. Conforms to the `ComponentsList` schema.
 - `dataModel` (object, optional): A plain JSON object representing the initial root state of the data model.
@@ -224,7 +228,7 @@ This message provides a flat list of UI components to add or update within a spe
 
 **Properties:**
 
-- `surfaceId` (string, required): The unique identifier for the UI surface to be updated. This must be globally unique for the renderer's lifetime.
+- `surfaceId` (string, required): The unique identifier for the UI surface to be updated. This must match an active surface ID.
 - `components` (array, required): A list of component objects. The components are provided as a flat list, and their relationships are defined by ID references in an adjacency list.
 
 **Example:**
@@ -261,7 +265,7 @@ This message is used to send or update the data that populates the UI components
 
 **Properties:**
 
-- `surfaceId` (string, required): The unique identifier for the UI surface this data model update applies to. This must be globally unique for the renderer's lifetime.
+- `surfaceId` (string, required): The unique identifier for the UI surface this data model update applies to. This must match an active surface ID.
 - `path` (string, optional): A JSON Pointer to the location in the data model to update. Defaults to `/`.
 - `value` (any, required): The new value for the specified path. To delete the key/value at `path`, set `value` explicitly to `null`.
 
@@ -280,11 +284,11 @@ This message is used to send or update the data that populates the UI components
 
 ### `deleteSurface`
 
-This message instructs the renderer to remove a surface and all its associated components and data from the UI.
+This message instructs the renderer to remove a surface and all its associated components and data from the UI. Deleting an unknown or already-deleted `surfaceId` is a no-op and MUST NOT emit an error. After a surface is deleted, its `surfaceId` may be reused in a subsequent `createSurface` message.
 
 **Properties:**
 
-- `surfaceId` (string, required): The unique identifier for the UI surface to be deleted. This must be globally unique for the renderer's lifetime.
+- `surfaceId` (string, required): The unique identifier for the UI surface to be deleted.
 
 **Example:**
 
@@ -324,9 +328,9 @@ This message is sent by the agent to execute a function registered on the render
 Execution boundary verification (`"rendererOnly"`, `"agentOnly"`, or `"rendererOrAgent"`) and user activation checks (`requiresUserActivation`) are enforced at runtime by the renderer application:
 
 - When a renderer receives a `callRendererFunction` message, it determines the function's execution boundary (`allowedCallers`) and activation policy (`requiresUserActivation`) at runtime from the active catalog definition.
-- If the requested function is configured in the catalog as `"rendererOnly"`, requires an active user gesture (`requiresUserActivation: true`) when none is present, fails argument schema validation, or is not registered at all, the renderer MUST immediately reject the call and return a `rendererFunctionResponse` message containing an `error` object with `code: "INVALID_FUNCTION_CALL"`.
-- Note that `catalog_definition.json` requires functions declaring `requiresUserActivation: true` (such as `openUrl`) to set `allowedCallers: "rendererOnly"`, preventing agent-initiated remote invocation. Within the renderer, functions with `requiresUserActivation: true` MUST only execute when triggered by an active user gesture (such as a component `Action`). If referenced in a passive property binding or `CheckRule.condition`, the renderer MUST block execution and report a local evaluation error (`code: "EXPRESSION_ERROR"`).
-- Functions marked as `"agentOnly"` or `"rendererOrAgent"` are authorized for agent invocation via `callRendererFunction`. Functions configured as `"agentOnly"` CANNOT be bound to UI component properties or executed by renderer UI actions; they are restricted exclusively to agent-initiated `callRendererFunction` execution.
+- If the requested function is configured in the catalog as `"rendererOnly"`, fails argument schema validation, or is not registered at all, the renderer MUST immediately reject the call and return a `rendererFunctionResponse` message containing an `error` object with `code: "INVALID_FUNCTION_CALL"`. The renderer MUST also reject the call with `code: "INVALID_FUNCTION_CALL"` if any nested `@call` or `${...}` template function evaluated while resolving `callFunction.args` or executing the requested function is configured as `"rendererOnly"`. Static `@call` objects nested in `callFunction.args` MUST be checked before any argument expression executes (failing closed with `code: "EXECUTION_ERROR"` if argument nesting exceeds the renderer's maximum evaluation depth, default `50` for general structural/data-model traversal and `100` for nested expression evaluation), whereas `${...}` template expressions and values read via `@path` check these boundaries when evaluated.
+- Note that `catalog_definition.json` requires functions declaring `requiresUserActivation: true` (such as `openUrl`) to set `allowedCallers: "rendererOnly"`, which prevents agent-initiated remote invocation via `callRendererFunction` (any catalog declaring `requiresUserActivation: true` with `allowedCallers` other than `"rendererOnly"` is rejected at catalog load time). Within the renderer, functions with `requiresUserActivation: true` MUST only execute when triggered by an active user gesture (such as a component `Action`). If referenced in a passive property binding or `CheckRule.condition`, the renderer MUST block execution and report a local evaluation error (`code: "EXPRESSION_ERROR"`).
+- Functions marked as `"agentOnly"` or `"rendererOrAgent"` are authorized for agent invocation via `callRendererFunction` (as the outer `callFunction` target, as nested `@call` objects inside `callFunction.args`, and in `${...}` template expressions evaluated during the request). Functions configured as `"agentOnly"` CANNOT be bound to UI component properties, `CheckRule.condition` expressions, or renderer UI actions; renderers enforce this both at message validation time (`code: "VALIDATION_FAILED"`) for static references and at runtime (`code: "EXPRESSION_ERROR"`) for dynamic references such as `${...}` interpolations or values resolved via `@path`.
 
 **Example:**
 
@@ -383,7 +387,7 @@ This message is streamed by the agent to return the execution result or error of
 
 - `agentFunctionResponse` (object, required):
   - `functionCallId` (string, required): The unique invocation ID matching the initiating `callAgentFunction` call.
-  - `value` (any, optional): The returned execution value of the function call.
+  - `value` (any, optional): The returned execution value of the function call. Functions whose `returnType` is `"void"` MUST return `"value": null` on success so the response satisfies the `value`-or-`error` contract.
   - `error` (object, optional): An error object containing `code` (string) and `message` (string) describing execution failure.
 
 The payload MUST include either `value` or `error`.
@@ -485,7 +489,7 @@ The following example demonstrates a complete interaction to render a Contact Fo
 
 ```jsonl
 {"version": "1.0", "createSurface":{"surfaceId":"contact_form_1","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}
-{"version": "1.0", "updateComponents":{"surfaceId":"contact_form_1","components":[{"id":"root","component":"Card","child":"form_container"},{"id":"form_container","component":"Column","children":["header_row","name_row","email_group","phone_group","pref_group","divider_1","newsletter_checkbox","submit_button"],"justify":"start","align":"stretch"},{"id":"header_row","component":"Row","children":["header_icon","header_text"],"align":"center"},{"id":"header_icon","component":"Icon","name":"mail"},{"id":"header_text","component":"Text","text":"# Contact Us"},{"id":"name_row","component":"Row","children":["first_name_group","last_name_group"],"justify":"spaceBetween"},{"id":"first_name_group","component":"Column","children":["first_name_label","first_name_field"],"weight":1},{"id":"first_name_label","component":"Text","text":"First Name","variant":"caption"},{"id":"first_name_field","component":"TextField","label":"First Name","value":{"@path":"/contact/firstName"},"variant":"shortText"},{"id":"last_name_group","component":"Column","children":["last_name_label","last_name_field"],"weight":1},{"id":"last_name_label","component":"Text","text":"Last Name","variant":"caption"},{"id":"last_name_field","component":"TextField","label":"Last Name","value":{"@path":"/contact/lastName"},"variant":"shortText"},{"id":"email_group","component":"Column","children":["email_label","email_field"]},{"id":"email_label","component":"Text","text":"Email Address","variant":"caption"},{"id":"email_field","component":"TextField","label":"Email","value":{"@path":"/contact/email"},"variant":"shortText","checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/contact/email"}}},"message":"Email is required."},{"condition":{"@call":"email","args":{"value":{"@path":"/contact/email"}}},"message":"Please enter a valid email address."}]},{"id":"phone_group","component":"Column","children":["phone_label","phone_field"]},{"id":"phone_label","component":"Text","text":"Phone Number","variant":"caption"},{"id":"phone_field","component":"TextField","label":"Phone","value":{"@path":"/contact/phone"},"variant":"shortText","checks":[{"condition":{"@call":"regex","args":{"value":{"@path":"/contact/phone"},"pattern":"^\\d{10}$"}},"message":"Phone number must be 10 digits."}]},{"id":"pref_group","component":"Column","children":["pref_label","pref_picker"]},{"id":"pref_label","component":"Text","text":"Preferred Contact Method","variant":"caption"},{"id":"pref_picker","component":"ChoicePicker","variant":"mutuallyExclusive","options":[{"label":"Email","value":"email"},{"label":"Phone","value":"phone"},{"label":"SMS","value":"sms"}],"value":{"@path":"/contact/preference"}},{"id":"divider_1","component":"Divider","axis":"horizontal"},{"id":"newsletter_checkbox","component":"CheckBox","label":"Subscribe to our newsletter","value":{"@path":"/contact/subscribe"}},{"id":"submit_button_label","component":"Text","text":"Send Message"},{"id":"submit_button","component":"Button","child":"submit_button_label","variant":"primary","action":{"event":{"name":"submitContactForm","context":{"formId":"contact_form_1","rendererTime":{"@call":"formatDate","args":{"value": "2026-02-02T15:17:00Z", "format": "E MMM d, YYYY h:mm a"}},"isNewsletterSubscribed":{"@path":"/contact/subscribe"}}}}}]}}
+{"version": "1.0", "updateComponents":{"surfaceId":"contact_form_1","components":[{"id":"root","component":"Card","child":"form_container"},{"id":"form_container","component":"Column","children":["header_row","name_row","email_group","phone_group","pref_group","divider_1","newsletter_checkbox","submit_button"],"justify":"start","align":"stretch"},{"id":"header_row","component":"Row","children":["header_icon","header_text"],"align":"center"},{"id":"header_icon","component":"Icon","name":"mail"},{"id":"header_text","component":"Text","text":"# Contact Us"},{"id":"name_row","component":"Row","children":["first_name_group","last_name_group"],"justify":"spaceBetween"},{"id":"first_name_group","component":"Column","children":["first_name_label","first_name_field"],"weight":1},{"id":"first_name_label","component":"Text","text":"First Name","variant":"caption"},{"id":"first_name_field","component":"TextField","label":"First Name","value":{"@path":"/contact/firstName"},"variant":"shortText"},{"id":"last_name_group","component":"Column","children":["last_name_label","last_name_field"],"weight":1},{"id":"last_name_label","component":"Text","text":"Last Name","variant":"caption"},{"id":"last_name_field","component":"TextField","label":"Last Name","value":{"@path":"/contact/lastName"},"variant":"shortText"},{"id":"email_group","component":"Column","children":["email_label","email_field"]},{"id":"email_label","component":"Text","text":"Email Address","variant":"caption"},{"id":"email_field","component":"TextField","label":"Email","value":{"@path":"/contact/email"},"variant":"shortText","@checks":[{"condition":{"@call":"required","args":{"value":{"@path":"/contact/email"}}},"message":"Email is required."},{"condition":{"@call":"email","args":{"value":{"@path":"/contact/email"}}},"message":"Please enter a valid email address."}]},{"id":"phone_group","component":"Column","children":["phone_label","phone_field"]},{"id":"phone_label","component":"Text","text":"Phone Number","variant":"caption"},{"id":"phone_field","component":"TextField","label":"Phone","value":{"@path":"/contact/phone"},"variant":"shortText","@checks":[{"condition":{"@call":"regex","args":{"value":{"@path":"/contact/phone"},"pattern":"^\\d{10}$"}},"message":"Phone number must be 10 digits."}]},{"id":"pref_group","component":"Column","children":["pref_label","pref_picker"]},{"id":"pref_label","component":"Text","text":"Preferred Contact Method","variant":"caption"},{"id":"pref_picker","component":"ChoicePicker","variant":"mutuallyExclusive","options":[{"label":"Email","value":"email"},{"label":"Phone","value":"phone"},{"label":"SMS","value":"sms"}],"value":{"@path":"/contact/preference"}},{"id":"divider_1","component":"Divider","axis":"horizontal"},{"id":"newsletter_checkbox","component":"CheckBox","label":"Subscribe to our newsletter","value":{"@path":"/contact/subscribe"}},{"id":"submit_button_label","component":"Text","text":"Send Message"},{"id":"submit_button","component":"Button","child":"submit_button_label","variant":"primary","action":{"event":{"name":"submitContactForm","context":{"formId":"contact_form_1","rendererTime":{"@call":"formatDate","args":{"value": "2026-02-02T15:17:00Z", "format": "E MMM d, YYYY h:mm a"}},"isNewsletterSubscribed":{"@path":"/contact/subscribe"}}}}}]}}
 {"version": "1.0", "updateDataModel":{"surfaceId":"contact_form_1","path":"/contact","value":{"firstName":"John","lastName":"Doe","email":"john.doe@example.com","phone":"1234567890","preference":["email"],"subscribe":true}}}
 {"version": "1.0", "deleteSurface":{"surfaceId":"contact_form_1"}}
 ```
@@ -500,36 +504,37 @@ Each object in the `components` array of an `updateComponents` message defines a
 
 - `id` (`ComponentId`, required): A unique string that identifies this specific component instance. This is used for parent-child references. It MUST follow the [Catalog Entity Naming Rules](#catalog-entity-naming-rules) (UAX #31): `user_card` and `userCard` are valid, `user-card` and `1st_item` are not.
 - `component` (string, required): Specifies the component's type (e.g., `"Text"`).
-- `catalogId` (string, optional): A string that uniquely identifies the catalog for this component, overriding the surface's default `catalogId`. Useful when combining components from multiple catalogs in a single surface.
-- **Component Properties**: Other properties relevant to the specific component type (e.g., `text`, `url`, `children`) are included directly in the component object.
+- `@catalogId` (string, optional): A string that uniquely identifies the catalog for this component, overriding the surface's default `catalogId`. Useful when combining components from multiple catalogs in a single surface.
+- `@accessibility` (`AccessibilityAttributes`, optional): Accessibility attributes (`label`, `description`, `live`, `hidden`) for assistive technologies.
+- `@metadata` (object, optional): Component-level metadata containing an optional `extensions` map (`common_types.json#/$defs/Extensions`).
+- `@checks` (array of `CheckRule`, optional on `Checkable` components): Validation rules evaluated on the renderer.
+- **Component Properties**: Other properties relevant to the specific component type (e.g., `text`, `url`, `children`, or custom properties such as `metadata`, `catalogId`, `accessibility`, or `checks` whose names conform to UAX #31) are included directly in the component object.
 
-This structure is designed to be both flexible and strictly validated.
+This structure is designed to be both flexible and strictly validated. Component-level envelope mixins (`@catalogId`, `@accessibility`, `@metadata`, and `@checks`) use the `@` sigil so they never collide with UAX #31 catalog property names (`id` and `component` remain unprefixed as the required structural identity and discriminator keys).
 
 #### Mixable catalogs and component resolution logic
 
-Renderers can support components and functions from multiple catalogs simultaneously within a single surface (mixable catalogs). When a renderer advertises `supportedCatalogIds` in its capabilities, components from any of those catalogs can be combined in the same UI tree. The set of available catalogs for a surface includes both `supportedCatalogIds` and the `catalogId` of any inline catalog declared in `inlineCatalogs` (when supported by the agent). All catalog IDs specified at the component and function-call levels and at the surface-level must refer to catalogs which use the same A2UI specification version.
+Renderers can support components and functions from multiple catalogs simultaneously within a single surface (mixable catalogs). When a renderer advertises `supportedCatalogIds` in its capabilities, components from any of those catalogs can be combined in the same UI tree. The set of available catalogs for a surface includes both `supportedCatalogIds` and the `catalogId` of any inline catalog declared in `inlineCatalogs` (when supported by the agent). When a renderer registers an additional catalog dynamically (for example via `addCatalog`), that catalog also becomes available to all currently active surfaces whose protocol version is compatible with the newly registered catalog. All catalog IDs specified at the component (`@catalogId`) and function-call (`catalogId`) levels and at the surface-level (`catalogId`) must refer to catalogs which use the same A2UI specification version.
 
 When resolving a component (or function call), the renderer evaluates catalog identity using the following strict resolution order:
 
-1. **Explicit Component/Function-Level `catalogId`**: The renderer checks if the component or function call explicitly specifies a `catalogId`. If provided, the component or function is resolved against that catalog.
-2. **Surface Default `catalogId`**: If the component or function call does not specify a `catalogId`, the renderer checks if a default `catalogId` was specified on the surface in the `createSurface` message. If provided, the component or function is resolved against that surface default catalog.
-3. **Resolution Error**: If neither an explicit component/function-level `catalogId` nor a surface default `catalogId` is present, resolution fails immediately with an error and the component is not rendered (or the function call is rejected).
+1. **Explicit Component/Function-Level Catalog ID**: The renderer checks if the component explicitly specifies `@catalogId` (or if the function call specifies `catalogId`). If provided, the component or function is resolved against that catalog.
+2. **Surface Default `catalogId`**: If the component or function call does not specify its own catalog ID, the renderer checks if a default `catalogId` was specified on the surface in the `createSurface` message. If provided, the component or function is resolved against that surface default catalog.
+3. **Resolution Error**: If neither an explicit component `@catalogId` (or function-call `catalogId`) nor a surface default `catalogId` is present, resolution fails immediately with an error and the component is not rendered (or the function call is rejected).
 
 > [!IMPORTANT]
-> There is **no fallback** to the list of catalogs declared in `rendererCapabilities` (even if the renderer only advertises a single supported catalog). Every component and function call must resolve through either its explicit `catalogId` or the surface default `catalogId`.
+> There is **no fallback** to the list of catalogs declared in `rendererCapabilities` (even if the renderer only advertises a single supported catalog). Every component and function call must resolve through either its explicit `@catalogId` / `catalogId` or the surface default `catalogId`.
+
+Function calls interpolated inside [`formatString`](#the-formatstring-function) `${...}` expressions have no syntax for naming a `catalogId`. Non-system function calls inside `${...}` resolve against the catalog that the enclosing `formatString` call resolved to (even when the surface defines a different default `catalogId`), while `@`-prefixed system functions such as `@index` remain catalogless.
 
 ### Catalog-Agnostic Accessibility Requirements
 
-Because JSON Schema cannot inspect arbitrary catalog component property semantics to infer which properties represent visible text labels or which components accept user interaction, accessibility rules are enforced through normative specification requirements and SDK tooling:
+JSON Schema cannot tell which component properties hold visible text labels or accept user interaction, so catalog and renderer implementations enforce accessibility at runtime:
 
 **Catalog and renderer implementations MUST:**
 
-- **Plumb Accessibility Attributes**: Map all relevant A2UI `AccessibilityAttributes` (`label`, `description`, `live`, `hidden`) to the underlying UI framework's accessibility APIs (e.g., WAI-ARIA `aria-label`, `aria-describedby`, `aria-live`, and `aria-hidden` for web renderers; `Semantics` properties for Flutter; `AccessibilityNodeInfo` / `accessibilityLabel` for Android and iOS renderers).
-- **Infer Default Semantics**: Use component types and non-accessibility properties (such as visible titles or text labels) to configure accessibility defaults automatically. When explicit `AccessibilityAttributes` (e.g., `label` or `description`) are provided, they MUST override inferred visual defaults. For example, a button component with a title of `"Submit"` and an explicit `accessibility.label` of `"Send Form"` must be announced by assistive technologies as `"Send Form"`.
-
-**Catalog tooling SHOULD:**
-
-- **Catalog Linter Checks**: Catalog tooling SHOULD warn when a component that accepts an action or user input declares no text-bearing label property (or, in strict mode, no required text-bearing property). A component accepts an action when one of its properties references `common_types.json#/$defs/Action`, and accepts user input when it includes `common_types.json#/$defs/Checkable`. A text-bearing property is a string or `DynamicString` property, a child component reference, or an array of objects that each declare a text-bearing property. Because JSON Schema does not say which property holds the input value, tooling MAY exclude the property it treats as the input value (by convention `value`). This is a heuristic: it cannot prove a label exists, and a warning can be acknowledged per component.
+- **Plumb Accessibility Attributes**: Map all relevant A2UI `AccessibilityAttributes` (`label`, `description`, `live`, `hidden` under `@accessibility`) to the underlying UI framework's accessibility APIs (e.g., WAI-ARIA `aria-label`, `aria-description` or `aria-describedby`, `aria-live`, and `aria-hidden` for web renderers; `Semantics` properties for Flutter; `AccessibilityNodeInfo` / `accessibilityLabel` for Android and iOS renderers).
+- **Infer Default Semantics**: Use component types and non-accessibility properties (such as visible titles or text labels) to configure accessibility defaults automatically. When explicit `AccessibilityAttributes` (e.g., `label` or `description`) are provided, they MUST override inferred visual defaults. For example, a button component with a title of `"Submit"` and an explicit `@accessibility.label` of `"Send Form"` must be announced by assistive technologies as `"Send Form"`.
 
 ### The component catalog
 
@@ -559,6 +564,8 @@ To ensure complete cross-language compatibility across renderer SDKs, parsers, a
 ^[\p{XID_Start}_][\p{XID_Continue}]*$
 ```
 
+Because `common_types.json` embeds this ECMA-262 Unicode property-escape pattern on `ComponentId` and `Extensions`, JSON Schema validators evaluating the published schemas must support `\p{XID_Start}` and `\p{XID_Continue}` (for example Ajv, or Python's `regex` package rather than the standard-library `re` module used by stock `jsonschema.Draft202012Validator`).
+
 ##### Examples
 
 - **Valid**: `UserProfileCard`, `submit_form`, `item_id_1`, `_internal_state`
@@ -573,9 +580,9 @@ To ensure catalog schemas can be translated reliably into alternative, LLM-frien
 
 1. **Strict Top-Level vs. `$defs` Boundary:**
    - **Top-Level components and functions:** All component and function schemas MUST be declared directly under the top-level keys `"components"` and `"functions"` respectively.
-   - **External References inside `$defs`:** Any definition referenced externally (e.g., from the envelope schema `agent_to_renderer.json` or `common_types.json`) MUST reside inside the `"$defs"` object at the catalog root. This strictly includes:
-     - `anyComponent`: Referenced as `catalog.json#/$defs/anyComponent`.
-     - `anyFunction`: Referenced as `catalog.json#/$defs/anyFunction`.
+   - **Catalog Union Definitions inside `$defs`:** Union definitions composed by renderers and single-catalog validators alongside the wire schemas (`agent_to_renderer.json` and `common_types.json`) MUST reside inside the `"$defs"` object at the catalog root. This strictly includes:
+     - `anyComponent`: Union of the catalog's top-level component definitions (`#/$defs/anyComponent`).
+     - `anyFunction`: Union of the catalog's top-level function definitions (`#/$defs/anyFunction`).
 2. **Catalog-Scoped Leaf `$defs`:**
    - Custom leaf definitions (such as design system tokens, value unions, or shared object option schemas) MAY be declared under `"$defs"` at the catalog root alongside `anyComponent` and `anyFunction`.
    - Component schemas MUST NOT be defined inside `"$defs"` (including inside `allOf` wrappers); all UI components must be declared at the top level under `"components"`.
@@ -618,7 +625,7 @@ To ensure catalog schemas can be translated reliably into alternative, LLM-frien
    - Catalog components define their discriminator (`component: { const: "<Name>" }`) and local properties (e.g., its children, variant, specific layouts), and can optionally import common property sets (such as `Checkable`) via `$ref`.
    - Components MUST remain flat: declared as a single `type: "object"` with direct `properties`. Structural combinators (`oneOf`, `anyOf`, or non-trait `allOf`) MUST NOT be used at the component root.
    - Combinators (`oneOf`, `anyOf`) are scoped exclusively to leaf property types (such as design token definitions or value unions in `$defs` or property schemas).
-   - Base component envelope properties (`id`, `catalogId`, and `accessibility` via `ComponentCommon`) are composed at the envelope level in `agent_to_renderer.json` via `allOf` inside the `Component` definition (referenced by `ComponentsList`), and therefore MUST NOT be redundantly wrapped with `ComponentCommon` via `allOf` inside individual catalog component definitions.
+   - Base component envelope properties (`id`, `@catalogId`, `@accessibility`, and `@metadata` via `ComponentCommon`) are composed at the envelope level in `agent_to_renderer.json` via `allOf` inside the `Component` definition (referenced by `ComponentsList`), and therefore MUST NOT be redundantly wrapped with `ComponentCommon` via `allOf` inside individual catalog component definitions.
 6. **Strict Function Interface Pattern:**
    - Every function schema defined inside the `functions` map must validate a wire-level `FunctionCall` object. This requires:
      - A `properties` block with a `@call` property containing a constant of the function's name (e.g., `"@call": { "const": "email" }`).
@@ -725,11 +732,10 @@ Below is an annotated, fully compliant `catalog.json` schema template (written i
         },
       },
       "required": ["@call", "args"],
-      "unevaluatedProperties": false,
     },
   },
 
-  // $defs contains external references (anyComponent, anyFunction) and optional leaf definitions.
+  // $defs contains catalog union definitions (anyComponent, anyFunction) and optional leaf definitions.
   // Custom component definitions inside $defs are strictly prohibited.
   "$defs": {
     "anyComponent": {
@@ -918,6 +924,7 @@ Data bindings in A2UI are defined using **JSON Pointers** ([RFC 6901]). How a po
 By default, all components operate in the **Root Scope**.
 
 - Paths starting with `/` (e.g., `/user/profile/name`) are **Absolute Paths**. They always resolve from the root of the Data Model, regardless of where the component is nested in the UI tree.
+- **Path normalization**: Renderers normalize JSON Pointers by collapsing consecutive slashes (e.g., `//user//name` -> `/user/name`), stripping trailing slashes on non-root paths (e.g., `/user/` -> `/user`), and treating `""` or `.` in relative context as the current scope path (or root `/` when at the root scope). While `createSurface.dataModel` and `renderer_data_model.json` represent the wire root as a JSON object, `updateDataModel` at root `/` may replace the in-memory data model root with any JSON value (including primitives or arrays).
 
 #### Collection scopes (relative paths)
 
@@ -1110,9 +1117,9 @@ The renderer supports a set of named **Functions** (e.g., `required`, `regex`, `
 
 ### Component Validation & Check Rules
 
-Input components (like `TextField`, `ChoicePicker`) and interactive elements (like `Button`) can define a list of `checks` (`CheckRule` objects).
+Input components (like `TextField`, `ChoicePicker`) and interactive elements (like `Button`) can define a list of `@checks` (`CheckRule` objects).
 
-A `CheckRule` contains a `condition` (a `DataBinding` path or a `FunctionCall`) and an optional fallback `message` string. The `condition` evaluates to either a `ValidationResult` object (defined in [`catalog_definition.json#/$defs/ValidationResult`](../json/catalog_definition.json)) or a primitive `boolean`.
+A `CheckRule` contains a `condition` (a `DataBinding` path or a `FunctionCall`) and an optional `message` string. The `condition` evaluates to either a `ValidationResult` object (defined in [`catalog_definition.json#/$defs/ValidationResult`](../json/catalog_definition.json)) or a primitive `boolean`.
 
 #### `ValidationResult` Structure
 
@@ -1136,7 +1143,10 @@ To allow validation functions (`required`, `email`, `regex`, `length`, `numeric`
 2. **`boolean` → `ValidationResult` in `CheckRule.condition`**:
    - When a `CheckRule.condition` evaluates to `true`, the renderer coerces it to `{"valid": true}`.
    - When a `CheckRule.condition` evaluates to `false`, the renderer coerces it to `{"valid": false, "message": <CheckRule.message>, "severity": "error"}`.
-   - When a `CheckRule.condition` evaluates to a `ValidationResult` with `valid: false`, `CheckRule.message` is used as a fallback if `ValidationResult.message` is omitted, and `severity` defaults to `"error"` if omitted.
+   - When a `CheckRule.condition` evaluates to a `ValidationResult` with `valid: false`:
+     - If the `CheckRule.condition` is a `FunctionCall` and `CheckRule.message` is provided, `CheckRule.message` overrides `ValidationResult.message`; otherwise `ValidationResult.message` is used.
+     - If the `CheckRule.condition` is a `DataBinding` (`@path`), `ValidationResult.message` takes precedence when present, and `CheckRule.message` is used as a fallback if `ValidationResult.message` is omitted.
+     - In all cases, `severity` defaults to `"error"` if omitted.
 3. **Any value → `boolean` in `DynamicBoolean`**:
    - This coercion applies wherever a `DynamicBoolean` is resolved, including component properties typed `DynamicBoolean` and `DynamicBoolean` function arguments (`and`, `or`, `not`, and any catalog function whose argument schema references `DynamicBoolean`), before the function runs:
 
@@ -1154,7 +1164,7 @@ To allow validation functions (`required`, `email`, `regex`, `length`, `numeric`
 _Example Component Definition:_
 
 ```json
-"checks": [
+"@checks": [
   {
     "condition": {
       "@call": "validateCreditCard",
@@ -1179,7 +1189,7 @@ _Example Dynamic `ValidationResult` Returned by `validateCreditCard`:_
 
 ### Example: button validation
 
-Buttons can also define `checks`. If any check fails, the button is automatically disabled. This allows the button's state to depend on the validity of data in the model.
+Buttons can also define `@checks`. If any check fails, the button is automatically disabled. This allows the button's state to depend on the validity of data in the model.
 
 ```json
 {
@@ -1191,7 +1201,7 @@ Buttons can also define `checks`. If any check fails, the button is automaticall
       "name": "submit_form"
     }
   },
-  "checks": [
+  "@checks": [
     {
       "condition": {
         "@call": "and",
@@ -1269,7 +1279,7 @@ The [`catalogs/basic/catalog.json`] provides the baseline set of components and 
 | **@index**         | Returns the 0-based index of the current item during template rendering.        |
 | **required**       | Checks that the value is not null, undefined, or empty.                         |
 | **regex**          | Checks that the value contains a match for a pattern in the A2UI regex dialect. |
-| **length**         | Checks string length constraints.                                               |
+| **length**         | Checks string or array length constraints.                                      |
 | **numeric**        | Checks numeric range constraints.                                               |
 | **email**          | Checks that the value is a valid email address.                                 |
 | **formatString**   | Does string interpolation of data model values and registered functions.        |
@@ -1319,7 +1329,9 @@ Results of renderer-side functions can be interpolated. Function calls are ident
 - `${now()}`: A function with no arguments.
 - `${formatDate(value:${/currentDate}, format:'yyyy-MM-dd')}`: A function with named arguments.
 
-Arguments can be **Literals** (quoted strings, numbers, or booleans), or **Nested Expressions**.
+Arguments can be **Literals** (quoted strings, numbers, booleans, or `null`), or **Nested Expressions**.
+
+Because `${...}` syntax cannot specify a `catalogId`, non-system function calls inside `${...}` (including nested calls inside their arguments) resolve against the catalog that the enclosing `formatString` call resolved to, even if the surface declares a different default `catalogId`. Reserved `@`-prefixed system functions (such as `${@index()}`) belong to no catalog and remain catalogless.
 
 #### `formatString` nested interpolation
 
@@ -1345,26 +1357,32 @@ The `regex` validation function evaluates a regular expression pattern in the **
 The dialect is a portable subset of ECMAScript `Pattern` syntax, evaluated in Unicode mode (`u`) with no other flags:
 
 1. **Matching semantics**: Matching is case-sensitive. `.` matches any code point except U+000A, U+000D, U+2028, and U+2029. `^` and `$` match only at the start and end of the value (no multiline mode, and `$` does not match before a trailing newline). `\d`, `\w`, and `\b` are ASCII-only. `\s` is the ECMAScript WhiteSpace and LineTerminator set. The function uses search semantics: it returns valid when the pattern matches anywhere in the value, like `RegExp.prototype.test`.
-2. **Allowed syntax**: Literals, `.`, character classes with ranges and negation, the class escapes `\d \D \w \W \s \S`, `\b \B`, control escapes `\t \n \v \f \r`, `\0` not followed by a digit, `\xHH`, `\uHHHH`, `\u{H...}`, identity escapes of syntax characters, capturing groups `( )`, non-capturing groups `(?: )`, lookahead `(?= )` and `(?! )`, alternation, and the quantifiers `* + ? {n} {n,} {n,m}` with optional lazy `?`.
-3. **Not allowed**: Backreferences (`\1`-`\9`, `\k<name>`), lookbehind (`(?<=`, `(?<!`), named groups (`(?<name>`), `\p{...}`/`\P{...}`, `\cX`, legacy octal escapes, and inline flags. A pattern that does not parse in this dialect, or uses a construct that is not allowed, fails with `code: "EXPRESSION_ERROR"`.
+2. **Allowed syntax**: Literals, `.`, character classes with ranges and negation, the class escapes `\d \D \w \W \s \S`, `\b \B`, control escapes `\t \n \v \f \r`, `\0` not followed by a digit, `\xHH`, `\uHHHH`, `\u{H...}`, identity escapes of syntax characters, capturing groups `( )`, non-capturing groups `(?: )`, non-nested lookahead `(?= )` and `(?! )`, alternation, and the quantifiers `* + ? {n} {n,} {n,m}` with optional lazy `?`.
+3. **Not allowed**: Backreferences (`\1`-`\9`, `\k<name>`), lookbehind (`(?<=`, `(?<!`), nested lookahead (`(?=a(?=b))`), named groups (`(?<name>`), `\p{...}`/`\P{...}`, `\cX`, legacy octal escapes, and inline flags. A pattern that does not parse in this dialect, or uses a construct that is not allowed, fails with `code: "EXPRESSION_ERROR"`.
 
 #### `regex` safety check
 
 Before any matching, the renderer applies a static safety check and rejects the pattern with `code: "EXPRESSION_ERROR"` when:
 
 1. It is longer than 256 code points.
-2. A quantifier whose upper bound is above 1 applies to a subexpression that contains an unbounded quantifier (`*`, `+`, `{n,}`).
-3. An unbounded quantifier applies to an alternation where two branches can start with the same character.
-4. Two unbounded-quantified atoms with overlapping character sets are adjacent in one concatenation, where only zero-width assertions or items that can match the empty string lie between them.
+2. A quantifier whose upper bound is above 1 applies to a subexpression that:
+   - contains an unbounded quantifier (`*`, `+`, `{n,}`),
+   - is nullable and can consume characters (such as `(a?){1000}` or `(a?)+`),
+   - is zero-width and repeated unboundedly or more than 16 times (such as `(?:)+` or `(?:){65535}`), or
+   - has internal backtracking ambiguity that amplifies across iterations past the bounded choice budget of 4,096 (such as `(a{1,2})+` or `(a{1,2}){30}`).
+3. An alternation where two branches can start with the same character appears inside an unbounded quantifier, or inside a bounded quantifier whose cumulative branch factor exceeds 4,096. The cumulative branch factor multiplies all branches of the alternation across enclosing repeat bounds (for example, `^(?:a|ab|c){8}$` evaluates `3^8 = 6,561` and is rejected), and also multiplies by the quantifier's span (`max - min + 1`) when the repeated body's character set overlaps what can follow it or a lookahead (so `^(?:a|ab){11,12}c$` passes while `^(?:a|ab){11,12}a$` fails). Short bounded alternations such as `(?:foo|bar|baz){1,5}` remain accepted.
+4. Adjacent or chained quantifiers can backtrack past the safety budget:
+   - two unbounded quantifiers with overlapping character sets, or an unbounded quantifier and a variable bounded quantifier with span `max - min > 64` (so `^a+a{1,65}b$` passes while `^a+a{0,65}b$` fails) whose facing edge character set (`first` when following, `last` when preceding) overlaps the unbounded quantifier's character set, separated only by zero-width assertions or nullable items in one concatenation; or
+   - a pattern whose worst-case backtracking estimate over a 4,096-code-point value (accounting for unanchored start-offset retries, chained quantifiers, and lookaheads after backtracking prefixes) exceeds 4,096 bounded choices or an implementation-defined work budget (for example, rejecting unanchored `.*a.*b` and chained `^.*a.*a.*a.*b$` while accepting anchored two-wildcard patterns such as `^.*foo.*bar$`).
 
-`?` and `{0,1}` count as upper bound 1. Counted bounds such as `{1,1000}` are bounded. A group whose only content is one quantified atom counts as that atom. Rule 3 compares the first-character sets of the branches after unwrapping groups.
+`?` and `{0,1}` count as upper bound 1. A group whose only content is one quantified atom counts as that atom. Rule 3 compares the first-character sets of the branches after unwrapping groups.
 
 A value longer than 4,096 code points does not match; `regex` returns `{"valid": false}` and reports no error.
 
 #### `regex` examples
 
-- **Accepted**: `^[a-z]+@[a-z]+\.com$`, `^(?=.*\d).{8,}$`, `\w+\s+\w+`.
-- **Rejected**: `(a+)+$` (rule 2), `(a|ab)*c` (rule 3), `\d+\s*\d+` (rule 4), `(\w)\1` (backreference).
+- **Accepted**: `^[a-z]+@[a-z]+\.com$`, `^(?=.*\d).{8,}$`, `\w+\s+\w+`, `^(?:foo|bar|baz){1,5}$`.
+- **Rejected**: `(a+)+$`, `(a?){1000}a{1000}`, `(a{1,2})+` (rule 2), `(a|ab)*c`, `(a|ab){13}` (rule 3), `\d+\s*\d+`, `.*a.*b` (rule 4), `(?=a(?=b))` (nested lookahead), `(\w)\1` (backreference).
 
 ### The `@index` function
 
@@ -1372,7 +1390,11 @@ The `@index` function returns the 0-based index of the current item when renderi
 
 #### `@index` scope restriction
 
-The `@index` function MUST ONLY be available when evaluating template items within a list rendering context (Collection Scope). When an expression evaluator encounters `@index()`, it inspects the active Evaluation Context chain starting from the current scope and walking upward. If one or more Collection Scopes are present (such as in nested list templates), `@index` resolves to the **innermost** enclosing template's 0-based iteration index. If called outside of template iteration (e.g., directly in the Root Scope), the renderer MUST treat it as an error or evaluate it as invalid.
+The `@index` function MUST ONLY be available when evaluating template items within a list rendering context (Collection Scope). When an expression evaluator encounters `@index()`, it inspects the active Evaluation Context chain starting from the current scope and walking upward. If one or more Collection Scopes are present (such as in nested list templates), `@index` resolves to the **innermost** enclosing template's 0-based iteration index. If called outside of template iteration (e.g., directly in the Root Scope), the error category depends on the evaluation phase:
+
+- Static `{"@call": "@index"}` in a non-template component fails message validation with `code: "VALIDATION_FAILED"`.
+- Dynamic `${@index()}` interpolated inside `formatString` (or resolved via `@path`) fails at runtime with `code: "EXPRESSION_ERROR"`.
+- Direct or nested `@index` inside `callRendererFunction` fails with `code: "EXECUTION_ERROR"` in `rendererFunctionResponse.error`.
 
 #### `@index` arguments
 
@@ -1445,6 +1467,7 @@ This message is sent when a user interacts with a component that has an agent ac
 - `name` (string, required): The name of the action.
 - `surfaceId` (string, required): The unique ID of the surface where the event originated.
 - `sourceComponentId` (string, required): The ID of the component that triggered the interaction.
+- `catalogId` (string, optional): The catalog ID of the component that triggered the interaction, emitted when the source component belongs to a catalog other than the surface's default catalog.
 - `timestamp` (string, required): An ISO 8601 timestamp representing when the event occurred.
 - `userMessage` (string, optional): A human-readable message describing the action performed by the user, resolved from `action.event.userMessage`.
 - `context` (object, required): A JSON object containing the key-value pairs of the action's context parameters, after resolving all dynamic data bindings.
@@ -1518,7 +1541,7 @@ This message is sent by the renderer to return the execution result or error of 
 
 - `rendererFunctionResponse` (object, required):
   - `functionCallId` (string, required): The unique invocation ID matching the initiating `callRendererFunction` call.
-  - `value` (any, optional): The returned execution value of the function call.
+  - `value` (any, optional): The returned execution value of the function call. Functions whose `returnType` is `"void"` MUST return `"value": null` on success so the response satisfies the `value`-or-`error` contract.
   - `error` (object, optional): An error object containing `code` (string) and `message` (string) describing execution failure.
 
 The payload MUST include either `value` or `error`.
@@ -1556,10 +1579,23 @@ This message is sent by the renderer to report surface-level validation/integrit
 
 **Properties:**
 
-- `code` (string, required): The machine-readable error code (e.g., `"VALIDATION_FAILED"`, `"INTEGRITY_ERROR"`, `"INVALID_FUNCTION_CALL"`).
+- `code` (string, required): The machine-readable error code. Standard wire error codes are:
+  - `"VALIDATION_FAILED"`: Incoming message or component payload failed schema or structural validation (includes `path`).
+  - `"UNALLOWED_PARENT"` / `"UNALLOWED_CHILD"`: Component hierarchy violated catalog parent/child constraints (includes `path`).
+  - `"INTEGRITY_ERROR"`: State integrity violation (for example, creating a duplicate active surface ID or updating an unknown surface).
+  - `"CATALOG_NOT_FOUND"`: Message-level or surface-level catalog lookup failed (for example, `createSurface` or `updateComponents` references an unregistered `catalogId`).
+  - `"CATALOG_ERROR"`: Runtime expression-level catalog resolution error (for example, a function call cannot resolve its catalog during expression evaluation).
+  - `"EXPRESSION_ERROR"`: Expression parsing, binding, or runtime evaluation error (including routed agent function failures and `requiresUserActivation` or `agentOnly` runtime boundary violations).
+  - `"EXECUTION_ERROR"`: Local renderer function execution failure during an action or `callRendererFunction`.
+  - `"INVALID_FUNCTION_CALL"`: Malformed or unauthorized `callRendererFunction` request (for example, `allowedCallers: "rendererOnly"`, unknown function, unknown catalog, or invalid arguments).
+  - `"UNKNOWN_FUNCTION"`: Agent-side `agentFunctionResponse.error` code when the agent does not recognize the requested function.
+  - `"RECURSION_LIMIT_EXCEEDED"`: Structural traversal depth (default `50`) or expression nesting depth (default `100`) exceeded.
+  - `"DATA_ERROR"`: Invalid data model path or data mutation error.
+  - `"INVALID_ACTION"`: Malformed or unresolvable action dispatch.
+  - `"INVALID_RESERVED_KEY"`: Unrecognized or misplaced `@`-prefixed reserved key in a component or `DynamicValue` object.
 - `message` (string, required): A short, human-readable description of the error.
-- `surfaceId` (string, optional): The unique ID of the surface where the error occurred. This field is mutually exclusive with `functionCallId`.
-- `functionCallId` (string, optional): The unique ID of the function invocation that failed. This field is mutually exclusive with `surfaceId` and is used when reporting function invocation errors outside a `rendererFunctionResponse`.
+- `surfaceId` (string, optional): The unique ID of the surface where the error occurred, or `""` (empty string) as a sentinel for envelope-level errors that are not associated with a specific surface. This field is mutually exclusive with `functionCallId` on the wire.
+- `functionCallId` (string, optional): The unique ID of the function invocation that failed. This field is mutually exclusive with `surfaceId` on the wire and is used when reporting function invocation errors outside a `rendererFunctionResponse`.
 
 **Example (Function Invocation Error):**
 
@@ -1624,12 +1660,12 @@ An agent advertises its capabilities using the [`agent_capabilities.json`] schem
 
 The `a2uiRendererCapabilities` object in transport metadata follows the [`renderer_capabilities.json`] schema to describe the renderer's capabilities.
 
-Capabilities carried per message are scoped to that message's turn, and omitting them withdraws A2UI for that turn; capabilities carried at session setup are scoped to the session. Each transport binding states which applies (see [Capability scoping](../extensions/a2a/docs/a2ui_extension_specification.md#capability-scoping) for the A2A rule).
+Capabilities carried per message are scoped to that message's turn, and omitting them withdraws A2UI for that turn except where the transport binding defines a fixed-template fallback; capabilities carried at session setup are scoped to the session. Each transport binding states which applies (see [A2A capability scoping](../extensions/a2a/docs/a2ui_extension_specification.md#capability-scoping) and [MCP capability resolution and fallback](../extensions/mcp/docs/a2ui_extension_specification.md#server-capability-resolution-order-and-fallback)).
 
 **Properties:**
 
 - `1.0` (object, required): The capability structure for version 1.0 of the A2UI protocol.
-  - `supportedCatalogIds` (array of strings, required): The string identifiers of supported component and function catalogs.
+  - `supportedCatalogIds` (array of strings, required): The string identifiers of supported component and function catalogs, ordered by renderer preference (preferred first).
   - `inlineCatalogs` (array, optional): An array of custom catalog definitions provided inline by the renderer. Functions defined within inline catalogs support declaring authorized callers (`allowedCallers: "rendererOnly" | "agentOnly" | "rendererOrAgent"`) to statically specify remote invocation safety.
 
 ### Renderer data model
@@ -1661,7 +1697,7 @@ A2UI defines optional `metadata.extensions` containers across five scopes:
 
 - **Catalog Scope** (`metadata.extensions` in [`catalog_definition.json`]): Attach catalog-wide styling tokens, design system metadata, or configuration directly at the catalog root.
 - **Surface Scope** (`createSurface.metadata.extensions` in [`agent_to_renderer.json`]): Attach surface-level security metadata, access policies, or telemetry session identifiers.
-- **Component Scope** (`ComponentCommon.metadata.extensions` in [`common_types.json`]): Attach component-instance styling overrides, telemetry markers, or custom validation rules.
+- **Component Scope** (`ComponentCommon.@metadata.extensions` in [`common_types.json`]): Attach component-instance styling overrides, telemetry markers, or custom validation rules.
 - **Catalog Component Definition Scope** (`ComponentDefinition.metadata.extensions` in [`catalog_definition.json`]): Attach static component metadata or default telemetry tagging directly to catalog component schemas.
 - **Action Egress Scope** (`action.metadata.extensions` in [`renderer_to_agent.json`]): Send client-side action attestations, audit signatures, or authorization tokens back to the agent when user actions are triggered.
 
@@ -1676,7 +1712,7 @@ Renderers and client SDKs expose surface and component metadata through a unifor
 - Resolved component nodes expose instance metadata as a read-only reactive value (for example `ComponentNode.metadata`), separate from the schema-defined component properties, so a metadata-only update never re-renders views that read only properties. Catalog component definition metadata is available statically from the resolved component implementation (`node.impl.metadata`).
 - Outbound action dispatch accepts an optional `metadata` argument so renderers can attach `action.metadata.extensions` to the emitted action message.
 
-An `updateComponents` message replaces a component definition in full, including its `metadata`. A component update that omits `metadata` clears any previously stored component metadata, and renderers notify metadata subscribers of that change.
+An `updateComponents` message replaces a component definition in full, including its `@metadata`. A component update that omits `@metadata` clears any previously stored component metadata, and renderers notify metadata subscribers of that change.
 
 [json pointer]: https://datatracker.ietf.org/doc/html/rfc6901
 [rfc 6901]: https://datatracker.ietf.org/doc/html/rfc6901

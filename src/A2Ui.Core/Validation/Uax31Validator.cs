@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
-using System.Text.RegularExpressions;
+using System.Globalization;
+using System.Text;
 using Blazejewicz.A2Ui.Core.Messages;
 
 namespace Blazejewicz.A2Ui.Core.Validation;
@@ -8,15 +9,9 @@ namespace Blazejewicz.A2Ui.Core.Validation;
 /// Validates catalog entity identifiers (components, functions, argument keys, extension keys)
 /// against Unicode Standard Annex 31 (UAX 31) and protocol reservation rules.
 /// </summary>
-public static partial class Uax31Validator
+public static class Uax31Validator
 {
-    // UAX 31 identifier pattern:
-    // Start: Letter, Letter Number, or underscore
-    // Continue: Letter, Letter Number, Non-spacing mark, Spacing combining mark, Decimal digit, Connector punctuation, or underscore
-    [GeneratedRegex(@"^[\p{L}\p{Nl}_][\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}_]*$")]
-    private static partial Regex IdentifierRegex();
-
-    /// <summary>Returns true if the string matches the UAX 31 identifier pattern.</summary>
+    /// <summary>Returns true if the string matches the UAX 31 identifier pattern (including supplementary-plane runes).</summary>
     public static bool IsValidIdentifier(string? name)
     {
         if (string.IsNullOrEmpty(name))
@@ -24,7 +19,55 @@ public static partial class Uax31Validator
             return false;
         }
 
-        return IdentifierRegex().IsMatch(name);
+        bool isFirst = true;
+        foreach (Rune rune in name.EnumerateRunes())
+        {
+            if (isFirst)
+            {
+                if (!IsIdStart(rune))
+                {
+                    return false;
+                }
+
+                isFirst = false;
+            }
+            else if (!IsIdContinue(rune))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsIdStart(Rune rune)
+    {
+        if (rune.Value == '_')
+        {
+            return true;
+        }
+
+        return Rune.GetUnicodeCategory(rune) is
+            UnicodeCategory.UppercaseLetter or
+            UnicodeCategory.LowercaseLetter or
+            UnicodeCategory.TitlecaseLetter or
+            UnicodeCategory.ModifierLetter or
+            UnicodeCategory.OtherLetter or
+            UnicodeCategory.LetterNumber;
+    }
+
+    private static bool IsIdContinue(Rune rune)
+    {
+        if (IsIdStart(rune))
+        {
+            return true;
+        }
+
+        return Rune.GetUnicodeCategory(rune) is
+            UnicodeCategory.NonSpacingMark or
+            UnicodeCategory.SpacingCombiningMark or
+            UnicodeCategory.DecimalDigitNumber or
+            UnicodeCategory.ConnectorPunctuation;
     }
 
     /// <summary>Validates that the given identifier adheres to UAX 31 syntax.</summary>
@@ -33,13 +76,13 @@ public static partial class Uax31Validator
     {
         if (string.IsNullOrEmpty(name))
         {
-            throw new A2UiMessageValidationException($"{fieldName} cannot be empty.");
+            throw new A2UiMessageValidationException($"{fieldName} cannot be empty. [{A2UiErrorCodes.ValidationFailed}]");
         }
 
         if (!IsValidIdentifier(name))
         {
             throw new A2UiMessageValidationException(
-                $"{fieldName} '{name}' does not conform to UAX 31 identifier syntax."
+                $"{fieldName} '{name}' does not conform to UAX 31 identifier syntax. [{A2UiErrorCodes.ValidationFailed}]"
             );
         }
     }
@@ -55,7 +98,7 @@ public static partial class Uax31Validator
         if (string.Equals(componentName, "Surface", StringComparison.Ordinal))
         {
             throw new A2UiMessageValidationException(
-                "Component name 'Surface' is reserved and cannot be defined as a catalog component."
+                $"Component name 'Surface' is reserved and cannot be defined as a catalog component. [{A2UiErrorCodes.ValidationFailed}]"
             );
         }
     }
@@ -79,7 +122,9 @@ public static partial class Uax31Validator
 
         if (key!.StartsWith("a2ui_", StringComparison.Ordinal) && !s_officialExtensions.Contains(key))
         {
-            throw new A2UiMessageValidationException($"Extension key '{key}' starts with reserved prefix 'a2ui_'.");
+            throw new A2UiMessageValidationException(
+                $"Extension key '{key}' starts with reserved prefix 'a2ui_'. [{A2UiErrorCodes.InvalidReservedKey}]"
+            );
         }
     }
 }

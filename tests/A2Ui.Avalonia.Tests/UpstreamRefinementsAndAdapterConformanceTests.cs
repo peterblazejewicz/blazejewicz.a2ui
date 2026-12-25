@@ -34,7 +34,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.UpdateComponents([
             new ModalComponent
@@ -82,7 +82,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.UpdateComponents([
             new ModalComponent
@@ -127,7 +127,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.UpdateComponents([
             new ModalComponent
@@ -174,7 +174,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.UpdateComponents([
             new ModalComponent
@@ -217,7 +217,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.UpdateComponents([
             new ModalComponent
@@ -375,7 +375,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     public void Update_Button_ActionUpdateAndFunctionCallExecution()
     {
         var catalog = CatalogRegistry.CreateDefault();
-        var funcRegistry = FunctionRegistry.CreateDefault();
+        var funcRegistry = new FunctionRegistryBuilder().RegisterExtendedHelpers().Build();
         var renderer = new A2UiRenderer(catalog, funcRegistry);
         var surface = new Surface("s1");
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new { counter = 10 }));
@@ -614,7 +614,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        var surface = new Surface("s1") { ProtocolVersion = A2UiProtocol.Version09 };
 
         surface.UpdateComponents([
             new ListComponent
@@ -664,7 +664,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new
         {
@@ -728,7 +728,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.UpdateComponents([
             new TabsComponent
@@ -770,7 +770,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new
         {
@@ -823,9 +823,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     public void Conformance_ActionExecutionEventVsLocalFunctionCall()
     {
         var catalog = CatalogRegistry.CreateDefault();
-        var funcRegistry = FunctionRegistry.CreateDefault();
+        var funcRegistry = new FunctionRegistryBuilder().RegisterExtendedHelpers().Build();
         var renderer = new A2UiRenderer(catalog, funcRegistry);
-        var surface = new Surface("adapter_surface") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new
         {
@@ -911,7 +911,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface") { ProtocolVersion = A2UiProtocol.Version10 };
+        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
 
         // 1. Initial state: root card references deferred_text which has not arrived
         surface.UpdateComponents([

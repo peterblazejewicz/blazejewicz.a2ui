@@ -4,13 +4,18 @@ namespace Blazejewicz.A2Ui.Avalonia.Catalog;
 
 /// <summary>
 /// Validates media URLs against the A2UI protocol security specification.
-/// Allows http:, https:, data:, and relative URLs without host prefix (not // or \).
-/// Rejects javascript:, vbscript:, file:, blob:, content:, null/whitespace, or control chars.
+/// Allows http:, https:, safe raster/audio/video data: URLs, and relative URLs without host prefix (not // or \).
+/// Rejects javascript:, vbscript:, file:, blob:, content:, SVG/HTML data: URLs, userinfo, null/leading/trailing whitespace, or control chars.
 /// </summary>
 public static class MediaSecurityHelper
 {
     private static readonly FrozenSet<string> s_defaultAllowedSchemes = FrozenSet.ToFrozenSet(
         ["http", "https", "data"],
+        StringComparer.OrdinalIgnoreCase
+    );
+
+    private static readonly FrozenSet<string> s_allowedDataImageMimeTypes = FrozenSet.ToFrozenSet(
+        ["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif", "image/bmp"],
         StringComparer.OrdinalIgnoreCase
     );
 
@@ -34,14 +39,14 @@ public static class MediaSecurityHelper
             return false;
         }
 
-        string trimmed = url.Trim();
-        if (trimmed.Length == 0)
+        // Reject leading or trailing whitespace without trimming (prevents pre-trim scheme bypasses)
+        if (char.IsWhiteSpace(url[0]) || char.IsWhiteSpace(url[^1]))
         {
             return false;
         }
 
         // Reject if string contains any control characters
-        foreach (char c in trimmed)
+        foreach (char c in url)
         {
             if (char.IsControl(c))
             {
@@ -50,19 +55,19 @@ public static class MediaSecurityHelper
         }
 
         // Reject backslash-prefixed paths (e.g., \\evil.com\x.png or \file)
-        if (trimmed.StartsWith('\\'))
+        if (url.StartsWith('\\'))
         {
             return false;
         }
 
         // Reject protocol-relative URLs (e.g., //evil.com/x.png)
-        if (trimmed.StartsWith("//", StringComparison.Ordinal))
+        if (url.StartsWith("//", StringComparison.Ordinal))
         {
             return false;
         }
 
         // Reject drive-letter colon patterns (e.g., /C:/ or /c:)
-        if (trimmed.StartsWith('/') && trimmed.Length >= 3 && char.IsLetter(trimmed[1]) && trimmed[2] == ':')
+        if (url.StartsWith('/') && url.Length >= 3 && char.IsLetter(url[1]) && url[2] == ':')
         {
             return false;
         }
@@ -70,26 +75,107 @@ public static class MediaSecurityHelper
         var schemes = allowedSchemes ?? s_defaultAllowedSchemes;
 
         // If it parses as an absolute URI, check against the allowed scheme list
-        if (Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri))
+        if (Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
         {
-            return schemes.Contains(uri.Scheme);
+            if (!schemes.Contains(uri.Scheme))
+            {
+                return false;
+            }
+
+            if (string.Equals(uri.Scheme, "data", StringComparison.OrdinalIgnoreCase))
+            {
+                return IsSafeDataUrl(url);
+            }
+
+            return !HasUserInfo(url, uri);
         }
 
         // Reject scheme-like prefixes (colon before first slash/backslash/query) that did not parse as absolute
-        int colonIdx = trimmed.IndexOf(':');
-        int slashIdx = trimmed.IndexOfAny(['/', '\\', '?']);
+        int colonIdx = url.IndexOf(':');
+        int slashIdx = url.IndexOfAny(['/', '\\', '?']);
         if (colonIdx >= 0 && (slashIdx < 0 || colonIdx < slashIdx))
         {
             return false;
         }
 
         // If it parses as a relative URI, allow it
-        if (Uri.TryCreate(trimmed, UriKind.Relative, out _))
+        return Uri.TryCreate(url, UriKind.Relative, out _);
+    }
+
+    private static bool IsSafeDataUrl(string url)
+    {
+        if (!url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> rest = url.AsSpan(5);
+        int commaIdx = rest.IndexOf(',');
+        if (commaIdx < 0)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> header = rest[..commaIdx];
+        if (header.Contains('#'))
+        {
+            return false;
+        }
+
+        int semiIdx = header.IndexOf(';');
+        ReadOnlySpan<char> mime = semiIdx >= 0 ? header[..semiIdx] : header;
+        if (mime.IsEmpty)
+        {
+            return false;
+        }
+
+        if (s_allowedDataImageMimeTypes.Contains(mime.ToString()))
         {
             return true;
         }
 
-        return false;
+        if (
+            !mime.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
+            && !mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> subtype = mime[6..];
+        if (subtype.IsEmpty)
+        {
+            return false;
+        }
+
+        foreach (char c in subtype)
+        {
+            if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '.' or '+' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool HasUserInfo(string url, Uri uri)
+    {
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            return true;
+        }
+
+        ReadOnlySpan<char> afterScheme = url.AsSpan(uri.Scheme.Length);
+        if (!afterScheme.StartsWith("://", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> rest = afterScheme[3..];
+        int endIdx = rest.IndexOfAny('/', '?', '#');
+        ReadOnlySpan<char> authority = endIdx >= 0 ? rest[..endIdx] : rest;
+        return authority.Contains('@');
     }
 
     /// <summary>

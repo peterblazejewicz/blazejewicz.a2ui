@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Bindings;
+using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Surfaces;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
@@ -221,5 +223,85 @@ public sealed class V10DynamicValueAndDataModelTests
         Assert.Equal("y", dm.Resolve(DynamicValue.FromPath("/items/0")));
         Assert.Equal("z", dm.Resolve(DynamicValue.FromPath("/items/1")));
         Assert.Null(dm.Resolve(DynamicValue.FromPath("/items/2")));
+    }
+
+    [Fact]
+    public void ExpressionParser_Parse_PropagatesEnclosingCatalogIdToNestedCalls_ExceptAtIndex()
+    {
+        var parser = new ExpressionParser();
+        const string CatalogId = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
+
+        IReadOnlyList<ExpressionToken> tokens = parser.Parse(
+            "Count: ${pluralize(value: 1, one: formatNumber(value: 42, grouping: false), other: 'many')} ${@index()}",
+            catalogId: CatalogId
+        );
+
+        var outer = Assert.IsType<FunctionCallToken>(tokens[1]);
+        Assert.Equal(CatalogId, outer.CatalogId);
+        var nested = Assert.IsType<FunctionCallToken>(outer.Args["one"]);
+        Assert.Equal(CatalogId, nested.CatalogId);
+
+        var indexCall = Assert.IsType<FunctionCallToken>(tokens[3]);
+        Assert.Equal("@index", indexCall.Name);
+        Assert.Null(indexCall.CatalogId);
+    }
+
+    [Fact]
+    public void ExpressionParser_Parse_PreservesNullTokenInFunctionArgs_AndOmitsAtTemplateRoot()
+    {
+        var parser = new ExpressionParser();
+
+        IReadOnlyList<ExpressionToken> rootTokens = parser.Parse("a${null}b");
+        Assert.Single(rootTokens);
+        Assert.Equal(new LiteralToken("ab"), rootTokens[0]);
+
+        IReadOnlyList<ExpressionToken> callTokens = parser.Parse("${f(x: null)}");
+        var fc = Assert.IsType<FunctionCallToken>(Assert.Single(callTokens));
+        Assert.IsType<NullToken>(fc.Args["x"]);
+    }
+
+    [Theory]
+    [InlineData("${\u0660foo()}", "Invalid function name")]
+    [InlineData("${\u00b7foo()}", "Invalid function name")]
+    [InlineData("${foo-bar()}", "Invalid function name")]
+    [InlineData("${foo.bar()}", "Invalid function name")]
+    [InlineData("${/foo()}", "Invalid function name")]
+    [InlineData("${add(0a: 1)}", "after argument name")]
+    [InlineData("${add(1: 2)}", "after argument name")]
+    [InlineData("${add(\u0660a: 1)}", "after argument name")]
+    [InlineData("${add(: 1)}", "Expected argument name before ':'")]
+    public void ExpressionParser_Parse_RejectsInvalidUax31FunctionAndArgumentNames(
+        string input,
+        string expectedSubstring
+    )
+    {
+        var parser = new ExpressionParser();
+        var ex = Assert.Throws<A2UiExpressionException>(() => parser.Parse(input));
+        Assert.Contains(expectedSubstring, ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("Infinity")]
+    [InlineData("-Infinity")]
+    [InlineData("NaN")]
+    public void BuiltInFunctions_FormatNumberAndCurrency_ReturnEmptyForNonFiniteValues(string rawValue)
+    {
+        Assert.Equal(
+            "",
+            BuiltInFunctions.FormatNumber(
+                new Dictionary<string, string?> { ["value"] = rawValue, ["decimals"] = "2" }
+            )
+        );
+        Assert.Equal(
+            "",
+            BuiltInFunctions.FormatCurrency(
+                new Dictionary<string, string?>
+                {
+                    ["value"] = rawValue,
+                    ["currency"] = "USD",
+                    ["decimals"] = "2",
+                }
+            )
+        );
     }
 }

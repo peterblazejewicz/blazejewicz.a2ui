@@ -324,7 +324,7 @@ public sealed class TelemetryScenarioTests
         var sm = new SurfaceManager(factory);
 
         sm.Process(
-            """{"version":"1.0","createSurface":{"surfaceId":"s-v10-tel","catalogId":"https://a2ui.org/catalogs/basic/v1/catalog.json"}}"""
+            $$"""{"version":"1.0","createSurface":{"surfaceId":"s-v10-tel","catalogId":"{{A2UiProtocol.BasicCatalogIdV10}}"} }"""
         );
         sm.Process(
             """{"version":"1.0","updateComponents":{"surfaceId":"s-v10-tel","components":[{"id":"root","component":"Text","text":"Hi"}]}}"""

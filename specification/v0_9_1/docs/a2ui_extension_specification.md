@@ -8,7 +8,7 @@ Note that A2UI extension activation is optional as clients and agents can negoti
 
 ## Extension URI
 
-The URI of this extension is https://a2ui.org/a2a-extension/a2ui/v0.9.1
+The URI of this extension is `https://a2ui.org/a2a-extension/a2ui/v0.9.1`
 
 This URI is the canonical way to communicate protocol versioning between clients and agents. The extension URI explicitly encodes the version (e.g., `v0.9.1`). A client requesting this specific URI indicates it supports the v0.9.1 schema format.
 
@@ -140,7 +140,7 @@ The client sends `sendMessageRequest.message["a2uiClientCapabilities"]` = [Clien
 
 ### `a2uiClientDataModel`
 
-When a surface enables Data Model Sync, the client sends `sendMessageRequest.message["a2uiClientDataModel"]` = [Client Data Model Schema](../json/client_data_model.json) on every message. This model provides the agent with the latest UI state. For more details, see the [Actions Guide](../../../docs/public/concepts/actions.md).
+When a surface enables Data Model Sync, the client sends `sendMessageRequest.message["a2uiClientDataModel"]` = [Client Data Model Schema](../json/client_data_model.json) on every message. This model provides the agent with the latest UI state. For more details, see the [Actions Guide](https://a2ui.org/concepts/actions-and-functions/).
 
 **Example `SendMessageRequest` with Data Model:**
 

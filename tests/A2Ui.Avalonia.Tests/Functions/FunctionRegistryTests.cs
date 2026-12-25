@@ -6,9 +6,51 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Functions;
 
 public sealed class FunctionRegistryTests
 {
-    private readonly FunctionRegistry _registry = FunctionRegistry.CreateDefault();
+    private static readonly string[] s_basicFunctions =
+    [
+        "formatNumber",
+        "formatCurrency",
+        "formatDate",
+        "pluralize",
+        "and",
+        "or",
+        "not",
+        "required",
+        "email",
+        "regex",
+        "length",
+        "numeric",
+        "openUrl",
+    ];
 
-    private string? Eval(string fn, params (string key, string? value)[] args)
+    private static readonly string[] s_extendedHelpers =
+    [
+        "capitalize",
+        "add",
+        "subtract",
+        "multiply",
+        "divide",
+        "equals",
+        "not_equals",
+        "greater_than",
+        "less_than",
+        "contains",
+        "starts_with",
+        "ends_with",
+    ];
+
+    private readonly FunctionRegistry _registry = FunctionRegistry.CreateDefault();
+    private readonly FunctionRegistry _extendedRegistry = new FunctionRegistryBuilder()
+        .RegisterExtendedHelpers()
+        .Build();
+
+    private string? Eval(string fn, params (string key, string? value)[] args) =>
+        Eval(this._registry, fn, args);
+
+    private string? EvalExtended(string fn, params (string key, string? value)[] args) =>
+        Eval(this._extendedRegistry, fn, args);
+
+    private static string? Eval(FunctionRegistry registry, string fn, (string key, string? value)[] args)
     {
         var dict = new Dictionary<string, string?>();
         foreach (var (key, value) in args)
@@ -16,20 +58,20 @@ public sealed class FunctionRegistryTests
             dict[key] = value;
         }
 
-        return this._registry.Evaluate(fn, dict);
+        return registry.Evaluate(fn, dict);
     }
 
     // ── Formatting ──────────────────────────────────────────────────
 
     [Fact]
     public void Capitalize_NormalString_ReturnsCapitalized() =>
-        Assert.Equal("Hello", this.Eval("capitalize", ("value", "hello")));
+        Assert.Equal("Hello", this.EvalExtended("capitalize", ("value", "hello")));
 
     [Fact]
-    public void Capitalize_Empty_ReturnsEmpty() => Assert.Equal("", this.Eval("capitalize", ("value", "")));
+    public void Capitalize_Empty_ReturnsEmpty() => Assert.Equal("", this.EvalExtended("capitalize", ("value", "")));
 
     [Fact]
-    public void Capitalize_Null_ReturnsEmpty() => Assert.Equal("", this.Eval("capitalize", ("value", null)));
+    public void Capitalize_Null_ReturnsEmpty() => Assert.Equal("", this.EvalExtended("capitalize", ("value", null)));
 
     [Fact]
     public void FormatNumber_WithDecimals_ReturnsGrouped()
@@ -166,47 +208,49 @@ public sealed class FunctionRegistryTests
     // ── Arithmetic ──────────────────────────────────────────────────
 
     [Fact]
-    public void Add_TwoNumbers_ReturnsSum() => Assert.Equal("7", this.Eval("add", ("a", "3"), ("b", "4")));
+    public void Add_TwoNumbers_ReturnsSum() => Assert.Equal("7", this.EvalExtended("add", ("a", "3"), ("b", "4")));
 
     [Fact]
     public void Subtract_TwoNumbers_ReturnsDifference() =>
-        Assert.Equal("7", this.Eval("subtract", ("a", "10"), ("b", "3")));
+        Assert.Equal("7", this.EvalExtended("subtract", ("a", "10"), ("b", "3")));
 
     [Fact]
     public void Multiply_TwoNumbers_ReturnsProduct() =>
-        Assert.Equal("12", this.Eval("multiply", ("a", "3"), ("b", "4")));
+        Assert.Equal("12", this.EvalExtended("multiply", ("a", "3"), ("b", "4")));
 
     [Fact]
     public void Divide_TwoNumbers_ReturnsQuotient() =>
-        Assert.Equal("2.5", this.Eval("divide", ("a", "10"), ("b", "4")));
+        Assert.Equal("2.5", this.EvalExtended("divide", ("a", "10"), ("b", "4")));
 
     [Fact]
-    public void Divide_ByZero_ReturnsInfinity() => Assert.Equal("\u221e", this.Eval("divide", ("a", "10"), ("b", "0")));
+    public void Divide_ByZero_ReturnsInfinity() =>
+        Assert.Equal("\u221e", this.EvalExtended("divide", ("a", "10"), ("b", "0")));
 
     // ── Comparison ──────────────────────────────────────────────────
 
     [Fact]
     public void Equals_SameStrings_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("equals", ("a", "hello"), ("b", "hello")));
+        Assert.Equal("true", this.EvalExtended("equals", ("a", "hello"), ("b", "hello")));
 
     [Fact]
     public void Equals_DifferentStrings_ReturnsFalse() =>
-        Assert.Equal("false", this.Eval("equals", ("a", "hello"), ("b", "world")));
+        Assert.Equal("false", this.EvalExtended("equals", ("a", "hello"), ("b", "world")));
 
     [Fact]
     public void NotEquals_DifferentStrings_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("not_equals", ("a", "hello"), ("b", "world")));
+        Assert.Equal("true", this.EvalExtended("not_equals", ("a", "hello"), ("b", "world")));
 
     [Fact]
     public void GreaterThan_LargerFirst_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("greater_than", ("a", "10"), ("b", "5")));
+        Assert.Equal("true", this.EvalExtended("greater_than", ("a", "10"), ("b", "5")));
 
     [Fact]
     public void LessThan_SmallerFirst_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("less_than", ("a", "3"), ("b", "10")));
+        Assert.Equal("true", this.EvalExtended("less_than", ("a", "3"), ("b", "10")));
 
     [Fact]
-    public void LessThan_Equal_ReturnsFalse() => Assert.Equal("false", this.Eval("less_than", ("a", "5"), ("b", "5")));
+    public void LessThan_Equal_ReturnsFalse() =>
+        Assert.Equal("false", this.EvalExtended("less_than", ("a", "5"), ("b", "5")));
 
     // ── Logical ─────────────────────────────────────────────────────
 
@@ -265,19 +309,19 @@ public sealed class FunctionRegistryTests
 
     [Fact]
     public void Contains_Present_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("contains", ("string", "hello world"), ("substring", "world")));
+        Assert.Equal("true", this.EvalExtended("contains", ("string", "hello world"), ("substring", "world")));
 
     [Fact]
     public void Contains_Absent_ReturnsFalse() =>
-        Assert.Equal("false", this.Eval("contains", ("string", "hello"), ("substring", "xyz")));
+        Assert.Equal("false", this.EvalExtended("contains", ("string", "hello"), ("substring", "xyz")));
 
     [Fact]
     public void StartsWith_Match_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("starts_with", ("string", "hello world"), ("prefix", "hello")));
+        Assert.Equal("true", this.EvalExtended("starts_with", ("string", "hello world"), ("prefix", "hello")));
 
     [Fact]
     public void EndsWith_Match_ReturnsTrue() =>
-        Assert.Equal("true", this.Eval("ends_with", ("string", "hello world"), ("suffix", "world")));
+        Assert.Equal("true", this.EvalExtended("ends_with", ("string", "hello world"), ("suffix", "world")));
 
     // ── Validation ──────────────────────────────────────────────────
 
@@ -411,6 +455,38 @@ public sealed class FunctionRegistryTests
     }
 
     // ── Registry behavior ───────────────────────────────────────────
+
+    [Fact]
+    public void CreateDefault_RegistersAll13BasicFunctions()
+    {
+        Assert.Equal(13, s_basicFunctions.Length);
+        Assert.All(s_basicFunctions, name => Assert.True(this._registry.IsRegistered(name)));
+    }
+
+    [Fact]
+    public void CreateDefault_DoesNotRegisterExtendedHelpers()
+    {
+        Assert.All(
+            s_extendedHelpers,
+            name =>
+            {
+                Assert.False(this._registry.IsRegistered(name));
+                Assert.Null(this._registry.Evaluate(name, new Dictionary<string, string?>()));
+            }
+        );
+    }
+
+    [Fact]
+    public void RegisterExtendedHelpers_RegistersAll12ExtendedHelpers()
+    {
+        Assert.Equal(12, s_extendedHelpers.Length);
+        Assert.All(s_extendedHelpers, name => Assert.True(this._extendedRegistry.IsRegistered(name)));
+        Assert.All(s_basicFunctions, name => Assert.False(this._extendedRegistry.IsRegistered(name)));
+    }
+
+    [Fact]
+    public void RegisterExtendedHelpers_NullBuilder_ThrowsArgumentNullException() =>
+        Assert.Throws<ArgumentNullException>(() => FunctionRegistryExtensions.RegisterExtendedHelpers(null!));
 
     [Fact]
     public void UnknownFunction_ReturnsNull() => Assert.Null(this.Eval("nonExistentFunction", ("x", "y")));

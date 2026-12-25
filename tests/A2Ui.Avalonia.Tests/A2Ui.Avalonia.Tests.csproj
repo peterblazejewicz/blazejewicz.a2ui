@@ -31,14 +31,14 @@
     <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Non-00 spec examples flow transitively from A2Ui.Avalonia.Gallery; include 00_*.json for smoke suites. -->
+    <!-- Non-smoke spec examples flow transitively from A2Ui.Avalonia.Gallery; include smoke fixtures here. -->
     <Content
-      Include="../../specification/v0_9_1/catalogs/basic/examples/00_*.json"
+      Include="../../tests/fixtures/legacy-examples/v0_9_1/basic/00_*.json"
       Link="Specs/basic/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
-      Include="../../catalogs/basic/v1/examples/00_*.json"
+      Include="../../catalogs/basic/v1/examples/scaffold-*.json"
       Link="Specs/v1_0/basic/%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />

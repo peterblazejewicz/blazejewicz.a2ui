@@ -692,4 +692,219 @@ public sealed class RpcHandlerTests
         Assert.Equal(2, listener1Messages.Count);
         Assert.Equal("pong", listener1Messages[1].RendererFunctionResponse?.Value?.GetString());
     }
+
+    [Fact]
+    public void HandleCallRendererFunction_SpecifiedCatalogMiss_FailsClosedWithoutUnqualifiedFallback()
+    {
+        using var handler = new RpcHandler();
+        bool invoked = false;
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "unscopedOp",
+                CatalogId = null,
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                Implementation = _ =>
+                {
+                    invoked = true;
+                    return "should-not-run";
+                },
+            }
+        );
+
+        // No catalogs registered: explicit catalogId still fails closed instead of falling back to unqualified name.
+        RendererToAgentMessage unknownCatResp = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-unreg-cat",
+                CallFunction = new FunctionCallValue { Call = "unscopedOp", CatalogId = "missing_catalog" },
+            }
+        );
+        Assert.False(invoked);
+        Assert.Equal(A2UiErrorCodes.InvalidFunctionCall, unknownCatResp.RendererFunctionResponse?.Error?.Code);
+        Assert.Contains("Catalog not found: missing_catalog", unknownCatResp.RendererFunctionResponse?.Error?.Message);
+
+        // Catalog is registered, but lacks unscopedOp: still fails closed without falling back to unqualified name.
+        handler.RegisterCatalog("other_catalog");
+        RendererToAgentMessage registeredMissResp = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-reg-miss",
+                CallFunction = new FunctionCallValue { Call = "unscopedOp", CatalogId = "other_catalog" },
+            }
+        );
+        Assert.False(invoked);
+        Assert.Equal(A2UiErrorCodes.InvalidFunctionCall, registeredMissResp.RendererFunctionResponse?.Error?.Code);
+        Assert.Contains("Function not found: unscopedOp", registeredMissResp.RendererFunctionResponse?.Error?.Message);
+    }
+
+    [Fact]
+    public void HandleCallRendererFunction_NestedRendererOnlyCallInArgs_RejectedBeforeSideEffects()
+    {
+        using var handler = new RpcHandler();
+        bool outerRan = false;
+        bool rendererOnlyRan = false;
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "rendererOnlyOp",
+                CatalogId = "basic",
+                AllowedCallers = AllowedCallers.RendererOnly,
+                Implementation = _ =>
+                {
+                    rendererOnlyRan = true;
+                    return "secret";
+                },
+            }
+        );
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "outerOp",
+                CatalogId = "basic",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                Implementation = _ =>
+                {
+                    outerRan = true;
+                    return "done";
+                },
+            }
+        );
+
+        // Place @index first so we prove the pre-check rejects the nested rendererOnly call before evaluating any arg.
+        using JsonDocument indexDoc = JsonDocument.Parse("""{"@call": "@index"}""");
+        using JsonDocument nestedDoc = JsonDocument.Parse("""{"nested": [{"@call": "rendererOnlyOp"}]}""");
+        RendererToAgentMessage resp = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-nested-ro",
+                CallFunction = new FunctionCallValue
+                {
+                    Call = "outerOp",
+                    CatalogId = "basic",
+                    Args = new Dictionary<string, JsonElement>
+                    {
+                        ["first"] = indexDoc.RootElement.Clone(),
+                        ["second"] = nestedDoc.RootElement.Clone(),
+                    },
+                },
+            }
+        );
+
+        Assert.False(outerRan);
+        Assert.False(rendererOnlyRan);
+        Assert.Equal(A2UiErrorCodes.InvalidFunctionCall, resp.RendererFunctionResponse?.Error?.Code);
+        Assert.Contains("rendererOnlyOp", resp.RendererFunctionResponse?.Error?.Message);
+    }
+
+    [Fact]
+    public void HandleCallRendererFunction_AndValidateComponentBindings_EnforceDepthLimit50WithRecursionLimitExceeded()
+    {
+        using var handler = new RpcHandler();
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "echo",
+                CatalogId = "basic",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                Implementation = _ => "ok",
+            }
+        );
+
+        // Depth 35 exceeded the old limit of 32 but is within the spec limit of 50.
+        RendererToAgentMessage withinLimit = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-depth-35",
+                CallFunction = new FunctionCallValue
+                {
+                    Call = "echo",
+                    CatalogId = "basic",
+                    Args = new Dictionary<string, JsonElement> { ["payload"] = BuildNestedObject(35) },
+                },
+            }
+        );
+        Assert.Null(withinLimit.RendererFunctionResponse?.Error);
+        Assert.Equal("ok", withinLimit.RendererFunctionResponse?.Value?.GetString());
+
+        RendererToAgentMessage overLimit = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-depth-51",
+                CallFunction = new FunctionCallValue
+                {
+                    Call = "echo",
+                    CatalogId = "basic",
+                    Args = new Dictionary<string, JsonElement> { ["payload"] = BuildNestedObject(51) },
+                },
+            }
+        );
+        Assert.Equal(A2UiErrorCodes.RecursionLimitExceeded, overLimit.RendererFunctionResponse?.Error?.Code);
+
+        var generic = new GenericComponent
+        {
+            Id = "g1",
+            ComponentType = "CustomWidget",
+            Properties = new Dictionary<string, JsonElement> { ["payload"] = BuildNestedObject(51) },
+        };
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => handler.ValidateComponentBindings([generic]));
+        Assert.Contains(A2UiErrorCodes.RecursionLimitExceeded, ex.Message);
+    }
+
+    [Fact]
+    public void FunctionResponse_StrictOneOfSerialization_ContextAndDefaultOptions()
+    {
+        var errorResp = new FunctionResponse
+        {
+            FunctionCallId = "call-err",
+            Error = new FunctionError { Code = A2UiErrorCodes.ExecutionError, Message = "failed" },
+        };
+        errorResp.Validate();
+
+        string[] errorPayloads =
+        [
+            JsonSerializer.Serialize(errorResp, A2UiJsonSerializerContext.Default.FunctionResponse),
+            JsonSerializer.Serialize(errorResp, JsonSerializerOptions.Default),
+        ];
+        foreach (string json in errorPayloads)
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            Assert.True(doc.RootElement.TryGetProperty("error", out JsonElement errEl));
+            Assert.Equal(A2UiErrorCodes.ExecutionError, errEl.GetProperty("code").GetString());
+            Assert.False(doc.RootElement.TryGetProperty("value", out _));
+        }
+
+        using JsonDocument nullDoc = JsonDocument.Parse("null");
+        var voidResp = new FunctionResponse
+        {
+            FunctionCallId = "call-void",
+            Value = nullDoc.RootElement.Clone(),
+        };
+        voidResp.Validate();
+
+        string[] voidPayloads =
+        [
+            JsonSerializer.Serialize(voidResp, A2UiJsonSerializerContext.Default.FunctionResponse),
+            JsonSerializer.Serialize(voidResp, JsonSerializerOptions.Default),
+        ];
+        foreach (string json in voidPayloads)
+        {
+            using JsonDocument doc = JsonDocument.Parse(json);
+            Assert.True(doc.RootElement.TryGetProperty("value", out JsonElement valEl));
+            Assert.Equal(JsonValueKind.Null, valEl.ValueKind);
+            Assert.False(doc.RootElement.TryGetProperty("error", out _));
+        }
+    }
+
+    private static JsonElement BuildNestedObject(int depth)
+    {
+        string json = "0";
+        for (int i = 0; i < depth; i++)
+        {
+            json = $$"""{"a":{{json}}}""";
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
 }

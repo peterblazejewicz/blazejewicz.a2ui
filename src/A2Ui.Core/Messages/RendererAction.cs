@@ -25,6 +25,11 @@ public sealed record RendererAction
     [JsonPropertyName("sourceComponentId")]
     public required string SourceComponentId { get; init; }
 
+    /// <summary>Optional identifier of the catalog that owns the source component, when it differs from the surface default catalog.</summary>
+    [JsonPropertyName("catalogId")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CatalogId { get; init; }
+
     /// <summary>ISO 8601 timestamp of when the event occurred.</summary>
     [JsonPropertyName("timestamp")]
     public required string Timestamp { get; init; }

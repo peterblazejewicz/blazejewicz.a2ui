@@ -147,14 +147,18 @@ public sealed class V10VersionAdapter : IVersionAdapter
     {
         if (cs.Theme is { } themeEl && themeEl.ValueKind != JsonValueKind.Null)
         {
-            throw new A2UiMessageValidationException("Property 'theme' is forbidden in v1.0 createSurface.");
+            throw new A2UiMessageValidationException(
+                $"Property 'theme' is forbidden in v1.0 createSurface. [{A2UiErrorCodes.ValidationFailed}]"
+            );
         }
 
         if (csElement.ValueKind == JsonValueKind.Object)
         {
             if (csElement.TryGetProperty("theme", out var rawThemeEl) && rawThemeEl.ValueKind != JsonValueKind.Null)
             {
-                throw new A2UiMessageValidationException("Property 'theme' is forbidden in v1.0 createSurface.");
+                throw new A2UiMessageValidationException(
+                    $"Property 'theme' is forbidden in v1.0 createSurface. [{A2UiErrorCodes.ValidationFailed}]"
+                );
             }
 
             foreach (var prop in csElement.EnumerateObject())
@@ -257,6 +261,18 @@ public sealed class V10VersionAdapter : IVersionAdapter
     private static CallRendererFunctionOp MapCallRendererFunctionOp(CallRendererFunction crf)
     {
         crf.Validate();
+        if (crf.CallFunction.Call.StartsWith('@'))
+        {
+            throw new A2UiMessageValidationException(
+                $"callRendererFunction.callFunction cannot invoke reserved '@'-prefixed function '{crf.CallFunction.Call}'."
+            );
+        }
+
+        if (string.IsNullOrWhiteSpace(crf.CallFunction.CatalogId))
+        {
+            throw new A2UiMessageValidationException("callRendererFunction.callFunction requires 'catalogId'.");
+        }
+
         return new CallRendererFunctionOp
         {
             SurfaceId = crf.SurfaceId,
@@ -280,7 +296,9 @@ public sealed class V10VersionAdapter : IVersionAdapter
     {
         if (components.Count == 0)
         {
-            throw new A2UiMessageValidationException("Components list cannot be empty.");
+            throw new A2UiMessageValidationException(
+                $"Components list cannot be empty. [{A2UiErrorCodes.ValidationFailed}]"
+            );
         }
 
         JsonElement? rawCompsArray = null;
@@ -315,9 +333,31 @@ public sealed class V10VersionAdapter : IVersionAdapter
                 if (comp is not GenericComponent && comp.ExtensionData.Count > 0)
                 {
                     throw new A2UiMessageValidationException(
-                        $"Component '{comp.Id}': Unexpected property '{comp.ExtensionData.Keys.First()}' on {comp.Component} envelope."
+                        $"Component '{comp.Id}': Unexpected property '{comp.ExtensionData.Keys.First()}' on {comp.Component} envelope. [{A2UiErrorCodes.ValidationFailed}]"
                     );
                 }
+            }
+
+            JsonElement? rawComp =
+                rawCompsArray is not null && rawCompsArray.Value.GetArrayLength() > i
+                    ? rawCompsArray.Value[i]
+                    : null;
+
+            if (
+                comp is ListComponent lc
+                && (lc.ListStyle is not null || rawComp?.TryGetProperty("listStyle", out _) == true)
+            )
+            {
+                throw new A2UiMessageValidationException(
+                    $"Component '{comp.Id}': Property 'listStyle' on List is forbidden in v1.0. [{A2UiErrorCodes.ValidationFailed}]"
+                );
+            }
+
+            if (comp is TextComponent tc && tc.Variant is "h1" or "h2" or "h3" or "h4" or "h5")
+            {
+                throw new A2UiMessageValidationException(
+                    $"Component '{comp.Id}': Text variant '{tc.Variant}' is only supported in v0.9 and forbidden in v1.0. Use 'caption' or 'body' instead. [{A2UiErrorCodes.ValidationFailed}]"
+                );
             }
 
             bool isTextField =
@@ -326,22 +366,17 @@ public sealed class V10VersionAdapter : IVersionAdapter
 
             if (isTextField)
             {
-                JsonElement? rawComp =
-                    rawCompsArray is not null && rawCompsArray.Value.GetArrayLength() > i
-                        ? rawCompsArray.Value[i]
-                        : null;
-
                 if (rawComp?.TryGetProperty("validationRegexp", out _) == true)
                 {
                     throw new A2UiMessageValidationException(
-                        $"Component '{comp.Id}': Property 'validationRegexp' on TextField is forbidden in v1.0. Use 'checks' instead."
+                        $"Component '{comp.Id}': Property 'validationRegexp' on TextField is forbidden in v1.0. Use 'checks' instead. [{A2UiErrorCodes.ValidationFailed}]"
                     );
                 }
 
                 if (comp is TextFieldComponent tf && tf.ValidationRegexp is not null)
                 {
                     throw new A2UiMessageValidationException(
-                        $"Component '{comp.Id}': Property 'validationRegexp' on TextField is forbidden in v1.0. Use 'checks' instead."
+                        $"Component '{comp.Id}': Property 'validationRegexp' on TextField is forbidden in v1.0. Use 'checks' instead. [{A2UiErrorCodes.ValidationFailed}]"
                     );
                 }
 
@@ -362,7 +397,7 @@ public sealed class V10VersionAdapter : IVersionAdapter
                 if (!hasValue)
                 {
                     throw new A2UiMessageValidationException(
-                        $"Component '{comp.Id}': TextField requires 'value' property in v1.0."
+                        $"Component '{comp.Id}': TextField requires 'value' property in v1.0. [{A2UiErrorCodes.ValidationFailed}]"
                     );
                 }
             }

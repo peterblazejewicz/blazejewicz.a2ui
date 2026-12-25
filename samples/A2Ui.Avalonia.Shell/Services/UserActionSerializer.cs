@@ -10,7 +10,7 @@ namespace Blazejewicz.A2Ui.Avalonia.Shell.Services;
 /// </summary>
 public static class UserActionSerializer
 {
-    public static object Serialize(UserActionEventArgs e, string? protocolVersion = null)
+    public static object Serialize(UserActionEventArgs e, string? protocolVersion = null, string? catalogId = null)
     {
         ArgumentNullException.ThrowIfNull(e);
 
@@ -41,6 +41,7 @@ public static class UserActionSerializer
                     Name = e.EventName,
                     SurfaceId = e.SurfaceId,
                     SourceComponentId = e.ComponentId ?? string.Empty,
+                    CatalogId = string.IsNullOrWhiteSpace(catalogId) ? null : catalogId,
                     Timestamp = DateTimeOffset.UtcNow.ToString("o"),
                     UserMessage = e.UserMessage,
                     Context = contextDict,

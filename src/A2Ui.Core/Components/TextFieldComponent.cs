@@ -22,10 +22,6 @@ public sealed record TextFieldComponent : A2UiComponent
     [JsonPropertyName("validationRegexp")]
     public string? ValidationRegexp { get; init; }
 
-    /// <summary>Number of visible text rows (for longText variant).</summary>
-    [JsonPropertyName("rows")]
-    public DynamicValue? Rows { get; init; }
-
     /// <summary>TextField variant: longText, number, shortText, obscured.</summary>
     [JsonPropertyName("variant")]
     public string? Variant { get; init; }

@@ -1,3 +1,4 @@
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Media;
@@ -51,6 +52,7 @@ public sealed class ImageCatalogEntry(
             _ => Stretch.Uniform, // "contain" or default
         };
         var img = new Image { Stretch = stretch };
+        ApplyDescription(img, typed, context);
         string? url = context.Resolve(typed.Url);
         if (url is not null && MediaSecurityHelper.IsSafeMediaUrl(url, this._options?.AllowedMediaSchemes))
         {
@@ -77,6 +79,7 @@ public sealed class ImageCatalogEntry(
             "scaleDown" => Stretch.Uniform,
             _ => Stretch.Uniform,
         };
+        ApplyDescription(img, typed, context);
 
         string? url = context.Resolve(typed.Url);
         if (url is null)
@@ -103,6 +106,20 @@ public sealed class ImageCatalogEntry(
         img.Tag = url;
         _ = this.LoadImageAsync(img, url, context.SurfaceCancellation);
         return true;
+    }
+
+    private static void ApplyDescription(Image img, ImageComponent typed, IRenderContext context)
+    {
+        string? explicitLabel = typed.Accessibility?.Label is not null
+            ? context.Resolve(typed.Accessibility.Label)
+            : null;
+        if (!string.IsNullOrEmpty(explicitLabel))
+        {
+            return;
+        }
+
+        string? description = context.Resolve(typed.Description);
+        AutomationProperties.SetName(img, string.IsNullOrEmpty(description) ? null : description);
     }
 
     /// <summary>Maximum default image download size (10 MB) to avoid unbounded memory allocation.</summary>
@@ -230,48 +247,6 @@ public sealed class TableCatalogEntry : ICatalogEntry
             if (grid.Columns[i] is DataGridTextColumn col)
             {
                 col.Header = cols[i].Header;
-            }
-        }
-
-        return true;
-    }
-}
-
-/// <summary>A2UI "Surface" → root container (custom catalog extension).</summary>
-public sealed class SurfaceCatalogEntry : ICatalogEntry
-{
-    /// <inheritdoc />
-    public string ComponentType => "Surface";
-
-    /// <inheritdoc />
-    public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
-    {
-        var panel = new StackPanel { Spacing = 12 };
-        foreach (var child in context.RenderChildren(component.Id))
-        {
-            RenderContext.DetachFromParent(child);
-            panel.Children.Add(child);
-        }
-
-        return panel;
-    }
-
-    /// <inheritdoc />
-    public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
-    {
-        if (existing is not StackPanel panel)
-        {
-            return false;
-        }
-
-        var children = context.RenderChildren(component.Id).ToList();
-        if (!LayoutHelper.SequenceReferenceEqual(panel.Children, children))
-        {
-            panel.Children.Clear();
-            foreach (var child in children)
-            {
-                RenderContext.DetachFromParent(child);
-                panel.Children.Add(child);
             }
         }
 

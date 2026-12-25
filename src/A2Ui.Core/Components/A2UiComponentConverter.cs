@@ -74,19 +74,29 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
             Uax31Validator.ValidateComponentName(componentType);
         }
 
-        string? catalogId = root.TryGetProperty("catalogId", out var catProp) ? catProp.GetString() : null;
+        string? catalogId = null;
+        if (TryGetMixinProperty(root, "@catalogId", "catalogId", id, isV10, out var catProp, out var catKey))
+        {
+            if (isV10 && catProp.ValueKind != JsonValueKind.String)
+            {
+                throw new JsonException($"Component '{id}': Property '{catKey}' must be a string in v1.0.");
+            }
+
+            catalogId = catProp.GetString();
+        }
+
         double? weight = root.TryGetProperty("weight", out var wProp) && wProp.TryGetDouble(out var w) ? w : null;
         string? parent = root.TryGetProperty("parent", out var pProp) ? pProp.GetString() : null;
         string? child = root.TryGetProperty("child", out var cProp) ? cProp.GetString() : null;
 
         AccessibilityAttributes? accessibility = null;
-        if (root.TryGetProperty("accessibility", out var accProp))
+        if (TryGetMixinProperty(root, "@accessibility", "accessibility", id, isV10, out var accProp, out _))
         {
             accessibility = accProp.Deserialize<AccessibilityAttributes>(options);
         }
 
         ComponentMetadata? metadata = null;
-        if (root.TryGetProperty("metadata", out var metaProp))
+        if (TryGetMixinProperty(root, "@metadata", "metadata", id, isV10, out var metaProp, out _))
         {
             metadata = metaProp.Deserialize<ComponentMetadata>(options);
         }
@@ -98,7 +108,7 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
         }
 
         CheckRule[]? checks = null;
-        if (root.TryGetProperty("checks", out var checksProp))
+        if (TryGetMixinProperty(root, "@checks", "checks", id, isV10, out var checksProp, out _))
         {
             checks = checksProp.Deserialize<CheckRule[]>(options);
         }
@@ -138,7 +148,7 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
             isV10
         );
 
-        var consumed = GetConsumedProperties(componentType);
+        var consumed = GetConsumedProperties(componentType, isV10);
         Dictionary<string, JsonElement>? extData = null;
         foreach (var prop in root.EnumerateObject())
         {
@@ -149,17 +159,24 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
 
             if (isV10)
             {
+                if (prop.Name.StartsWith('@'))
+                {
+                    throw new JsonException(
+                        $"Component '{id}': Unrecognized or misplaced reserved key '{prop.Name}'. [{A2UiErrorCodes.InvalidReservedKey}]"
+                    );
+                }
+
                 if (prop.Name.StartsWith("a2ui_", StringComparison.Ordinal))
                 {
                     throw new JsonException(
-                        $"Component '{id}': Extension property '{prop.Name}' cannot start with reserved prefix 'a2ui_'."
+                        $"Component '{id}': Extension property '{prop.Name}' cannot start with reserved prefix 'a2ui_'. [{A2UiErrorCodes.InvalidReservedKey}]"
                     );
                 }
 
                 if (!Uax31Validator.IsValidIdentifier(prop.Name))
                 {
                     throw new JsonException(
-                        $"Component '{id}': Extension property '{prop.Name}' does not conform to UAX 31 identifier syntax."
+                        $"Component '{id}': Extension property '{prop.Name}' does not conform to UAX 31 identifier syntax. [{A2UiErrorCodes.ValidationFailed}]"
                     );
                 }
             }
@@ -461,9 +478,6 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
                         ? tfp.Deserialize<DynamicValue>(options)
                         : null,
                     ValidationRegexp = root.TryGetProperty("validationRegexp", out var tvr) ? tvr.GetString() : null,
-                    Rows = root.TryGetProperty("rows", out var tfRows)
-                        ? tfRows.Deserialize<DynamicValue>(options)
-                        : null,
                     Variant = root.TryGetProperty("variant", out var tfVar) ? tfVar.GetString() : null,
                 };
 
@@ -579,39 +593,30 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
                         : null,
                 };
 
-            case "Surface":
-                return new SurfaceComponent
-                {
-                    Id = id,
-                    CatalogId = catalogId,
-                    Weight = weight,
-                    Parent = parent,
-                    Child = child,
-                    Children = children,
-                    Accessibility = accessibility,
-                    Metadata = metadata,
-                    Checks = checks,
-                    Text = text,
-                    Label = label,
-                };
-
             default:
                 var properties = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
                 foreach (var prop in root.EnumerateObject())
                 {
-                    if (isV10 && !s_commonProperties.Contains(prop.Name))
+                    if (isV10 && !s_v10CommonProperties.Contains(prop.Name))
                     {
+                        if (prop.Name.StartsWith('@'))
+                        {
+                            throw new JsonException(
+                                $"Component '{id}': Unrecognized or misplaced reserved key '{prop.Name}'. [{A2UiErrorCodes.InvalidReservedKey}]"
+                            );
+                        }
+
                         if (prop.Name.StartsWith("a2ui_", StringComparison.Ordinal))
                         {
                             throw new JsonException(
-                                $"Component '{id}': Extension property '{prop.Name}' cannot start with reserved prefix 'a2ui_'."
+                                $"Component '{id}': Extension property '{prop.Name}' cannot start with reserved prefix 'a2ui_'. [{A2UiErrorCodes.InvalidReservedKey}]"
                             );
                         }
 
                         if (!Uax31Validator.IsValidIdentifier(prop.Name))
                         {
                             throw new JsonException(
-                                $"Component '{id}': Extension property '{prop.Name}' does not conform to UAX 31 identifier syntax."
+                                $"Component '{id}': Extension property '{prop.Name}' does not conform to UAX 31 identifier syntax. [{A2UiErrorCodes.ValidationFailed}]"
                             );
                         }
 
@@ -643,7 +648,53 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
         }
     }
 
-    private static readonly FrozenSet<string> s_commonProperties = FrozenSet.ToFrozenSet(
+    private static bool TryGetMixinProperty(
+        JsonElement root,
+        string atName,
+        string bareName,
+        string componentId,
+        bool isV10,
+        out JsonElement value,
+        out string matchedName
+    )
+    {
+        bool hasAt = root.TryGetProperty(atName, out var atProp);
+        bool hasBare = root.TryGetProperty(bareName, out var bareProp);
+
+        if (!isV10)
+        {
+            if (hasAt)
+            {
+                throw new JsonException(
+                    $"Component '{componentId}': v1.0 property '{atName}' is forbidden in v0.9/v0.9.1; use '{bareName}'."
+                );
+            }
+
+            value = bareProp;
+            matchedName = bareName;
+            return hasBare;
+        }
+
+        if (hasAt && hasBare)
+        {
+            throw new JsonException(
+                $"Component '{componentId}': Cannot specify both '{atName}' and '{bareName}' in v1.0."
+            );
+        }
+
+        if (hasAt)
+        {
+            value = atProp;
+            matchedName = atName;
+            return true;
+        }
+
+        value = default;
+        matchedName = atName;
+        return false;
+    }
+
+    private static readonly FrozenSet<string> s_v09CommonProperties = FrozenSet.ToFrozenSet(
         [
             "component",
             "id",
@@ -661,9 +712,27 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
         StringComparer.Ordinal
     );
 
-    private static HashSet<string> GetConsumedProperties(string componentType)
+    private static readonly FrozenSet<string> s_v10CommonProperties = FrozenSet.ToFrozenSet(
+        [
+            "component",
+            "id",
+            "@catalogId",
+            "weight",
+            "parent",
+            "child",
+            "children",
+            "@accessibility",
+            "@metadata",
+            "@checks",
+            "text",
+            "label",
+        ],
+        StringComparer.Ordinal
+    );
+
+    private static HashSet<string> GetConsumedProperties(string componentType, bool isV10)
     {
-        var set = new HashSet<string>(s_commonProperties, StringComparer.Ordinal);
+        var set = new HashSet<string>(isV10 ? s_v10CommonProperties : s_v09CommonProperties, StringComparer.Ordinal);
         switch (componentType)
         {
             case "Text":
@@ -699,6 +768,10 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
                 set.Add("variant");
                 break;
             case "Video":
+                set.Add("url");
+                set.Add("posterUrl");
+                set.Add("description");
+                break;
             case "AudioPlayer":
                 set.Add("url");
                 set.Add("description");
@@ -764,13 +837,16 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
                 ? DynamicValueConverter.EnterVersionScope(this._fixedProtocolVersion)
                 : null;
 
+        bool isV10 =
+            DynamicValueConverter.ResolveProtocolVersion(this._fixedProtocolVersion, options) == A2UiProtocol.Version10;
+
         writer.WriteStartObject();
         writer.WriteString("component", value.Component);
         writer.WriteString("id", value.Id);
 
         if (!string.IsNullOrEmpty(value.CatalogId))
         {
-            writer.WriteString("catalogId", value.CatalogId);
+            writer.WriteString(isV10 ? "@catalogId" : "catalogId", value.CatalogId);
         }
         if (value.Weight.HasValue)
         {
@@ -791,17 +867,17 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
         }
         if (value.Accessibility is not null)
         {
-            writer.WritePropertyName("accessibility");
+            writer.WritePropertyName(isV10 ? "@accessibility" : "accessibility");
             JsonSerializer.Serialize(writer, value.Accessibility, options);
         }
         if (value.Metadata is not null)
         {
-            writer.WritePropertyName("metadata");
+            writer.WritePropertyName(isV10 ? "@metadata" : "metadata");
             JsonSerializer.Serialize(writer, value.Metadata, options);
         }
         if (value.Checks is not null)
         {
-            writer.WritePropertyName("checks");
+            writer.WritePropertyName(isV10 ? "@checks" : "checks");
             JsonSerializer.Serialize(writer, value.Checks, options);
         }
         if (value.Text is not null)
@@ -998,12 +1074,6 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
                 {
                     writer.WriteString("validationRegexp", tfc.ValidationRegexp);
                 }
-
-                if (tfc.Rows is not null)
-                {
-                    writer.WritePropertyName("rows");
-                    JsonSerializer.Serialize(writer, tfc.Rows, options);
-                }
                 if (!string.IsNullOrEmpty(tfc.Variant))
                 {
                     writer.WriteString("variant", tfc.Variant);
@@ -1112,23 +1182,10 @@ public sealed class A2UiComponentConverter(string? fixedProtocolVersion) : JsonC
                 break;
 
             case GenericComponent gc:
+                var commonProps = isV10 ? s_v10CommonProperties : s_v09CommonProperties;
                 foreach (var (k, v) in gc.Properties)
                 {
-                    if (
-                        k
-                        is "component"
-                            or "id"
-                            or "catalogId"
-                            or "weight"
-                            or "parent"
-                            or "child"
-                            or "children"
-                            or "accessibility"
-                            or "metadata"
-                            or "checks"
-                            or "text"
-                            or "label"
-                    )
+                    if (commonProps.Contains(k))
                     {
                         continue;
                     }

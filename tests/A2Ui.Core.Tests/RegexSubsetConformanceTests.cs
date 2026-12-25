@@ -250,4 +250,140 @@ public sealed class RegexSubsetConformanceTests
         bool result = RegexSubset.IsMatch("^a+$", v4097);
         Assert.False(result);
     }
+
+    // --- Expanded v1.0 ReDoS Static Safety Checks ---
+
+    [Theory]
+    [InlineData("(?=a(?=b))")]
+    [InlineData("(?!(?!a))")]
+    [InlineData("(?=(?:(?=a)))")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsNestedLookahead(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "ab"));
+        Assert.Contains("UNSUPPORTED_SYNTAX", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsSequentialLookaheads()
+    {
+        Assert.True(RegexSubset.IsMatch(@"^(?=.*\d)(?=.*[a-z]).{8,}$", "secret42"));
+        Assert.False(RegexSubset.IsMatch(@"^(?=.*\d)(?=.*[a-z]).{8,}$", "12345678"));
+    }
+
+    [Theory]
+    [InlineData("(a?){1000}")]
+    [InlineData("(a?){1000}a{1000}")]
+    [InlineData("(a?)+")]
+    [InlineData("(?:a|){2,5}")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsNullableConsumingRepeat(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "aaa"));
+        Assert.Contains("NESTED_QUANTIFIER", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsOptionalNullableRepeat()
+    {
+        Assert.True(RegexSubset.IsMatch("(?:a?)?", ""));
+    }
+
+    [Theory]
+    [InlineData("(?:)+")]
+    [InlineData("(?:)*")]
+    [InlineData("(?:){65535}")]
+    [InlineData("(?:){17}")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsZeroWidthRepeat(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "a"));
+        Assert.Contains("NESTED_QUANTIFIER", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsZeroWidthRepeatAtBoundary16()
+    {
+        Assert.True(RegexSubset.IsMatch("(?:){16}", "a"));
+    }
+
+    [Theory]
+    [InlineData("(a{1,2})+")]
+    [InlineData("(a{1,2}){30}")]
+    [InlineData("(a{1,2}){13}")]
+    [InlineData("(?:a?a)+")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsAmplifyingBoundedAmbiguity(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "aaaa"));
+        Assert.Contains("NESTED_QUANTIFIER", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsBoundedAmbiguityAtBudgetAndDisjointBoundedRepeats()
+    {
+        Assert.True(RegexSubset.IsMatch("(a{1,2}){12}", new string('a', 12)));
+        Assert.True(RegexSubset.IsMatch(@"^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$", "192.168.1.1"));
+        Assert.True(RegexSubset.IsMatch(@"^(?:[a-z0-9-]{1,63}\.)+[a-z]{2,}$", "sub.example.com"));
+    }
+
+    [Theory]
+    [InlineData("^(?:a|ab|c){8}$")]
+    [InlineData("(a|ab){13}")]
+    [InlineData("^(?:a|ab){11,12}a$")]
+    [InlineData("^(?:a|ab){11,12}(?=a).*$")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsCumulativeBranchFactorAbove4096(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "aaaaaaaaaaaa"));
+        Assert.Contains("OVERLAPPING_ALTERNATION", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsBoundedAlternationsWithinBudget()
+    {
+        Assert.True(RegexSubset.IsMatch("^(?:a|ab){11,12}c$", "aaaaaaaaaaac"));
+        Assert.True(RegexSubset.IsMatch("^(?:foo|bar|baz){1,5}$", "foobar"));
+    }
+
+    [Theory]
+    [InlineData("^a+a{0,65}b$")]
+    [InlineData("^a{0,65}a+b$")]
+    [InlineData(@"^a+\s*a{0,65}b$")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsUnboundedWithVariableBoundedSpanAbove64(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "aab"));
+        Assert.Contains("ADJACENT_OVERLAP", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("^(?:ab)+b+$")]
+    [InlineData("^(?:ca)*(?:ca|d)+$")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsUnboundedTrailingEdgeOverlap(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "abc"));
+        Assert.Contains("ADJACENT_OVERLAP", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsSpan64AndDisjointFacingEdge()
+    {
+        Assert.True(RegexSubset.IsMatch("^a+a{1,65}b$", "aab"));
+        Assert.True(RegexSubset.IsMatch("^a{1,65}a+b$", "aab"));
+        Assert.True(RegexSubset.IsMatch("^a+(?:ba){0,65}c$", "abac"));
+        Assert.True(RegexSubset.IsMatch("^(?:ab){0,65}a+c$", "abac"));
+    }
+
+    [Theory]
+    [InlineData(".*a.*b")]
+    [InlineData("^.*a.*a.*a.*b$")]
+    [InlineData("^.*a.*a.*b$")]
+    [InlineData("^.*(?=a.*b.*c)")]
+    public void Test_EvaluateFunction_Regex_V10_RejectsWildcardBacktrackingPastBudget(string pattern)
+    {
+        var ex = Assert.Throws<A2UiEvaluationException>(() => RegexSubset.IsMatch(pattern, "ab"));
+        Assert.Contains("BACKTRACK_BUDGET_EXCEEDED", ex.Message);
+    }
+
+    [Fact]
+    public void Test_EvaluateFunction_Regex_V10_AcceptsAnchoredTwoWildcardAndSimpleLookaheadPrefix()
+    {
+        Assert.True(RegexSubset.IsMatch("^.*foo.*bar$", "xxfooyybar"));
+        Assert.False(RegexSubset.IsMatch("^.*(?=a)b$", "ab"));
+    }
 }

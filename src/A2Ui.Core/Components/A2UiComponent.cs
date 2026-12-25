@@ -22,11 +22,11 @@ public abstract record A2UiComponent
     [JsonPropertyName("id")]
     public required string Id { get; init; }
 
-    /// <summary>Catalog identifier for this component, overriding any surface-level default catalogId (v1.0).</summary>
+    /// <summary>Catalog identifier for this component, overriding any surface-level default catalogId (<c>@catalogId</c> in v1.0, bare <c>catalogId</c> in v0.9/v0.9.1).</summary>
     [JsonPropertyName("catalogId")]
     public string? CatalogId { get; init; }
 
-    /// <summary>Optional component-level metadata for vendor extensions (v1.0).</summary>
+    /// <summary>Optional component-level metadata for vendor extensions (<c>@metadata</c> in v1.0, bare <c>metadata</c> in v0.9/v0.9.1).</summary>
     [JsonPropertyName("metadata")]
     public ComponentMetadata? Metadata { get; init; }
 
@@ -53,7 +53,7 @@ public abstract record A2UiComponent
 
     // ── ComponentCommon (common_types.json) ────────────────────────────────
 
-    /// <summary>Accessibility attributes for screen readers.</summary>
+    /// <summary>Accessibility attributes for screen readers (<c>@accessibility</c> in v1.0, bare <c>accessibility</c> in v0.9/v0.9.1).</summary>
     [JsonPropertyName("accessibility")]
     public AccessibilityAttributes? Accessibility { get; init; }
 
@@ -63,7 +63,7 @@ public abstract record A2UiComponent
 
     // ── Checkable ─────────────────────────────────────────────────────────
 
-    /// <summary>Client-side validation rules for this component.</summary>
+    /// <summary>Client-side validation rules for this component (<c>@checks</c> in v1.0, bare <c>checks</c> in v0.9/v0.9.1).</summary>
     [JsonPropertyName("checks")]
     public CheckRule[]? Checks { get; init; }
 

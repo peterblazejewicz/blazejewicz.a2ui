@@ -40,9 +40,23 @@ public sealed record CallAgentFunction
         {
             violations.Add("Missing required 'callFunction' property");
         }
-        else if (string.IsNullOrEmpty(this.CallFunction.Call))
+        else
         {
-            violations.Add("Missing required function call name ('@call' or 'call')");
+            if (string.IsNullOrEmpty(this.CallFunction.Call))
+            {
+                violations.Add("Missing required function call name ('@call' or 'call')");
+            }
+            else if (this.CallFunction.Call.StartsWith('@'))
+            {
+                violations.Add(
+                    $"callAgentFunction.callFunction cannot invoke reserved '@'-prefixed function '{this.CallFunction.Call}'"
+                );
+            }
+
+            if (string.IsNullOrWhiteSpace(this.CallFunction.CatalogId))
+            {
+                violations.Add("callAgentFunction.callFunction requires 'catalogId'");
+            }
         }
 
         if (violations.Count > 0)

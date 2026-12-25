@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Blazejewicz.A2Ui.Core.Validation;
 
 namespace Blazejewicz.A2Ui.Core.Functions;
 
@@ -17,12 +18,18 @@ public sealed record PathToken(string Path) : ExpressionToken;
 /// <summary>Boolean literal token.</summary>
 public sealed record BoolToken(bool Value) : ExpressionToken;
 
+/// <summary>Null literal token.</summary>
+public sealed record NullToken : ExpressionToken;
+
 /// <summary>Numeric literal token.</summary>
 public sealed record NumberToken(double Value) : ExpressionToken;
 
 /// <summary>Function call token with named arguments.</summary>
-public sealed record FunctionCallToken(string Name, IReadOnlyDictionary<string, ExpressionToken> Args)
-    : ExpressionToken;
+public sealed record FunctionCallToken(
+    string Name,
+    IReadOnlyDictionary<string, ExpressionToken> Args,
+    string? CatalogId = null
+) : ExpressionToken;
 
 /// <summary>
 /// Recursive-descent parser that interpolates <c>${...}</c> expressions in strings,
@@ -38,7 +45,7 @@ public sealed class ExpressionParser
     /// Literal text between <c>${...}</c> markers becomes <see cref="LiteralToken"/>;
     /// interpolations are recursively parsed into typed tokens.
     /// </summary>
-    public IReadOnlyList<ExpressionToken> Parse(string input, int depth = 0)
+    public IReadOnlyList<ExpressionToken> Parse(string input, int depth = 0, string? catalogId = null)
     {
         if (depth > MaxDepth)
         {
@@ -64,7 +71,7 @@ public sealed class ExpressionParser
             {
                 scanner.Advance(2);
                 string content = ExtractInterpolationContent(scanner);
-                ExpressionToken parsed = this.ParseExpression(content, depth + 1);
+                ExpressionToken parsed = this.ParseExpression(content, depth + 1, catalogId);
                 AddTokenOrMergeLiteral(parts, parsed);
             }
             else if (scanner.Peek() == '\\' && scanner.Peek(1) == '$' && scanner.Peek(2) == '{')
@@ -104,7 +111,7 @@ public sealed class ExpressionParser
 
     private static void AddTokenOrMergeLiteral(List<ExpressionToken> parts, ExpressionToken token)
     {
-        if (token is LiteralToken { Value.Length: 0 })
+        if (token is LiteralToken { Value.Length: 0 } or NullToken)
         {
             return;
         }
@@ -121,7 +128,7 @@ public sealed class ExpressionParser
     /// <summary>
     /// Parse a single expression string (the content inside <c>${...}</c>) into a token.
     /// </summary>
-    public ExpressionToken ParseExpression(string expr, int depth = 0)
+    public ExpressionToken ParseExpression(string expr, int depth = 0, string? catalogId = null)
     {
         if (depth > MaxDepth)
         {
@@ -135,7 +142,7 @@ public sealed class ExpressionParser
         }
 
         var scanner = new Scanner(expr);
-        ExpressionToken result = this.ParseExpressionInternal(scanner, depth);
+        ExpressionToken result = this.ParseExpressionInternal(scanner, depth, catalogId);
         scanner.SkipWhitespace();
 
         if (!scanner.IsAtEnd)
@@ -148,7 +155,7 @@ public sealed class ExpressionParser
         return result;
     }
 
-    private ExpressionToken ParseExpressionInternal(Scanner scanner, int depth)
+    private ExpressionToken ParseExpressionInternal(Scanner scanner, int depth, string? catalogId)
     {
         scanner.SkipWhitespace();
         if (scanner.IsAtEnd)
@@ -161,7 +168,7 @@ public sealed class ExpressionParser
         {
             scanner.Advance(2);
             string content = ExtractInterpolationContent(scanner);
-            return this.ParseExpression(content, depth + 1);
+            return this.ParseExpression(content, depth + 1, catalogId);
         }
 
         // 1. String literals
@@ -190,16 +197,21 @@ public sealed class ExpressionParser
 
         if (scanner.MatchesKeyword("null"))
         {
-            return new LiteralToken("");
+            return new NullToken();
         }
 
-        // 4. Identifier or path → possibly a function call
+        // 4. @index function call, identifier, or path → possibly a function call
+        if (scanner.MatchAtIndexCall())
+        {
+            return this.ParseFunctionCall("@index", scanner, depth, catalogId);
+        }
+
         string token = ScanPathOrIdentifier(scanner);
         scanner.SkipWhitespace();
 
         if (!scanner.IsAtEnd && scanner.Peek() == '(')
         {
-            return this.ParseFunctionCall(token, scanner, depth);
+            return this.ParseFunctionCall(token, scanner, depth, catalogId);
         }
 
         if (token.Length == 0)
@@ -239,7 +251,7 @@ public sealed class ExpressionParser
         while (!scanner.IsAtEnd)
         {
             char c = scanner.Peek();
-            if (c is '/' or '.' or '-' or '_')
+            if (c is '/' or '.' or '-' or '_' or '\u00b7')
             {
                 scanner.Advance();
             }
@@ -261,6 +273,16 @@ public sealed class ExpressionParser
     private static string ScanIdentifier(Scanner scanner)
     {
         int start = scanner.Position;
+        if (
+            scanner.IsAtEnd
+            || !Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune firstRune)
+            || !Scanner.IsXidStart(firstRune)
+        )
+        {
+            return "";
+        }
+
+        scanner.Advance(firstRune.Utf16SequenceLength);
         while (!scanner.IsAtEnd)
         {
             if (Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune rune) && Scanner.IsXidContinue(rune))
@@ -276,11 +298,18 @@ public sealed class ExpressionParser
         return scanner.Input[start..scanner.Position];
     }
 
-    private FunctionCallToken ParseFunctionCall(string funcName, Scanner scanner, int depth)
+    private FunctionCallToken ParseFunctionCall(string funcName, Scanner scanner, int depth, string? catalogId)
     {
         if (depth > MaxDepth)
         {
             throw new A2UiExpressionException("Max recursion depth reached in parse");
+        }
+
+        if (funcName.Length > 0 && funcName != "@index" && !Uax31Validator.IsValidIdentifier(funcName))
+        {
+            throw new A2UiExpressionException(
+                $"Invalid function name '{funcName}': must conform to UAX 31 identifier syntax."
+            );
         }
 
         scanner.Match('(');
@@ -293,6 +322,13 @@ public sealed class ExpressionParser
             string argName = ScanIdentifier(scanner);
             scanner.SkipWhitespace();
 
+            if (argName.Length == 0 && scanner.Peek() == ':')
+            {
+                throw new A2UiExpressionException(
+                    $"Expected argument name before ':' in function '{funcName}'"
+                );
+            }
+
             if (argName.Length == 0 || !scanner.Match(':'))
             {
                 throw new A2UiExpressionException(
@@ -301,7 +337,7 @@ public sealed class ExpressionParser
             }
 
             scanner.SkipWhitespace();
-            args[argName] = this.ParseExpressionInternal(scanner, depth + 1);
+            args[argName] = this.ParseExpressionInternal(scanner, depth + 1, catalogId);
             scanner.SkipWhitespace();
 
             if (!scanner.IsAtEnd && scanner.Peek() == ',')
@@ -316,7 +352,8 @@ public sealed class ExpressionParser
             throw new A2UiExpressionException($"Expected ')' after function arguments for '{funcName}'");
         }
 
-        return new FunctionCallToken(funcName, args);
+        string? effectiveCatalogId = funcName == "@index" ? null : catalogId;
+        return new FunctionCallToken(funcName, args, effectiveCatalogId);
     }
 
     private static LiteralToken ParseStringLiteral(Scanner scanner)
@@ -551,6 +588,38 @@ internal sealed class Scanner(string input)
         this.Position += keyword.Length;
         return true;
     }
+
+    public bool MatchAtIndexCall()
+    {
+        if (!this.Matches("@index"))
+        {
+            return false;
+        }
+
+        int after = this.Position + "@index".Length;
+        while (after < this.Input.Length && char.IsWhiteSpace(this.Input[after]))
+        {
+            after++;
+        }
+
+        if (after >= this.Input.Length || this.Input[after] != '(')
+        {
+            return false;
+        }
+
+        this.Position = after;
+        return true;
+    }
+
+    public static bool IsXidStart(Rune rune) =>
+        rune.Value == '_'
+        || Rune.GetUnicodeCategory(rune)
+            is UnicodeCategory.UppercaseLetter
+                or UnicodeCategory.LowercaseLetter
+                or UnicodeCategory.TitlecaseLetter
+                or UnicodeCategory.ModifierLetter
+                or UnicodeCategory.OtherLetter
+                or UnicodeCategory.LetterNumber;
 
     public static bool IsXidContinue(Rune rune) =>
         Rune.GetUnicodeCategory(rune)

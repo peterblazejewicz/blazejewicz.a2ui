@@ -1,10 +1,13 @@
+using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
@@ -130,5 +133,99 @@ public sealed class CheckHelperTests
         string? result = CheckHelper.FirstFailingMessage(component, ctx);
 
         Assert.Equal("FirstError", result);
+    }
+
+    // ── CheckRule.message precedence & severity ──────────────────────────
+
+    [AvaloniaFact]
+    public void FunctionCallCheck_NonEmptyCheckMessage_OverridesResultMessageAndPreservesSeverity()
+    {
+        var component = MakeComponent([
+            new CheckRule
+            {
+                Condition = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "validate" }),
+                Message = "Override message",
+            },
+        ]);
+        var ctx = new StubRenderContext(_ => """{"valid":false,"message":"Function message","severity":"warning"}""");
+
+        Assert.True(CheckHelper.AllChecksPassing(component, ctx));
+        Assert.Equal("Override message", CheckHelper.FirstFailingMessage(component, ctx));
+
+        var panel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), component, ctx));
+        var tb = Assert.IsType<TextBlock>(panel.Children[1]);
+        Assert.Equal("Override message", tb.Text);
+        Assert.Contains("ValidationWarning", tb.Classes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void FunctionCallCheck_NullOrEmptyCheckMessage_FallsBackToResultMessage(string? checkMessage)
+    {
+        var component = MakeComponent([
+            new CheckRule
+            {
+                Condition = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "validate" }),
+                Message = checkMessage,
+            },
+        ]);
+        var ctx = new StubRenderContext(_ => """{"valid":false,"message":"Function message","severity":"info"}""");
+
+        Assert.True(CheckHelper.AllChecksPassing(component, ctx));
+        Assert.Equal("Function message", CheckHelper.FirstFailingMessage(component, ctx));
+
+        var panel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), component, ctx));
+        var tb = Assert.IsType<TextBlock>(panel.Children[1]);
+        Assert.Equal("Function message", tb.Text);
+        Assert.Contains("ValidationInfo", tb.Classes);
+    }
+
+    [AvaloniaFact]
+    public void DataBindingCheck_ResultMessageTakesPrecedence_AndFallsBackToCheckMessage()
+    {
+        var dm = new DataModel();
+        dm.SetSnapshot(
+            JsonDocument
+                .Parse("""{"withMsg":{"valid":false,"message":"Bound message","severity":"warning"},"noMsg":{"valid":false,"severity":"error"}}""")
+                .RootElement
+        );
+        var ctx = new MockRenderContext(dm);
+
+        var withMsgComponent = MakeComponent([
+            new CheckRule { Condition = DynamicValue.FromPath("/withMsg"), Message = "Fallback message" },
+        ]);
+        Assert.Equal("Bound message", CheckHelper.FirstFailingMessage(withMsgComponent, ctx));
+        var withMsgPanel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), withMsgComponent, ctx));
+        var withMsgTb = Assert.IsType<TextBlock>(withMsgPanel.Children[1]);
+        Assert.Contains("ValidationWarning", withMsgTb.Classes);
+
+        var noMsgComponent = MakeComponent([
+            new CheckRule { Condition = DynamicValue.FromPath("/noMsg"), Message = "Fallback message" },
+        ]);
+        Assert.False(CheckHelper.AllChecksPassing(noMsgComponent, ctx));
+        Assert.Equal("Fallback message", CheckHelper.FirstFailingMessage(noMsgComponent, ctx));
+        var noMsgPanel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), noMsgComponent, ctx));
+        var noMsgTb = Assert.IsType<TextBlock>(noMsgPanel.Children[1]);
+        Assert.Contains("ValidationError", noMsgTb.Classes);
+    }
+
+    private sealed class StubRenderContext(Func<DynamicValue?, string?> resolve) : IRenderContext
+    {
+        public Control? RenderChild(string? childId) => null;
+
+        public IEnumerable<Control> RenderChildren(string parentId) => [];
+
+        public void FireUserAction(string eventName, object? payload = null, string? componentId = null) { }
+
+        public string? Resolve(DynamicValue? value) => resolve(value);
+
+        public void UpdateDataModel(string path, string? value) { }
+
+        public double? GetComponentWeight(string componentId) => null;
+
+        public ILogger? Logger => null;
+
+        public CancellationToken SurfaceCancellation => CancellationToken.None;
     }
 }

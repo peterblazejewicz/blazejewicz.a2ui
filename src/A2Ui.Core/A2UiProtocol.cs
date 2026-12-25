@@ -57,7 +57,7 @@ public static class A2UiProtocol
     public const string BasicCatalogIdV091 = "https://a2ui.org/specification/v0_9_1/catalogs/basic/catalog.json";
 
     /// <summary>Basic catalog ID for v1.0.</summary>
-    public const string BasicCatalogIdV10 = "https://a2ui.org/catalogs/basic/v1/catalog.json";
+    public const string BasicCatalogIdV10 = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
 
     /// <summary>Spec-named basic catalog ID alias for v0.9.</summary>
     public const string BasicCatalogIdV0_9 = BasicCatalogIdV09;

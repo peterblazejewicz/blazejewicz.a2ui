@@ -9,6 +9,7 @@ using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components;
+using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Surfaces;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
@@ -1235,7 +1236,7 @@ public sealed class CheckBoxCatalogEntry : ICatalogEntry
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (CheckBoxComponent)component;
-        bool isChecked = context.Resolve(typed.Value) is "true";
+        bool isChecked = BuiltInFunctions.CoerceDynamicBoolean(context.Resolve(typed.Value));
         var cb = new CheckBox
         {
             Content = context.Resolve(component.Label),
@@ -1304,7 +1305,7 @@ public sealed class CheckBoxCatalogEntry : ICatalogEntry
                 state.IsUpdating = true;
                 try
                 {
-                    cb.IsChecked = context.Resolve(typed.Value) is "true";
+                    cb.IsChecked = BuiltInFunctions.CoerceDynamicBoolean(context.Resolve(typed.Value));
                 }
                 finally
                 {
@@ -1314,7 +1315,7 @@ public sealed class CheckBoxCatalogEntry : ICatalogEntry
         }
         else if (!cb.IsFocused)
         {
-            cb.IsChecked = context.Resolve(typed.Value) is "true";
+            cb.IsChecked = BuiltInFunctions.CoerceDynamicBoolean(context.Resolve(typed.Value));
         }
 
         cb.Content = context.Resolve(component.Label);

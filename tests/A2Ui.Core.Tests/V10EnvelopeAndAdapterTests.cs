@@ -164,13 +164,43 @@ public sealed class V10EnvelopeAndAdapterTests
     }
 
     [Fact]
+    public void RendererError_Validate_EmptySurfaceIdSentinel_AcceptedUnlessCombinedWithFunctionCallId()
+    {
+        var genericSentinel = new RendererError
+        {
+            Code = "GENERIC_ERROR",
+            Message = "error",
+            SurfaceId = "",
+        };
+        genericSentinel.Validate();
+
+        var structuralSentinel = new RendererError
+        {
+            Code = "VALIDATION_FAILED",
+            Message = "validation failed",
+            SurfaceId = "",
+            Path = "/components/0",
+        };
+        structuralSentinel.Validate();
+
+        var sentinelWithFuncId = new RendererError
+        {
+            Code = "GENERIC_ERROR",
+            Message = "error",
+            SurfaceId = "",
+            FunctionCallId = "call_1",
+        };
+        Assert.Throws<A2UiMessageValidationException>(() => sentinelWithFuncId.Validate());
+    }
+
+    [Fact]
     public void Capabilities_RoundTrip()
     {
         var rc = new RendererCapabilities
         {
             V10 = new RendererCapabilitiesV10
             {
-                SupportedCatalogIds = ["https://a2ui.org/catalogs/basic/v1/catalog.json"],
+                SupportedCatalogIds = [A2UiProtocol.BasicCatalogIdV10],
             },
         };
 
@@ -178,7 +208,7 @@ public sealed class V10EnvelopeAndAdapterTests
         var deserialized = JsonSerializer.Deserialize<RendererCapabilities>(json, s_opts)!;
 
         Assert.NotNull(deserialized.V10);
-        Assert.Contains("https://a2ui.org/catalogs/basic/v1/catalog.json", deserialized.V10.SupportedCatalogIds);
+        Assert.Contains(A2UiProtocol.BasicCatalogIdV10, deserialized.V10.SupportedCatalogIds);
     }
 
     [Fact]
@@ -381,10 +411,40 @@ public sealed class V10EnvelopeAndAdapterTests
         {
             SurfaceId = "surface_123",
             FunctionCallId = "call-1",
-            CallFunction = new FunctionCallValue { Call = "pingAgent" },
+            CallFunction = new FunctionCallValue
+            {
+                Call = "pingAgent",
+                CatalogId = A2UiProtocol.BasicCatalogIdV10,
+            },
         };
 
         callAgentFunction.Validate();
+    }
+
+    [Fact]
+    public void CallAgentFunction_Validate_RejectsReservedPrefixAndMissingCatalogId()
+    {
+        var reservedCall = new CallAgentFunction
+        {
+            SurfaceId = "surface_123",
+            FunctionCallId = "call-1",
+            CallFunction = new FunctionCallValue
+            {
+                Call = "@path",
+                CatalogId = A2UiProtocol.BasicCatalogIdV10,
+            },
+        };
+        var reservedEx = Assert.Throws<A2UiMessageValidationException>(() => reservedCall.Validate());
+        Assert.Contains("@", reservedEx.Message);
+
+        var missingCatalog = new CallAgentFunction
+        {
+            SurfaceId = "surface_123",
+            FunctionCallId = "call-1",
+            CallFunction = new FunctionCallValue { Call = "pingAgent" },
+        };
+        var catalogEx = Assert.Throws<A2UiMessageValidationException>(() => missingCatalog.Validate());
+        Assert.Contains("catalogId", catalogEx.Message);
     }
 
     [Fact]
@@ -397,7 +457,11 @@ public sealed class V10EnvelopeAndAdapterTests
             {
                 SurfaceId = "surface_123",
                 FunctionCallId = "call-1",
-                CallFunction = new FunctionCallValue { Call = "pingAgent" },
+                CallFunction = new FunctionCallValue
+                {
+                    Call = "pingAgent",
+                    CatalogId = A2UiProtocol.BasicCatalogIdV10,
+                },
             },
         };
 
@@ -409,6 +473,7 @@ public sealed class V10EnvelopeAndAdapterTests
         Assert.Equal("surface_123", deserialized.CallAgentFunction.SurfaceId);
         Assert.Equal("call-1", deserialized.CallAgentFunction.FunctionCallId);
         Assert.Equal("pingAgent", deserialized.CallAgentFunction.CallFunction.Call);
+        Assert.Equal(A2UiProtocol.BasicCatalogIdV10, deserialized.CallAgentFunction.CallFunction.CatalogId);
 
         const string MissingSurfaceIdJson = """
             {

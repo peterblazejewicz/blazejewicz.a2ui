@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
@@ -42,23 +43,50 @@ public sealed class SurfaceManagerStrictModeTests
         Assert.NotNull(sm.GetSurface("main"));
     }
 
-    [Fact]
-    public void Process_DeleteUnknownSurface_StrictMode_Throws()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Process_DeleteUnknownSurface_IsSilentNoOp(bool strictMode)
     {
-        var sm = new SurfaceManager(options: s_strict);
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = strictMode });
+        var reported = new List<RendererToAgentMessage>();
+        bool deletedFired = false;
+        sm.ErrorReported += (_, err) => reported.Add(err);
+        sm.SurfaceDeleted += (_, _) => deletedFired = true;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() =>
-            sm.Process(
-                new A2UiMessage
-                {
-                    Version = "v0.9",
-                    DeleteSurface = new DeleteSurface { SurfaceId = "ghost" },
-                }
-            )
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                DeleteSurface = new DeleteSurface { SurfaceId = "ghost" },
+            }
         );
 
-        Assert.Contains("unknown surface", ex.Message);
-        Assert.Contains("ghost", ex.Message);
+        Assert.Empty(reported);
+        Assert.False(deletedFired);
+    }
+
+    [Fact]
+    public void Process_DeleteActiveSurface_RaisesDeletedAndAllowsRecreation()
+    {
+        var sm = new SurfaceManager(options: s_strict);
+        var deletedIds = new List<string>();
+        sm.SurfaceDeleted += (_, args) => deletedIds.Add(args.Surface.SurfaceId);
+
+        sm.Process(CreateMsg("main"));
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                DeleteSurface = new DeleteSurface { SurfaceId = "main" },
+            }
+        );
+
+        Assert.Equal(["main"], deletedIds);
+        Assert.Null(sm.GetSurface("main"));
+
+        sm.Process(CreateMsg("main"));
+        Assert.NotNull(sm.GetSurface("main"));
     }
 
     [Fact]

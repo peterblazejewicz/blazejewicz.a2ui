@@ -199,11 +199,11 @@ internal static class CheckHelper
                 )
                 {
                     bool valid = validEl.GetBoolean();
-                    string? msg = root.TryGetProperty("message", out var mEl) ? mEl.GetString() : null;
-                    if (string.IsNullOrEmpty(msg))
-                    {
-                        msg = check.Message;
-                    }
+                    string? resultMsg = root.TryGetProperty("message", out var mEl) ? mEl.GetString() : null;
+                    (string? primary, string? fallback) = check.Condition.IsPath
+                        ? (resultMsg, check.Message)
+                        : (check.Message, resultMsg);
+                    string? msg = string.IsNullOrEmpty(primary) ? fallback : primary;
 
                     string sev = root.TryGetProperty("severity", out var sEl) ? (sEl.GetString() ?? "error") : "error";
                     return (valid, msg, sev);

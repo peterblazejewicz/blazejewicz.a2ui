@@ -13,14 +13,11 @@ public sealed class SurfaceManagerOptions
     /// or nested path traversal), or creating a duplicate surface whose ID already exists throw
     /// <see cref="Messages.A2UiMessageValidationException"/> after logging the warning and raising
     /// <see cref="SurfaceManager.ErrorReported"/>. Deleting an unknown surface via
-    /// <c>deleteSurface</c> also emits <c>INTEGRITY_ERROR</c> and throws
-    /// <see cref="Messages.A2UiMessageValidationException"/> when <see cref="StrictMode"/> is
-    /// <see langword="true"/> and <see cref="ReportErrorsOnly"/> is <see langword="false"/>.
+    /// <c>deleteSurface</c> is always treated as an idempotent no-op (logged without raising
+    /// <see cref="SurfaceManager.ErrorReported"/> or throwing), per the v1.0 protocol specification.
     /// <para>
     /// When <see langword="false"/>, those operational errors are logged at <c>Warning</c> level
-    /// without throwing (and <c>deleteSurface</c> on an unknown surface is treated as an idempotent
-    /// no-op without raising <see cref="SurfaceManager.ErrorReported"/>) so a single bad message
-    /// in a stream does not tear down the session.
+    /// without throwing so a single bad message in a stream does not tear down the session.
     /// </para>
     /// <para>
     /// Note: structural envelope failures (<c>A2UiMessage.Validate()</c>,
@@ -35,16 +32,11 @@ public sealed class SurfaceManagerOptions
     /// <summary>
     /// When <see langword="true"/>, operational and validation errors emit outbound
     /// <see cref="Messages.RendererError"/> messages via <see cref="SurfaceManager.ErrorReported"/>
-    /// without rethrowing, matching upstream <c>processWithErrors</c> behavior, except that
-    /// <c>deleteSurface</c> on an unknown <c>surfaceId</c> is treated as an idempotent no-op
-    /// (neither raising <see cref="SurfaceManager.ErrorReported"/> nor throwing), per upstream
-    /// conformance (<c>conformance/core/message_processor_v1_0.yaml</c>).
-    /// <para>
-    /// When <see langword="false"/> (default) and <see cref="StrictMode"/> is <see langword="true"/>,
-    /// <c>deleteSurface</c> on an unknown <c>surfaceId</c> reports <c>INTEGRITY_ERROR</c> via
-    /// <see cref="SurfaceManager.ErrorReported"/> and throws
-    /// <see cref="Messages.A2UiMessageValidationException"/>.
-    /// </para>
+    /// without rethrowing, matching upstream <c>processWithErrors</c> behavior.
+    /// Regardless of this setting or <see cref="StrictMode"/>, <c>deleteSurface</c> on an unknown
+    /// <c>surfaceId</c> is treated as an idempotent no-op (neither raising
+    /// <see cref="SurfaceManager.ErrorReported"/> nor throwing), per the v1.0 protocol specification
+    /// and upstream conformance (<c>conformance/core/message_processor_v1_0.yaml</c>).
     /// </summary>
     public bool ReportErrorsOnly { get; set; }
 

@@ -80,12 +80,12 @@ public sealed class ShellParityTests
     {
         var manager = new SurfaceManager();
         manager.Process(
-            """
+            $$"""
             {
               "version": "1.0",
               "createSurface": {
                 "surfaceId": "checkout",
-                "catalogId": "https://a2ui.org/catalogs/basic/v1/catalog.json",
+                "catalogId": "{{A2UiProtocol.BasicCatalogIdV10}}",
                 "sendDataModel": true,
                 "dataModel": { "cartTotal": 99 },
                 "components": [{ "id": "root", "component": "Text", "text": "Total" }]
@@ -170,9 +170,9 @@ public sealed class ShellParityTests
         var stubClient = new StubA2AClient(
             textMessages:
             [
-                """{"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"https://a2ui.org/catalogs/basic/v1/catalog.json","components":[{"id":"root","component":"Text","text":"One"}]}}""",
+                $$"""{"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"{{A2UiProtocol.BasicCatalogIdV10}}","components":[{"id":"root","component":"Text","text":"One"}]} }""",
                 """{"version":"1.0","invalidEnvelope":true}""",
-                """{"version":"1.0","createSurface":{"surfaceId":"s2","catalogId":"https://a2ui.org/catalogs/basic/v1/catalog.json","components":[{"id":"root","component":"Text","text":"Two"}]}}""",
+                $$"""{"version":"1.0","createSurface":{"surfaceId":"s2","catalogId":"{{A2UiProtocol.BasicCatalogIdV10}}","components":[{"id":"root","component":"Text","text":"Two"}]} }""",
             ],
             actionMessages:
             [

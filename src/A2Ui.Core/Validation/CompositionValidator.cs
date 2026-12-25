@@ -105,7 +105,7 @@ public static class CompositionValidator
                 errors.Add(
                     new RendererError
                     {
-                        Code = "UNALLOWED_PARENT",
+                        Code = A2UiErrorCodes.UnallowedParent,
                         SurfaceId = surfaceId,
                         Path = $"/components/{rootIdx}",
                         Message =
@@ -142,7 +142,7 @@ public static class CompositionValidator
                     errors.Add(
                         new RendererError
                         {
-                            Code = "UNALLOWED_PARENT",
+                            Code = A2UiErrorCodes.UnallowedParent,
                             SurfaceId = surfaceId,
                             Path = $"/components/{cIdx}",
                             Message =
@@ -160,7 +160,7 @@ public static class CompositionValidator
                     errors.Add(
                         new RendererError
                         {
-                            Code = "UNALLOWED_CHILD",
+                            Code = A2UiErrorCodes.UnallowedChild,
                             SurfaceId = surfaceId,
                             Path = edge.Path,
                             Message = $"Component '{child.Component}' is not allowed inside '{parent.Component}'.",

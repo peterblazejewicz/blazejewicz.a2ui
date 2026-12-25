@@ -72,35 +72,23 @@ public sealed class FunctionRegistry : IFunctionRegistry
     }
 
     /// <summary>
-    /// Create a registry pre-loaded with all A2UI built-in functions.
+    /// Create a registry pre-loaded with the 13 A2UI Basic Catalog v1 functions
+    /// (<c>formatString</c> is handled separately by the expression parser).
+    /// Use <see cref="FunctionRegistryExtensions.RegisterExtendedHelpers(FunctionRegistryBuilder)"/>
+    /// to opt into non-Basic helper functions.
     /// </summary>
     public static FunctionRegistry CreateDefault(ILoggerFactory? loggerFactory = null) =>
         new FunctionRegistryBuilder()
             .WithLoggerFactory(loggerFactory)
             // Formatting
-            .Register("capitalize", BuiltInFunctions.Capitalize)
             .Register("formatNumber", BuiltInFunctions.FormatNumber)
             .Register("formatCurrency", BuiltInFunctions.FormatCurrency)
             .Register("formatDate", BuiltInFunctions.FormatDate)
             .Register("pluralize", (args, ctx) => BuiltInFunctions.Pluralize(args, ctx))
-            // Arithmetic
-            .Register("add", BuiltInFunctions.Add)
-            .Register("subtract", BuiltInFunctions.Subtract)
-            .Register("multiply", BuiltInFunctions.Multiply)
-            .Register("divide", BuiltInFunctions.Divide)
-            // Comparison
-            .Register("equals", BuiltInFunctions.Equals)
-            .Register("not_equals", BuiltInFunctions.NotEquals)
-            .Register("greater_than", BuiltInFunctions.GreaterThan)
-            .Register("less_than", BuiltInFunctions.LessThan)
             // Logical
             .Register("and", BuiltInFunctions.And)
             .Register("or", BuiltInFunctions.Or)
             .Register("not", BuiltInFunctions.Not)
-            // String predicates
-            .Register("contains", BuiltInFunctions.Contains)
-            .Register("starts_with", BuiltInFunctions.StartsWith)
-            .Register("ends_with", BuiltInFunctions.EndsWith)
             // Validation
             .Register("required", BuiltInFunctions.Required)
             .Register("email", BuiltInFunctions.Email)

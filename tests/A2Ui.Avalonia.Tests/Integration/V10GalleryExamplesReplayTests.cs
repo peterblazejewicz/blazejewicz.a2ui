@@ -36,7 +36,7 @@ public sealed class V10GalleryExamplesReplayTests
     [AvaloniaFact]
     public void Example_01_FlightStatus_V10_RendersCorrectStructure()
     {
-        RenderResult result = GalleryTestHelper.ReplayV10Example("v1_0/basic/01_flight-status.json");
+        RenderResult result = GalleryTestHelper.ReplayV10Example("v1_0/basic/flight-status.json");
 
         Assert.Empty(result.WarningsAndErrors ?? []);
 
@@ -58,7 +58,7 @@ public sealed class V10GalleryExamplesReplayTests
     [AvaloniaFact]
     public void Example_09_LoginForm_V10_RendersCorrectStructure()
     {
-        RenderResult result = GalleryTestHelper.ReplayV10Example("v1_0/basic/09_login-form.json");
+        RenderResult result = GalleryTestHelper.ReplayV10Example("v1_0/basic/login-form.json");
 
         List<TextBox> textBoxes = GalleryTestHelper.FindAll<TextBox>(result.RootControl);
         Assert.NotEmpty(textBoxes);

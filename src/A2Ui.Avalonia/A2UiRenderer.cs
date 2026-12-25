@@ -276,6 +276,11 @@ public sealed class A2UiRenderer(
         var acc = component.Accessibility;
 
         string? label = acc?.Label is not null ? context.Resolve(acc.Label) : null;
+        if (string.IsNullOrEmpty(label) && component is ImageComponent img && img.Description is not null)
+        {
+            label = context.Resolve(img.Description);
+        }
+
         AutomationProperties.SetName(control, string.IsNullOrEmpty(label) ? null : label);
 
         string? description = acc?.Description is not null ? context.Resolve(acc.Description) : null;
@@ -306,10 +311,7 @@ public sealed class A2UiRenderer(
         if (acc?.Hidden is not null)
         {
             string? hiddenStr = context.Resolve(acc.Hidden);
-            if (bool.TryParse(hiddenStr, out bool parsedHidden))
-            {
-                isHidden = parsedHidden;
-            }
+            isHidden = BuiltInFunctions.CoerceDynamicBoolean(hiddenStr);
         }
 
         control.SetValue(s_isExplicitlyHiddenProperty, isHidden);
@@ -448,7 +450,7 @@ internal sealed class RenderContext(
     public IRenderContext WithIndex(int index) =>
         new RenderContext(session, cache, basePath, index, this.ActiveAncestors);
 
-    private const int MaxResolveDepth = 32;
+    private const int MaxResolveDepth = 100;
     private static readonly ExpressionParser s_expressionParser = new();
 
     private JsonSerializerOptions VersionOptions =>
@@ -828,17 +830,9 @@ internal sealed class RenderContext(
     private static string GetBuiltInReturnType(string call) =>
         call switch
         {
-            "add" or "subtract" or "multiply" or "divide" => "number",
-            "equals"
-            or "not_equals"
-            or "greater_than"
-            or "less_than"
-            or "and"
+            "and"
             or "or"
             or "not"
-            or "contains"
-            or "starts_with"
-            or "ends_with"
             or "required"
             or "email"
             or "regex"
@@ -973,7 +967,9 @@ internal sealed class RenderContext(
     {
         if (collectionIndex is null)
         {
-            throw new A2UiEvaluationException("@index cannot be called outside a collection template scope.");
+            throw new A2UiEvaluationException(
+                "@index function can only be evaluated inside a collection template iteration scope."
+            );
         }
 
         int offset = 0;
@@ -1077,28 +1073,41 @@ internal sealed class RenderContext(
             return null;
         }
 
-        var results = new List<string>();
-        foreach (JsonElement item in arrayEl.EnumerateArray())
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
         {
-            try
+            writer.WriteStartArray();
+            foreach (JsonElement item in arrayEl.EnumerateArray())
             {
-                var itemDv = JsonSerializer.Deserialize<DynamicValue>(item, this.VersionOptions);
-                string? resolved = this.ResolveCore(itemDv, depth + 1, callerRole, out bool itemPendingOrFailed);
-                hasPendingOrFailedRpc |= itemPendingOrFailed;
-                results.Add(resolved ?? "");
-            }
-            catch (JsonException ex)
-            {
-                if (session.Logger is not null)
+                try
                 {
-                    RendererLog.FailedToDeserializeArrayElement(session.Logger, ex);
+                    var itemDv = JsonSerializer.Deserialize<DynamicValue>(item, this.VersionOptions);
+                    string? resolved = this.ResolveCore(itemDv, depth + 1, callerRole, out bool itemPendingOrFailed);
+                    hasPendingOrFailedRpc |= itemPendingOrFailed;
+                    if (resolved is null)
+                    {
+                        writer.WriteNullValue();
+                    }
+                    else
+                    {
+                        writer.WriteStringValue(resolved);
+                    }
                 }
+                catch (JsonException ex)
+                {
+                    if (session.Logger is not null)
+                    {
+                        RendererLog.FailedToDeserializeArrayElement(session.Logger, ex);
+                    }
 
-                results.Add("");
+                    writer.WriteNullValue();
+                }
             }
+
+            writer.WriteEndArray();
         }
 
-        return JsonSerializer.Serialize(results, A2UiJsonSerializerContext.Default.ListString);
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
     private string? ResolveFunction(
@@ -1679,8 +1688,10 @@ internal sealed class RenderContext(
             try
             {
                 var valDv = JsonSerializer.Deserialize<DynamicValue>(valEl, this.VersionOptions);
-                // The template is always a string literal like "${formatDate(value: ${/start}, format: 'E, MMM d')}"
-                template = valDv is DynamicValue.StringValue sv ? sv.Value : null;
+                // The template may be a string literal or a dynamic value (path/function call)
+                template = valDv is DynamicValue.StringValue sv
+                    ? sv.Value
+                    : this.ResolveCore(valDv, depth + 1, FunctionCallerRole.RendererPropertyBinding, out _);
             }
             catch (JsonException ex)
             {
@@ -1698,7 +1709,7 @@ internal sealed class RenderContext(
 
         try
         {
-            IReadOnlyList<ExpressionToken> tokens = s_expressionParser.Parse(template);
+            IReadOnlyList<ExpressionToken> tokens = s_expressionParser.Parse(template, catalogId: fc.CatalogId);
 
             var sb = new StringBuilder();
             foreach (ExpressionToken token in tokens)
@@ -1768,7 +1779,29 @@ internal sealed class RenderContext(
     private string? ResolveExpressionFunctionCall(FunctionCallToken fc, int depth)
     {
         FunctionDefinition? def = null;
-        if (session.RpcHandler is not null && session.RpcHandler.TryGetFunction(fc.Name, out def))
+        if (session.RpcHandler is not null)
+        {
+            if (!string.IsNullOrEmpty(fc.CatalogId))
+            {
+                if (
+                    !session.RpcHandler.TryGetFunction($"{fc.CatalogId}:{fc.Name}", out def)
+                    && session.RpcHandler.TryGetFunction(fc.Name, out var unqualifiedDef)
+                    && (
+                        unqualifiedDef.CatalogId is null
+                        || string.Equals(unqualifiedDef.CatalogId, fc.CatalogId, StringComparison.Ordinal)
+                    )
+                )
+                {
+                    def = unqualifiedDef;
+                }
+            }
+            else
+            {
+                session.RpcHandler.TryGetFunction(fc.Name, out def);
+            }
+        }
+
+        if (def is not null)
         {
             if (def.AllowedCallers == AllowedCallers.AgentOnly)
             {

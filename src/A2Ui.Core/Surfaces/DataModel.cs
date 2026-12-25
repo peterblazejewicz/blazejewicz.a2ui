@@ -28,15 +28,17 @@ public sealed class DataModel
     /// <summary>Cached <see cref="JsonElement"/> representing JSON <c>null</c>.</summary>
     public static JsonElement NullElement { get; } = JsonDocument.Parse("null").RootElement.Clone();
 
-    private JsonObject _root = [];
+    private JsonNode _root = new JsonObject();
 
     /// <summary>
     /// Snapshot of the top-level keys currently present in the data model root.
+    /// Returns an empty collection when the root is not a JSON object.
     /// Not thread-safe — callers must synchronize with concurrent
     /// <see cref="Apply(UpdateDataModel, bool)"/> / <see cref="SetSnapshot"/> invocations (matches the
     /// rest of <see cref="DataModel"/>: mutation and enumeration must not race).
     /// </summary>
-    public IReadOnlyCollection<string> TopLevelKeys => [.. this._root.Select(kvp => kvp.Key)];
+    public IReadOnlyCollection<string> TopLevelKeys =>
+        this._root is JsonObject obj ? [.. obj.Select(kvp => kvp.Key)] : [];
 
     /// <summary>
     /// Split a JSON Pointer path into unescaped segments per RFC 6901,
@@ -154,7 +156,7 @@ public sealed class DataModel
             throw new JsonException($"Cannot set data model snapshot: expected JSON object, got {snapshot.ValueKind}.");
         }
 
-        this._root = JsonObject.Create(snapshot.Clone()) ?? [];
+        this._root = JsonObject.Create(snapshot.Clone()) ?? new JsonObject();
     }
 
     /// <summary>
@@ -165,14 +167,14 @@ public sealed class DataModel
     {
         if (string.IsNullOrEmpty(jsonPointer))
         {
-            this._root = [];
+            this._root = new JsonObject();
             return;
         }
 
         var segments = SplitPath(jsonPointer);
         if (segments.Length == 0)
         {
-            this._root = [];
+            this._root = new JsonObject();
             return;
         }
 
@@ -197,18 +199,12 @@ public sealed class DataModel
 
         var segments = string.IsNullOrEmpty(path) ? [] : SplitPath(path);
 
-        // Null or root path → replace entire model or clear it
+        // Null or root path → replace entire model with any JSON value, or reset to {}
         if (segments.Length == 0)
         {
-            if (value is { } val && val.ValueKind != JsonValueKind.Null)
-            {
-                this.SetSnapshot(val);
-            }
-            else
-            {
-                this._root = [];
-            }
-
+            this._root = value is { } val && val.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
+                ? JsonElementToJsonNode(val) ?? new JsonObject()
+                : new JsonObject();
             return;
         }
 
@@ -564,7 +560,13 @@ public sealed class DataModel
             return path;
         }
 
-        return basePath.TrimEnd('/') + "/" + path;
+        string trimmedBase = basePath.TrimEnd('/');
+        if (path.Length == 0 || path == ".")
+        {
+            return trimmedBase.Length == 0 ? "/" : trimmedBase;
+        }
+
+        return trimmedBase + "/" + path;
     }
 
     private static object? ConvertJsonElement(JsonElement el)
@@ -699,12 +701,6 @@ public sealed class DataModel
 
     private void DeleteAtPath(string[] segments, bool removeFromArray = false)
     {
-        if (segments.Length == 1)
-        {
-            this._root.Remove(segments[0]);
-            return;
-        }
-
         // Navigate to parent of the target — supports both object and array nodes
         JsonNode current = this._root;
         for (int i = 0; i < segments.Length - 1; i++)

@@ -13,13 +13,19 @@ public sealed record FunctionResponse
     [JsonPropertyName("functionCallId")]
     public required string FunctionCallId { get; init; }
 
-    /// <summary>Return value of the function, mutually exclusive with <see cref="Error"/>.</summary>
+    /// <summary>
+    /// Return value of the function, mutually exclusive with <see cref="Error"/>.
+    /// Set to a <see cref="JsonElement"/> with <see cref="JsonValueKind.Null"/> for successful
+    /// <c>void</c> responses; leave <see langword="null"/> to omit <c>"value"</c> on the wire.
+    /// </summary>
     [JsonPropertyName("value")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     [JsonConverter(typeof(NullableJsonElementConverter))]
     public JsonElement? Value { get; init; }
 
     /// <summary>Error object indicating failure of the function execution, mutually exclusive with <see cref="Value"/>.</summary>
     [JsonPropertyName("error")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public FunctionError? Error { get; init; }
 
     /// <summary>

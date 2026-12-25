@@ -2,6 +2,8 @@ using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Versioning;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
 
@@ -453,5 +455,135 @@ public sealed class A2UiMessageTests
         var json = $$"""{"id":"list1","component":"List","listStyle":"{{listStyle}}"}""";
         var comp = Assert.IsType<ListComponent>(JsonSerializer.Deserialize<A2UiComponent>(json, s_opts)!);
         Assert.Equal(listStyle, comp.ListStyle);
+    }
+
+    [Theory]
+    [InlineData("\"ordered\"")]
+    [InlineData("\"unordered\"")]
+    [InlineData("\"none\"")]
+    [InlineData("null")]
+    public void V10VersionAdapter_RejectsListStyleWithValidationFailed(string rawListStyle)
+    {
+        var adapter = new V10VersionAdapter();
+        string json = $$"""
+            {
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "s1",
+                    "components": [
+                        { "id": "root", "component": "List", "children": [], "listStyle": {{rawListStyle}} }
+                    ]
+                }
+            }
+            """;
+
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(json));
+        Assert.Contains("listStyle", ex.Message);
+        Assert.Contains(A2UiErrorCodes.ValidationFailed, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("h1")]
+    [InlineData("h2")]
+    [InlineData("h3")]
+    [InlineData("h4")]
+    [InlineData("h5")]
+    public void V10VersionAdapter_RejectsTextHeadingVariantsWithValidationFailed(string variant)
+    {
+        var adapter = new V10VersionAdapter();
+        string json = $$"""
+            {
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "s1",
+                    "components": [
+                        { "id": "root", "component": "Text", "text": "Heading", "variant": "{{variant}}" }
+                    ]
+                }
+            }
+            """;
+
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(json));
+        Assert.Contains(variant, ex.Message);
+        Assert.Contains(A2UiErrorCodes.ValidationFailed, ex.Message);
+    }
+
+    [Theory]
+    [InlineData("caption")]
+    [InlineData("body")]
+    public void V10VersionAdapter_AcceptsTextCaptionAndBodyVariants(string variant)
+    {
+        var adapter = new V10VersionAdapter();
+        string json = $$"""
+            {
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "s1",
+                    "components": [
+                        { "id": "root", "component": "Text", "text": "Copy", "variant": "{{variant}}" }
+                    ]
+                }
+            }
+            """;
+
+        var op = Assert.IsType<CreateSurfaceOp>(adapter.AdaptAgentToRenderer(json));
+        var text = Assert.IsType<TextComponent>(Assert.Single(op.Components!));
+        Assert.Equal(variant, text.Variant);
+    }
+
+    [Theory]
+    [InlineData("h1")]
+    [InlineData("h2")]
+    [InlineData("h3")]
+    [InlineData("h4")]
+    [InlineData("h5")]
+    public void V09VersionAdapter_AcceptsTextHeadingVariants(string variant)
+    {
+        var adapter = new V09VersionAdapter();
+        string json = $$"""
+            {
+                "version": "v0.9",
+                "updateComponents": {
+                    "surfaceId": "s1",
+                    "components": [
+                        { "id": "root", "component": "Text", "text": "Heading", "variant": "{{variant}}" }
+                    ]
+                }
+            }
+            """;
+
+        var op = Assert.IsType<UpdateComponentsOp>(adapter.AdaptAgentToRenderer(json));
+        var text = Assert.IsType<TextComponent>(Assert.Single(op.Components));
+        Assert.Equal(variant, text.Variant);
+    }
+
+    [Fact]
+    public void SurfaceManager_V10ValidationFailure_EmitsValidationFailedErrorEvent()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { StrictMode = true, ReportErrorsOnly = true }
+        );
+        RendererToAgentMessage? reported = null;
+        sm.ErrorReported += (_, err) => reported = err;
+
+        sm.Process(
+            """
+            {
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "s_err",
+                    "components": [
+                        { "id": "root", "component": "Text", "text": "Heading", "variant": "h1" }
+                    ]
+                }
+            }
+            """
+        );
+
+        Assert.NotNull(reported);
+        Assert.NotNull(reported.Error);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, reported.Error.Code);
+        Assert.Equal("s_err", reported.Error.SurfaceId);
+        Assert.NotNull(reported.Error.Path);
     }
 }

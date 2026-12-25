@@ -17,7 +17,7 @@ public sealed record ListComponent : A2UiComponent
     [JsonPropertyName("align")]
     public string? Align { get; init; }
 
-    /// <summary>List marker style: ordered, unordered, or none.</summary>
+    /// <summary>List marker style (<c>ordered</c>, <c>unordered</c>, or <c>none</c>). Supported in v0.9 only; removed in v0.9.1 and rejected in v1.0.</summary>
     [JsonPropertyName("listStyle")]
     public string? ListStyle { get; init; }
 }
