@@ -635,7 +635,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
 
     private bool ReportValidationFailure(Exception ex, string surfaceId, string version)
     {
-        string code = ex.Message.Contains(A2UiErrorCodes.InvalidReservedKey, StringComparison.Ordinal)
+        string code = ex.Message.EndsWith($"[{A2UiErrorCodes.InvalidReservedKey}]", StringComparison.Ordinal)
             ? A2UiErrorCodes.InvalidReservedKey
             : A2UiErrorCodes.ValidationFailed;
         string? path = code == A2UiErrorCodes.ValidationFailed ? "/" : null;

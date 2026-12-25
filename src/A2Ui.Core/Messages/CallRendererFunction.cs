@@ -41,8 +41,14 @@ public sealed record CallRendererFunction
             {
                 violations.Add("Missing required function call name ('@call' or 'call')");
             }
+            else if (this.CallFunction.Call.StartsWith('@'))
+            {
+                violations.Add(
+                    $"callRendererFunction.callFunction cannot invoke reserved '@'-prefixed function '{this.CallFunction.Call}'."
+                );
+            }
 
-            if (string.IsNullOrEmpty(this.CallFunction.CatalogId))
+            if (string.IsNullOrWhiteSpace(this.CallFunction.CatalogId))
             {
                 violations.Add("callRendererFunction.callFunction requires 'catalogId'");
             }

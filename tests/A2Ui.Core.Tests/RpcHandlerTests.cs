@@ -896,6 +896,51 @@ public sealed class RpcHandlerTests
         }
     }
 
+    [Fact]
+    public void HandleCallRendererFunction_NestedCatalogLessBuiltInUnderExplicitCatalog_Rejected()
+    {
+        using var handler = new RpcHandler();
+        handler.RegisterBuiltInFunctions();
+        bool outerInvoked = false;
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "outerFn",
+                CatalogId = "https://example.com/custom-catalog",
+                AllowedCallers = AllowedCallers.AgentOnly,
+                Implementation = _ =>
+                {
+                    outerInvoked = true;
+                    return "should-not-run";
+                },
+            }
+        );
+
+        using JsonDocument nestedDoc = JsonDocument.Parse(
+            """{"@call":"openUrl","args":{"url":"https://example.com"}}"""
+        );
+        var response = handler.HandleCallRendererFunction(
+            new CallRendererFunction
+            {
+                FunctionCallId = "call-nested-builtin",
+                CallFunction = new FunctionCallValue
+                {
+                    Call = "outerFn",
+                    CatalogId = "https://example.com/custom-catalog",
+                    Args = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                    {
+                        ["arg"] = nestedDoc.RootElement.Clone(),
+                    },
+                },
+            }
+        );
+
+        Assert.False(outerInvoked);
+        Assert.NotNull(response.RendererFunctionResponse?.Error);
+        Assert.Equal(A2UiErrorCodes.InvalidFunctionCall, response.RendererFunctionResponse!.Error!.Code);
+        Assert.Contains("rendererOnly", response.RendererFunctionResponse.Error.Message);
+    }
+
     private static JsonElement BuildNestedObject(int depth)
     {
         string json = "0";

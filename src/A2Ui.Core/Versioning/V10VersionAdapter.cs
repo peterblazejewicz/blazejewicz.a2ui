@@ -279,18 +279,6 @@ public sealed class V10VersionAdapter : IVersionAdapter
     private static CallRendererFunctionOp MapCallRendererFunctionOp(CallRendererFunction crf)
     {
         crf.Validate();
-        if (crf.CallFunction.Call.StartsWith('@'))
-        {
-            throw new A2UiMessageValidationException(
-                $"callRendererFunction.callFunction cannot invoke reserved '@'-prefixed function '{crf.CallFunction.Call}'."
-            );
-        }
-
-        if (string.IsNullOrWhiteSpace(crf.CallFunction.CatalogId))
-        {
-            throw new A2UiMessageValidationException("callRendererFunction.callFunction requires 'catalogId'.");
-        }
-
         return new CallRendererFunctionOp
         {
             SurfaceId = crf.SurfaceId,

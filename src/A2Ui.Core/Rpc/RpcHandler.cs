@@ -1059,7 +1059,25 @@ public sealed class RpcHandler : IDisposable
     {
         if (!string.IsNullOrEmpty(explicitCatalogId))
         {
-            return this._functions.TryGetValue($"{explicitCatalogId}:{name}", out def);
+            if (this._functions.TryGetValue($"{explicitCatalogId}:{name}", out def))
+            {
+                return true;
+            }
+
+            if (
+                this._functions.TryGetValue(name, out FunctionDefinition? unqualified)
+                && (
+                    unqualified.CatalogId is null
+                    || string.Equals(unqualified.CatalogId, explicitCatalogId, StringComparison.Ordinal)
+                )
+            )
+            {
+                def = unqualified;
+                return true;
+            }
+
+            def = null;
+            return false;
         }
 
         if (!string.IsNullOrEmpty(enclosingCatalogId)
@@ -1068,7 +1086,21 @@ public sealed class RpcHandler : IDisposable
             return true;
         }
 
-        return this._functions.TryGetValue(name, out def);
+        if (
+            this._functions.TryGetValue(name, out FunctionDefinition? fallback)
+            && (
+                string.IsNullOrEmpty(enclosingCatalogId)
+                || fallback.CatalogId is null
+                || string.Equals(fallback.CatalogId, enclosingCatalogId, StringComparison.Ordinal)
+            )
+        )
+        {
+            def = fallback;
+            return true;
+        }
+
+        def = null;
+        return false;
     }
 
     private static bool TryReadFunctionCallHeader(
