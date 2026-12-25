@@ -399,5 +399,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Local-only reference documents (external review inputs, etc.)
+# Local-only reference documents, assessments, and task plans
 /REVIEW.md
+/docs/assessment/
+/tasks/
