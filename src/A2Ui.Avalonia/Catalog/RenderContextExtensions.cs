@@ -9,21 +9,6 @@ namespace Blazejewicz.A2Ui.Avalonia.Catalog;
 public static class RenderContextExtensions
 {
     /// <summary>
-    /// Checks whether all error-severity checks on the specified component pass.
-    /// </summary>
-    public static bool AreComponentChecksPassing(this IRenderContext context, string componentId) =>
-        context.AreComponentChecksPassing(componentId);
-
-    /// <summary>
-    /// Renders child controls paired with their layout weights.
-    /// Children that render null are excluded so weights remain aligned with rendered controls.
-    /// </summary>
-    public static IReadOnlyList<(Control Control, double Weight)> RenderChildrenWithWeights(
-        this IRenderContext context,
-        string parentId
-    ) => context.RenderChildrenWithWeights(parentId);
-
-    /// <summary>
     /// Renders child controls paired with their layout weights for the given component.
     /// Children that render null are excluded so weights remain aligned with rendered controls.
     /// </summary>

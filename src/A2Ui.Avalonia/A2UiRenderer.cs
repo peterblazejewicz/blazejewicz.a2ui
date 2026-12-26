@@ -438,13 +438,26 @@ public sealed class A2UiRenderer(
                 {
                     ["value"] = JsonSerializer.SerializeToElement(i64, A2UiJsonSerializerContext.Default.Int64),
                 };
+            case float f32:
+                return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                {
+                    ["value"] = DataModel.SerializeNumberToElement(f32),
+                };
             case double f64:
                 return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
                 {
                     ["value"] = DataModel.SerializeNumberToElement(f64),
                 };
+            case decimal dec:
+                return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+                {
+                    ["value"] = DataModel.SerializeNumberToElement((double)dec),
+                };
             default:
-                return FrozenDictionary<string, JsonElement>.Empty;
+                throw new ArgumentException(
+                    $"Unsupported user action payload type '{payload.GetType().FullName}'. Expected null, JsonElement, IReadOnlyDictionary<string, JsonElement>, or a JSON primitive.",
+                    nameof(payload)
+                );
         }
     }
 }

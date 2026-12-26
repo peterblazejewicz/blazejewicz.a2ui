@@ -31,8 +31,7 @@ Five `ActivitySource` instances instrument execution across the solution:
 
 * **Context propagation:** When `A2AAgentClient.SendInternalAsync` starts `A2A.SendMessage`, `Activity.Current` flows automatically to downstream `Surface.<Op>` and `Renderer.Render` child spans.
 * **Error status:**
-  * `SurfaceManager.Process(A2UiMessage)` marks the active `Surface.<Op>` span via `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)` when `message.Validate()` throws `A2UiMessageValidationException`.
-  * `SurfaceManager.DispatchOperation` / `ExecuteOperationCore` (used by `Process(A2UiOperation)`, `Process(AgentToRendererMessage)`, `Process(string)`, `Process(JsonElement)`, and `TryProcess(...)`) does **not** set `ActivityStatusCode.Error` or call `AddException` on operation/diagnostic failures; instead it records `a2ui.status = "error"` on `a2ui.surface.operations` and increments `a2ui.errors` with `a2ui.error.code`.
+  * `SurfaceManager.TryProcess`, `DispatchOperation` / `ExecuteOperationCore`, and `ReportValidationFailure` (used by `Process(A2UiMessage)`, `Process(AgentToRendererMessage)`, `Process(A2UiOperation)`, `Process(string)`, `Process(JsonElement)`, and `TryProcess(...)`) call `RecordActivityError` to set `Activity.SetStatus(ActivityStatusCode.Error, ...)` on diagnostic/validation failures and call `Activity.AddException(...)` when throwing (or when `diagnostic.Cause` is present on caught data-model/parse exceptions), in addition to recording `a2ui.status = "error"` on `a2ui.surface.operations` and incrementing `a2ui.errors` with `a2ui.error.code`.
   * `A2UiRenderer.Render` (`Renderer.Render`), `AgentEventBridge.ProcessLoopAsync` (`EventBridge.ProcessLoop`), and `A2AAgentClient.SendInternalAsync` (`A2A.SendMessage`) catch exceptions where `ex is not OperationCanceledException`, call `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)`, and rethrow.
   * Normal cancellation (`OperationCanceledException`) does not set error status.
   * `ToolCallArgsAccumulator.TryComplete` (`ToolCallArgs.Complete`) validates `toolCallId` before starting the span and does not set error status.
@@ -70,7 +69,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 | `A2AAgentClientLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.A2AAgentClient` | `1`–`7`, `9`–`10` | Request start (`Information`), agent card and message extraction (`Debug`), empty/malformed responses (`Warning`), and transport or agent errors (`Error`). |
 | `LoggingHttpMessageHandlerLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.LoggingHttpMessageHandler` | `1`–`3` | HTTP request start and completion timing/byte counts (`Debug`) and transport failures (`Warning`). |
 | `RequestSummaryLoggerLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.RequestSummaryLogger` | `1` | Single-line request completion summary (`Information`) derived from stopped `A2A.SendMessage` activities. |
-| `ShellViewModelLog` | `Blazejewicz.A2Ui.Avalonia.Shell.ViewModels.ShellViewModel` | `1`–`10` | Inbound message dispatch (`Debug`), query/action completion counts and action dispatch without user prompt text (`Information`), batch/agent-card warnings (`Warning`), and query/action errors (`Error`). |
+| `ShellViewModelLog` | `Blazejewicz.A2Ui.Avalonia.Shell.ViewModels.ShellViewModel` | `1`–`11` | Inbound message dispatch (`Debug`), query/action completion counts and action dispatch without user prompt text (`Information`), batch/agent-card/unknown-surface warnings (`Warning`), and query/action errors (`Error`). |
 | `ShellWindowLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Views.ShellWindow` | `1`–`2` | Shell initialization and user action handling failures (`Error`). |
 | `GalleryDataLoaderLog` | `Blazejewicz.A2Ui.Avalonia.Gallery.Services.GalleryDataLoader` | `1`–`3` | Missing specs directory, malformed JSON, and file read warnings (`Warning`). |
 | `GalleryViewModelLog` | `Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels.GalleryViewModel` | `1` | Unexpected message processing failures (`Error`). |
@@ -78,7 +77,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 
 ### Ambient scope correlation (`BeginScope`)
 
-* **Transport scope (`A2AAgentClient.SendAsync`):** Attaches `CorrelationId` (`Guid.NewGuid().ToString("N")`) and `MessageId` to all logs emitted during an agent round-trip.
+* **Transport scope (`A2AAgentClient.SendInternalAsync`):** Attaches `CorrelationId` (`Guid.NewGuid().ToString("N")`) and `MessageId` to all logs emitted during an agent round-trip.
 * **Surface scope (`SurfaceManager.Process`):** Attaches `SurfaceId` and `MessageType` to all logs emitted while processing a message envelope.
 
 ## 5. Sensitive data policy

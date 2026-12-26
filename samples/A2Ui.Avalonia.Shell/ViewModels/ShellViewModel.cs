@@ -23,8 +23,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
         this._manager.SurfaceCreated += this.OnSurfaceCreated;
         this._manager.SurfaceDeleted += this.OnSurfaceDeleted;
-        this._manager.ComponentsUpdated += this.OnComponentsUpdated;
-        this._manager.DataModelUpdated += this.OnDataModelUpdated;
     }
 
     // ── State ──────────────────────────────────────────────
@@ -179,10 +177,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    // ── View event ────────────────────────────────────────
-
-    public event EventHandler? SurfaceRefreshRequested;
-
     // ── SurfaceManager event handlers ─────────────────────
 
     private void OnSurfaceCreated(object? sender, SurfaceCreatedEventArgs e)
@@ -192,7 +186,6 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
             if (this.Surfaces[i].SurfaceId == e.Surface.SurfaceId)
             {
                 this.Surfaces[i] = e.Surface;
-                SurfaceRefreshRequested?.Invoke(this, EventArgs.Empty);
                 return;
             }
         }
@@ -212,20 +205,12 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnComponentsUpdated(object? sender, ComponentsUpdatedEventArgs e) =>
-        SurfaceRefreshRequested?.Invoke(this, EventArgs.Empty);
-
-    private void OnDataModelUpdated(object? sender, DataModelUpdatedEventArgs e) =>
-        SurfaceRefreshRequested?.Invoke(this, EventArgs.Empty);
-
     // ── Dispose ───────────────────────────────────────────
 
     public void Dispose()
     {
         this._manager.SurfaceCreated -= this.OnSurfaceCreated;
         this._manager.SurfaceDeleted -= this.OnSurfaceDeleted;
-        this._manager.ComponentsUpdated -= this.OnComponentsUpdated;
-        this._manager.DataModelUpdated -= this.OnDataModelUpdated;
     }
 }
 

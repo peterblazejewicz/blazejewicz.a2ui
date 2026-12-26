@@ -107,10 +107,6 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Reset() => this.ResetSurface();
 
-    // ── View event ────────────────────────────────────────
-
-    public event EventHandler? SurfaceRefreshRequested;
-
     // ── Initialization ────────────────────────────────────
 
     partial void OnSelectedProtocolVersionChanged(string value)
@@ -309,14 +305,10 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     {
         this.HasComponents = true;
         this.UpdateDataModelJson(e.Surface);
-        this.SurfaceRefreshRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnDataModelUpdated(object? sender, DataModelUpdatedEventArgs e)
-    {
+    private void OnDataModelUpdated(object? sender, DataModelUpdatedEventArgs e) =>
         this.UpdateDataModelJson(e.Surface);
-        this.SurfaceRefreshRequested?.Invoke(this, EventArgs.Empty);
-    }
 
     private void UpdateDataModelJson(Surface surface) =>
         this.CurrentDataModelJson = surface.DataModel.ToJson(indented: true);
