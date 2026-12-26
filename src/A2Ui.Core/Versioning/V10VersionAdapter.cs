@@ -15,17 +15,20 @@ public sealed class V10VersionAdapter : IVersionAdapter
     public string Version => A2UiProtocol.Version10;
 
     /// <inheritdoc />
-    public InternalOperation AdaptAgentToRenderer(string json)
+    public A2UiOperation Adapt(string json)
     {
         using var doc = JsonDocument.Parse(json);
-        return this.AdaptAgentToRenderer(doc.RootElement);
+        return this.Adapt(doc.RootElement);
     }
 
+    /// <inheritdoc />
+    public InternalOperation AdaptAgentToRenderer(string json) => this.Adapt(json).ToLegacyOperation();
+
     /// <summary>
-    /// Adapts an in-memory <see cref="AgentToRendererMessage"/> instance into an internal operation
+    /// Adapts an in-memory <see cref="AgentToRendererMessage"/> instance into an <see cref="A2UiOperation"/>
     /// without re-serializing through JSON (preserving explicit <c>null</c> values on <c>updateDataModel</c>).
     /// </summary>
-    public InternalOperation AdaptAgentToRenderer(AgentToRendererMessage message)
+    public A2UiOperation Adapt(AgentToRendererMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
         message.Validate();
@@ -63,8 +66,18 @@ public sealed class V10VersionAdapter : IVersionAdapter
         throw new A2UiMessageValidationException("No valid operation found in AgentToRendererMessage.");
     }
 
+    /// <summary>
+    /// Adapts an in-memory <see cref="AgentToRendererMessage"/> instance into an internal operation
+    /// without re-serializing through JSON (preserving explicit <c>null</c> values on <c>updateDataModel</c>).
+    /// </summary>
+    public InternalOperation AdaptAgentToRenderer(AgentToRendererMessage message) =>
+        this.Adapt(message).ToLegacyOperation();
+
     /// <inheritdoc />
-    public InternalOperation AdaptAgentToRenderer(JsonElement root)
+    public InternalOperation AdaptAgentToRenderer(JsonElement root) => this.Adapt(root).ToLegacyOperation();
+
+    /// <inheritdoc />
+    public A2UiOperation Adapt(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object)
         {
@@ -144,7 +157,7 @@ public sealed class V10VersionAdapter : IVersionAdapter
         throw new A2UiMessageValidationException("No valid operation found in AgentToRendererMessage.");
     }
 
-    private static CreateSurfaceOp MapCreateSurfaceOp(CreateSurface cs, JsonElement csElement = default)
+    private static A2UiOperation.CreateSurface MapCreateSurfaceOp(CreateSurface cs, JsonElement csElement = default)
     {
         if (cs.Theme is { } themeEl && themeEl.ValueKind != JsonValueKind.Null)
         {
@@ -210,7 +223,7 @@ public sealed class V10VersionAdapter : IVersionAdapter
             );
         }
 
-        return new CreateSurfaceOp
+        return new A2UiOperation.CreateSurface
         {
             SurfaceId = cs.SurfaceId,
             CatalogId = cs.CatalogId,
@@ -220,22 +233,25 @@ public sealed class V10VersionAdapter : IVersionAdapter
             SendDataModel = cs.SendDataModel ?? false,
             Metadata = cs.Metadata,
             EnforceUniqueness = true,
-            ProtocolVersion = A2UiProtocol.Version10,
+            Version = A2UiProtocolVersion.V10,
         };
     }
 
-    private static UpdateComponentsOp MapUpdateComponentsOp(UpdateComponents uc, JsonElement ucElement = default)
+    private static A2UiOperation.UpdateComponents MapUpdateComponentsOp(
+        UpdateComponents uc,
+        JsonElement ucElement = default
+    )
     {
         ValidateComponentsV10(uc.Components, ucElement);
-        return new UpdateComponentsOp
+        return new A2UiOperation.UpdateComponents
         {
             SurfaceId = uc.SurfaceId,
             Components = uc.Components,
-            ProtocolVersion = A2UiProtocol.Version10,
+            Version = A2UiProtocolVersion.V10,
         };
     }
 
-    private static UpdateDataModelOp MapUpdateDataModelOp(UpdateDataModel ud, JsonElement? rawValue = null)
+    private static A2UiOperation.UpdateDataModel MapUpdateDataModelOp(UpdateDataModel ud, JsonElement? rawValue = null)
     {
         JsonElement? effectiveValue = rawValue ?? ud.Value;
         if (effectiveValue is { } valEl)
@@ -253,38 +269,40 @@ public sealed class V10VersionAdapter : IVersionAdapter
         bool isNullVal = effectiveValue is null || effectiveValue.Value.ValueKind == JsonValueKind.Null;
         bool deleteOnNull = isNullVal && !string.IsNullOrEmpty(ud.Path) && ud.Path != "/";
 
-        return new UpdateDataModelOp
+        return new A2UiOperation.UpdateDataModel
         {
             SurfaceId = ud.SurfaceId,
             Path = ud.Path,
             Value = effectiveValue?.Clone(),
             DeleteOnNull = deleteOnNull,
-            ProtocolVersion = A2UiProtocol.Version10,
+            Version = A2UiProtocolVersion.V10,
         };
     }
 
-    private static DeleteSurfaceOp MapDeleteSurfaceOp(DeleteSurface ds) =>
-        new() { SurfaceId = ds.SurfaceId, ProtocolVersion = A2UiProtocol.Version10 };
+    private static A2UiOperation.DeleteSurface MapDeleteSurfaceOp(DeleteSurface ds) =>
+        new() { SurfaceId = ds.SurfaceId, Version = A2UiProtocolVersion.V10 };
 
-    private static CallRendererFunctionOp MapCallRendererFunctionOp(CallRendererFunction crf)
+    private static A2UiOperation.CallRendererFunction MapCallRendererFunctionOp(CallRendererFunction crf)
     {
         crf.Validate();
-        return new CallRendererFunctionOp
+        return new A2UiOperation.CallRendererFunction
         {
             SurfaceId = crf.SurfaceId,
             FunctionCallId = crf.FunctionCallId,
             CallFunction = crf.CallFunction,
+            Version = A2UiProtocolVersion.V10,
         };
     }
 
-    private static AgentFunctionResponseOp MapAgentFunctionResponseOp(FunctionResponse afr)
+    private static A2UiOperation.AgentFunctionResponse MapAgentFunctionResponseOp(FunctionResponse afr)
     {
         afr.Validate();
-        return new AgentFunctionResponseOp
+        return new A2UiOperation.AgentFunctionResponse
         {
             FunctionCallId = afr.FunctionCallId,
             Value = afr.Value?.Clone(),
             Error = afr.Error,
+            Version = A2UiProtocolVersion.V10,
         };
     }
 

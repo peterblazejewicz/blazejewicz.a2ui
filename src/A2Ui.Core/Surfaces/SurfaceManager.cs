@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Messages;
@@ -29,7 +30,7 @@ namespace Blazejewicz.A2Ui.Core.Surfaces;
 /// <param name="loggerFactory">Optional logger factory for structured logging.</param>
 /// <param name="options">
 /// Optional policy controlling how spec-MUST violations are handled. Defaults to
-/// strict upstream validation (<see cref="SurfaceManagerOptions.StrictMode"/> = <see langword="true"/>).
+/// strict upstream validation (<see cref="SurfaceManagerOptions.ErrorHandlingMode"/> = <see cref="A2UiErrorHandlingMode.ThrowOnError"/>).
 /// </param>
 public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, SurfaceManagerOptions? options = null)
 {
@@ -69,38 +70,41 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     /// <summary>Raised when a protocol or operational error occurs during message processing.</summary>
     public event EventHandler<RendererToAgentMessage>? ErrorReported;
 
+    /// <summary>Raised with a version-neutral diagnostic when parsing or processing fails.</summary>
+    public event EventHandler<A2UiDiagnostic>? DiagnosticReported;
+
     /// <summary>
     /// Statelessly parses, validates, and adapts a raw JSON envelope string into a version-neutral
-    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
+    /// <see cref="A2UiOperation"/>. Safe to call concurrently from background worker threads.
     /// </summary>
     /// <param name="json">The raw JSON envelope string.</param>
-    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
-    public static InternalOperation ParseAndAdapt(string json)
+    /// <returns>The validated, version-neutral <see cref="A2UiOperation"/>.</returns>
+    public static A2UiOperation Parse(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
         using var doc = JsonDocument.Parse(json);
-        return ParseAndAdapt(doc.RootElement);
+        return Parse(doc.RootElement);
     }
 
     /// <summary>
     /// Statelessly validates and adapts a JSON element envelope into a version-neutral
-    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
+    /// <see cref="A2UiOperation"/>. Safe to call concurrently from background worker threads.
     /// </summary>
     /// <param name="element">The root JSON element of the envelope.</param>
-    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
-    public static InternalOperation ParseAndAdapt(JsonElement element)
+    /// <returns>The validated, version-neutral <see cref="A2UiOperation"/>.</returns>
+    public static A2UiOperation Parse(JsonElement element)
     {
         IVersionAdapter adapter = VersionAdapterFactory.GetAdapter(element);
-        return adapter.AdaptAgentToRenderer(element);
+        return adapter.Adapt(element);
     }
 
     /// <summary>
     /// Statelessly parses, validates, and adapts a UTF-8 JSON envelope span into a version-neutral
-    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
+    /// <see cref="A2UiOperation"/>. Safe to call concurrently from background worker threads.
     /// </summary>
     /// <param name="utf8Json">The UTF-8 encoded JSON envelope bytes.</param>
-    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
-    public static InternalOperation ParseAndAdapt(ReadOnlySpan<byte> utf8Json)
+    /// <returns>The validated, version-neutral <see cref="A2UiOperation"/>.</returns>
+    public static A2UiOperation Parse(ReadOnlySpan<byte> utf8Json)
     {
         var reader = new Utf8JsonReader(utf8Json);
         using var doc = JsonDocument.ParseValue(ref reader);
@@ -109,7 +113,116 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             throw new JsonException("Expected end of JSON after single A2UI envelope.");
         }
 
-        return ParseAndAdapt(doc.RootElement);
+        return Parse(doc.RootElement);
+    }
+
+    /// <summary>
+    /// Attempts to parse, validate, and adapt a raw JSON envelope string into an <see cref="A2UiOperation"/>
+    /// without throwing protocol or JSON exceptions.
+    /// </summary>
+    public static bool TryParse(
+        string json,
+        [NotNullWhen(true)] out A2UiOperation? operation,
+        [NotNullWhen(false)] out A2UiDiagnostic? error
+    )
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return TryParse(doc.RootElement, out operation, out error);
+        }
+        catch (JsonException ex)
+        {
+            operation = null;
+            error = CreateValidationDiagnostic(ex, "", A2UiProtocolVersion.V10);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Attempts to validate and adapt a JSON element envelope into an <see cref="A2UiOperation"/>
+    /// without throwing protocol or JSON exceptions.
+    /// </summary>
+    public static bool TryParse(
+        JsonElement element,
+        [NotNullWhen(true)] out A2UiOperation? operation,
+        [NotNullWhen(false)] out A2UiDiagnostic? error
+    )
+    {
+        try
+        {
+            operation = Parse(element);
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
+        {
+            operation = null;
+            error = CreateValidationDiagnostic(ex, element);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Statelessly parses, validates, and adapts a raw JSON envelope string into a version-neutral
+    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
+    /// </summary>
+    /// <param name="json">The raw JSON envelope string.</param>
+    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
+    public static InternalOperation ParseAndAdapt(string json) => Parse(json).ToLegacyOperation();
+
+    /// <summary>
+    /// Statelessly validates and adapts a JSON element envelope into a version-neutral
+    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
+    /// </summary>
+    /// <param name="element">The root JSON element of the envelope.</param>
+    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
+    public static InternalOperation ParseAndAdapt(JsonElement element) => Parse(element).ToLegacyOperation();
+
+    /// <summary>
+    /// Statelessly parses, validates, and adapts a UTF-8 JSON envelope span into a version-neutral
+    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
+    /// </summary>
+    /// <param name="utf8Json">The UTF-8 encoded JSON envelope bytes.</param>
+    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
+    public static InternalOperation ParseAndAdapt(ReadOnlySpan<byte> utf8Json) => Parse(utf8Json).ToLegacyOperation();
+
+    /// <summary>
+    /// Attempts to parse and process a raw JSON envelope string without throwing protocol or JSON exceptions.
+    /// </summary>
+    public A2UiProcessResult TryProcess(string json)
+    {
+        if (!TryParse(json, out A2UiOperation? op, out A2UiDiagnostic? error))
+        {
+            this.EmitDiagnostic(error);
+            return A2UiProcessResult.Fail(error);
+        }
+
+        return this.TryProcess(op);
+    }
+
+    /// <summary>
+    /// Attempts to validate and process a raw JSON element envelope without throwing protocol or JSON exceptions.
+    /// </summary>
+    public A2UiProcessResult TryProcess(JsonElement element)
+    {
+        if (!TryParse(element, out A2UiOperation? op, out A2UiDiagnostic? error))
+        {
+            this.EmitDiagnostic(error);
+            return A2UiProcessResult.Fail(error);
+        }
+
+        return this.TryProcess(op);
+    }
+
+    /// <summary>
+    /// Attempts to process an <see cref="A2UiOperation"/> without throwing protocol exceptions.
+    /// </summary>
+    public A2UiProcessResult TryProcess(A2UiOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        return this.DispatchOperation(operation, suppressThrow: true);
     }
 
     /// <summary>
@@ -117,11 +230,11 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     /// </summary>
     public void Process(AgentToRendererMessage message)
     {
-        InternalOperation op;
+        A2UiOperation op;
         try
         {
             var adapter = (V10VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.Version10);
-            op = adapter.AdaptAgentToRenderer(message);
+            op = adapter.Adapt(message);
         }
         catch (A2UiMessageValidationException ex)
         {
@@ -132,7 +245,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                 ?? message.DeleteSurface?.SurfaceId
                 ?? message.CallRendererFunction?.SurfaceId
                 ?? "";
-            if (!this.ReportValidationFailure(ex, surfaceId, A2UiProtocol.Version10))
+            if (!this.ReportValidationFailure(ex, surfaceId, A2UiProtocolVersion.V10))
             {
                 throw;
             }
@@ -155,7 +268,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
         catch (JsonException ex)
         {
-            if (!this.ReportValidationFailure(ex, "", A2UiProtocol.Version10))
+            if (!this.ReportValidationFailure(ex, "", A2UiProtocolVersion.V10))
             {
                 throw;
             }
@@ -173,20 +286,12 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     /// </summary>
     public void Process(JsonElement element)
     {
-        InternalOperation op;
+        A2UiOperation op;
         try
         {
-            op = ParseAndAdapt(element);
+            op = Parse(element);
         }
-        catch (A2UiMessageValidationException ex)
-        {
-            if (!this.ReportValidationFailure(ex, element))
-            {
-                throw;
-            }
-            return;
-        }
-        catch (JsonException ex)
+        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
         {
             if (!this.ReportValidationFailure(ex, element))
             {
@@ -199,9 +304,21 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     }
 
     /// <summary>
+    /// Processes a version-neutral <see cref="A2UiOperation"/>, updating internal state and raising events.
+    /// </summary>
+    public void Process(A2UiOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        this.DispatchOperation(operation, suppressThrow: false);
+    }
+
+    /// <summary>
     /// Processes an internal operation, updating internal state and raising events.
     /// </summary>
-    public void Process(InternalOperation operation)
+    public void Process(InternalOperation operation) =>
+        this.Process(A2UiOperation.FromLegacyOperation(operation));
+
+    private A2UiProcessResult DispatchOperation(A2UiOperation operation, bool suppressThrow)
     {
         string messageType = GetSpanOperationName(operation);
         string surfaceId = operation.TargetSurfaceId ?? "(surface-independent)";
@@ -215,28 +332,28 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             new Dictionary<string, object> { ["SurfaceId"] = surfaceId, ["MessageType"] = messageType }
         );
 
-        this.ExecuteOperationCore(operation);
+        return this.ExecuteOperationCore(operation, suppressThrow);
     }
 
-    private static string GetSpanOperationName(InternalOperation operation) =>
+    private static string GetSpanOperationName(A2UiOperation operation) =>
         operation switch
         {
-            CreateSurfaceOp => "CreateSurface",
-            UpdateComponentsOp => "UpdateComponents",
-            UpdateDataModelOp => "UpdateDataModel",
-            DeleteSurfaceOp => "DeleteSurface",
-            CallRendererFunctionOp => "CallRendererFunction",
-            AgentFunctionResponseOp => "AgentFunctionResponse",
+            A2UiOperation.CreateSurface => "CreateSurface",
+            A2UiOperation.UpdateComponents => "UpdateComponents",
+            A2UiOperation.UpdateDataModel => "UpdateDataModel",
+            A2UiOperation.DeleteSurface => "DeleteSurface",
+            A2UiOperation.CallRendererFunction => "CallRendererFunction",
+            A2UiOperation.AgentFunctionResponse => "AgentFunctionResponse",
             _ => operation.OperationType,
         };
 
-    private void ExecuteOperationCore(InternalOperation operation)
+    private A2UiProcessResult ExecuteOperationCore(A2UiOperation operation, bool suppressThrow = false)
     {
         SurfaceCreatedEventArgs? createdArgs = null;
         SurfaceDeletedEventArgs? deletedArgs = null;
         ComponentsUpdatedEventArgs? componentsArgs = null;
         DataModelUpdatedEventArgs? dataModelArgs = null;
-        RendererToAgentMessage? reportedError = null;
+        A2UiDiagnostic? diagnostic = null;
         A2UiMessageValidationException? pendingException = null;
         string createdPrimaryColor = "(default)";
         string createdAgentDisplayName = "(default)";
@@ -244,23 +361,30 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         string componentsRootType = "(none)";
         int dataModelPathCount = 0;
         string dataModelTopLevelKeys = string.Empty;
+        A2UiErrorHandlingMode mode = this._options.ErrorHandlingMode;
 
         lock (this._lock)
         {
             switch (operation)
             {
-                case CreateSurfaceOp cs:
+                case A2UiOperation.CreateSurface cs:
                     if (this._surfaces.TryGetValue(cs.SurfaceId, out var existingSurface))
                     {
                         SurfaceManagerLog.DuplicateCreate(this._logger, cs.SurfaceId);
                         string msg = $"Duplicate createSurface for surface '{cs.SurfaceId}' — surface already exists.";
-                        reportedError = BuildRendererError(
-                            A2UiErrorCodes.IntegrityError,
-                            cs.SurfaceId,
-                            msg,
-                            version: existingSurface.ProtocolVersion ?? cs.ProtocolVersion
-                        );
-                        if (!this._options.ReportErrorsOnly && (this._options.StrictMode || cs.EnforceUniqueness))
+                        A2UiProtocolVersion errVersion =
+                            A2UiProtocolVersionExtensions.TryParse(existingSurface.ProtocolVersion, out var parsedEv)
+                                ? parsedEv
+                                : cs.Version;
+                        diagnostic = new A2UiDiagnostic
+                        {
+                            Code = A2UiErrorCodes.IntegrityError,
+                            SurfaceId = cs.SurfaceId,
+                            Message = msg,
+                            Version = errVersion,
+                        };
+                        if (mode != A2UiErrorHandlingMode.ReportOnly
+                            && (mode == A2UiErrorHandlingMode.ThrowOnError || cs.EnforceUniqueness))
                         {
                             pendingException = new A2UiMessageValidationException(msg);
                         }
@@ -274,13 +398,14 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                     )
                     {
                         string msg = $"Catalog not found: '{cs.CatalogId}' for surface '{cs.SurfaceId}'.";
-                        reportedError = BuildRendererError(
-                            A2UiErrorCodes.CatalogNotFound,
-                            cs.SurfaceId,
-                            msg,
-                            version: cs.ProtocolVersion
-                        );
-                        if (!this._options.ReportErrorsOnly)
+                        diagnostic = new A2UiDiagnostic
+                        {
+                            Code = A2UiErrorCodes.CatalogNotFound,
+                            SurfaceId = cs.SurfaceId,
+                            Message = msg,
+                            Version = cs.Version,
+                        };
+                        if (mode != A2UiErrorHandlingMode.ReportOnly)
                         {
                             pendingException = new A2UiMessageValidationException(msg);
                         }
@@ -293,7 +418,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                         SendDataModel = cs.SendDataModel,
                         Metadata = cs.Metadata,
                         SupportedCatalogIds = cs.SupportedCatalogIds,
-                        ProtocolVersion = cs.ProtocolVersion,
+                        ProtocolVersion = cs.Version.ToWireString(),
                     };
                     if (cs.DataModel is { } dm)
                     {
@@ -312,14 +437,15 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                             {
                                 string msg =
                                     $"Composition validation failed for surface '{cs.SurfaceId}': {errors[0].Message}";
-                                reportedError = BuildRendererError(
-                                    errors[0].Code,
-                                    cs.SurfaceId,
-                                    msg,
-                                    errors[0].Path,
-                                    version: cs.ProtocolVersion
-                                );
-                                if (!this._options.ReportErrorsOnly)
+                                diagnostic = new A2UiDiagnostic
+                                {
+                                    Code = errors[0].Code,
+                                    SurfaceId = cs.SurfaceId,
+                                    Message = msg,
+                                    Path = errors[0].Path,
+                                    Version = cs.Version,
+                                };
+                                if (mode != A2UiErrorHandlingMode.ReportOnly)
                                 {
                                     pendingException = new A2UiMessageValidationException(msg);
                                 }
@@ -335,12 +461,12 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                     (createdPrimaryColor, createdAgentDisplayName) = ExtractThemeFields(surface.Theme);
                     break;
 
-                case DeleteSurfaceOp ds:
+                case A2UiOperation.DeleteSurface ds:
                     deletedArgs = this.HandleDelete(ds);
                     break;
 
-                case UpdateComponentsOp uc:
-                    componentsArgs = this.HandleUpdateComponents(uc, out reportedError, out pendingException);
+                case A2UiOperation.UpdateComponents uc:
+                    componentsArgs = this.HandleUpdateComponents(uc, out diagnostic, out pendingException);
                     if (
                         componentsArgs is not null
                         && componentsArgs.Surface.Components.TryGetValue("root", out var root)
@@ -351,20 +477,21 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                     }
                     break;
 
-                case UpdateDataModelOp ud:
+                case A2UiOperation.UpdateDataModel ud:
                     dataModelPathCount =
                         ud.Path?.TrimStart('/').Split('/', StringSplitOptions.RemoveEmptyEntries).Length ?? 0;
                     if (!this._surfaces.TryGetValue(ud.SurfaceId, out var s))
                     {
                         SurfaceManagerLog.UnknownSurfaceOp(this._logger, "updateDataModel", ud.SurfaceId);
                         string msg = $"updateDataModel references unknown surface '{ud.SurfaceId}'.";
-                        reportedError = BuildRendererError(
-                            A2UiErrorCodes.IntegrityError,
-                            ud.SurfaceId,
-                            msg,
-                            version: ud.ProtocolVersion
-                        );
-                        if (!this._options.ReportErrorsOnly && this._options.StrictMode)
+                        diagnostic = new A2UiDiagnostic
+                        {
+                            Code = A2UiErrorCodes.IntegrityError,
+                            SurfaceId = ud.SurfaceId,
+                            Message = msg,
+                            Version = ud.Version,
+                        };
+                        if (mode == A2UiErrorHandlingMode.ThrowOnError)
                         {
                             pendingException = new A2UiMessageValidationException(msg);
                         }
@@ -379,14 +506,20 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                         SurfaceManagerLog.DataModelApplyFailed(this._logger, ud.SurfaceId, ud.Path ?? "/", ex.Message);
                         string msg =
                             $"updateDataModel for surface '{ud.SurfaceId}' failed at path '{ud.Path ?? "/"}': {ex.Message}";
-                        reportedError = BuildRendererError(
-                            A2UiErrorCodes.DataError,
-                            ud.SurfaceId,
-                            msg,
-                            ud.Path,
-                            version: s.ProtocolVersion ?? ud.ProtocolVersion
-                        );
-                        if (!this._options.ReportErrorsOnly && this._options.StrictMode)
+                        A2UiProtocolVersion errVersion =
+                            A2UiProtocolVersionExtensions.TryParse(s.ProtocolVersion, out var parsedSv)
+                                ? parsedSv
+                                : ud.Version;
+                        diagnostic = new A2UiDiagnostic
+                        {
+                            Code = A2UiErrorCodes.DataError,
+                            SurfaceId = ud.SurfaceId,
+                            Message = msg,
+                            Path = ud.Path,
+                            Version = errVersion,
+                            Cause = ex,
+                        };
+                        if (mode == A2UiErrorHandlingMode.ThrowOnError)
                         {
                             pendingException = new A2UiMessageValidationException(msg, ex);
                         }
@@ -396,10 +529,10 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                     dataModelTopLevelKeys = string.Join(",", s.DataModel.TopLevelKeys);
                     break;
 
-                case CallRendererFunctionOp:
+                case A2UiOperation.CallRendererFunction:
                     break;
 
-                case AgentFunctionResponseOp:
+                case A2UiOperation.AgentFunctionResponse:
                     break;
             }
         }
@@ -407,23 +540,15 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         Diagnostics.SurfaceOperations.Add(
             1,
             new KeyValuePair<string, object?>("a2ui.operation.type", operation.OperationType),
-            new KeyValuePair<string, object?>("a2ui.status", reportedError is null ? "ok" : "error")
+            new KeyValuePair<string, object?>("a2ui.status", diagnostic is null ? "ok" : "error")
         );
 
-        if (reportedError?.Error is { } rendererError)
+        if (diagnostic is not null)
         {
-            Diagnostics.Errors.Add(
-                1,
-                new KeyValuePair<string, object?>("a2ui.error.code", rendererError.Code)
-            );
+            this.EmitDiagnostic(diagnostic);
         }
 
-        if (reportedError is not null)
-        {
-            this.ErrorReported?.Invoke(this, reportedError);
-        }
-
-        if (pendingException is not null)
+        if (pendingException is not null && !suppressThrow)
         {
             throw pendingException;
         }
@@ -465,34 +590,17 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             );
             this.DataModelUpdated?.Invoke(this, dataModelArgs);
         }
-        if (operation is CallRendererFunctionOp crfOp)
+        if (operation is A2UiOperation.CallRendererFunction crfOp)
         {
-            this.CallRendererFunctionReceived?.Invoke(this, crfOp);
+            this.CallRendererFunctionReceived?.Invoke(this, (CallRendererFunctionOp)crfOp.ToLegacyOperation());
         }
-        if (operation is AgentFunctionResponseOp afrOp)
+        if (operation is A2UiOperation.AgentFunctionResponse afrOp)
         {
-            this.AgentFunctionResponseReceived?.Invoke(this, afrOp);
+            this.AgentFunctionResponseReceived?.Invoke(this, (AgentFunctionResponseOp)afrOp.ToLegacyOperation());
         }
-    }
 
-    private static RendererToAgentMessage BuildRendererError(
-        string code,
-        string surfaceId,
-        string message,
-        string? path = null,
-        string? version = null
-    ) =>
-        new()
-        {
-            Version = version ?? A2UiProtocol.Version10,
-            Error = new RendererError
-            {
-                Code = code,
-                SurfaceId = surfaceId,
-                Path = path,
-                Message = message,
-            },
-        };
+        return diagnostic is null ? A2UiProcessResult.Ok : A2UiProcessResult.Fail(diagnostic);
+    }
 
     /// <summary>
     /// Processes a single A2UI message, updating internal state and raising events.
@@ -536,7 +644,8 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             string errorVersion = A2UiProtocol.IsSupportedVersion(message.Version)
                 ? message.Version!
                 : A2UiProtocol.LatestV09;
-            if (!this.ReportValidationFailure(ex, errorSurfaceId, errorVersion))
+            A2UiProtocolVersion parsedVersion = A2UiProtocolVersionExtensions.Parse(errorVersion);
+            if (!this.ReportValidationFailure(ex, errorSurfaceId, parsedVersion))
             {
                 throw;
             }
@@ -544,7 +653,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
 
         var adapter = (V09VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.LatestV09);
-        var op = adapter.AdaptAgentToRenderer(message);
+        var op = adapter.Adapt(message);
         this.ExecuteOperationCore(op);
     }
 
@@ -619,15 +728,22 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
     }
 
-    private bool ReportValidationFailure(Exception ex, JsonElement element)
+    private void EmitDiagnostic(A2UiDiagnostic diagnostic)
     {
-        string version =
+        Diagnostics.Errors.Add(1, new KeyValuePair<string, object?>("a2ui.error.code", diagnostic.Code));
+        this.DiagnosticReported?.Invoke(this, diagnostic);
+        this.ErrorReported?.Invoke(this, diagnostic.ToWireError());
+    }
+
+    private static A2UiDiagnostic CreateValidationDiagnostic(Exception ex, JsonElement element)
+    {
+        A2UiProtocolVersion version =
             element.ValueKind == JsonValueKind.Object
             && element.TryGetProperty("version", out var vEl)
             && vEl.ValueKind == JsonValueKind.String
-            && A2UiProtocol.IsSupportedVersion(vEl.GetString())
-                ? vEl.GetString()!
-                : A2UiProtocol.Version10;
+            && A2UiProtocolVersionExtensions.TryParse(vEl.GetString(), out var parsed)
+                ? parsed
+                : A2UiProtocolVersion.V10;
         string surfaceId = "";
         if (element.ValueKind == JsonValueKind.Object)
         {
@@ -646,22 +762,44 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             }
         }
 
-        return this.ReportValidationFailure(ex, surfaceId, version);
+        return CreateValidationDiagnostic(ex, surfaceId, version);
     }
 
-    private bool ReportValidationFailure(Exception ex, string surfaceId, string version)
+    private static A2UiDiagnostic CreateValidationDiagnostic(
+        Exception ex,
+        string surfaceId,
+        A2UiProtocolVersion version
+    )
     {
         string code = ex.Message.EndsWith($"[{A2UiErrorCodes.InvalidReservedKey}]", StringComparison.Ordinal)
             ? A2UiErrorCodes.InvalidReservedKey
             : A2UiErrorCodes.ValidationFailed;
         string? path = code == A2UiErrorCodes.ValidationFailed ? "/" : null;
 
-        Diagnostics.Errors.Add(1, new KeyValuePair<string, object?>("a2ui.error.code", code));
-        this.ErrorReported?.Invoke(this, BuildRendererError(code, surfaceId, ex.Message, path, version));
-        return this._options.ReportErrorsOnly;
+        return new A2UiDiagnostic
+        {
+            Code = code,
+            Message = ex.Message,
+            Version = version,
+            SurfaceId = surfaceId,
+            Path = path,
+            Cause = ex,
+        };
     }
 
-    private SurfaceDeletedEventArgs? HandleDelete(DeleteSurfaceOp ds)
+    private bool ReportValidationFailure(Exception ex, JsonElement element)
+    {
+        this.EmitDiagnostic(CreateValidationDiagnostic(ex, element));
+        return this._options.ErrorHandlingMode == A2UiErrorHandlingMode.ReportOnly;
+    }
+
+    private bool ReportValidationFailure(Exception ex, string surfaceId, A2UiProtocolVersion version)
+    {
+        this.EmitDiagnostic(CreateValidationDiagnostic(ex, surfaceId, version));
+        return this._options.ErrorHandlingMode == A2UiErrorHandlingMode.ReportOnly;
+    }
+
+    private SurfaceDeletedEventArgs? HandleDelete(A2UiOperation.DeleteSurface ds)
     {
         if (this._surfaces.Remove(ds.SurfaceId, out var surface))
         {
@@ -674,30 +812,37 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     }
 
     private ComponentsUpdatedEventArgs? HandleUpdateComponents(
-        UpdateComponentsOp uc,
-        out RendererToAgentMessage? reportedError,
+        A2UiOperation.UpdateComponents uc,
+        out A2UiDiagnostic? diagnostic,
         out A2UiMessageValidationException? pendingException
     )
     {
-        reportedError = null;
+        diagnostic = null;
         pendingException = null;
+        A2UiErrorHandlingMode mode = this._options.ErrorHandlingMode;
 
         if (!this._surfaces.TryGetValue(uc.SurfaceId, out var surface))
         {
             SurfaceManagerLog.UnknownSurfaceOp(this._logger, "updateComponents", uc.SurfaceId);
             string msg = $"updateComponents references unknown surface '{uc.SurfaceId}'.";
-            reportedError = BuildRendererError(
-                A2UiErrorCodes.IntegrityError,
-                uc.SurfaceId,
-                msg,
-                version: uc.ProtocolVersion
-            );
-            if (!this._options.ReportErrorsOnly && this._options.StrictMode)
+            diagnostic = new A2UiDiagnostic
+            {
+                Code = A2UiErrorCodes.IntegrityError,
+                SurfaceId = uc.SurfaceId,
+                Message = msg,
+                Version = uc.Version,
+            };
+            if (mode == A2UiErrorHandlingMode.ThrowOnError)
             {
                 pendingException = new A2UiMessageValidationException(msg);
             }
             return null;
         }
+
+        A2UiProtocolVersion surfaceVersion =
+            A2UiProtocolVersionExtensions.TryParse(surface.ProtocolVersion, out var parsedSv)
+                ? parsedSv
+                : uc.Version;
 
         var batchIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var comp in uc.Components)
@@ -705,13 +850,14 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             if (!batchIds.Add(comp.Id))
             {
                 string msg = $"Duplicate component ID '{comp.Id}' in updateComponents batch for surface '{uc.SurfaceId}'.";
-                reportedError = BuildRendererError(
-                    A2UiErrorCodes.IntegrityError,
-                    uc.SurfaceId,
-                    msg,
-                    version: surface.ProtocolVersion ?? uc.ProtocolVersion
-                );
-                if (!this._options.ReportErrorsOnly)
+                diagnostic = new A2UiDiagnostic
+                {
+                    Code = A2UiErrorCodes.IntegrityError,
+                    SurfaceId = uc.SurfaceId,
+                    Message = msg,
+                    Version = surfaceVersion,
+                };
+                if (mode != A2UiErrorHandlingMode.ReportOnly)
                 {
                     pendingException = new A2UiMessageValidationException(msg);
                 }
@@ -736,14 +882,15 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             if (errors.Count > 0)
             {
                 string msg = $"Composition validation failed for surface '{uc.SurfaceId}': {errors[0].Message}";
-                reportedError = BuildRendererError(
-                    errors[0].Code,
-                    uc.SurfaceId,
-                    msg,
-                    errors[0].Path,
-                    version: surface.ProtocolVersion ?? uc.ProtocolVersion
-                );
-                if (!this._options.ReportErrorsOnly)
+                diagnostic = new A2UiDiagnostic
+                {
+                    Code = errors[0].Code,
+                    SurfaceId = uc.SurfaceId,
+                    Message = msg,
+                    Path = errors[0].Path,
+                    Version = surfaceVersion,
+                };
+                if (mode != A2UiErrorHandlingMode.ReportOnly)
                 {
                     pendingException = new A2UiMessageValidationException(msg);
                 }
@@ -751,27 +898,28 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             }
         }
 
-        A2UiComponent[] updated = uc.Components as A2UiComponent[] ?? [.. uc.Components];
-        surface.UpdateComponents(updated);
-
-        // Warn if the surface still has no "root" component after this update.
-        // Spec requires exactly one component with id "root".
-        if (!surface.Components.ContainsKey("root"))
+        bool hasRootAfterUpdate = surface.Components.ContainsKey("root") || batchIds.Contains("root");
+        if (!hasRootAfterUpdate)
         {
             SurfaceManagerLog.RootComponentMissing(this._logger, uc.SurfaceId);
             string msg =
                 $"Surface '{uc.SurfaceId}' has no 'root' component after updateComponents — spec requires exactly one.";
-            reportedError = BuildRendererError(
-                A2UiErrorCodes.IntegrityError,
-                uc.SurfaceId,
-                msg,
-                version: surface.ProtocolVersion ?? uc.ProtocolVersion
-            );
-            if (!this._options.ReportErrorsOnly && this._options.StrictMode)
+            diagnostic = new A2UiDiagnostic
+            {
+                Code = A2UiErrorCodes.IntegrityError,
+                SurfaceId = uc.SurfaceId,
+                Message = msg,
+                Version = surfaceVersion,
+            };
+            if (mode == A2UiErrorHandlingMode.ThrowOnError)
             {
                 pendingException = new A2UiMessageValidationException(msg);
+                return null;
             }
         }
+
+        A2UiComponent[] updated = uc.Components as A2UiComponent[] ?? [.. uc.Components];
+        surface.UpdateComponents(updated);
 
         return new(surface, updated);
     }
