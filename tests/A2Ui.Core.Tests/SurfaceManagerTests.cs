@@ -67,7 +67,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void Process_DuplicateCreate_IgnoresSecond()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
         int createCount = 0;
         sm.SurfaceCreated += (_, _) => createCount++;
 
@@ -113,7 +113,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void Process_DeleteNonexistent_NoOp()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
         bool deleteFired = false;
         sm.SurfaceDeleted += (_, _) => deleteFired = true;
 
@@ -167,7 +167,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void Process_UpdateComponents_MissingSurface_NoOp()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
         bool fired = false;
         sm.ComponentsUpdated += (_, _) => fired = true;
 
@@ -221,7 +221,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void Process_UpdateDataModel_MissingSurface_NoOp()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
         bool fired = false;
         sm.DataModelUpdated += (_, _) => fired = true;
 
@@ -406,7 +406,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void Surface_GetRootComponents_NoExplicitRoot_ExcludesReferencedChildren()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
         sm.Process(
             new A2UiMessage
             {
@@ -441,7 +441,14 @@ public sealed class SurfaceManagerTests
     [InlineData(true)]
     public void Process_ReusesSurfaceIdAfterDelete_Succeeds(bool strictMode)
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = strictMode });
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions
+            {
+                ErrorHandlingMode = strictMode
+                    ? A2UiErrorHandlingMode.ThrowOnError
+                    : A2UiErrorHandlingMode.Lenient,
+            }
+        );
 
         // 1. createSurface("s1")
         sm.Process(
@@ -491,7 +498,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void SurfaceManager_Process_V10AllowsRecreateAfterDeleteSurface()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
         var reported = new List<RendererToAgentMessage>();
         sm.ErrorReported += (_, err) => reported.Add(err);
 
@@ -500,7 +507,7 @@ public sealed class SurfaceManagerTests
         );
         Assert.Equal("catalog_a", sm.GetSurface("gallery-invitation-builder")!.CatalogId);
 
-        // Duplicate createSurface while still active MUST fail with INTEGRITY_ERROR even when StrictMode = false
+        // Duplicate createSurface while still active MUST fail with INTEGRITY_ERROR even when ErrorHandlingMode = Lenient
         var dupEx = Assert.Throws<A2UiMessageValidationException>(() =>
             sm.Process(
                 """{"version":"1.0","createSurface":{"surfaceId":"gallery-invitation-builder","catalogId":"catalog_b"}}"""
@@ -640,7 +647,7 @@ public sealed class SurfaceManagerTests
     [Fact]
     public void Process_ReportErrorsOnly_EmitsErrorWithoutThrowing()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ReportErrorsOnly = true });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly });
         var reported = new List<RendererToAgentMessage>();
         sm.ErrorReported += (_, err) => reported.Add(err);
 
@@ -791,7 +798,7 @@ public sealed class SurfaceManagerTests
         Assert.Equal("INTEGRITY_ERROR", strictError.Error!.Code);
         Assert.Equal("unknown-s", strictError.Error.SurfaceId);
 
-        var reportOnlySm = new SurfaceManager(options: new SurfaceManagerOptions { ReportErrorsOnly = true });
+        var reportOnlySm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly });
         var messageReported = new List<RendererToAgentMessage>();
         reportOnlySm.ErrorReported += (_, err) => messageReported.Add(err);
 
@@ -863,7 +870,7 @@ public sealed class SurfaceManagerTests
     public void Process_DeleteUnknownSurface_ReportErrorsOnly_IsNoOpWithoutErrorReported(string version)
     {
         var sm = new SurfaceManager(
-            options: new SurfaceManagerOptions { StrictMode = true, ReportErrorsOnly = true }
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly }
         );
         var reported = new List<RendererToAgentMessage>();
         bool deletedFired = false;
@@ -885,7 +892,7 @@ public sealed class SurfaceManagerTests
     public void Process_DeleteUnknownSurface_StrictMode_IsSilentNoOp(string version)
     {
         var sm = new SurfaceManager(
-            options: new SurfaceManagerOptions { StrictMode = true, ReportErrorsOnly = false }
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
         );
         var reported = new List<RendererToAgentMessage>();
         bool deletedFired = false;
@@ -904,7 +911,7 @@ public sealed class SurfaceManagerTests
     public void Process_MalformedJsonString_ReportErrorsOnly_EmitsValidationFailedWithoutThrowing()
     {
         var sm = new SurfaceManager(
-            options: new SurfaceManagerOptions { ReportErrorsOnly = true }
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly }
         );
         var reported = new List<RendererToAgentMessage>();
         sm.ErrorReported += (_, err) => reported.Add(err);
@@ -921,7 +928,7 @@ public sealed class SurfaceManagerTests
     public void Process_MalformedJsonString_StrictThrowingMode_EmitsValidationFailedAndRethrows()
     {
         var sm = new SurfaceManager(
-            options: new SurfaceManagerOptions { ReportErrorsOnly = false }
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
         );
         var reported = new List<RendererToAgentMessage>();
         sm.ErrorReported += (_, err) => reported.Add(err);

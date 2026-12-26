@@ -411,7 +411,9 @@ public sealed class ConformanceMessageProcessorTests
         var sm = new SurfaceManager(
             options: new SurfaceManagerOptions
             {
-                StrictMode = strictMode,
+                ErrorHandlingMode = strictMode
+                    ? A2UiErrorHandlingMode.ThrowOnError
+                    : A2UiErrorHandlingMode.Lenient,
                 RegisteredCatalogIds = registeredCatalogs,
             }
         );
@@ -491,7 +493,7 @@ public sealed class ConformanceMessageProcessorTests
         var sm = new SurfaceManager(
             options: new SurfaceManagerOptions
             {
-                StrictMode = false,
+                ErrorHandlingMode = A2UiErrorHandlingMode.Lenient,
                 RegisteredCatalogIds = BuildRegisteredCatalogIds(tc),
             }
         );
@@ -1008,7 +1010,14 @@ public sealed class ConformanceMessageProcessorTests
         CatalogSchemaDefinition? compositionSchema
     )
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = strictMode });
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions
+            {
+                ErrorHandlingMode = strictMode
+                    ? A2UiErrorHandlingMode.ThrowOnError
+                    : A2UiErrorHandlingMode.Lenient,
+            }
+        );
         if (compositionSchema is not null)
         {
             sm.SurfaceCreated += (_, e) => e.Surface.ComponentConstraints = compositionSchema.Components;

@@ -432,8 +432,7 @@ public sealed class ConformanceRpcAndRoutingTests
             }
         }
 
-        bool strictMode = !tc.TryGetProperty("strictMode", out JsonElement smEl) || smEl.GetBoolean();
-        var options = new SurfaceManagerOptions { StrictMode = strictMode, ReportErrorsOnly = true };
+        var options = new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly };
         if (name == "test_error_response_create_surface_unknown_catalog_id")
         {
             options.RegisteredCatalogIds = new HashSet<string>(StringComparer.Ordinal)

@@ -846,11 +846,15 @@ public sealed class DataModelTests
             }
             """;
 
-        var lenient = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var lenient = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
         lenient.Process(CreateJson);
         lenient.Process(InvalidEscapeUpdateJson);
 
-        var strict = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = true });
+        var strict = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
+        );
         strict.Process(CreateJson);
         var ex = Assert.Throws<A2UiMessageValidationException>(() => strict.Process(InvalidEscapeUpdateJson));
         Assert.IsType<FormatException>(ex.InnerException);

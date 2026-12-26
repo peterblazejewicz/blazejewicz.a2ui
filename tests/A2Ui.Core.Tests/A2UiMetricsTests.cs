@@ -96,7 +96,7 @@ public sealed class A2UiMetricsTests
         var sm = new SurfaceManager(
             options: new SurfaceManagerOptions
             {
-                StrictMode = false,
+                ErrorHandlingMode = A2UiErrorHandlingMode.Lenient,
                 RegisteredCatalogIds = new HashSet<string>(StringComparer.Ordinal) { A2UiProtocol.BasicCatalogIdV10 },
             }
         );

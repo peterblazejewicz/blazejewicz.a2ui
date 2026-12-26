@@ -191,7 +191,10 @@ public sealed class TelemetryScenarioTests
         using var provider = new TestLoggerProvider();
         using var factory = provider.CreateFactory();
         using var listener = new TestActivityListener(CoreActivitySource);
-        var sm = new SurfaceManager(factory, new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(
+            factory,
+            new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
 
         sm.Process(
             new A2UiMessage
@@ -255,7 +258,10 @@ public sealed class TelemetryScenarioTests
         // Arrange
         using var provider = new TestLoggerProvider();
         using var factory = provider.CreateFactory();
-        var sm = new SurfaceManager(factory, new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(
+            factory,
+            new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
 
         sm.Process(
             new A2UiMessage

@@ -828,7 +828,7 @@ public sealed class V10SpecAndConformanceRunnerTests
 
     private static void ExecuteValidateOrProcessCase(JsonElement tc)
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = true });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError });
 
         JsonElement? topExpectError = null;
         if (tc.TryGetProperty("expectError", out JsonElement tee1))

@@ -561,7 +561,7 @@ public sealed class A2UiMessageTests
     public void SurfaceManager_V10ValidationFailure_EmitsValidationFailedErrorEvent()
     {
         var sm = new SurfaceManager(
-            options: new SurfaceManagerOptions { StrictMode = true, ReportErrorsOnly = true }
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly }
         );
         RendererToAgentMessage? reported = null;
         sm.ErrorReported += (_, err) => reported = err;

@@ -496,14 +496,9 @@ public sealed class ConformanceCatalogAndTypesTests
         _ = name;
         using var doc = JsonDocument.Parse(testCaseJson);
         JsonElement tc = doc.RootElement;
-        bool allowOrphans =
-            tc.TryGetProperty("validationConfig", out JsonElement vcEl)
-            && vcEl.TryGetProperty("allowOrphanComponents", out JsonElement aoEl)
-            && aoEl.GetBoolean();
-
         Dictionary<string, CatalogComponentConstraint> constraints = ExtractCompositionConstraints(tc);
         var manager = new SurfaceManager(
-            options: new SurfaceManagerOptions { ReportErrorsOnly = true, StrictMode = !allowOrphans }
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly }
         );
         var errors = new List<RendererToAgentMessage>();
         manager.ErrorReported += (_, msg) => errors.Add(msg);

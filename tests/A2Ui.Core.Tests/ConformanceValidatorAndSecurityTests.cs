@@ -315,7 +315,7 @@ public sealed class ConformanceValidatorAndSecurityTests
 
         Assert.True(found, "Expected case 'resolution_open_url_runs_the_baseline_under_the_permissive_policy' in url_security_policy.yaml.");
 
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = true });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError });
         foreach (JsonElement msg in targetCase.GetProperty("messages").EnumerateArray())
         {
             sm.Process(msg.GetRawText());
@@ -382,7 +382,14 @@ public sealed class ConformanceValidatorAndSecurityTests
             || smEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False)
             || smEl.GetBoolean();
 
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = strictMode });
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions
+            {
+                ErrorHandlingMode = strictMode
+                    ? A2UiErrorHandlingMode.ThrowOnError
+                    : A2UiErrorHandlingMode.Lenient,
+            }
+        );
         var reportedErrors = new List<RendererToAgentMessage>();
         sm.ErrorReported += (_, err) => reportedErrors.Add(err);
 

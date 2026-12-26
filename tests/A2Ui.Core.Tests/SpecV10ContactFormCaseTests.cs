@@ -99,7 +99,7 @@ public sealed class SpecV10ContactFormCaseTests
         string[] lines = [.. File.ReadAllLines(path).Where(static line => !string.IsNullOrWhiteSpace(line))];
         Assert.Equal(4, lines.Length);
 
-        SurfaceManager manager = new(options: new SurfaceManagerOptions { StrictMode = true });
+        SurfaceManager manager = new(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError });
         int createdCount = 0;
         int componentsUpdatedCount = 0;
         int dataModelUpdatedCount = 0;
@@ -249,7 +249,7 @@ public sealed class SpecV10ContactFormCaseTests
         );
         using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
 
-        SurfaceManager manager = new(options: new SurfaceManagerOptions { StrictMode = true });
+        SurfaceManager manager = new(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError });
         List<RendererToAgentMessage> errors = [];
         manager.ErrorReported += (_, msg) => errors.Add(msg);
 

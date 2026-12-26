@@ -330,7 +330,7 @@ public sealed class V10EnvelopeAndAdapterTests
     [Fact]
     public void SurfaceManager_Process_V10EnforcesSurfaceIdUniquenessEvenWhenStrictModeFalse()
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = false });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
 
         const string Json = """
             {

@@ -18,20 +18,20 @@ public sealed class ServiceCollectionExtensionsTests
         var opts = sp.GetRequiredService<IOptions<SurfaceManagerOptions>>();
 
         Assert.NotNull(sm);
-        Assert.True(opts.Value.StrictMode);
+        Assert.Equal(A2UiErrorHandlingMode.ThrowOnError, opts.Value.ErrorHandlingMode);
     }
 
     [Fact]
-    public void AddA2UiCore_WithConfigure_PropagatesStrictModeIntoSurfaceManager()
+    public void AddA2UiCore_WithConfigure_PropagatesErrorHandlingModeIntoSurfaceManager()
     {
         var services = new ServiceCollection();
-        services.AddA2UiCore(opts => opts.StrictMode = false);
+        services.AddA2UiCore(opts => opts.ErrorHandlingMode = A2UiErrorHandlingMode.Lenient);
 
         using var sp = services.BuildServiceProvider();
         var sm = sp.GetRequiredService<SurfaceManager>();
         var opts = sp.GetRequiredService<IOptions<SurfaceManagerOptions>>();
 
-        Assert.False(opts.Value.StrictMode);
+        Assert.Equal(A2UiErrorHandlingMode.Lenient, opts.Value.ErrorHandlingMode);
         // Lenient mode ignores deleteSurface on an unknown surface without throwing.
         sm.Process(
             new Messages.A2UiMessage
