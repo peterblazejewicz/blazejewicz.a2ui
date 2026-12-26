@@ -38,17 +38,33 @@ else
         {
             this._session?.DetachInvokers();
             this._session = next;
-            this._session?.AttachInvokers(
-                payloads => this.InvokeAsync(() =>
-                {
-                    this._session.ProcessPayloads(payloads);
-                    this.StateHasChanged();
-                }),
-                () => this.InvokeAsync(this.StateHasChanged)
-            );
+            if (next is not null)
+            {
+                next.AttachInvokers(
+                    payloads => this.InvokeAsync(() =>
+                    {
+                        if (ReferenceEquals(this._session, next))
+                        {
+                            next.ProcessPayloads(payloads);
+                            this.StateHasChanged();
+                        }
+                    }),
+                    () => this.InvokeAsync(() =>
+                    {
+                        if (ReferenceEquals(this._session, next))
+                        {
+                            this.StateHasChanged();
+                        }
+                    })
+                );
+            }
         }
     }
 
     /// <inheritdoc />
-    public void Dispose() => this._session?.DetachInvokers();
+    public void Dispose()
+    {
+        this._session?.DetachInvokers();
+        this._session = null;
+    }
 }

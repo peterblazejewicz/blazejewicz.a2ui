@@ -201,4 +201,80 @@ public sealed class RenderModeAndHydrationE2eTests(
             this._factory.HarnessStore.Remove(sessionId);
         }
     }
+
+    [Fact]
+    public async Task SignalR_ExternalUpdateDataModel_ResetsFocusedTextFieldToPreFocusValueAsync()
+    {
+        const string SurfaceId = "e2e-external-reset";
+        string sessionId = Guid.NewGuid().ToString("N");
+
+        string[] payloads =
+        [
+            $$$$"""{"version":"1.0","createSurface":{"surfaceId":"{{{{SurfaceId}}}}","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""",
+            $$$$"""{"version":"1.0","updateDataModel":{"surfaceId":"{{{{SurfaceId}}}}","path":"/","value":{"name":"initial"}}}""",
+            $$$$"""{"version":"1.0","updateComponents":{"surfaceId":"{{{{SurfaceId}}}}","components":[{"id":"root","component":"Column","children":["nameField","nameEcho"]},{"id":"nameField","component":"TextField","label":"Name","value":{"@path":"/name"}},{"id":"nameEcho","component":"Text","text":{"@path":"/name"}}]}}""",
+        ];
+
+        SurfaceManager surfaceManager = new();
+        E2eHarnessSession session = new(sessionId, surfaceManager, SurfaceId);
+        session.ProcessPayloads(payloads);
+        this._factory.HarnessStore.Register(session);
+
+        try
+        {
+            PlaywrightPageScope scope = await this._browserFixture
+                .OpenPageAsync("signalr-external-reset-focused")
+                .ConfigureAwait(true);
+            await using (scope.ConfigureAwait(true))
+            {
+                string url = new Uri(this._factory.ServerAddress, $"test-harness/{sessionId}").ToString();
+                await scope.Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
+                    .ConfigureAwait(true);
+
+                await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+                    .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 15_000 })
+                    .ConfigureAwait(true);
+                await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+                ILocator nameInput = scope.Page.Locator("[data-a2ui-id='nameField'] input").First;
+                Assert.Equal("initial", await nameInput.InputValueAsync().ConfigureAwait(true));
+
+                await nameInput.ClickAsync().ConfigureAwait(true);
+                await scope.Page.Keyboard.PressAsync("End").ConfigureAwait(true);
+                await scope.Page.Keyboard.TypeAsync("!").ConfigureAwait(true);
+
+                await scope.Page.WaitForFunctionAsync(
+                    "expected => { const el = document.querySelector(\"[data-a2ui-id='nameEcho'] .a2ui-text\"); return Boolean(el && (el.textContent || '').trim() === expected); }",
+                    "initial!",
+                    new PageWaitForFunctionOptions { Timeout = 10_000 }
+                ).ConfigureAwait(true);
+                await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+                Assert.Equal("initial!", await nameInput.InputValueAsync().ConfigureAwait(true));
+
+                bool stillFocused = await nameInput
+                    .EvaluateAsync<bool>("el => document.activeElement === el")
+                    .ConfigureAwait(true);
+                Assert.True(stillFocused, "Expected TextField to remain focused before external reset.");
+
+                await session.ProcessPayloadsOnCircuitAsync(
+                    [$$$"""{"version":"1.0","updateDataModel":{"surfaceId":"{{{SurfaceId}}}","path":"/name","value":"initial"}}"""]
+                ).ConfigureAwait(true);
+                await scope.Page.WaitForFunctionAsync(
+                    "expected => { const el = document.querySelector(\"[data-a2ui-id='nameEcho'] .a2ui-text\"); return Boolean(el && (el.textContent || '').trim() === expected); }",
+                    "initial",
+                    new PageWaitForFunctionOptions { Timeout = 10_000 }
+                ).ConfigureAwait(true);
+                await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+                Assert.Equal("initial", await nameInput.InputValueAsync().ConfigureAwait(true));
+                Assert.Equal("initial", session.CurrentSurface?.DataModel.Resolve(new DynamicValue.PathValue("/name")));
+
+                scope.MarkPassed();
+            }
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(sessionId);
+        }
+    }
 }

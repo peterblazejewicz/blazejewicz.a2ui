@@ -426,7 +426,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
             Tag = state,
         };
 
-        if (raw is not null && DateOnly.TryParse(raw, out var date))
+        if (raw is not null && DateOnly.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
         {
             DateTime syncedDate = date.ToDateTime(TimeOnly.MinValue);
             picker.SelectedDate = syncedDate;

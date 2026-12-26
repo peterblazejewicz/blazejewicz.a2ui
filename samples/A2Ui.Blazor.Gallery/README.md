@@ -15,6 +15,9 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 | `/` and `/server` | `InteractiveServer` | Runs A2UI surface state per SignalR circuit (scoped `SurfaceManager`). |
 | `/wasm` | `InteractiveWebAssembly` | Runs A2UI rendering completely in the browser with zero `AGUI.Abstractions` dependency. |
 | `/auto` | `InteractiveAuto` | Prerenders + starts on Server, then transitions seamlessly to WebAssembly using `PersistentComponentState`. |
+| `/wasm-stream` | `InteractiveWebAssembly` | Demonstrates progressive chunked SSE streaming (`SetBrowserResponseStreamingEnabled(true)`) from `/agui/sse` with `/a2a` action round-trip. |
+
+> Note: `/test-harness/{SessionId}` (`InteractiveServer`) is an inactive E2E test hook activated only when `IE2eHarnessStore` is registered by `A2Ui.Blazor.E2E.Tests`.
 
 ## Demo Endpoints
 
