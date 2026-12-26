@@ -174,8 +174,7 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
             return false;
         }
 
-        bool isV10 = surface.ProtocolVersion == A2UiProtocol.Version10
-            || (surface.ProtocolVersion is null && (this._catalogs.Count > 0 || catId?.Contains("v1_0", StringComparison.Ordinal) == true));
+        bool isV10 = surface.Version == A2UiProtocolVersion.V10;
         if (isV10)
         {
             if (string.IsNullOrEmpty(catId))
@@ -221,8 +220,7 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
             throw new A2UiCatalogException($"Catalog '{catId}' is not supported by surface '{surface.SurfaceId}'.");
         }
 
-        bool isV10 = surface.ProtocolVersion == A2UiProtocol.Version10
-            || (surface.ProtocolVersion is null && (this._catalogs.Count > 0 || catId?.Contains("v1_0", StringComparison.Ordinal) == true));
+        bool isV10 = surface.Version == A2UiProtocolVersion.V10;
         if (isV10)
         {
             if (string.IsNullOrEmpty(catId))

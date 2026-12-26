@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Blazejewicz.A2Ui.Avalonia.Shell.Services;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -100,7 +101,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         this.IsBusy = true;
         try
         {
-            string? protocolVersion = this._manager.GetSurface(e.SurfaceId)?.ProtocolVersion;
+            string? protocolVersion = this._manager.GetSurface(e.SurfaceId)?.Version.ToWireString();
             object envelope = UserActionSerializer.Serialize(e, protocolVersion);
             ShellViewModelLog.DispatchingAction(this._logger, e.EventName, e.SurfaceId);
 

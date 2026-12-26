@@ -342,10 +342,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                     {
                         SurfaceManagerLog.DuplicateCreate(this._logger, cs.SurfaceId);
                         string msg = $"Duplicate createSurface for surface '{cs.SurfaceId}' — surface already exists.";
-                        A2UiProtocolVersion errVersion =
-                            A2UiProtocolVersionExtensions.TryParse(existingSurface.ProtocolVersion, out var parsedEv)
-                                ? parsedEv
-                                : cs.Version;
+                        A2UiProtocolVersion errVersion = existingSurface.Version;
                         diagnostic = new A2UiDiagnostic
                         {
                             Code = A2UiErrorCodes.IntegrityError,
@@ -388,7 +385,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                         SendDataModel = cs.SendDataModel,
                         Metadata = cs.Metadata,
                         SupportedCatalogIds = cs.SupportedCatalogIds,
-                        ProtocolVersion = cs.Version.ToWireString(),
+                        Version = cs.Version,
                     };
                     if (cs.DataModel is { } dm)
                     {
@@ -423,7 +420,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                             }
                         }
 
-                        surface.UpdateComponents([.. comps]);
+                        surface.UpdateComponents(comps);
                     }
                     this._surfaces[cs.SurfaceId] = surface;
                     Diagnostics.ActiveSurfaces.Add(1);
@@ -476,10 +473,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                         SurfaceManagerLog.DataModelApplyFailed(this._logger, ud.SurfaceId, ud.Path ?? "/", ex.Message);
                         string msg =
                             $"updateDataModel for surface '{ud.SurfaceId}' failed at path '{ud.Path ?? "/"}': {ex.Message}";
-                        A2UiProtocolVersion errVersion =
-                            A2UiProtocolVersionExtensions.TryParse(s.ProtocolVersion, out var parsedSv)
-                                ? parsedSv
-                                : ud.Version;
+                        A2UiProtocolVersion errVersion = s.Version;
                         diagnostic = new A2UiDiagnostic
                         {
                             Code = A2UiErrorCodes.DataError,
@@ -811,10 +805,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             return null;
         }
 
-        A2UiProtocolVersion surfaceVersion =
-            A2UiProtocolVersionExtensions.TryParse(surface.ProtocolVersion, out var parsedSv)
-                ? parsedSv
-                : uc.Version;
+        A2UiProtocolVersion surfaceVersion = surface.Version;
 
         var batchIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var comp in uc.Components)

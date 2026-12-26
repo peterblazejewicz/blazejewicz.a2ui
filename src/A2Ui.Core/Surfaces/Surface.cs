@@ -33,18 +33,6 @@ public sealed class Surface(string surfaceId, string? catalogId = null)
         internal set => this._version = value;
     }
 
-    /// <summary>
-    /// Transitional wire-string protocol version ("1.0", "v0.9.1", etc.).
-    /// Removed in <c>P2-T13d</c>; prefer <see cref="Version"/>.
-    /// </summary>
-    public string? ProtocolVersion
-    {
-        get => this._version?.ToWireString();
-        set => this._version = value is not null && A2UiProtocolVersionExtensions.TryParse(value, out var parsed)
-            ? parsed
-            : null;
-    }
-
     /// <summary>Default catalog ID for this surface (alias for <see cref="CatalogId"/>).</summary>
     public string? DefaultCatalogId => this.CatalogId;
 
@@ -79,7 +67,7 @@ public sealed class Surface(string surfaceId, string? catalogId = null)
 
     /// <summary>Adds or replaces components in the surface's component tree.</summary>
     /// <param name="components">Components to upsert.</param>
-    public void UpdateComponents(A2UiComponent[] components)
+    internal void UpdateComponents(IReadOnlyList<A2UiComponent> components)
     {
         foreach (var c in components)
         {

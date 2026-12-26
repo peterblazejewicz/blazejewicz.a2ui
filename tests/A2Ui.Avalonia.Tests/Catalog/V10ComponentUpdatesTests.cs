@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Accessibility;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
@@ -11,6 +12,7 @@ using Blazejewicz.A2Ui.Core.Children;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
@@ -155,29 +157,60 @@ public sealed class V10ComponentUpdatesTests
         Assert.IsType<TextBlock>(textControl);
     }
 
+    private static (SurfaceManager Manager, Surface Surface) CreateSurface(
+        string surfaceId,
+        string? catalogId,
+        A2UiProtocolVersion version
+    )
+    {
+        var manager = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
+        manager.Process(
+            new A2UiOperation.CreateSurface
+            {
+                SurfaceId = surfaceId,
+                CatalogId = catalogId,
+                Version = version,
+            }
+        );
+        return (manager, manager.GetSurface(surfaceId)!);
+    }
+
     [AvaloniaFact]
     public void ButtonCatalogEntry_UserMessage_ForwardsInUserActionEventArgs()
     {
         var dm = new DataModel();
-        var surface = new Surface("btn-surface", "https://a2ui.org/specification/v0_9/basic_catalog.json");
+        var (manager, surface) = CreateSurface(
+            "btn-surface",
+            "https://a2ui.org/specification/v0_9/basic_catalog.json",
+            A2UiProtocolVersion.V10
+        );
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
 
-        surface.UpdateComponents([
-            new ButtonComponent
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "btn1",
-                Text = DynamicValue.FromString("Submit"),
-                Action = new ComponentAction
-                {
-                    Event = new ActionEvent
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ButtonComponent
                     {
-                        Name = "submitForm",
-                        UserMessage = DynamicValue.FromString("User clicked submit button"),
+                        Id = "btn1",
+                        Text = DynamicValue.FromString("Submit"),
+                        Action = new ComponentAction
+                        {
+                            Event = new ActionEvent
+                            {
+                                Name = "submitForm",
+                                UserMessage = DynamicValue.FromString("User clicked submit button"),
+                            },
+                        },
                     },
-                },
-            },
-        ]);
+                ],
+            }
+        );
 
         UserActionEventArgs? fired = null;
         renderer.UserActionFired += (_, e) => fired = e;
@@ -195,24 +228,35 @@ public sealed class V10ComponentUpdatesTests
     [AvaloniaFact]
     public void Accessibility_LiveAndHidden_AppliedCorrectly()
     {
-        var surface = new Surface("acc-surface", "https://a2ui.org/specification/v0_9/basic_catalog.json");
+        var (manager, surface) = CreateSurface(
+            "acc-surface",
+            "https://a2ui.org/specification/v0_9/basic_catalog.json",
+            A2UiProtocolVersion.V10
+        );
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
 
-        surface.UpdateComponents([
-            new TextComponent
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "t1",
-                Text = DynamicValue.FromString("Status update"),
-                Accessibility = new AccessibilityAttributes
-                {
-                    Label = DynamicValue.FromString("Status"),
-                    Description = DynamicValue.FromString("Current system status"),
-                    Live = "polite",
-                    Hidden = DynamicValue.FromBool(false),
-                },
-            },
-        ]);
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new TextComponent
+                    {
+                        Id = "t1",
+                        Text = DynamicValue.FromString("Status update"),
+                        Accessibility = new AccessibilityAttributes
+                        {
+                            Label = DynamicValue.FromString("Status"),
+                            Description = DynamicValue.FromString("Current system status"),
+                            Live = "polite",
+                            Hidden = DynamicValue.FromBool(false),
+                        },
+                    },
+                ],
+            }
+        );
 
         var control = renderer.Render(surface);
         Assert.Equal("Status", AutomationProperties.GetName(control));
@@ -221,14 +265,21 @@ public sealed class V10ComponentUpdatesTests
         Assert.True(control.IsVisible);
 
         // Hidden component
-        surface.UpdateComponents([
-            new TextComponent
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "t2",
-                Text = DynamicValue.FromString("Decorative"),
-                Accessibility = new AccessibilityAttributes { Hidden = DynamicValue.FromBool(true) },
-            },
-        ]);
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new TextComponent
+                    {
+                        Id = "t2",
+                        Text = DynamicValue.FromString("Decorative"),
+                        Accessibility = new AccessibilityAttributes { Hidden = DynamicValue.FromBool(true) },
+                    },
+                ],
+            }
+        );
 
         var hiddenControl = renderer.Render(surface);
         // t2 in StackPanel when multiple roots
@@ -243,38 +294,46 @@ public sealed class V10ComponentUpdatesTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("a11y-v10", "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json")
-        {
-            ProtocolVersion = "1.0",
-        };
+        var (manager, surface) = CreateSurface(
+            "a11y-v10",
+            "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+            A2UiProtocolVersion.V10
+        );
         surface.DataModel.Apply("/parentHidden", System.Text.Json.JsonDocument.Parse("true").RootElement);
 
-        surface.UpdateComponents([
-            new ColumnComponent
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Children = ChildList.FromIds("visible_text", "explicitly_hidden_child"),
-                Accessibility = new AccessibilityAttributes
-                {
-                    Live = "POLITE", // Invalid uppercase must be ignored per spec
-                    Hidden = DynamicValue.FromPath("/parentHidden"),
-                },
-            },
-            new TextComponent
-            {
-                Id = "visible_text",
-                Text = DynamicValue.FromString("Visible Content"),
-            },
-            new TextComponent
-            {
-                Id = "explicitly_hidden_child",
-                Text = DynamicValue.FromString("Child With Own Hidden"),
-                Accessibility = new AccessibilityAttributes
-                {
-                    Hidden = DynamicValue.FromBool(true),
-                },
-            },
-        ]);
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
+                    {
+                        Id = "root",
+                        Children = ChildList.FromIds("visible_text", "explicitly_hidden_child"),
+                        Accessibility = new AccessibilityAttributes
+                        {
+                            Live = "POLITE", // Invalid uppercase must be ignored per spec
+                            Hidden = DynamicValue.FromPath("/parentHidden"),
+                        },
+                    },
+                    new TextComponent
+                    {
+                        Id = "visible_text",
+                        Text = DynamicValue.FromString("Visible Content"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "explicitly_hidden_child",
+                        Text = DynamicValue.FromString("Child With Own Hidden"),
+                        Accessibility = new AccessibilityAttributes
+                        {
+                            Hidden = DynamicValue.FromBool(true),
+                        },
+                    },
+                ],
+            }
+        );
 
         var rootControl = Assert.IsType<StackPanel>(renderer.Render(surface));
         var child1 = rootControl.Children[0];
@@ -298,23 +357,34 @@ public sealed class V10ComponentUpdatesTests
         Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(child2));
 
         // 3. On v0.9/v0.9.1 surface, live and hidden are ignored
-        var v09Surface = new Surface("a11y-v09")
-        {
-            ProtocolVersion = "v0.9.1",
-        };
-        v09Surface.UpdateComponents([
-            new TextComponent
+        manager.Process(
+            new A2UiOperation.CreateSurface
             {
-                Id = "root",
-                Text = DynamicValue.FromString("v0.9 text"),
-                Accessibility = new AccessibilityAttributes
-                {
-                    Label = DynamicValue.FromString("v0.9 label"),
-                    Live = "polite",
-                    Hidden = DynamicValue.FromBool(true),
-                },
-            },
-        ]);
+                SurfaceId = "a11y-v09",
+                Version = A2UiProtocolVersion.V091,
+            }
+        );
+        var v09Surface = manager.GetSurface("a11y-v09")!;
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = v09Surface.SurfaceId,
+                Components =
+                [
+                    new TextComponent
+                    {
+                        Id = "root",
+                        Text = DynamicValue.FromString("v0.9 text"),
+                        Accessibility = new AccessibilityAttributes
+                        {
+                            Label = DynamicValue.FromString("v0.9 label"),
+                            Live = "polite",
+                            Hidden = DynamicValue.FromBool(true),
+                        },
+                    },
+                ],
+            }
+        );
 
         var v09Control = renderer.Render(v09Surface)!;
         Assert.Equal("v0.9 label", AutomationProperties.GetName(v09Control));

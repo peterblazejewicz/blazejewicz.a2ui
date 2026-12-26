@@ -19,6 +19,7 @@ using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Tabs;
 using Blazejewicz.A2Ui.Core.Validation;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests;
@@ -34,9 +35,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("modal_surf", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ModalComponent
             {
                 Id = "root",
@@ -82,9 +83,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("modal_surf", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ModalComponent
             {
                 Id = "root",
@@ -127,9 +128,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("modal_surf", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ModalComponent
             {
                 Id = "root",
@@ -174,9 +175,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("modal_surf", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ModalComponent
             {
                 Id = "root",
@@ -217,9 +218,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("modal_surf", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("modal_surf", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ModalComponent
             {
                 Id = "outer_modal",
@@ -273,10 +274,10 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
         // 1. Initial render with full accessibility
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "txt",
@@ -301,7 +302,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(tb));
 
         // 2. Update with accessibility omitted
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "txt",
@@ -326,10 +327,10 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
 
         // 1. Initial obscured TextField with failing check
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TextFieldComponent
             {
                 Id = "input",
@@ -355,7 +356,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Equal("Password too weak", err.Text);
 
         // 2. Update to plain text and clear checks
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TextFieldComponent
             {
                 Id = "input",
@@ -377,14 +378,14 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var catalog = CatalogRegistry.CreateDefault();
         var funcRegistry = new FunctionRegistryBuilder().RegisterExtendedHelpers().Build();
         var renderer = new A2UiRenderer(catalog, funcRegistry);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new { counter = 10 }));
 
         string? firedEvent = null;
         renderer.UserActionFired += (_, e) => firedEvent = e.EventName;
 
         // 1. Initial button with action event
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ButtonComponent
             {
                 Id = "btn",
@@ -404,7 +405,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         firedEvent = null;
 
         // 2. Update button in-place with functionCall action
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ButtonComponent
             {
                 Id = "btn",
@@ -431,7 +432,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Null(firedEvent); // functionCall does not emit outbound event
 
         // 3. Remove action
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ButtonComponent
             {
                 Id = "btn",
@@ -450,9 +451,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ImageComponent
             {
                 Id = "img",
@@ -466,7 +467,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Equal(Stretch.UniformToFill, img.Stretch);
 
         // Update with null URL and null Fit
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ImageComponent
             {
                 Id = "img",
@@ -487,9 +488,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ChoicePickerComponent
             {
                 Id = "picker",
@@ -515,7 +516,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Equal(2, wrapper.Children.Count);
 
         // Update options to C, D, E and clear checks
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ChoicePickerComponent
             {
                 Id = "picker",
@@ -543,9 +544,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -578,9 +579,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new RowComponent
             {
                 Id = "root",
@@ -614,9 +615,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("s1") { ProtocolVersion = A2UiProtocol.Version09 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", version: A2UiProtocolVersion.V09);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ListComponent
             {
                 Id = "root",
@@ -664,7 +665,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("adapter_surface", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new
         {
@@ -676,7 +677,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
             },
         }));
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -728,9 +729,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("adapter_surface", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TabsComponent
             {
                 Id = "root",
@@ -770,7 +771,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("adapter_surface", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new
         {
@@ -778,7 +779,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
             date = "2025-06-15",
         }));
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -825,7 +826,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var catalog = CatalogRegistry.CreateDefault();
         var funcRegistry = new FunctionRegistryBuilder().RegisterExtendedHelpers().Build();
         var renderer = new A2UiRenderer(catalog, funcRegistry);
-        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("adapter_surface", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new
         {
@@ -836,7 +837,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         UserActionEventArgs? capturedEvent = null;
         renderer.UserActionFired += (_, e) => capturedEvent = e;
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new RowComponent
             {
                 Id = "root",
@@ -911,10 +912,10 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
     {
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog);
-        var surface = new Surface("adapter_surface", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("adapter_surface", A2UiProtocol.BasicCatalogIdV10, A2UiProtocolVersion.V10);
 
         // 1. Initial state: root card references deferred_text which has not arrived
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new CardComponent
             {
                 Id = "root",
@@ -927,7 +928,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Null(border.Child); // deferred child not yet arrived
 
         // 2. Component arrives
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "deferred_text",
@@ -941,5 +942,31 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         Assert.Same(border, updatedControl);
         var text = Assert.IsType<TextBlock>(border.Child);
         Assert.Equal("Arrived Safely", text.Text);
+    }
+
+    private static (SurfaceManager Manager, Surface Surface) CreateSurface(
+        string surfaceId,
+        string? catalogId = null,
+        A2UiProtocolVersion version = A2UiProtocolVersion.V091
+    )
+    {
+        var manager = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
+        manager.Process(new A2UiOperation.CreateSurface
+        {
+            SurfaceId = surfaceId,
+            CatalogId = catalogId,
+            Version = version,
+        });
+        return (manager, manager.GetSurface(surfaceId)!);
+    }
+
+    private static void UpdateComponents(SurfaceManager manager, Surface surface, A2UiComponent[] components)
+    {
+        manager.Process(new A2UiOperation.UpdateComponents
+        {
+            SurfaceId = surface.SurfaceId,
+            Components = components,
+            Version = surface.Version,
+        });
     }
 }

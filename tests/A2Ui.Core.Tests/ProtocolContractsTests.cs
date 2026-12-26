@@ -193,7 +193,11 @@ public sealed class ProtocolContractsTests
         A2UiProtocolVersion expectedVersion,
         string expectedWire)
     {
-        var surface = new Surface("s1", catalogId) { ProtocolVersion = protocolVersion };
+        var surface = new Surface("s1", catalogId);
+        if (A2UiProtocolVersionExtensions.TryParse(protocolVersion, out A2UiProtocolVersion parsed))
+        {
+            surface.Version = parsed;
+        }
 
         Assert.Equal(expectedVersion, surface.GetVersion());
         Assert.Equal(expectedWire, surface.GetProtocolVersion());
@@ -210,7 +214,7 @@ public sealed class ProtocolContractsTests
         Assert.Equal(A2UiProtocolVersion.V091, surface.GetVersion());
         Assert.Equal(A2UiProtocol.Version091, surface.GetProtocolVersion());
 
-        surface.ProtocolVersion = A2UiProtocol.Version10;
+        surface.Version = A2UiProtocolVersion.V10;
         Assert.Equal(A2UiProtocolVersion.V10, surface.GetVersion());
         Assert.Equal(A2UiProtocol.Version10, surface.GetProtocolVersion());
     }

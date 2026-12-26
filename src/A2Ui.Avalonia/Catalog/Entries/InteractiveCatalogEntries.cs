@@ -207,7 +207,7 @@ public sealed class ModalCatalogEntry : ICatalogEntry
             var contentColumn = new StackPanel { Spacing = 8 };
             contentColumn.Children.Add(closeBtn);
 
-            bool isLazy = context is RenderContext rc && rc.Surface.ProtocolVersion == A2UiProtocol.Version10;
+            bool isLazy = context is RenderContext rc && rc.Surface.Version == A2UiProtocolVersion.V10;
             Control? renderedContent = null;
             if (!isLazy)
             {

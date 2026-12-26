@@ -1,6 +1,7 @@
 using AGUI.Abstractions;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Xunit;
@@ -288,7 +289,7 @@ public sealed class AgentEventBridgeTests
 
         var surface = sm.GetSurface("v10-bridge");
         Assert.NotNull(surface);
-        Assert.Equal("1.0", surface.ProtocolVersion);
+        Assert.Equal(A2UiProtocolVersion.V10, surface.Version);
         Assert.Single(surface.Components);
         Assert.Equal("Hello v1.0", surface.DataModel.Resolve(DynamicValue.FromPath("/greeting")));
     }

@@ -106,7 +106,7 @@ public sealed class V10AvaloniaPhaseTests
 
         primaryCatalog.RegisterCatalog("https://legacy.org/catalog.json", legacyCatalog, protocolVersion: "0.9");
 
-        var surface = new Surface("s1", "https://legacy.org/catalog.json");
+        (_, Surface surface) = CreateSurface("s1", "https://legacy.org/catalog.json", A2UiProtocolVersion.V10);
 
         var comp = new GenericComponent
         {
@@ -122,7 +122,7 @@ public sealed class V10AvaloniaPhaseTests
     [AvaloniaFact]
     public void AtIndex_OutsideCollectionScope_ThrowsEvaluationException()
     {
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", version: A2UiProtocolVersion.V091);
         var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
 
         var comp = new TextComponent
@@ -130,7 +130,7 @@ public sealed class V10AvaloniaPhaseTests
             Id = "root",
             Text = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@index" }),
         };
-        surface.UpdateComponents([comp]);
+        UpdateComponents(manager, surface, [comp]);
 
         Assert.Throws<A2UiEvaluationException>(() => renderer.Render(surface));
     }
@@ -138,7 +138,7 @@ public sealed class V10AvaloniaPhaseTests
     [AvaloniaFact]
     public void AtIndex_InsideListTemplate_ExpandsWithSequentialIndices()
     {
-        var surface = new Surface("s1");
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", version: A2UiProtocolVersion.V091);
         surface.DataModel.SetSnapshot(
             JsonSerializer.SerializeToElement(new { items = new[] { "item_0", "item_1", "item_2" } })
         );
@@ -157,7 +157,7 @@ public sealed class V10AvaloniaPhaseTests
             ),
         };
 
-        surface.UpdateComponents([listComp, itemTemplateComp]);
+        UpdateComponents(manager, surface, [listComp, itemTemplateComp]);
 
         var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
         var control = renderer.Render(surface);
@@ -180,12 +180,9 @@ public sealed class V10AvaloniaPhaseTests
     public void UnknownCatalogId_OnV10Surface_ThrowsCatalogException_DoesNotFallback()
     {
         var catalog = CatalogRegistry.CreateDefault();
-        var surface = new Surface("s1", "https://untrusted.example.com/catalog.json")
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", "https://untrusted.example.com/catalog.json");
         var comp = new TextComponent { Id = "root", Text = DynamicValue.FromString("test") };
-        surface.UpdateComponents([comp]);
+        UpdateComponents(manager, surface, [comp]);
 
         Assert.False(catalog.TryResolveEntry(surface, comp, out _));
         Assert.Throws<A2UiCatalogException>(() => catalog.ResolveEntry(surface, comp));
@@ -198,17 +195,14 @@ public sealed class V10AvaloniaPhaseTests
     public void UnknownCatalogId_OnV10Component_ThrowsCatalogException_DoesNotFallback()
     {
         var catalog = CatalogRegistry.CreateDefault();
-        var surface = new Surface("s1")
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1");
         var comp = new TextComponent
         {
             Id = "root",
             CatalogId = "https://untrusted.example.com/catalog.json",
             Text = DynamicValue.FromString("test"),
         };
-        surface.UpdateComponents([comp]);
+        UpdateComponents(manager, surface, [comp]);
 
         Assert.False(catalog.TryResolveEntry(surface, comp, out _));
         Assert.Throws<A2UiCatalogException>(() => catalog.ResolveEntry(surface, comp));
@@ -242,8 +236,8 @@ public sealed class V10AvaloniaPhaseTests
 
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog, rpcHandler: rpcHandler);
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -269,8 +263,8 @@ public sealed class V10AvaloniaPhaseTests
 
         var catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog, rpcHandler: rpcHandler);
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -308,8 +302,8 @@ public sealed class V10AvaloniaPhaseTests
         var settledTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         renderer.DataModelChanged += (_, _) => settledTcs.TrySetResult();
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -343,11 +337,11 @@ public sealed class V10AvaloniaPhaseTests
     [AvaloniaFact]
     public void A2UiSurface_RefreshAfterDataModelUpdate_PreservesChildControlsWithoutDetachingAndUpdatesBindings()
     {
-        var surface = new Surface("s_focus", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("s_focus", A2UiProtocol.BasicCatalogIdV10);
         surface.DataModel.SetSnapshot(
             JsonDocument.Parse("""{"name":"Ada","status":"Draft"}""").RootElement
         );
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -429,17 +423,15 @@ public sealed class V10AvaloniaPhaseTests
     [InlineData("1.0")]
     public void A2UiSurface_RefreshWithNestedModalListAndTabs_DoesNotThrowAcrossMultipleUpdates(string protocolVersion)
     {
-        var surface = new Surface(
+        (SurfaceManager manager, Surface surface) = CreateSurface(
             "s_modal_refresh",
-            protocolVersion == A2UiProtocol.Version10 ? A2UiProtocol.BasicCatalogIdV10 : null
-        )
-        {
-            ProtocolVersion = protocolVersion,
-        };
+            protocolVersion == A2UiProtocol.Version10 ? A2UiProtocol.BasicCatalogIdV10 : null,
+            A2UiProtocolVersionExtensions.Parse(protocolVersion)
+        );
         surface.DataModel.SetSnapshot(
             JsonDocument.Parse("""{"title":"Round 1","modalBody":"Details 1","tabLabel":"Tab A"}""").RootElement
         );
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -544,12 +536,12 @@ public sealed class V10AvaloniaPhaseTests
     [AvaloniaFact]
     public void A2UiSurface_UpdateWithDuplicateChildIdsInSameLengthPanel_DoesNotThrow()
     {
-        var surface = new Surface("s1", "https://a2ui.org/specification/v1_0/standard_catalog.json")
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        (SurfaceManager manager, Surface surface) = CreateSurface(
+            "s1",
+            "https://a2ui.org/specification/v1_0/standard_catalog.json"
+        );
 
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -565,7 +557,7 @@ public sealed class V10AvaloniaPhaseTests
         window.Show();
         try
         {
-            surface.UpdateComponents([
+            UpdateComponents(manager, surface, [
                 new ColumnComponent
                 {
                     Id = "root",
@@ -639,9 +631,9 @@ public sealed class V10AvaloniaPhaseTests
         };
 
         using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault(), FunctionRegistry.CreateDefault(), rpcHandler: rpcHandler);
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
         surface.DataModel.SetSnapshot(JsonDocument.Parse("""{"currency":"EUR","nested":true}""").RootElement);
-        surface.UpdateComponents([
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -699,8 +691,8 @@ public sealed class V10AvaloniaPhaseTests
         using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault(), rpcHandler: rpcHandler);
 
         // Neither call.catalogId nor surface.catalogId present
-        var noCatalogSurface = new Surface("s_no_cat") { ProtocolVersion = A2UiProtocol.Version10 };
-        noCatalogSurface.UpdateComponents([
+        (SurfaceManager noCatalogManager, Surface noCatalogSurface) = CreateSurface("s_no_cat");
+        UpdateComponents(noCatalogManager, noCatalogSurface, [
             new TextComponent
             {
                 Id = "root",
@@ -715,11 +707,8 @@ public sealed class V10AvaloniaPhaseTests
         Assert.Empty(outbound);
 
         // Explicit unknown catalogId differing from surface.CatalogId
-        var knownSurface = new Surface("s_known_cat", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
-        knownSurface.UpdateComponents([
+        (SurfaceManager knownManager, Surface knownSurface) = CreateSurface("s_known_cat", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(knownManager, knownSurface, [
             new TextComponent
             {
                 Id = "root",
@@ -752,8 +741,8 @@ public sealed class V10AvaloniaPhaseTests
             FunctionRegistry.CreateDefault(),
             rpcHandler: rpcHandler
         );
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -794,8 +783,8 @@ public sealed class V10AvaloniaPhaseTests
         var errors = new List<RendererToAgentMessage>();
         renderer.ErrorReported += (_, e) => errors.Add(e);
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -896,8 +885,8 @@ public sealed class V10AvaloniaPhaseTests
             }
         };
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -981,8 +970,8 @@ public sealed class V10AvaloniaPhaseTests
         var settledTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         renderer.DataModelChanged += (_, _) => settledTcs.TrySetResult();
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
+        UpdateComponents(manager, surface, [
             new TextComponent
             {
                 Id = "root",
@@ -1008,5 +997,31 @@ public sealed class V10AvaloniaPhaseTests
         Assert.Equal(call.FunctionCallId, errorMsg.Error.FunctionCallId);
         Assert.Null(errorMsg.Error.SurfaceId);
         Assert.Contains("Upstream timeout", errorMsg.Error.Message);
+    }
+
+    private static (SurfaceManager Manager, Surface Surface) CreateSurface(
+        string surfaceId,
+        string? catalogId = null,
+        A2UiProtocolVersion version = A2UiProtocolVersion.V10
+    )
+    {
+        var manager = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
+        manager.Process(new A2UiOperation.CreateSurface
+        {
+            SurfaceId = surfaceId,
+            CatalogId = catalogId,
+            Version = version,
+        });
+        return (manager, manager.GetSurface(surfaceId)!);
+    }
+
+    private static void UpdateComponents(SurfaceManager manager, Surface surface, A2UiComponent[] components)
+    {
+        manager.Process(new A2UiOperation.UpdateComponents
+        {
+            SurfaceId = surface.SurfaceId,
+            Components = components,
+            Version = surface.Version,
+        });
     }
 }

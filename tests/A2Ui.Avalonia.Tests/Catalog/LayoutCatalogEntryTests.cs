@@ -8,6 +8,7 @@ using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Children;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
@@ -337,7 +338,7 @@ public sealed class LayoutCatalogEntryTests
 
     // ── List listStyle ────────────────────────────────────────
 
-    private static (A2UiRenderer Renderer, Surface Surface, Control Control) RenderVersionedList(
+    private static (A2UiRenderer Renderer, SurfaceManager Manager, Surface Surface, Control Control) RenderVersionedList(
         ListComponent list,
         string protocolVersion,
         params TextComponent[] items
@@ -350,9 +351,26 @@ public sealed class LayoutCatalogEntryTests
             _ => A2UiProtocol.BasicCatalogIdV10,
         };
         var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
-        var surface = new Surface("s_list", catalogId) { ProtocolVersion = protocolVersion };
-        surface.UpdateComponents([list, .. items]);
-        return (renderer, surface, renderer.Render(surface));
+        var manager = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
+        manager.Process(
+            new A2UiOperation.CreateSurface
+            {
+                SurfaceId = "s_list",
+                CatalogId = catalogId,
+                Version = A2UiProtocolVersionExtensions.Parse(protocolVersion),
+            }
+        );
+        var surface = manager.GetSurface("s_list")!;
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components = [list, .. items],
+            }
+        );
+        return (renderer, manager, surface, renderer.Render(surface));
     }
 
     [AvaloniaFact]
@@ -365,7 +383,7 @@ public sealed class LayoutCatalogEntryTests
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var (_, _, control) = RenderVersionedList(
+        var (_, _, _, control) = RenderVersionedList(
             component,
             A2UiProtocol.Version09,
             new TextComponent { Id = "c1", Text = DynamicValue.FromString("First") },
@@ -400,7 +418,7 @@ public sealed class LayoutCatalogEntryTests
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var (_, _, control) = RenderVersionedList(
+        var (_, _, _, control) = RenderVersionedList(
             component,
             A2UiProtocol.Version09,
             new TextComponent { Id = "c1", Text = DynamicValue.FromString("Alpha") },
@@ -435,7 +453,7 @@ public sealed class LayoutCatalogEntryTests
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var (renderer, surface, control) = RenderVersionedList(
+        var (renderer, manager, surface, control) = RenderVersionedList(
             component,
             protocolVersion,
             new TextComponent { Id = "c1", Text = DynamicValue.FromString("Item1") },
@@ -448,7 +466,13 @@ public sealed class LayoutCatalogEntryTests
         Assert.Equal("Item2", Assert.IsType<TextBlock>(panel.Children[1]).Text);
 
         // Update with a different marker style still ignores listStyle outside v0.9
-        surface.UpdateComponents([component with { ListStyle = listStyle == "ordered" ? "unordered" : "ordered" }]);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components = [component with { ListStyle = listStyle == "ordered" ? "unordered" : "ordered" }],
+            }
+        );
         var updatedControl = renderer.Render(surface);
         Assert.Same(sv, updatedControl);
         Assert.Equal(2, panel.Children.Count);
@@ -493,7 +517,7 @@ public sealed class LayoutCatalogEntryTests
             Children = ChildList.FromIds(["c1"]),
         };
 
-        var (_, _, control) = RenderVersionedList(
+        var (_, _, _, control) = RenderVersionedList(
             component,
             A2UiProtocol.Version09,
             new TextComponent { Id = "c1", Text = DynamicValue.FromString("Item1") }
@@ -515,7 +539,7 @@ public sealed class LayoutCatalogEntryTests
             Children = ChildList.FromIds(["c1", "c2"]),
         };
 
-        var (renderer, surface, control) = RenderVersionedList(
+        var (renderer, manager, surface, control) = RenderVersionedList(
             compUnordered,
             A2UiProtocol.Version09,
             new TextComponent { Id = "c1", Text = DynamicValue.FromString("Item1") },
@@ -530,7 +554,13 @@ public sealed class LayoutCatalogEntryTests
 
         // Update to ordered
         var compOrdered = compUnordered with { ListStyle = "ordered" };
-        surface.UpdateComponents([compOrdered]);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components = [compOrdered],
+            }
+        );
         var updatedControl = renderer.Render(surface);
         Assert.Same(sv, updatedControl);
         Assert.Equal(2, panel.Children.Count);
@@ -543,7 +573,13 @@ public sealed class LayoutCatalogEntryTests
 
         // Update to none
         var compNone = compUnordered with { ListStyle = "none" };
-        surface.UpdateComponents([compNone]);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components = [compNone],
+            }
+        );
         var updatedToNoneControl = renderer.Render(surface);
         Assert.Same(sv, updatedToNoneControl);
         Assert.Equal(2, panel.Children.Count);

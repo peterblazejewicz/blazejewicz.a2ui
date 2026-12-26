@@ -275,7 +275,7 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         if (surface is { SendDataModel: true })
         {
             using JsonDocument dmDoc = JsonDocument.Parse(surface.DataModel.ToJson());
-            string dmKey = surface.ProtocolVersion == A2UiProtocol.Version10
+            string dmKey = surface.Version == A2UiProtocolVersion.V10
                 ? "a2uiRendererDataModel"
                 : "a2uiClientDataModel";
             actionMessage[dmKey] = dmDoc.RootElement.Clone();

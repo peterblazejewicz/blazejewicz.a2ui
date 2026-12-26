@@ -17,6 +17,7 @@ using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -167,12 +168,9 @@ public sealed class GalleryParityTests
     {
         using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
 
-        var surface1 = new Surface("s1", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        (SurfaceManager manager1, Surface surface1) = CreateSurface("s1");
         surface1.DataModel.SetSnapshot(JsonDocument.Parse("""{"name":"First"}""").RootElement);
-        surface1.UpdateComponents([
+        UpdateComponents(manager1, surface1, [
             new TextFieldComponent
             {
                 Id = "root",
@@ -184,12 +182,9 @@ public sealed class GalleryParityTests
         Assert.Equal("First", firstBox.Text);
 
         // Recreate a brand-new Surface instance with the same SurfaceId without calling ClearSurface
-        var surface2 = new Surface("s1", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        (SurfaceManager manager2, Surface surface2) = CreateSurface("s1");
         surface2.DataModel.SetSnapshot(JsonDocument.Parse("""{"name":"Second"}""").RootElement);
-        surface2.UpdateComponents([
+        UpdateComponents(manager2, surface2, [
             new TextFieldComponent
             {
                 Id = "root",
@@ -289,11 +284,8 @@ public sealed class GalleryParityTests
     [AvaloniaFact]
     public void GalleryWindow_AllChoicePickerVariantsAndTypedInputs_RefreshOnDataModelChangedPreservesControls()
     {
-        var surface = new Surface("typed-inputs", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("typed-inputs");
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -416,11 +408,8 @@ public sealed class GalleryParityTests
     [AvaloniaFact]
     public void InputEntries_AddingChecksDynamicallyViaUpdateComponents_WrapsAndDisplaysErrorsAndPreservesCompositeTimePicker()
     {
-        var surface = new Surface("dynamic-checks", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
-        surface.UpdateComponents([
+        (SurfaceManager manager, Surface surface) = CreateSurface("dynamic-checks");
+        UpdateComponents(manager, surface, [
             new ColumnComponent
             {
                 Id = "root",
@@ -453,7 +442,7 @@ public sealed class GalleryParityTests
             static CheckRule[] FailingRule(string msg) =>
                 [new CheckRule { Condition = DynamicValue.FromBool(false), Message = msg }];
 
-            surface.UpdateComponents([
+            UpdateComponents(manager, surface, [
                 new TextFieldComponent { Id = "tf1", Value = DynamicValue.FromPath("/tf"), Checks = FailingRule("ERR_TF") },
                 new DateTimeInputComponent
                 {
@@ -620,5 +609,27 @@ public sealed class GalleryParityTests
         {
             window.Close();
         }
+    }
+
+    private static (SurfaceManager Manager, Surface Surface) CreateSurface(string surfaceId)
+    {
+        var manager = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
+        manager.Process(new A2UiOperation.CreateSurface
+        {
+            SurfaceId = surfaceId,
+            CatalogId = A2UiProtocol.BasicCatalogIdV10,
+            Version = A2UiProtocolVersion.V10,
+        });
+        return (manager, manager.GetSurface(surfaceId)!);
+    }
+
+    private static void UpdateComponents(SurfaceManager manager, Surface surface, A2UiComponent[] components)
+    {
+        manager.Process(new A2UiOperation.UpdateComponents
+        {
+            SurfaceId = surface.SurfaceId,
+            Components = components,
+            Version = surface.Version,
+        });
     }
 }

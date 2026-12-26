@@ -12,6 +12,7 @@ using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
@@ -179,65 +180,85 @@ public sealed class ButtonCatalogEntryTests
         Assert.Contains("borderless", control.Classes);
     }
 
+    private static (SurfaceManager Manager, Surface Surface) CreateV10Surface(string surfaceId)
+    {
+        var manager = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
+        manager.Process(
+            new A2UiOperation.CreateSurface
+            {
+                SurfaceId = surfaceId,
+                CatalogId = A2UiProtocol.BasicCatalogIdV10,
+                Version = A2UiProtocolVersion.V10,
+            }
+        );
+        return (manager, manager.GetSurface(surfaceId)!);
+    }
+
     [AvaloniaFact]
     public void ButtonCatalogEntry_V10TemplateScopeAndNonStringUserMessage_ResolvesTypedContextAndRejectsNonStringMessage()
     {
         using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault(), FunctionRegistry.CreateDefault());
-        var surface = new Surface("main_surface", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        var (manager, surface) = CreateV10Surface("main_surface");
         surface.DataModel.SetSnapshot(
             JsonDocument.Parse("""{"items":[{"title":"First"},{"title":"Second"}]}""").RootElement
         );
 
-        surface.UpdateComponents([
-            new ColumnComponent
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Children = ChildList.FromTemplate("row_btn", "/items"),
-            },
-            new ButtonComponent
-            {
-                Id = "row_btn",
-                Text = DynamicValue.FromPath("title"),
-                Action = new ComponentAction
-                {
-                    Event = new ActionEvent
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
                     {
-                        Name = "item_selected",
-                        Context = new Dictionary<string, DynamicValue>
+                        Id = "root",
+                        Children = ChildList.FromTemplate("row_btn", "/items"),
+                    },
+                    new ButtonComponent
+                    {
+                        Id = "row_btn",
+                        Text = DynamicValue.FromPath("title"),
+                        Action = new ComponentAction
                         {
-                            ["itemTitle"] = DynamicValue.FromPath("title"),
-                            ["upperTitle"] = DynamicValue.FromFunctionCall(
-                                new FunctionCallValue
+                            Event = new ActionEvent
+                            {
+                                Name = "item_selected",
+                                Context = new Dictionary<string, DynamicValue>
                                 {
-                                    Call = "formatString",
-                                    Args = new Dictionary<string, JsonElement>
-                                    {
-                                        ["value"] = JsonSerializer.SerializeToElement("Selected: ${title}"),
-                                    },
-                                }
-                            ),
-                            ["itemIndex"] = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@index" }),
-                            ["oneBasedIndex"] = DynamicValue.FromFunctionCall(
-                                new FunctionCallValue
-                                {
-                                    Call = "@index",
-                                    Args = new Dictionary<string, JsonElement>
-                                    {
-                                        ["offset"] = JsonSerializer.SerializeToElement(1),
-                                    },
-                                }
-                            ),
-                            ["escapedKey"] = DynamicValue.FromObject(
-                                new Dictionary<string, object?> { ["@path"] = "/literal/not/bound" }
-                            ),
+                                    ["itemTitle"] = DynamicValue.FromPath("title"),
+                                    ["upperTitle"] = DynamicValue.FromFunctionCall(
+                                        new FunctionCallValue
+                                        {
+                                            Call = "formatString",
+                                            Args = new Dictionary<string, JsonElement>
+                                            {
+                                                ["value"] = JsonSerializer.SerializeToElement("Selected: ${title}"),
+                                            },
+                                        }
+                                    ),
+                                    ["itemIndex"] = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@index" }),
+                                    ["oneBasedIndex"] = DynamicValue.FromFunctionCall(
+                                        new FunctionCallValue
+                                        {
+                                            Call = "@index",
+                                            Args = new Dictionary<string, JsonElement>
+                                            {
+                                                ["offset"] = JsonSerializer.SerializeToElement(1),
+                                            },
+                                        }
+                                    ),
+                                    ["escapedKey"] = DynamicValue.FromObject(
+                                        new Dictionary<string, object?> { ["@path"] = "/literal/not/bound" }
+                                    ),
+                                },
+                            },
                         },
                     },
-                },
-            },
-        ]);
+                ],
+            }
+        );
 
         var fired = new List<UserActionEventArgs>();
         renderer.UserActionFired += (_, e) => fired.Add(e);
@@ -299,45 +320,52 @@ public sealed class ButtonCatalogEntryTests
         Assert.Empty(badCtx.FiredEvents);
 
         // Failing expression in context or functionCall is caught and suppresses action dispatch without crashing UI thread
-        surface.UpdateComponents([
-            new ColumnComponent
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Children = ChildList.FromIds(["fail_ctx_btn", "fail_fn_btn"]),
-            },
-            new ButtonComponent
-            {
-                Id = "fail_ctx_btn",
-                Text = DynamicValue.FromString("Bad Context"),
-                Action = new ComponentAction
-                {
-                    Event = new ActionEvent
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
                     {
-                        Name = "should_not_fire",
-                        Context = new Dictionary<string, DynamicValue>
+                        Id = "root",
+                        Children = ChildList.FromIds(["fail_ctx_btn", "fail_fn_btn"]),
+                    },
+                    new ButtonComponent
+                    {
+                        Id = "fail_ctx_btn",
+                        Text = DynamicValue.FromString("Bad Context"),
+                        Action = new ComponentAction
                         {
-                            ["badIndex"] = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@index" }),
+                            Event = new ActionEvent
+                            {
+                                Name = "should_not_fire",
+                                Context = new Dictionary<string, DynamicValue>
+                                {
+                                    ["badIndex"] = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@index" }),
+                                },
+                            },
                         },
                     },
-                },
-            },
-            new ButtonComponent
-            {
-                Id = "fail_fn_btn",
-                Text = DynamicValue.FromString("Bad OpenUrl"),
-                Action = new ComponentAction
-                {
-                    FunctionCall = new FunctionCallValue
+                    new ButtonComponent
                     {
-                        Call = "openUrl",
-                        Args = new Dictionary<string, JsonElement>
+                        Id = "fail_fn_btn",
+                        Text = DynamicValue.FromString("Bad OpenUrl"),
+                        Action = new ComponentAction
                         {
-                            ["url"] = JsonSerializer.SerializeToElement("javascript:alert(1)"),
+                            FunctionCall = new FunctionCallValue
+                            {
+                                Call = "openUrl",
+                                Args = new Dictionary<string, JsonElement>
+                                {
+                                    ["url"] = JsonSerializer.SerializeToElement("javascript:alert(1)"),
+                                },
+                            },
                         },
                     },
-                },
-            },
-        ]);
+                ],
+            }
+        );
 
         var updatedRoot = Assert.IsType<StackPanel>(renderer.Render(surface));
         var failCtxButton = Assert.IsType<Button>(updatedRoot.Children[0]);
@@ -372,35 +400,42 @@ public sealed class ButtonCatalogEntryTests
             FunctionRegistry.CreateDefault(),
             rpcHandler: rpcHandler
         );
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
-            new ColumnComponent
+        var (manager, surface) = CreateV10Surface("s1");
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Children = ChildList.FromIds("reactive_txt", "action_btn"),
-            },
-            new TextComponent
-            {
-                Id = "reactive_txt",
-                Text = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "fetchBanner" }),
-            },
-            new ButtonComponent
-            {
-                Id = "action_btn",
-                Text = DynamicValue.FromString("Submit"),
-                Action = new ComponentAction
-                {
-                    FunctionCall = new FunctionCallValue
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
                     {
-                        Call = "submitOrder",
-                        Args = new Dictionary<string, JsonElement>
+                        Id = "root",
+                        Children = ChildList.FromIds("reactive_txt", "action_btn"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "reactive_txt",
+                        Text = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "fetchBanner" }),
+                    },
+                    new ButtonComponent
+                    {
+                        Id = "action_btn",
+                        Text = DynamicValue.FromString("Submit"),
+                        Action = new ComponentAction
                         {
-                            ["item"] = JsonSerializer.SerializeToElement("widget"),
+                            FunctionCall = new FunctionCallValue
+                            {
+                                Call = "submitOrder",
+                                Args = new Dictionary<string, JsonElement>
+                                {
+                                    ["item"] = JsonSerializer.SerializeToElement("widget"),
+                                },
+                            },
                         },
                     },
-                },
-            },
-        ]);
+                ],
+            }
+        );
 
         var panel = Assert.IsType<StackPanel>(renderer.Render(surface));
         Assert.Single(outbound, c => c.CallFunction.Call == "fetchBanner");
@@ -426,46 +461,53 @@ public sealed class ButtonCatalogEntryTests
         renderer.UserActionFired += (_, e) => fired.Add(e);
         renderer.ErrorReported += (_, e) => errors.Add(e);
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
-            new ColumnComponent
+        var (manager, surface) = CreateV10Surface("s1");
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Children = ChildList.FromIds("empty_name_btn", "bad_msg_btn", "null_msg_btn"),
-            },
-            new ButtonComponent
-            {
-                Id = "empty_name_btn",
-                Text = DynamicValue.FromString("Empty"),
-                Action = new ComponentAction { Event = new ActionEvent { Name = string.Empty } },
-            },
-            new ButtonComponent
-            {
-                Id = "bad_msg_btn",
-                Text = DynamicValue.FromString("BadMsg"),
-                Action = new ComponentAction
-                {
-                    Event = new ActionEvent
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
                     {
-                        Name = "submit",
-                        UserMessage = DynamicValue.FromNumber(12345),
+                        Id = "root",
+                        Children = ChildList.FromIds("empty_name_btn", "bad_msg_btn", "null_msg_btn"),
                     },
-                },
-            },
-            new ButtonComponent
-            {
-                Id = "null_msg_btn",
-                Text = DynamicValue.FromString("NullMsg"),
-                Action = new ComponentAction
-                {
-                    Event = new ActionEvent
+                    new ButtonComponent
                     {
-                        Name = "submit_null",
-                        UserMessage = DynamicValue.FromPath("/missing"),
+                        Id = "empty_name_btn",
+                        Text = DynamicValue.FromString("Empty"),
+                        Action = new ComponentAction { Event = new ActionEvent { Name = string.Empty } },
                     },
-                },
-            },
-        ]);
+                    new ButtonComponent
+                    {
+                        Id = "bad_msg_btn",
+                        Text = DynamicValue.FromString("BadMsg"),
+                        Action = new ComponentAction
+                        {
+                            Event = new ActionEvent
+                            {
+                                Name = "submit",
+                                UserMessage = DynamicValue.FromNumber(12345),
+                            },
+                        },
+                    },
+                    new ButtonComponent
+                    {
+                        Id = "null_msg_btn",
+                        Text = DynamicValue.FromString("NullMsg"),
+                        Action = new ComponentAction
+                        {
+                            Event = new ActionEvent
+                            {
+                                Name = "submit_null",
+                                UserMessage = DynamicValue.FromPath("/missing"),
+                            },
+                        },
+                    },
+                ],
+            }
+        );
 
         var panel = Assert.IsType<StackPanel>(renderer.Render(surface));
 
@@ -501,55 +543,62 @@ public sealed class ButtonCatalogEntryTests
         renderer.UserActionFired += (_, e) => fired.Add(e);
         renderer.ErrorReported += (_, e) => errors.Add(e);
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
-        surface.UpdateComponents([
-            new ColumnComponent
+        var (manager, surface) = CreateV10Surface("s1");
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Children = ChildList.FromIds("bad_url_btn", "unknown_fn_btn", "bad_ctx_btn"),
-            },
-            new ButtonComponent
-            {
-                Id = "bad_url_btn",
-                Text = DynamicValue.FromString("BadUrl"),
-                Action = new ComponentAction
-                {
-                    FunctionCall = new FunctionCallValue
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
                     {
-                        Call = "openUrl",
-                        Args = new Dictionary<string, JsonElement>
+                        Id = "root",
+                        Children = ChildList.FromIds("bad_url_btn", "unknown_fn_btn", "bad_ctx_btn"),
+                    },
+                    new ButtonComponent
+                    {
+                        Id = "bad_url_btn",
+                        Text = DynamicValue.FromString("BadUrl"),
+                        Action = new ComponentAction
                         {
-                            ["url"] = JsonSerializer.SerializeToElement("javascript:alert(1)"),
+                            FunctionCall = new FunctionCallValue
+                            {
+                                Call = "openUrl",
+                                Args = new Dictionary<string, JsonElement>
+                                {
+                                    ["url"] = JsonSerializer.SerializeToElement("javascript:alert(1)"),
+                                },
+                            },
                         },
                     },
-                },
-            },
-            new ButtonComponent
-            {
-                Id = "unknown_fn_btn",
-                Text = DynamicValue.FromString("UnknownFn"),
-                Action = new ComponentAction
-                {
-                    FunctionCall = new FunctionCallValue { Call = "nonExistentLocalAction" },
-                },
-            },
-            new ButtonComponent
-            {
-                Id = "bad_ctx_btn",
-                Text = DynamicValue.FromString("BadCtx"),
-                Action = new ComponentAction
-                {
-                    Event = new ActionEvent
+                    new ButtonComponent
                     {
-                        Name = "checkout",
-                        Context = new Dictionary<string, DynamicValue>
+                        Id = "unknown_fn_btn",
+                        Text = DynamicValue.FromString("UnknownFn"),
+                        Action = new ComponentAction
                         {
-                            ["bad"] = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@unknown" }),
+                            FunctionCall = new FunctionCallValue { Call = "nonExistentLocalAction" },
                         },
                     },
-                },
-            },
-        ]);
+                    new ButtonComponent
+                    {
+                        Id = "bad_ctx_btn",
+                        Text = DynamicValue.FromString("BadCtx"),
+                        Action = new ComponentAction
+                        {
+                            Event = new ActionEvent
+                            {
+                                Name = "checkout",
+                                Context = new Dictionary<string, DynamicValue>
+                                {
+                                    ["bad"] = DynamicValue.FromFunctionCall(new FunctionCallValue { Call = "@unknown" }),
+                                },
+                            },
+                        },
+                    },
+                ],
+            }
+        );
 
         var panel = Assert.IsType<StackPanel>(renderer.Render(surface));
 
@@ -600,21 +649,25 @@ public sealed class ButtonCatalogEntryTests
             var syncErrors = new List<RendererToAgentMessage>();
             syncRenderer.ErrorReported += (_, e) => syncErrors.Add(e);
 
-            var syncSurface = new Surface("s_sync", A2UiProtocol.BasicCatalogIdV10)
-            {
-                ProtocolVersion = A2UiProtocol.Version10,
-            };
-            syncSurface.UpdateComponents([
-                new ButtonComponent
+            var (syncManager, syncSurface) = CreateV10Surface("s_sync");
+            syncManager.Process(
+                new A2UiOperation.UpdateComponents
                 {
-                    Id = "btn",
-                    Text = DynamicValue.FromString("Run"),
-                    Action = new ComponentAction
-                    {
-                        FunctionCall = new FunctionCallValue { Call = "runAgentTask" },
-                    },
-                },
-            ]);
+                    SurfaceId = syncSurface.SurfaceId,
+                    Components =
+                    [
+                        new ButtonComponent
+                        {
+                            Id = "btn",
+                            Text = DynamicValue.FromString("Run"),
+                            Action = new ComponentAction
+                            {
+                                FunctionCall = new FunctionCallValue { Call = "runAgentTask" },
+                            },
+                        },
+                    ],
+                }
+            );
 
             var syncBtn = Assert.IsType<Button>(syncRenderer.Render(syncSurface));
             syncBtn.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -649,21 +702,25 @@ public sealed class ButtonCatalogEntryTests
             errorTcs.TrySetResult(e);
         };
 
-        var asyncSurface = new Surface("s_async", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
-        asyncSurface.UpdateComponents([
-            new ButtonComponent
+        var (asyncManager, asyncSurface) = CreateV10Surface("s_async");
+        asyncManager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "btn",
-                Text = DynamicValue.FromString("RunAsync"),
-                Action = new ComponentAction
-                {
-                    FunctionCall = new FunctionCallValue { Call = "runAgentTaskAsync" },
-                },
-            },
-        ]);
+                SurfaceId = asyncSurface.SurfaceId,
+                Components =
+                [
+                    new ButtonComponent
+                    {
+                        Id = "btn",
+                        Text = DynamicValue.FromString("RunAsync"),
+                        Action = new ComponentAction
+                        {
+                            FunctionCall = new FunctionCallValue { Call = "runAgentTaskAsync" },
+                        },
+                    },
+                ],
+            }
+        );
 
         var asyncBtn = Assert.IsType<Button>(asyncRenderer.Render(asyncSurface));
         asyncBtn.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

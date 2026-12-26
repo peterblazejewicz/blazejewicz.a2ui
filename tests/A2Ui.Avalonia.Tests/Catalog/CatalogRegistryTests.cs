@@ -3,6 +3,7 @@ using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
@@ -72,7 +73,9 @@ public sealed class CatalogRegistryTests
     )
     {
         var registry = CatalogRegistry.CreateDefault();
-        var surface = new Surface("s1", surfaceCatalogId) { ProtocolVersion = A2UiProtocol.Version10 };
+        var manager = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
+        manager.Process(new A2UiOperation.CreateSurface { SurfaceId = "s1", CatalogId = surfaceCatalogId, Version = A2UiProtocolVersion.V10 });
+        var surface = manager.GetSurface("s1")!;
         var component = new TextComponent { Id = "t1", CatalogId = componentCatalogId };
 
         Assert.False(registry.TryResolveEntry(surface, component, out var entry));
@@ -86,7 +89,9 @@ public sealed class CatalogRegistryTests
         var registry = CatalogRegistry.CreateDefault();
         Assert.True(registry.IsKnownCatalog(A2UiProtocol.BasicCatalogIdV10));
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10) { ProtocolVersion = A2UiProtocol.Version10 };
+        var manager = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
+        manager.Process(new A2UiOperation.CreateSurface { SurfaceId = "s1", CatalogId = A2UiProtocol.BasicCatalogIdV10, Version = A2UiProtocolVersion.V10 });
+        var surface = manager.GetSurface("s1")!;
         var component = new TextComponent { Id = "t1" };
 
         Assert.True(registry.TryResolveEntry(surface, component, out var entry));

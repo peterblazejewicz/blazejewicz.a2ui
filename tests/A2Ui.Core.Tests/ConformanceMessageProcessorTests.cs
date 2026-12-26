@@ -516,7 +516,7 @@ public sealed class ConformanceMessageProcessorTests
         var matchingSurfaces = new Dictionary<string, Surface>(StringComparer.Ordinal);
         foreach (Surface surface in sm.GetSurfaces())
         {
-            if (surface.SendDataModel && MatchesRequestedProtocolVersion(surface.ProtocolVersion, requestedVersion))
+            if (surface.SendDataModel && MatchesRequestedProtocolVersion(surface.Version.ToWireString(), requestedVersion))
             {
                 matchingSurfaces[surface.SurfaceId] = surface;
             }

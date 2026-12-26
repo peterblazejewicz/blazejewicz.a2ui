@@ -1263,7 +1263,7 @@ public sealed class ConformanceCatalogAndTypesTests
             [
                 .. surfaceEl.GetProperty("supportedCatalogIds").EnumerateArray().Select(x => x.GetString()!),
             ],
-            ProtocolVersion = tc.GetProperty("catalog").GetProperty("protocolVersion").GetString(),
+            Version = A2UiProtocolVersionExtensions.Parse(tc.GetProperty("catalog").GetProperty("protocolVersion").GetString()!),
         };
 
         Assert.Fail(

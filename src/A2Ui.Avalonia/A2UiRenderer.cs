@@ -60,7 +60,7 @@ public sealed class A2UiRenderer(
         activity?.SetTag("a2ui.catalog_id", surface.CatalogId);
 
         if (
-            surface.ProtocolVersion == A2UiProtocol.Version10
+            surface.Version == A2UiProtocolVersion.V10
             && !string.IsNullOrEmpty(surface.CatalogId)
             && !this._catalog.IsKnownCatalog(surface.CatalogId)
         )
@@ -128,7 +128,7 @@ public sealed class A2UiRenderer(
                     this,
                     new RendererToAgentMessage
                     {
-                        Version = surface.ProtocolVersion ?? A2UiProtocol.Version10,
+                        Version = surface.Version.ToWireString(),
                         Error = error,
                     }
                 )
@@ -167,7 +167,7 @@ public sealed class A2UiRenderer(
         RendererLog.RenderComponent(this._logger, component.Id, component.Component, component.Parent ?? "(none)");
 
         if (
-            surface.ProtocolVersion == A2UiProtocol.Version10
+            surface.Version == A2UiProtocolVersion.V10
             && !string.IsNullOrEmpty(component.CatalogId)
             && !this._catalog.IsKnownCatalog(component.CatalogId)
         )
@@ -286,10 +286,8 @@ public sealed class A2UiRenderer(
         string? description = acc?.Description is not null ? context.Resolve(acc.Description) : null;
         AutomationProperties.SetHelpText(control, string.IsNullOrEmpty(description) ? null : description);
 
-        string? protocolVersion = (context as RenderContext)?.Surface.ProtocolVersion;
         bool supportsV10Accessibility =
-            protocolVersion is null
-            || string.Equals(protocolVersion, A2UiProtocol.Version10, StringComparison.Ordinal);
+            context is not RenderContext rc || rc.Surface.Version == A2UiProtocolVersion.V10;
 
         if (!supportsV10Accessibility)
         {
@@ -454,7 +452,7 @@ internal sealed class RenderContext(
     private static readonly ExpressionParser s_expressionParser = new();
 
     private JsonSerializerOptions VersionOptions =>
-        session.Surface.ProtocolVersion == A2UiProtocol.Version10
+        session.Surface.Version == A2UiProtocolVersion.V10
             ? A2UiJsonUtilities.V10Options
             : A2UiJsonUtilities.V09Options;
 
@@ -476,7 +474,7 @@ internal sealed class RenderContext(
         }
 
         if (
-            session.Surface.ProtocolVersion == A2UiProtocol.Version10
+            session.Surface.Version == A2UiProtocolVersion.V10
             && !string.IsNullOrEmpty(c.CatalogId)
             && !session.Catalog.IsKnownCatalog(c.CatalogId)
         )
@@ -651,7 +649,7 @@ internal sealed class RenderContext(
         }
 
         if (
-            session.Surface.ProtocolVersion == A2UiProtocol.Version10
+            session.Surface.Version == A2UiProtocolVersion.V10
             && !string.IsNullOrEmpty(templateComp.CatalogId)
             && !session.Catalog.IsKnownCatalog(templateComp.CatalogId)
         )
@@ -1294,7 +1292,7 @@ internal sealed class RenderContext(
             CallerRole = callerRole,
             UrlLauncher = session.Options?.UrlLauncher,
             CollectionIndex = collectionIndex,
-            ProtocolVersion = session.Surface.ProtocolVersion,
+            ProtocolVersion = session.Surface.Version.ToWireString(),
         };
 
     private delegate T ArgValueResolver<out T>(DynamicValue? value, out bool hasPendingOrFailedRpc);
@@ -1351,7 +1349,7 @@ internal sealed class RenderContext(
     {
         hasPendingOrFailedRpc = false;
 
-        if (session.Surface.ProtocolVersion != A2UiProtocol.Version10)
+        if (session.Surface.Version != A2UiProtocolVersion.V10)
         {
             if (callerRole == FunctionCallerRole.RendererAction)
             {

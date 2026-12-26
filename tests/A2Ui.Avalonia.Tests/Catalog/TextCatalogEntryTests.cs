@@ -6,6 +6,7 @@ using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
@@ -70,6 +71,26 @@ public sealed class TextCatalogEntryTests
         Assert.Equal("After", ((TextBlock)control).Text);
     }
 
+    private static (SurfaceManager Manager, Surface Surface) CreateSurface(
+        string surfaceId,
+        string catalogId,
+        A2UiProtocolVersion version
+    )
+    {
+        var manager = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
+        );
+        manager.Process(
+            new A2UiOperation.CreateSurface
+            {
+                SurfaceId = surfaceId,
+                CatalogId = catalogId,
+                Version = version,
+            }
+        );
+        return (manager, manager.GetSurface(surfaceId)!);
+    }
+
     [AvaloniaTheory]
     [InlineData(A2UiProtocol.Version09, "h1", "Heading1")]
     [InlineData(A2UiProtocol.Version09, "h2", "Heading2")]
@@ -91,15 +112,26 @@ public sealed class TextCatalogEntryTests
             ? A2UiProtocol.BasicCatalogIdV09
             : A2UiProtocol.BasicCatalogIdV091;
         var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
-        var surface = new Surface("s_text_v09", catalogId) { ProtocolVersion = protocolVersion };
-        surface.UpdateComponents([
-            new TextComponent
+        var (manager, surface) = CreateSurface(
+            "s_text_v09",
+            catalogId,
+            A2UiProtocolVersionExtensions.Parse(protocolVersion)
+        );
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Text = DynamicValue.FromString("Title"),
-                Variant = variant,
-            },
-        ]);
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new TextComponent
+                    {
+                        Id = "root",
+                        Text = DynamicValue.FromString("Title"),
+                        Variant = variant,
+                    },
+                ],
+            }
+        );
 
         var control = renderer.Render(surface);
 
@@ -116,23 +148,36 @@ public sealed class TextCatalogEntryTests
     public void TextCatalogEntry_V10_RendersHeadingVariantsAsBodyOnCreateAndUpdate(string variant)
     {
         var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
-        var surface = new Surface("s_text_v10", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
+        var (manager, surface) = CreateSurface(
+            "s_text_v10",
+            A2UiProtocol.BasicCatalogIdV10,
+            A2UiProtocolVersion.V10
+        );
         var initial = new TextComponent
         {
             Id = "root",
             Text = DynamicValue.FromString("Title"),
             Variant = variant,
         };
-        surface.UpdateComponents([initial]);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components = [initial],
+            }
+        );
 
         var control = renderer.Render(surface);
         Assert.IsType<TextBlock>(control);
         Assert.Equal("Body", Assert.Single(control.Classes));
 
-        surface.UpdateComponents([initial with { Text = DynamicValue.FromString("Updated") }]);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components = [initial with { Text = DynamicValue.FromString("Updated") }],
+            }
+        );
         var updated = renderer.Render(surface);
         Assert.Same(control, updated);
         Assert.Equal("Updated", ((TextBlock)updated).Text);
@@ -143,18 +188,26 @@ public sealed class TextCatalogEntryTests
     public void TextCatalogEntry_V10_PreservesCaptionVariant()
     {
         var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
-        var surface = new Surface("s_text_v10_caption", A2UiProtocol.BasicCatalogIdV10)
-        {
-            ProtocolVersion = A2UiProtocol.Version10,
-        };
-        surface.UpdateComponents([
-            new TextComponent
+        var (manager, surface) = CreateSurface(
+            "s_text_v10_caption",
+            A2UiProtocol.BasicCatalogIdV10,
+            A2UiProtocolVersion.V10
+        );
+        manager.Process(
+            new A2UiOperation.UpdateComponents
             {
-                Id = "root",
-                Text = DynamicValue.FromString("Note"),
-                Variant = "caption",
-            },
-        ]);
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new TextComponent
+                    {
+                        Id = "root",
+                        Text = DynamicValue.FromString("Note"),
+                        Variant = "caption",
+                    },
+                ],
+            }
+        );
 
         var control = renderer.Render(surface);
 

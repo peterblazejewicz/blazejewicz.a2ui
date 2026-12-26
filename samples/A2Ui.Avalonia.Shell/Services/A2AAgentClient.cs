@@ -362,7 +362,7 @@ public sealed class A2AAgentClient(
                 }
 
                 using var doc = JsonDocument.Parse(surface.DataModel.ToJson());
-                if (surface.ProtocolVersion == A2UiProtocol.Version10)
+                if (surface.Version == A2UiProtocolVersion.V10)
                 {
                     v10Surfaces[surface.SurfaceId] = doc.RootElement.Clone();
                 }

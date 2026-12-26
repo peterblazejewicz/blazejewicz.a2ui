@@ -118,7 +118,7 @@ public sealed class SpecV10ContactFormCaseTests
         Surface? surface = manager.GetSurface("contact_form_1");
         Assert.NotNull(surface);
         Assert.Equal(A2UiProtocol.BasicCatalogIdV10, surface.CatalogId);
-        Assert.Equal(A2UiProtocol.Version10, surface.ProtocolVersion);
+        Assert.Equal(A2UiProtocolVersion.V10, surface.Version);
 
         // Line 2: updateComponents
         manager.Process(lines[1]);

@@ -586,8 +586,8 @@ public sealed class SurfaceManagerTests
             }
         );
 
-        Assert.Equal("v0.9.1", sm.GetSurface("s091_themed")!.ProtocolVersion);
-        Assert.Equal("v0.9", sm.GetSurface("s09_unthemed")!.ProtocolVersion);
+        Assert.Equal(A2UiProtocolVersion.V091, sm.GetSurface("s091_themed")!.Version);
+        Assert.Equal(A2UiProtocolVersion.V09, sm.GetSurface("s09_unthemed")!.Version);
     }
 
     [Fact]
