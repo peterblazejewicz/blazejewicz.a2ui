@@ -115,7 +115,7 @@
             this._lastModelValue = modelValue;
             this._lastEmittedValue = null;
         }
-        else if (this._lastEmittedValue is not null && string.Equals(modelValue, this._lastModelValue, StringComparison.Ordinal))
+        else if (this._bindingPath is null && this._lastEmittedValue is not null && string.Equals(modelValue, this._lastModelValue, StringComparison.Ordinal))
         {
             this._currentValue = this._lastEmittedValue;
         }

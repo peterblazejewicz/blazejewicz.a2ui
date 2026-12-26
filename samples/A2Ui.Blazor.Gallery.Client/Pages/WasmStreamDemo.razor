@@ -100,7 +100,13 @@
         Surface? surface = this.SurfaceManager.GetSurface(args.SurfaceId);
         string payload = surface is not null
             ? A2UiActionSerializer.Serialize(args, surface)
-            : System.Text.Json.JsonSerializer.Serialize(new { action = new { name = args.ActionName } });
+            : new System.Text.Json.Nodes.JsonObject
+            {
+                ["action"] = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["name"] = args.ActionName,
+                },
+            }.ToJsonString();
 
         this._lastActionJson = payload;
         using StringContent content = new(payload, Encoding.UTF8, "application/json");
