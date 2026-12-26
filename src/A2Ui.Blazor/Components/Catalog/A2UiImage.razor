@@ -1,0 +1,31 @@
+@implements IA2UiComponent
+
+@{
+    ImageComponent? typed = this.Context.Component as ImageComponent;
+    string? url = typed is not null ? this.Context.Resolve(typed.Url) : null;
+    string? safeUrl = BlazorSecurityGuards.GetSafeMediaUrl(url, this.Context.MediaUrlPolicy);
+    if (safeUrl is null && !string.IsNullOrEmpty(url) && this.Context.Logger is not null)
+    {
+        BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);
+    }
+}
+
+@if (safeUrl is not null)
+{
+    string? description = typed is not null ? this.Context.Resolve(typed.Description) : null;
+    string? fallbackLabel = string.IsNullOrEmpty(description) && typed?.Accessibility?.Label is not null
+        ? this.Context.Resolve(typed.Accessibility.Label)
+        : null;
+    string alt = !string.IsNullOrEmpty(description) ? description : fallbackLabel ?? string.Empty;
+    string? fit = typed?.Fit;
+    string? variant = typed?.Variant;
+
+    <img class="a2ui-image" src="@safeUrl" alt="@alt" data-fit="@fit" data-variant="@variant" />
+}
+
+@code {
+    /// <summary>Gets or sets the rendering context for this component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+}

@@ -1,0 +1,52 @@
+@implements IA2UiComponent
+
+@if (this._safeUrl is not null)
+{
+    <video class="a2ui-video" controls src="@this._safeUrl" poster="@this._safePosterUrl"></video>
+}
+else if (!string.IsNullOrEmpty(this._rawUrl))
+{
+    <div class="a2ui-media-blocked" role="status">Blocked unsafe media URL</div>
+}
+
+@code
+{
+    private string? _rawUrl;
+    private string? _safeUrl;
+    private string? _safePosterUrl;
+
+    /// <inheritdoc />
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (this.Context.Component is not VideoComponent typed)
+        {
+            this._rawUrl = null;
+            this._safeUrl = null;
+            this._safePosterUrl = null;
+            return;
+        }
+
+        string? rawUrl = this.Context.Resolve(typed.Url);
+        string? safeUrl = BlazorSecurityGuards.GetSafeMediaUrl(rawUrl, this.Context.MediaUrlPolicy);
+        if (!string.IsNullOrEmpty(rawUrl) && safeUrl is null && this.Context.Logger is not null)
+        {
+            BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);
+        }
+
+        string? rawPosterUrl = this.Context.Resolve(typed.PosterUrl);
+        string? safePosterUrl = BlazorSecurityGuards.GetSafeMediaUrl(rawPosterUrl, this.Context.MediaUrlPolicy);
+        if (!string.IsNullOrEmpty(rawPosterUrl) && safePosterUrl is null && this.Context.Logger is not null)
+        {
+            BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);
+        }
+
+        this._rawUrl = rawUrl;
+        this._safeUrl = safeUrl;
+        this._safePosterUrl = safePosterUrl;
+    }
+}

@@ -1,0 +1,16 @@
+@implements IA2UiComponent
+
+<section class="a2ui-card">
+    @if (this.Context.TryGetComponent(this.Context.Component.Child, out A2UiComponent? child) && child is not null)
+    {
+        A2UiComponentContext childCtx = this.Context.WithChild(child);
+        <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+    }
+</section>
+
+@code {
+    /// <summary>Gets or sets the per-node rendering context for this card component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+}

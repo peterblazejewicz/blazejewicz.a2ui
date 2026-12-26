@@ -1,0 +1,139 @@
+@using System.Text.Json
+@implements IA2UiComponent
+
+@if (this._isSupported)
+{
+    bool hasError = this._failingCheck is not null;
+    string? errorId = hasError ? this._errorId : null;
+    string? ariaInvalid = hasError ? "true" : null;
+    bool disabled = !this.Context.IsInteractive;
+
+    <div class="a2ui-field">
+        @if (!string.IsNullOrEmpty(this._label))
+        {
+            <label class="a2ui-label" for="@this._inputId">@this._label</label>
+        }
+
+        @if (this._variant == "longText")
+        {
+            <textarea id="@this._inputId"
+                      class="a2ui-textfield"
+                      rows="@this._rows"
+                      placeholder="@this._placeholder"
+                      value="@this._currentValue"
+                      disabled="@disabled"
+                      aria-invalid="@ariaInvalid"
+                      aria-describedby="@errorId"
+                      @oninput="this.OnInput"></textarea>
+        }
+        else
+        {
+            string inputType = this._variant switch
+            {
+                "number" => "number",
+                "obscured" => "password",
+                _ => "text",
+            };
+            <input id="@this._inputId"
+                   type="@inputType"
+                   class="a2ui-textfield"
+                   placeholder="@this._placeholder"
+                   value="@this._currentValue"
+                   disabled="@disabled"
+                   aria-invalid="@ariaInvalid"
+                   aria-describedby="@errorId"
+                   @oninput="this.OnInput" />
+        }
+
+        @if (this._failingCheck is { } failure)
+        {
+            <span id="@this._errorId" class="a2ui-validation-error" data-severity="@failure.Severity" role="alert">@failure.Message</span>
+        }
+    </div>
+}
+
+@code
+{
+    private bool _isSupported;
+    private string? _bindingPath;
+    private string? _variant;
+    private string? _label;
+    private string? _placeholder;
+    private int? _rows;
+    private string _inputId = string.Empty;
+    private string _errorId = string.Empty;
+    private string _currentValue = string.Empty;
+    private string? _lastScopedId;
+    private string? _lastModelValue;
+    private string? _lastEmittedValue;
+    private CheckEvaluationResult? _failingCheck;
+
+    /// <inheritdoc />
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (this.Context.Component is not TextFieldComponent typed)
+        {
+            this._isSupported = false;
+            return;
+        }
+
+        this._isSupported = true;
+
+        if (!string.Equals(this._lastScopedId, this.Context.ScopedComponentId, StringComparison.Ordinal))
+        {
+            this._lastScopedId = this.Context.ScopedComponentId;
+            this._lastModelValue = null;
+            this._lastEmittedValue = null;
+        }
+
+        this._inputId = $"a2ui-field-{this.Context.ScopedComponentId}";
+        this._errorId = $"a2ui-error-{this.Context.ScopedComponentId}";
+        this._bindingPath = typed.Value is DynamicValue.PathValue path ? path.DataPath : null;
+        this._variant = typed.Variant;
+        this._label = this.Context.Resolve(typed.Label);
+        this._placeholder = this.Context.Resolve(typed.Placeholder);
+        this._rows = typed.ExtensionData is not null
+            && typed.ExtensionData.TryGetValue("rows", out JsonElement rowsElement)
+            && rowsElement.ValueKind == JsonValueKind.Number
+            && rowsElement.TryGetInt32(out int parsedRows)
+            && parsedRows > 0
+            ? parsedRows
+            : null;
+
+        string modelValue = this.Context.Resolve(typed.Value) ?? string.Empty;
+        if (this._lastEmittedValue is not null && string.Equals(modelValue, this._lastEmittedValue, StringComparison.Ordinal))
+        {
+            this._currentValue = modelValue;
+            this._lastModelValue = modelValue;
+            this._lastEmittedValue = null;
+        }
+        else if (this._lastEmittedValue is not null && string.Equals(modelValue, this._lastModelValue, StringComparison.Ordinal))
+        {
+            this._currentValue = this._lastEmittedValue;
+        }
+        else
+        {
+            this._currentValue = modelValue;
+            this._lastModelValue = modelValue;
+            this._lastEmittedValue = null;
+        }
+
+        this._failingCheck = CheckEvaluator.FirstFailingCheck(this.Context.Component, this.Context.EvaluationSession);
+    }
+
+    private void OnInput(ChangeEventArgs e)
+    {
+        string next = e.Value?.ToString() ?? string.Empty;
+        this._currentValue = next;
+        this._lastEmittedValue = next;
+        if (this._bindingPath is not null)
+        {
+            this.Context.UpdateDataModel(this._bindingPath, InputValueCodec.EncodeString(next));
+        }
+    }
+}

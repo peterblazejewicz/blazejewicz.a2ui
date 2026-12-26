@@ -1,0 +1,425 @@
+@using System.Text.Json
+@implements IA2UiComponent
+
+@if (Context.Component is ChoicePickerComponent typed)
+{
+    bool isMultiple = string.Equals(typed.Variant, "multipleSelection", StringComparison.OrdinalIgnoreCase);
+    string? displayStyle = typed.DisplayStyle;
+    bool isChips = string.Equals(displayStyle, "chips", StringComparison.OrdinalIgnoreCase);
+    bool isDropdown = string.Equals(displayStyle, "dropdown", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(displayStyle, "select", StringComparison.OrdinalIgnoreCase);
+    bool isInteractive = Context.IsInteractive;
+    string? label = Context.Resolve(typed.Label);
+    string? bindingPath = typed.Value is DynamicValue.PathValue pathValue ? pathValue.DataPath : null;
+    string controlId = $"{Context.ScopedComponentId}-input";
+    string filterId = $"{Context.ScopedComponentId}-filter";
+    string groupName = Context.ScopedComponentId;
+
+    HashSet<string> selectedValues = ResolveSelectedValues(typed.Value);
+    List<(string Label, string Value)> filteredOptions = ResolveFilteredOptions(typed.Options, _filterText);
+
+    CheckEvaluationResult? failingCheck = CheckEvaluator.FirstFailingCheck(Context.Component, Context.EvaluationSession);
+    bool hasErrorSeverity = failingCheck is { } check && string.Equals(check.Severity, "error", StringComparison.OrdinalIgnoreCase);
+    string? errorId = failingCheck is not null ? $"{Context.ScopedComponentId}-error" : null;
+    string? ariaInvalid = hasErrorSeverity ? "true" : null;
+    string? severity = failingCheck?.Severity;
+    string? errorMessage = failingCheck?.Message;
+
+    if (isDropdown)
+    {
+        <div class="a2ui-choice-picker a2ui-choice-picker-select">
+            @if (!string.IsNullOrEmpty(label))
+            {
+                <label class="a2ui-choice-picker-label" for="@controlId">@label</label>
+            }
+            @if (typed.Filterable is true)
+            {
+                <input type="search"
+                       id="@filterId"
+                       class="a2ui-choice-picker-filter"
+                       placeholder="Filter options..."
+                       value="@_filterText"
+                       disabled="@(!isInteractive)"
+                       aria-label="Filter options"
+                       @oninput="OnFilterInput" />
+            }
+            @if (isMultiple)
+            {
+                <select id="@controlId"
+                        class="a2ui-choice-picker-dropdown"
+                        multiple
+                        disabled="@(!isInteractive)"
+                        aria-invalid="@ariaInvalid"
+                        aria-describedby="@errorId"
+                        @onchange="@(e => this.OnSelectChanged(e, bindingPath, isMultiple: true))">
+                    @foreach ((string optionLabel, string optionValue) in filteredOptions)
+                    {
+                        <option value="@optionValue" selected="@selectedValues.Contains(optionValue)">@optionLabel</option>
+                    }
+                </select>
+            }
+            else
+            {
+                string singleSelectedValue = FirstSelectedValue(selectedValues);
+                <select id="@controlId"
+                        class="a2ui-choice-picker-dropdown"
+                        value="@singleSelectedValue"
+                        disabled="@(!isInteractive)"
+                        aria-invalid="@ariaInvalid"
+                        aria-describedby="@errorId"
+                        @onchange="@(e => this.OnSelectChanged(e, bindingPath, isMultiple: false))">
+                    <option value="">-- Select --</option>
+                    @foreach ((string optionLabel, string optionValue) in filteredOptions)
+                    {
+                        <option value="@optionValue" selected="@selectedValues.Contains(optionValue)">@optionLabel</option>
+                    }
+                </select>
+            }
+            @if (failingCheck is not null)
+            {
+                <span id="@errorId"
+                      class="a2ui-validation-error"
+                      data-severity="@severity"
+                      role="alert">@errorMessage</span>
+            }
+        </div>
+    }
+    else if (isChips)
+    {
+        <fieldset class="a2ui-choice-picker a2ui-choice-picker-chips"
+                  disabled="@(!isInteractive)"
+                  aria-invalid="@ariaInvalid"
+                  aria-describedby="@errorId">
+            @if (!string.IsNullOrEmpty(label))
+            {
+                <legend class="a2ui-choice-picker-label">@label</legend>
+            }
+            @if (typed.Filterable is true)
+            {
+                <input type="search"
+                       id="@filterId"
+                       class="a2ui-choice-picker-filter"
+                       placeholder="Filter options..."
+                       value="@_filterText"
+                       disabled="@(!isInteractive)"
+                       aria-label="Filter options"
+                       @oninput="OnFilterInput" />
+            }
+            <div class="a2ui-choice-picker-chip-list">
+                @foreach ((string optionLabel, string optionValue) in filteredOptions)
+                {
+                    bool isSelected = selectedValues.Contains(optionValue);
+                    string chipClass = isSelected ? "a2ui-chip a2ui-chip-selected" : "a2ui-chip";
+                    <button type="button"
+                            class="@chipClass"
+                            aria-pressed="@(isSelected ? "true" : "false")"
+                            disabled="@(!isInteractive)"
+                            @onclick="@(() => this.OnChipClicked(bindingPath, selectedValues, optionValue, isMultiple, isSelected))">@optionLabel</button>
+                }
+            </div>
+            @if (failingCheck is not null)
+            {
+                <span id="@errorId"
+                      class="a2ui-validation-error"
+                      data-severity="@severity"
+                      role="alert">@errorMessage</span>
+            }
+        </fieldset>
+    }
+    else
+    {
+        <fieldset class="a2ui-choice-picker @(isMultiple ? "a2ui-choice-picker-checkbox" : "a2ui-choice-picker-radio")"
+                  role="@(isMultiple ? "group" : "radiogroup")"
+                  disabled="@(!isInteractive)"
+                  aria-invalid="@ariaInvalid"
+                  aria-describedby="@errorId">
+            @if (!string.IsNullOrEmpty(label))
+            {
+                <legend class="a2ui-choice-picker-label">@label</legend>
+            }
+            @if (typed.Filterable is true)
+            {
+                <input type="search"
+                       id="@filterId"
+                       class="a2ui-choice-picker-filter"
+                       placeholder="Filter options..."
+                       value="@_filterText"
+                       disabled="@(!isInteractive)"
+                       aria-label="Filter options"
+                       @oninput="OnFilterInput" />
+            }
+            @foreach ((string optionLabel, string optionValue) in filteredOptions)
+            {
+                bool isSelected = selectedValues.Contains(optionValue);
+                <label class="a2ui-choice-option">
+                    @if (isMultiple)
+                    {
+                        <input type="checkbox"
+                               value="@optionValue"
+                               checked="@isSelected"
+                               disabled="@(!isInteractive)"
+                               @onchange="@(e => this.OnCheckboxChanged(e, bindingPath, selectedValues, optionValue))" />
+                    }
+                    else
+                    {
+                        <input type="radio"
+                               name="@groupName"
+                               value="@optionValue"
+                               checked="@isSelected"
+                               disabled="@(!isInteractive)"
+                               @onchange="@(() => this.OnRadioChanged(bindingPath, optionValue))" />
+                    }
+                    <span>@optionLabel</span>
+                </label>
+            }
+            @if (failingCheck is not null)
+            {
+                <span id="@errorId"
+                      class="a2ui-validation-error"
+                      data-severity="@severity"
+                      role="alert">@errorMessage</span>
+            }
+        </fieldset>
+    }
+}
+
+@code {
+    private string _filterText = string.Empty;
+    private string? _lastComponentId;
+
+    /// <summary>Gets or sets the per-node A2UI rendering context.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (!string.Equals(this._lastComponentId, this.Context.ScopedComponentId, StringComparison.Ordinal))
+        {
+            this._lastComponentId = this.Context.ScopedComponentId;
+            this._filterText = string.Empty;
+        }
+    }
+
+    private HashSet<string> ResolveSelectedValues(DynamicValue? value)
+    {
+        HashSet<string> result = new(StringComparer.Ordinal);
+        if (value is null)
+        {
+            return result;
+        }
+
+        JsonElement? element = this.Context.ResolveJsonElement(value);
+        if (InputValueCodec.TryDecodeStringArray(element, out string[] array))
+        {
+            foreach (string item in array)
+            {
+                result.Add(item);
+            }
+
+            return result;
+        }
+
+        if (InputValueCodec.TryDecodeString(element, out string? single) && !string.IsNullOrEmpty(single))
+        {
+            if (single.StartsWith('[') && TryParseJsonStringArray(single, out string[] parsed))
+            {
+                foreach (string item in parsed)
+                {
+                    result.Add(item);
+                }
+
+                return result;
+            }
+
+            result.Add(single);
+        }
+
+        return result;
+    }
+
+    private List<(string Label, string Value)> ResolveFilteredOptions(ChoiceOption[]? options, string filter)
+    {
+        List<(string Label, string Value)> result = [];
+        if (options is not { Length: > 0 })
+        {
+            return result;
+        }
+
+        bool hasFilter = !string.IsNullOrWhiteSpace(filter);
+        string trimmedFilter = hasFilter ? filter.Trim() : string.Empty;
+
+        foreach (ChoiceOption option in options)
+        {
+            string resolvedLabel = this.Context.Resolve(option.Label) ?? option.Value;
+            if (
+                hasFilter
+                && !resolvedLabel.Contains(trimmedFilter, StringComparison.OrdinalIgnoreCase)
+                && !option.Value.Contains(trimmedFilter, StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                continue;
+            }
+
+            result.Add((resolvedLabel, option.Value));
+        }
+
+        return result;
+    }
+
+    private void OnFilterInput(ChangeEventArgs e)
+    {
+        if (!this.Context.IsInteractive)
+        {
+            return;
+        }
+
+        this._filterText = e.Value as string ?? string.Empty;
+    }
+
+    private void OnSelectChanged(ChangeEventArgs e, string? bindingPath, bool isMultiple)
+    {
+        if (!this.Context.IsInteractive || bindingPath is null)
+        {
+            return;
+        }
+
+        if (isMultiple)
+        {
+            string[] selected = e.Value switch
+            {
+                string[] values => values,
+                string single when !string.IsNullOrEmpty(single) => [single],
+                _ => [],
+            };
+            this.WriteSelection(bindingPath, selected);
+            return;
+        }
+
+        string? value = e.Value as string;
+        string[] next = string.IsNullOrEmpty(value) ? [] : [value];
+        this.WriteSelection(bindingPath, next);
+    }
+
+    private void OnCheckboxChanged(
+        ChangeEventArgs e,
+        string? bindingPath,
+        HashSet<string> currentSelection,
+        string optionValue
+    )
+    {
+        if (!this.Context.IsInteractive || bindingPath is null)
+        {
+            return;
+        }
+
+        this.ToggleMultipleOption(bindingPath, currentSelection, optionValue, CoerceChecked(e.Value));
+    }
+
+    private void OnRadioChanged(string? bindingPath, string optionValue)
+    {
+        if (!this.Context.IsInteractive || bindingPath is null)
+        {
+            return;
+        }
+
+        this.WriteSelection(bindingPath, [optionValue]);
+    }
+
+    private void OnChipClicked(
+        string? bindingPath,
+        HashSet<string> currentSelection,
+        string optionValue,
+        bool isMultiple,
+        bool isSelected
+    )
+    {
+        if (!this.Context.IsInteractive || bindingPath is null)
+        {
+            return;
+        }
+
+        if (isMultiple)
+        {
+            this.ToggleMultipleOption(bindingPath, currentSelection, optionValue, !isSelected);
+            return;
+        }
+
+        string[] next = isSelected ? [] : [optionValue];
+        this.WriteSelection(bindingPath, next);
+    }
+
+    private void ToggleMultipleOption(
+        string bindingPath,
+        HashSet<string> currentSelection,
+        string optionValue,
+        bool isSelected
+    )
+    {
+        List<string> next = [];
+        bool found = false;
+
+        foreach (string existing in currentSelection)
+        {
+            if (string.Equals(existing, optionValue, StringComparison.Ordinal))
+            {
+                found = true;
+                if (isSelected)
+                {
+                    next.Add(existing);
+                }
+            }
+            else
+            {
+                next.Add(existing);
+            }
+        }
+
+        if (isSelected && !found)
+        {
+            next.Add(optionValue);
+        }
+
+        this.WriteSelection(bindingPath, next);
+    }
+
+    private void WriteSelection(string bindingPath, IReadOnlyList<string> selectedValues)
+    {
+        JsonElement encoded = InputValueCodec.EncodeStringArray(selectedValues);
+        this.Context.UpdateDataModel(bindingPath, encoded);
+    }
+
+    private static string FirstSelectedValue(HashSet<string> selectedValues)
+    {
+        foreach (string item in selectedValues)
+        {
+            return item;
+        }
+
+        return string.Empty;
+    }
+
+    private static bool CoerceChecked(object? value) =>
+        value switch
+        {
+            bool b => b,
+            string s => string.Equals(s, "true", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(s, "on", StringComparison.OrdinalIgnoreCase),
+            _ => false,
+        };
+
+    private static bool TryParseJsonStringArray(string raw, out string[] values)
+    {
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(raw);
+            return InputValueCodec.TryDecodeStringArray(doc.RootElement, out values);
+        }
+        catch (JsonException)
+        {
+            values = [];
+            return false;
+        }
+    }
+}

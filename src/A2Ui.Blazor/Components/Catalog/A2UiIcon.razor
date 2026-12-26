@@ -1,0 +1,41 @@
+@implements IA2UiComponent
+
+@{
+    IconComponent? typed = this.Context.Component as IconComponent;
+    string? resolved = typed is not null ? this.Context.Resolve(typed.Name) : null;
+    string? rawLabel = this.Context.Component.Accessibility?.Label is not null
+        ? this.Context.Resolve(this.Context.Component.Accessibility.Label)
+        : null;
+    string? ariaLabel = string.IsNullOrEmpty(rawLabel) ? null : rawLabel;
+    string? role = ariaLabel is not null ? "img" : null;
+    string? ariaHidden = ariaLabel is null ? "true" : null;
+}
+
+@if (typed is not null
+    && IconResolver.TryExtractSvgPath(typed.Name, resolved, out string? svgPath)
+    && BlazorSecurityGuards.IsSafeSvgPath(svgPath))
+{
+    <svg class="a2ui-icon"
+         viewBox="0 0 24 24"
+         width="20"
+         height="20"
+         role="@role"
+         aria-label="@ariaLabel"
+         aria-hidden="@ariaHidden">
+        <path d="@svgPath" />
+    </svg>
+}
+else
+{
+    <span class="a2ui-icon"
+          role="@role"
+          aria-label="@ariaLabel"
+          aria-hidden="@ariaHidden">@IconResolver.ResolveGlyph(resolved)</span>
+}
+
+@code {
+    /// <summary>Gets or sets the rendering context for this component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+}

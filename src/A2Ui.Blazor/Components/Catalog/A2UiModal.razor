@@ -1,0 +1,131 @@
+@using Blazejewicz.A2Ui.Blazor.Services
+@using Microsoft.JSInterop
+@implements IA2UiComponent
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Context.Component is ModalComponent typed)
+{
+    <div class="a2ui-modal-wrapper">
+        @if (!string.IsNullOrEmpty(typed.Trigger) && Context.TryGetComponent(typed.Trigger, out A2UiComponent? triggerChild) && triggerChild is not null)
+        {
+            A2UiComponentContext triggerCtx = Context.WithChild(triggerChild);
+            <div class="a2ui-modal-trigger" role="presentation" @onclick="OpenModal">
+                <A2UiNode @key="triggerCtx.ScopedComponentId" Context="triggerCtx" />
+            </div>
+        }
+
+        <dialog @ref="_dialogRef" class="a2ui-modal" @oncancel="HandleCancel">
+            <button type="button"
+                    class="a2ui-modal-close"
+                    aria-label="Close"
+                    @onclick="CloseModal">×</button>
+            @if (!string.IsNullOrEmpty(typed.Content) && Context.TryGetComponent(typed.Content, out A2UiComponent? contentChild) && contentChild is not null)
+            {
+                A2UiComponentContext contentCtx = Context.WithChild(contentChild);
+                <div class="a2ui-modal-content">
+                    <A2UiNode @key="contentCtx.ScopedComponentId" Context="contentCtx" />
+                </div>
+            }
+        </dialog>
+    </div>
+}
+
+@code {
+    private const string ShowModalMethod = "showModal";
+    private const string CloseModalMethod = "closeModal";
+
+    private ElementReference _dialogRef;
+    private IJSObjectReference? _module;
+    private bool _isOpen;
+    private bool _pendingSync;
+
+    /// <summary>Gets or sets the per-node A2UI rendering context.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!this.Context.IsInteractive || !this._pendingSync)
+        {
+            return;
+        }
+
+        await this.SyncDialogStateAsync().ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        IJSObjectReference? module = this._module;
+        this._module = null;
+        if (module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await module.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException)
+        {
+            // Circuit already disconnected or runtime unavailable during disposal.
+        }
+    }
+
+    private void OpenModal()
+    {
+        if (!this.Context.IsInteractive || this._isOpen)
+        {
+            return;
+        }
+
+        this._isOpen = true;
+        this._pendingSync = true;
+    }
+
+    private void CloseModal()
+    {
+        if (!this._isOpen)
+        {
+            return;
+        }
+
+        this._isOpen = false;
+        if (this.Context.IsInteractive)
+        {
+            this._pendingSync = true;
+        }
+    }
+
+    private void HandleCancel()
+    {
+        this._isOpen = false;
+        this._pendingSync = false;
+    }
+
+    private async Task SyncDialogStateAsync()
+    {
+        bool shouldOpen = this._isOpen;
+        this._pendingSync = false;
+
+        try
+        {
+            IJSObjectReference module = await this.GetModuleAsync().ConfigureAwait(false);
+            string method = shouldOpen ? ShowModalMethod : CloseModalMethod;
+            await module.InvokeVoidAsync(method, this._dialogRef).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException)
+        {
+            // Safe no-op during Static SSR prerendering or after Blazor Server circuit disconnect.
+        }
+    }
+
+    private async ValueTask<IJSObjectReference> GetModuleAsync() =>
+        this._module ??= await this.JS
+            .InvokeAsync<IJSObjectReference>("import", BlazorUrlLauncher.ModulePath)
+            .ConfigureAwait(false);
+}

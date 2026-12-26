@@ -1,0 +1,99 @@
+@implements IA2UiComponent
+
+@if (Context.Component is TabsComponent { Tabs: { Length: > 0 } tabs })
+{
+    int activeIndex = _activeIndex >= 0 && _activeIndex < tabs.Length ? _activeIndex : 0;
+    TabDefinition activeTab = tabs[activeIndex];
+    string activeTabId = GetTabId(activeIndex);
+    string activePanelId = GetPanelId(activeIndex);
+
+    <div class="a2ui-tabs">
+        <div class="a2ui-tablist" role="tablist">
+            @for (int i = 0; i < tabs.Length; i++)
+            {
+                int tabIndex = i;
+                TabDefinition tab = tabs[i];
+                bool isSelected = tabIndex == activeIndex;
+                string tabId = GetTabId(tabIndex);
+                string panelId = GetPanelId(tabIndex);
+                string title = Context.Resolve(tab.Title) ?? string.Empty;
+
+                <button type="button"
+                        id="@tabId"
+                        class="a2ui-tab"
+                        role="tab"
+                        aria-selected="@(isSelected ? "true" : "false")"
+                        aria-controls="@panelId"
+                        tabindex="@(isSelected ? 0 : -1)"
+                        @key="tabId"
+                        @onclick="() => SelectTab(tabIndex)"
+                        @onkeydown="e => HandleKeyDown(e, tabs.Length)">@title</button>
+            }
+        </div>
+        <div id="@activePanelId"
+             class="a2ui-tabpanel"
+             role="tabpanel"
+             aria-labelledby="@activeTabId"
+             tabindex="0">
+            @if (Context.TryGetComponent(activeTab.Child, out A2UiComponent? child) && child is not null)
+            {
+                A2UiComponentContext childCtx = Context.WithChild(child);
+                <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private int _activeIndex;
+
+    /// <summary>Gets or sets the per-node A2UI rendering context.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (
+            this.Context.Component is not TabsComponent { Tabs: { Length: > 0 } tabs }
+            || this._activeIndex < 0
+            || this._activeIndex >= tabs.Length
+        )
+        {
+            this._activeIndex = 0;
+        }
+    }
+
+    private void SelectTab(int index) => this._activeIndex = index;
+
+    private void HandleKeyDown(KeyboardEventArgs e, int tabCount)
+    {
+        if (tabCount <= 0)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case "ArrowRight":
+                this._activeIndex = (this._activeIndex + 1) % tabCount;
+                break;
+            case "ArrowLeft":
+                this._activeIndex = (this._activeIndex - 1 + tabCount) % tabCount;
+                break;
+            case "Home":
+                this._activeIndex = 0;
+                break;
+            case "End":
+                this._activeIndex = tabCount - 1;
+                break;
+            default:
+                break;
+        }
+    }
+
+    private string GetTabId(int index) => $"{this.Context.ScopedComponentId}-tab-{index}";
+
+    private string GetPanelId(int index) => $"{this.Context.ScopedComponentId}-panel-{index}";
+}

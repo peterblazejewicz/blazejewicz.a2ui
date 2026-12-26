@@ -1,0 +1,95 @@
+@using System.Globalization
+@implements IA2UiComponent
+
+@{
+    string? justify = null;
+    string? align = null;
+    if (this.Context.Component is RowComponent row)
+    {
+        justify = row.Justify;
+        align = row.Align;
+    }
+}
+
+<div class="a2ui-row" data-justify="@justify" data-align="@align">
+    @foreach (A2UiComponentContext childCtx in this.ExpandChildren())
+    {
+        if (childCtx.Component.Weight is double weight and > 0)
+        {
+            <div class="a2ui-flex-item"
+                 @key="childCtx.ScopedComponentId"
+                 style="flex-grow: @weight.ToString(CultureInfo.InvariantCulture);">
+                <A2UiNode Context="childCtx" />
+            </div>
+        }
+        else
+        {
+            <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Gets or sets the per-node rendering context for this row component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    private List<A2UiComponentContext> ExpandChildren()
+    {
+        List<A2UiComponentContext> result = [];
+        A2UiComponent comp = this.Context.Component;
+
+        if (comp.Children is { } children)
+        {
+            if (children.Ids is { } ids)
+            {
+                foreach (string id in ids)
+                {
+                    if (this.Context.TryGetComponent(id, out A2UiComponent? child) && child is not null)
+                    {
+                        result.Add(this.Context.WithChild(child));
+                    }
+                }
+            }
+            else if (children.Template is { } tmpl)
+            {
+                string arrayPath = tmpl.Path.StartsWith('/') || string.IsNullOrEmpty(this.Context.ScopePath)
+                    ? tmpl.Path
+                    : $"{this.Context.ScopePath.TrimEnd('/')}/{tmpl.Path}";
+
+                int count = this.Context.Surface.DataModel.GetArrayLength(arrayPath);
+                if (count > 0
+                    && this.Context.TryGetComponent(tmpl.ComponentId, out A2UiComponent? templateComp)
+                    && templateComp is not null)
+                {
+                    string trimmedPath = arrayPath.Trim('/');
+                    for (int i = 0; i < count; i++)
+                    {
+                        string indexText = i.ToString(CultureInfo.InvariantCulture);
+                        string itemBasePath = trimmedPath.Length == 0
+                            ? $"/{indexText}"
+                            : $"/{trimmedPath}/{indexText}";
+                        string itemScopePrefix = string.IsNullOrEmpty(this.Context.ScopePrefix)
+                            ? indexText
+                            : $"{this.Context.ScopePrefix}.{indexText}";
+
+                        result.Add(this.Context.WithChild(templateComp, itemBasePath, i, itemScopePrefix));
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        foreach (A2UiComponent child in this.Context.Surface.Components.Values)
+        {
+            if (string.Equals(child.Parent, comp.Id, StringComparison.Ordinal))
+            {
+                result.Add(this.Context.WithChild(child));
+            }
+        }
+
+        return result;
+    }
+}

@@ -1,0 +1,16 @@
+@implements IA2UiComponent
+
+@{
+    string axis = (this.Context.Component as DividerComponent)?.Axis == "vertical"
+        ? "vertical"
+        : "horizontal";
+}
+
+<hr class="a2ui-divider" aria-orientation="@axis" data-orientation="@axis" />
+
+@code {
+    /// <summary>Gets or sets the rendering context for this component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+}

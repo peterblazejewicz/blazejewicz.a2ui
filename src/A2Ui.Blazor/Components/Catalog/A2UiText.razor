@@ -1,0 +1,50 @@
+@implements IA2UiComponent
+
+@{
+    string? text = this.Context.Resolve(this.Context.Component.Text);
+    string? rawVariant = (this.Context.Component as TextComponent)?.Variant;
+    bool allowLegacyHeadings = this.Context.Surface.Version != A2UiProtocolVersion.V10;
+    string variant = rawVariant switch
+    {
+        "caption" => "caption",
+        "h1" when allowLegacyHeadings => "h1",
+        "h2" when allowLegacyHeadings => "h2",
+        "h3" when allowLegacyHeadings => "h3",
+        "h4" when allowLegacyHeadings => "h4",
+        "h5" when allowLegacyHeadings => "h5",
+        _ => "body",
+    };
+    RenderFragment content = Blazejewicz.A2Ui.Blazor.Rendering.MarkdownSubsetRenderer.Render(text);
+}
+
+@switch (variant)
+{
+    case "caption":
+        <small class="a2ui-text" data-variant="@variant">@content</small>
+        break;
+    case "h1":
+        <h1 class="a2ui-text" data-variant="@variant">@content</h1>
+        break;
+    case "h2":
+        <h2 class="a2ui-text" data-variant="@variant">@content</h2>
+        break;
+    case "h3":
+        <h3 class="a2ui-text" data-variant="@variant">@content</h3>
+        break;
+    case "h4":
+        <h4 class="a2ui-text" data-variant="@variant">@content</h4>
+        break;
+    case "h5":
+        <h5 class="a2ui-text" data-variant="@variant">@content</h5>
+        break;
+    default:
+        <p class="a2ui-text" data-variant="@variant">@content</p>
+        break;
+}
+
+@code {
+    /// <summary>Gets or sets the rendering context for this component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+}

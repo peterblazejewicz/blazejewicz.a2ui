@@ -1,0 +1,107 @@
+@using System.Globalization
+@implements IA2UiComponent
+
+@{
+    string direction = "vertical";
+    bool isOrdered = false;
+    if (this.Context.Component is ListComponent list)
+    {
+        if (!string.IsNullOrEmpty(list.Direction))
+        {
+            direction = list.Direction;
+        }
+
+        isOrdered = this.Context.Surface.Version != A2UiProtocolVersion.V10
+            && string.Equals(list.ListStyle, "ordered", StringComparison.Ordinal);
+    }
+
+    List<A2UiComponentContext> children = this.ExpandChildren();
+}
+
+@if (isOrdered)
+{
+    <ol class="a2ui-list" data-direction="@direction">
+        @foreach (A2UiComponentContext childCtx in children)
+        {
+            <li class="a2ui-list-item" @key="childCtx.ScopedComponentId">
+                <A2UiNode Context="childCtx" />
+            </li>
+        }
+    </ol>
+}
+else
+{
+    <ul class="a2ui-list" data-direction="@direction">
+        @foreach (A2UiComponentContext childCtx in children)
+        {
+            <li class="a2ui-list-item" @key="childCtx.ScopedComponentId">
+                <A2UiNode Context="childCtx" />
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>Gets or sets the per-node rendering context for this list component.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    private List<A2UiComponentContext> ExpandChildren()
+    {
+        List<A2UiComponentContext> result = [];
+        A2UiComponent comp = this.Context.Component;
+
+        if (comp.Children is { } children)
+        {
+            if (children.Ids is { } ids)
+            {
+                foreach (string id in ids)
+                {
+                    if (this.Context.TryGetComponent(id, out A2UiComponent? child) && child is not null)
+                    {
+                        result.Add(this.Context.WithChild(child));
+                    }
+                }
+            }
+            else if (children.Template is { } tmpl)
+            {
+                string arrayPath = tmpl.Path.StartsWith('/') || string.IsNullOrEmpty(this.Context.ScopePath)
+                    ? tmpl.Path
+                    : $"{this.Context.ScopePath.TrimEnd('/')}/{tmpl.Path}";
+
+                int count = this.Context.Surface.DataModel.GetArrayLength(arrayPath);
+                if (count > 0
+                    && this.Context.TryGetComponent(tmpl.ComponentId, out A2UiComponent? templateComp)
+                    && templateComp is not null)
+                {
+                    string trimmedPath = arrayPath.Trim('/');
+                    for (int i = 0; i < count; i++)
+                    {
+                        string indexText = i.ToString(CultureInfo.InvariantCulture);
+                        string itemBasePath = trimmedPath.Length == 0
+                            ? $"/{indexText}"
+                            : $"/{trimmedPath}/{indexText}";
+                        string itemScopePrefix = string.IsNullOrEmpty(this.Context.ScopePrefix)
+                            ? indexText
+                            : $"{this.Context.ScopePrefix}.{indexText}";
+
+                        result.Add(this.Context.WithChild(templateComp, itemBasePath, i, itemScopePrefix));
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        foreach (A2UiComponent child in this.Context.Surface.Components.Values)
+        {
+            if (string.Equals(child.Parent, comp.Id, StringComparison.Ordinal))
+            {
+                result.Add(this.Context.WithChild(child));
+            }
+        }
+
+        return result;
+    }
+}

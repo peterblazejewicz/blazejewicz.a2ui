@@ -1,0 +1,58 @@
+@implements IA2UiComponent
+
+@if (Context.Component is ButtonComponent typed)
+{
+    bool allPass = CheckEvaluator.AllChecksPassing(typed, Context.EvaluationSession);
+    CheckEvaluationResult? firstFailure = CheckEvaluator.FirstFailingCheck(typed, Context.EvaluationSession);
+    string? firstErrorMessage = firstFailure?.Message;
+    bool hasError = !string.IsNullOrEmpty(firstErrorMessage);
+    string errorId = $"{Context.ScopedComponentId}-error";
+    string variant = string.IsNullOrEmpty(typed.Variant) ? "default" : typed.Variant;
+
+    <button type="button"
+            class="a2ui-button"
+            data-variant="@variant"
+            disabled="@(!Context.IsInteractive || !allPass)"
+            title="@firstErrorMessage"
+            aria-describedby="@(hasError ? errorId : null)"
+            @onclick="OnClick">
+        @if (!string.IsNullOrEmpty(typed.Child) && Context.TryGetComponent(typed.Child, out A2UiComponent? child) && child is not null)
+        {
+            A2UiComponentContext childCtx = Context.WithChild(child);
+            <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+        }
+        else
+        {
+            @(Context.Resolve(typed.Text) ?? Context.Resolve(typed.Label) ?? string.Empty)
+        }
+    </button>
+    @if (hasError)
+    {
+        <span id="@errorId" class="a2ui-validation-error" role="alert">@firstErrorMessage</span>
+    }
+}
+
+@code {
+    /// <summary>Gets or sets the per-node A2UI rendering context.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    private void OnClick()
+    {
+        if (!this.Context.IsInteractive || this.Context.Component is not ButtonComponent typed)
+        {
+            return;
+        }
+
+        if (!CheckEvaluator.AllChecksPassing(typed, this.Context.EvaluationSession))
+        {
+            return;
+        }
+
+        if (typed.Action is { } action)
+        {
+            this.Context.DispatchAction(action);
+        }
+    }
+}

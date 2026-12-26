@@ -1,0 +1,62 @@
+@implements IA2UiComponent
+
+@if (this._safeUrl is not null || !string.IsNullOrEmpty(this._rawUrl))
+{
+    if (!string.IsNullOrEmpty(this._description))
+    {
+        <figure class="a2ui-audio-player">
+            @if (this._safeUrl is not null)
+            {
+                <audio class="a2ui-audio" controls src="@this._safeUrl"></audio>
+            }
+            else
+            {
+                <div class="a2ui-media-blocked" role="status">Blocked unsafe media URL</div>
+            }
+            <figcaption class="a2ui-audio-description">@this._description</figcaption>
+        </figure>
+    }
+    else if (this._safeUrl is not null)
+    {
+        <audio class="a2ui-audio" controls src="@this._safeUrl"></audio>
+    }
+    else
+    {
+        <div class="a2ui-media-blocked" role="status">Blocked unsafe media URL</div>
+    }
+}
+
+@code
+{
+    private string? _rawUrl;
+    private string? _safeUrl;
+    private string? _description;
+
+    /// <inheritdoc />
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (this.Context.Component is not AudioPlayerComponent typed)
+        {
+            this._rawUrl = null;
+            this._safeUrl = null;
+            this._description = null;
+            return;
+        }
+
+        string? rawUrl = this.Context.Resolve(typed.Url);
+        string? safeUrl = BlazorSecurityGuards.GetSafeMediaUrl(rawUrl, this.Context.MediaUrlPolicy);
+        if (!string.IsNullOrEmpty(rawUrl) && safeUrl is null && this.Context.Logger is not null)
+        {
+            BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);
+        }
+
+        this._rawUrl = rawUrl;
+        this._safeUrl = safeUrl;
+        this._description = this.Context.Resolve(typed.Description);
+    }
+}
