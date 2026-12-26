@@ -41,6 +41,7 @@ public static class MarkdownSubsetRenderer
 
         int position = 0;
         int length = markdown.Length;
+        int sequence = 0;
 
         while (position < length)
         {
@@ -52,7 +53,7 @@ public static class MarkdownSubsetRenderer
 
             if (TryParseHeading(line, out int level, out string headingContent))
             {
-                RenderHeading(builder, level, headingContent);
+                RenderHeading(builder, level, headingContent, ref sequence);
                 continue;
             }
 
@@ -72,7 +73,7 @@ public static class MarkdownSubsetRenderer
                     items.Add(nextItem);
                 }
 
-                RenderList(builder, items, ordered: false);
+                RenderList(builder, items, ordered: false, ref sequence);
                 continue;
             }
 
@@ -92,7 +93,7 @@ public static class MarkdownSubsetRenderer
                     items.Add(nextItem);
                 }
 
-                RenderList(builder, items, ordered: true);
+                RenderList(builder, items, ordered: true, ref sequence);
                 continue;
             }
 
@@ -117,60 +118,38 @@ public static class MarkdownSubsetRenderer
                 paragraph.Append(nextLine.Trim());
             }
 
-            RenderParagraph(builder, paragraph.ToString());
+            RenderParagraph(builder, paragraph.ToString(), ref sequence);
         }
     }
 
-    private static void RenderHeading(RenderTreeBuilder builder, int level, string text)
+    private static void RenderHeading(RenderTreeBuilder builder, int level, string text, ref int sequence)
     {
-        builder.OpenElement(0, s_headingTags[level - 1]);
-        builder.OpenRegion(1);
-        RenderInline(builder, text, 0);
-        builder.CloseRegion();
+        builder.OpenElement(sequence++, s_headingTags[level - 1]);
+        RenderInline(builder, text, 0, ref sequence);
         builder.CloseElement();
     }
 
-    private static void RenderList(RenderTreeBuilder builder, List<string> items, bool ordered)
+    private static void RenderList(RenderTreeBuilder builder, List<string> items, bool ordered, ref int sequence)
     {
-        if (ordered)
-        {
-            builder.OpenElement(5, "ol");
-            foreach (string item in items)
-            {
-                builder.OpenElement(6, "li");
-                builder.OpenRegion(7);
-                RenderInline(builder, item, 0);
-                builder.CloseRegion();
-                builder.CloseElement();
-            }
-
-            builder.CloseElement();
-            return;
-        }
-
-        builder.OpenElement(2, "ul");
+        builder.OpenElement(sequence++, ordered ? "ol" : "ul");
         foreach (string item in items)
         {
-            builder.OpenElement(3, "li");
-            builder.OpenRegion(4);
-            RenderInline(builder, item, 0);
-            builder.CloseRegion();
+            builder.OpenElement(sequence++, "li");
+            RenderInline(builder, item, 0, ref sequence);
             builder.CloseElement();
         }
 
         builder.CloseElement();
     }
 
-    private static void RenderParagraph(RenderTreeBuilder builder, string text)
+    private static void RenderParagraph(RenderTreeBuilder builder, string text, ref int sequence)
     {
-        builder.OpenElement(8, "p");
-        builder.OpenRegion(9);
-        RenderInline(builder, text, 0);
-        builder.CloseRegion();
+        builder.OpenElement(sequence++, "p");
+        RenderInline(builder, text, 0, ref sequence);
         builder.CloseElement();
     }
 
-    private static void RenderInline(RenderTreeBuilder builder, string text, int depth)
+    private static void RenderInline(RenderTreeBuilder builder, string text, int depth, ref int sequence)
     {
         if (text.Length == 0)
         {
@@ -179,7 +158,7 @@ public static class MarkdownSubsetRenderer
 
         if (depth >= MaxInlineDepth)
         {
-            builder.AddContent(0, text);
+            builder.AddContent(sequence++, text);
             return;
         }
 
@@ -196,9 +175,9 @@ public static class MarkdownSubsetRenderer
                 int closeTick = text.IndexOf('`', index + 1);
                 if (closeTick > index + 1)
                 {
-                    FlushPlainText(builder, text, plainStart, index);
-                    builder.OpenElement(2, "code");
-                    builder.AddContent(3, text[(index + 1)..closeTick]);
+                    FlushPlainText(builder, text, plainStart, index, ref sequence);
+                    builder.OpenElement(sequence++, "code");
+                    builder.AddContent(sequence++, text[(index + 1)..closeTick]);
                     builder.CloseElement();
                     index = closeTick + 1;
                     plainStart = index;
@@ -210,11 +189,9 @@ public static class MarkdownSubsetRenderer
                 int closeStrong = FindClosingStrong(text, index + 2);
                 if (closeStrong > index + 2)
                 {
-                    FlushPlainText(builder, text, plainStart, index);
-                    builder.OpenElement(4, "strong");
-                    builder.OpenRegion(5);
-                    RenderInline(builder, text[(index + 2)..closeStrong], depth + 1);
-                    builder.CloseRegion();
+                    FlushPlainText(builder, text, plainStart, index, ref sequence);
+                    builder.OpenElement(sequence++, "strong");
+                    RenderInline(builder, text[(index + 2)..closeStrong], depth + 1, ref sequence);
                     builder.CloseElement();
                     index = closeStrong + 2;
                     plainStart = index;
@@ -229,11 +206,9 @@ public static class MarkdownSubsetRenderer
                 int closeEm = FindClosingEmphasis(text, index + 1);
                 if (closeEm > index + 1)
                 {
-                    FlushPlainText(builder, text, plainStart, index);
-                    builder.OpenElement(6, "em");
-                    builder.OpenRegion(7);
-                    RenderInline(builder, text[(index + 1)..closeEm], depth + 1);
-                    builder.CloseRegion();
+                    FlushPlainText(builder, text, plainStart, index, ref sequence);
+                    builder.OpenElement(sequence++, "em");
+                    RenderInline(builder, text[(index + 1)..closeEm], depth + 1, ref sequence);
                     builder.CloseElement();
                     index = closeEm + 1;
                     plainStart = index;
@@ -245,10 +220,8 @@ public static class MarkdownSubsetRenderer
                 && TryParseLinkOrImage(text, index, out int labelStart, out int labelEnd, out int endIndex)
             )
             {
-                FlushPlainText(builder, text, plainStart, index);
-                builder.OpenRegion(8);
-                RenderInline(builder, text[labelStart..labelEnd], depth + 1);
-                builder.CloseRegion();
+                FlushPlainText(builder, text, plainStart, index, ref sequence);
+                RenderInline(builder, text[labelStart..labelEnd], depth + 1, ref sequence);
                 index = endIndex;
                 plainStart = index;
                 continue;
@@ -257,14 +230,14 @@ public static class MarkdownSubsetRenderer
             index++;
         }
 
-        FlushPlainText(builder, text, plainStart, length);
+        FlushPlainText(builder, text, plainStart, length, ref sequence);
     }
 
-    private static void FlushPlainText(RenderTreeBuilder builder, string text, int start, int end)
+    private static void FlushPlainText(RenderTreeBuilder builder, string text, int start, int end, ref int sequence)
     {
         if (end > start)
         {
-            builder.AddContent(1, text[start..end]);
+            builder.AddContent(sequence++, text[start..end]);
         }
     }
 

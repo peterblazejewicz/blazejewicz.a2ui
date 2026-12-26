@@ -14,33 +14,12 @@
         "h5" when allowLegacyHeadings => "h5",
         _ => "body",
     };
+    string? role = variant is "h1" or "h2" or "h3" or "h4" or "h5" ? "heading" : null;
+    string? ariaLevel = variant is "h1" or "h2" or "h3" or "h4" or "h5" ? variant[1..] : null;
     RenderFragment content = Blazejewicz.A2Ui.Blazor.Rendering.MarkdownSubsetRenderer.Render(text);
 }
 
-@switch (variant)
-{
-    case "caption":
-        <small class="a2ui-text" data-variant="@variant">@content</small>
-        break;
-    case "h1":
-        <h1 class="a2ui-text" data-variant="@variant">@content</h1>
-        break;
-    case "h2":
-        <h2 class="a2ui-text" data-variant="@variant">@content</h2>
-        break;
-    case "h3":
-        <h3 class="a2ui-text" data-variant="@variant">@content</h3>
-        break;
-    case "h4":
-        <h4 class="a2ui-text" data-variant="@variant">@content</h4>
-        break;
-    case "h5":
-        <h5 class="a2ui-text" data-variant="@variant">@content</h5>
-        break;
-    default:
-        <p class="a2ui-text" data-variant="@variant">@content</p>
-        break;
-}
+<div class="a2ui-text" data-variant="@variant" role="@role" aria-level="@ariaLevel">@content</div>
 
 @code {
     /// <summary>Gets or sets the rendering context for this component.</summary>

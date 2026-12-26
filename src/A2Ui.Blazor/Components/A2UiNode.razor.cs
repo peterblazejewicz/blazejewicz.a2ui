@@ -7,15 +7,13 @@ namespace Blazejewicz.A2Ui.Blazor.Components;
 
 /// <summary>
 /// Recursive Blazor node wrapper emitting deterministic test markers, projecting accessibility metadata,
-/// guarding component cycles, and tracking data-model reads for selective <see cref="ShouldRender"/>.
+/// and guarding component cycles.
 /// </summary>
 public sealed partial class A2UiNode : ComponentBase, IDisposable
 {
-    private readonly HashSet<string> _readPaths = new(StringComparer.Ordinal);
     private A2UiBlazorCatalogEntry? _entry;
     private AccessibilityProjectionResult _accessibility;
     private bool _cycleDetected;
-    private long _lastRenderedGeneration = -1;
     private string? _registeredNodeKey;
 
     /// <summary>Gets or sets the rendering context for this node.</summary>
@@ -72,11 +70,7 @@ public sealed partial class A2UiNode : ComponentBase, IDisposable
 
         this._entry = resolved;
 
-        this._readPaths.Clear();
-        using (this.Context.EvaluationSession.BeginReadTracking(path => this._readPaths.Add(path)))
-        {
-            this._accessibility = AccessibilityProjection.Project(this.Context.Component, this.Context.EvaluationSession);
-        }
+        this._accessibility = AccessibilityProjection.Project(this.Context.Component, this.Context.EvaluationSession);
 
         if (this.Context.Logger is not null)
         {
@@ -96,20 +90,7 @@ public sealed partial class A2UiNode : ComponentBase, IDisposable
             }
 
             this._registeredNodeKey = key;
-            tracker.RegisterNodeReads(key, this._readPaths);
-            this._lastRenderedGeneration = tracker.Generation;
         }
-    }
-
-    /// <inheritdoc />
-    protected override bool ShouldRender()
-    {
-        if (this.Context.StateTracker is null || this._lastRenderedGeneration < 0)
-        {
-            return true;
-        }
-
-        return this.Context.StateTracker.IsNodeDirty(this.Context.ScopedComponentId, this._lastRenderedGeneration);
     }
 
     /// <inheritdoc />

@@ -8,7 +8,6 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.JSInterop;
 
 namespace Blazejewicz.A2Ui.Blazor.Components;
 
@@ -267,15 +266,7 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
         }
 
         this._disposed = true;
-        try
-        {
-            this.CleanupSurfaceResources();
-        }
-        catch (JSDisconnectedException)
-        {
-            // Normal Blazor Server circuit disconnect.
-        }
-
+        this.CleanupSurfaceResources();
         return ValueTask.CompletedTask;
     }
 }

@@ -47,10 +47,7 @@ public static class A2UiBlazorServiceCollectionExtensions
             )
         );
         services.TryAddScoped<IUrlLauncher>(sp =>
-            new BlazorUrlLauncher(
-                sp.GetRequiredService<IJSRuntime>(),
-                options.MediaUrlPolicy
-            )
+            new BlazorUrlLauncher(sp.GetRequiredService<IJSRuntime>())
         );
 
         return services;
