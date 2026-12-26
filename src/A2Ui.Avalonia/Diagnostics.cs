@@ -9,12 +9,12 @@ namespace Blazejewicz.A2Ui.Avalonia;
 internal static class Diagnostics
 {
     public static readonly ActivitySource RendererSource = new(
-        name: "A2Ui.Avalonia.Renderer",
+        name: A2UiAvaloniaTelemetry.RendererActivitySourceName,
         version: typeof(Diagnostics).Assembly.GetName().Version?.ToString() ?? "0.0.0"
     );
 
     public static readonly ActivitySource BridgeSource = new(
-        name: "A2Ui.Avalonia.Bridge",
+        name: A2UiAvaloniaTelemetry.BridgeActivitySourceName,
         version: typeof(Diagnostics).Assembly.GetName().Version?.ToString() ?? "0.0.0"
     );
 }

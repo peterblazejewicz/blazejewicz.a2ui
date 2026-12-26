@@ -171,6 +171,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     {
         if (!TryParse(json, out A2UiOperation? op, out A2UiDiagnostic? error))
         {
+            RecordActivityError(Activity.Current, error.Message, error.Cause);
             this.EmitDiagnostic(error);
             return A2UiProcessResult.Fail(error);
         }
@@ -185,6 +186,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     {
         if (!TryParse(element, out A2UiOperation? op, out A2UiDiagnostic? error))
         {
+            RecordActivityError(Activity.Current, error.Message, error.Cause);
             this.EmitDiagnostic(error);
             return A2UiProcessResult.Fail(error);
         }
@@ -302,7 +304,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             new Dictionary<string, object> { ["SurfaceId"] = surfaceId, ["MessageType"] = messageType }
         );
 
-        return this.ExecuteOperationCore(operation, suppressThrow);
+        return this.ExecuteOperationCore(operation, suppressThrow, activity);
     }
 
     private static string GetSpanOperationName(A2UiOperation operation) =>
@@ -317,7 +319,11 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             _ => operation.OperationType,
         };
 
-    private A2UiProcessResult ExecuteOperationCore(A2UiOperation operation, bool suppressThrow = false)
+    private A2UiProcessResult ExecuteOperationCore(
+        A2UiOperation operation,
+        bool suppressThrow = false,
+        Activity? activity = null
+    )
     {
         SurfaceCreatedEventArgs? createdArgs = null;
         SurfaceDeletedEventArgs? deletedArgs = null;
@@ -509,7 +515,19 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
 
         if (diagnostic is not null)
         {
+            Exception? activityException = !suppressThrow && pendingException is not null
+                ? pendingException
+                : diagnostic.Cause;
+            RecordActivityError(activity ?? Activity.Current, diagnostic.Message, activityException);
             this.EmitDiagnostic(diagnostic);
+        }
+        else if (pendingException is not null)
+        {
+            RecordActivityError(
+                activity ?? Activity.Current,
+                pendingException.Message,
+                suppressThrow ? null : pendingException
+            );
         }
 
         if (pendingException is not null && !suppressThrow)
@@ -598,8 +616,6 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
         catch (A2UiMessageValidationException ex)
         {
-            activity?.SetStatus(ActivityStatusCode.Error, ex.Message);
-            activity?.AddException(ex);
             SurfaceManagerLog.ValidationFailed(this._logger, messageType, ex.Message);
             string errorSurfaceId =
                 message.CreateSurface?.SurfaceId
@@ -611,7 +627,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                 ? message.Version!
                 : A2UiProtocol.LatestV09;
             A2UiProtocolVersion parsedVersion = A2UiProtocolVersionExtensions.Parse(errorVersion);
-            if (!this.ReportValidationFailure(ex, errorSurfaceId, parsedVersion))
+            if (!this.ReportValidationFailure(ex, errorSurfaceId, parsedVersion, activity))
             {
                 throw;
             }
@@ -619,8 +635,18 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
 
         var adapter = (V09VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.LatestV09);
-        var op = adapter.Adapt(message);
-        this.ExecuteOperationCore(op);
+        A2UiOperation op;
+        try
+        {
+            op = adapter.Adapt(message);
+        }
+        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
+        {
+            RecordActivityError(activity ?? Activity.Current, ex.Message, ex);
+            throw;
+        }
+
+        this.ExecuteOperationCore(op, activity: activity);
     }
 
     /// <summary>
@@ -753,15 +779,38 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         };
     }
 
+    private static void RecordActivityError(Activity? activity, string? description, Exception? ex)
+    {
+        if (activity is null || ex is OperationCanceledException)
+        {
+            return;
+        }
+
+        activity.SetStatus(ActivityStatusCode.Error, description);
+        if (ex is not null)
+        {
+            activity.AddException(ex);
+        }
+    }
+
     private bool ReportValidationFailure(Exception ex, JsonElement element)
     {
-        this.EmitDiagnostic(CreateValidationDiagnostic(ex, element));
+        A2UiDiagnostic diagnostic = CreateValidationDiagnostic(ex, element);
+        RecordActivityError(Activity.Current, diagnostic.Message, ex);
+        this.EmitDiagnostic(diagnostic);
         return this._options.ErrorHandlingMode == A2UiErrorHandlingMode.ReportOnly;
     }
 
-    private bool ReportValidationFailure(Exception ex, string surfaceId, A2UiProtocolVersion version)
+    private bool ReportValidationFailure(
+        Exception ex,
+        string surfaceId,
+        A2UiProtocolVersion version,
+        Activity? activity = null
+    )
     {
-        this.EmitDiagnostic(CreateValidationDiagnostic(ex, surfaceId, version));
+        A2UiDiagnostic diagnostic = CreateValidationDiagnostic(ex, surfaceId, version);
+        RecordActivityError(activity ?? Activity.Current, diagnostic.Message, ex);
+        this.EmitDiagnostic(diagnostic);
         return this._options.ErrorHandlingMode == A2UiErrorHandlingMode.ReportOnly;
     }
 

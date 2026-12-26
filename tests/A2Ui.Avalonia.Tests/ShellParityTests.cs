@@ -7,6 +7,7 @@ using Blazejewicz.A2Ui.Avalonia.Shell.ViewModels;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -117,6 +118,7 @@ public sealed class ShellParityTests
             };
         });
 
+        using var listener = new TestActivityListener("A2Ui.Shell.A2AClient");
         using var http = new HttpClient(handler);
         var client = new A2AAgentClient(
             http,
@@ -130,6 +132,14 @@ public sealed class ShellParityTests
 
         _ = await client.SendTextRawAsync("Follow up", TestContext.Current.CancellationToken).ConfigureAwait(true);
         Assert.Equal(2, capturedRequests.Count);
+
+        var spans = listener
+            .StoppedActivities.Where(a =>
+                a.OperationName == "A2A.SendMessage" && Equals(a.GetTagItem("http.url"), "http://localhost:10002")
+            )
+            .ToList();
+        Assert.Equal(2, spans.Count);
+        Assert.All(spans, span => Assert.Equal(0, span.GetTagItem("a2ui.message_count")));
 
         using var firstDoc = JsonDocument.Parse(capturedRequests[0]);
         JsonElement firstMsg = firstDoc.RootElement.GetProperty("params").GetProperty("message");
@@ -161,6 +171,75 @@ public sealed class ShellParityTests
         using var secondDoc = JsonDocument.Parse(capturedRequests[1]);
         JsonElement secondMsg = secondDoc.RootElement.GetProperty("params").GetProperty("message");
         Assert.Equal("ctx-persisted-42", secondMsg.GetProperty("contextId").GetString());
+    }
+
+    [Fact]
+    public async Task A2AAgentClient_SetsMessageCountTag_ForNonEmptyResponseAsync()
+    {
+        const string ServerUrl = "http://localhost:10003";
+        using var handler = new StubHttpMessageHandler(_ =>
+        {
+            string rpcReply =
+                $$"""
+                {
+                  "jsonrpc": "2.0",
+                  "id": "1",
+                  "result": {
+                    "id": "task-2",
+                    "contextId": "ctx-non-empty",
+                    "status": {
+                      "state": "completed",
+                      "message": {
+                        "role": "agent",
+                        "messageId": "msg-agent-1",
+                        "parts": [
+                          {
+                            "kind": "data",
+                            "metadata": { "mimeType": "application/a2ui+json" },
+                            "data": { "version": "1.0", "createSurface": { "surfaceId": "s1", "catalogId": "{{A2UiProtocol.BasicCatalogIdV10}}" } }
+                          },
+                          {
+                            "kind": "data",
+                            "metadata": { "mimeType": "application/json" },
+                            "data": { "ignored": true }
+                          },
+                          {
+                            "kind": "data",
+                            "metadata": { "mimeType": "application/a2ui+json" },
+                            "data": { "version": "1.0", "updateComponents": { "surfaceId": "s1", "components": [{ "id": "root", "component": "Text", "text": "Hi" }] } }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+                """;
+            return Task.FromResult(
+                new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(rpcReply, Encoding.UTF8, "application/json"),
+                }
+            );
+        });
+
+        using var listener = new TestActivityListener("A2Ui.Shell.A2AClient");
+        using var http = new HttpClient(handler);
+        var client = new A2AAgentClient(
+            http,
+            new AgentConfig(ServerUrl, "Test", "Ask..."),
+            NullLogger<A2AAgentClient>.Instance
+        );
+
+        IReadOnlyList<string> messages = await client
+            .SendTextRawAsync("Show UI", TestContext.Current.CancellationToken)
+            .ConfigureAwait(true);
+
+        Assert.Equal(2, messages.Count);
+        var span = Assert.Single(
+            listener.StoppedActivities,
+            a => a.OperationName == "A2A.SendMessage" && Equals(a.GetTagItem("http.url"), ServerUrl)
+        );
+        Assert.Equal(2, span.GetTagItem("a2ui.message_count"));
     }
 
     [Fact]

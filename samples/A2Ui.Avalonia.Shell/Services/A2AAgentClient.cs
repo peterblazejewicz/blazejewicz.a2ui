@@ -94,8 +94,7 @@ public sealed class A2AAgentClient(
             new TextPart { Text = text },
         ];
 
-        var (task, correlationId) = await this.SendInternalAsync(parts, ct).ConfigureAwait(false);
-        return this.ExtractA2UiMessages(task, correlationId);
+        return await this.SendInternalAsync(parts, this.ExtractA2UiMessages, ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<string>> SendTextRawAsync(string text, CancellationToken ct = default)
@@ -107,8 +106,7 @@ public sealed class A2AAgentClient(
             new TextPart { Text = text },
         ];
 
-        var (task, correlationId) = await this.SendInternalAsync(parts, ct).ConfigureAwait(false);
-        return this.ExtractRawA2UiMessages(task, correlationId);
+        return await this.SendInternalAsync(parts, this.ExtractRawA2UiMessages, ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<A2UiMessage>> SendActionAsync(object userAction, CancellationToken ct = default)
@@ -131,8 +129,7 @@ public sealed class A2AAgentClient(
             },
         ];
 
-        var (task, correlationId) = await this.SendInternalAsync(parts, ct).ConfigureAwait(false);
-        return this.ExtractA2UiMessages(task, correlationId);
+        return await this.SendInternalAsync(parts, this.ExtractA2UiMessages, ct).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<string>> SendActionRawAsync(object userAction, CancellationToken ct = default)
@@ -155,11 +152,14 @@ public sealed class A2AAgentClient(
             },
         ];
 
-        var (task, correlationId) = await this.SendInternalAsync(parts, ct).ConfigureAwait(false);
-        return this.ExtractRawA2UiMessages(task, correlationId);
+        return await this.SendInternalAsync(parts, this.ExtractRawA2UiMessages, ct).ConfigureAwait(false);
     }
 
-    private async Task<(AgentTask? task, string correlationId)> SendInternalAsync(List<Part> parts, CancellationToken ct)
+    private async Task<IReadOnlyList<T>> SendInternalAsync<T>(
+        List<Part> parts,
+        Func<AgentTask?, string, List<T>> extract,
+        CancellationToken ct
+    )
     {
         string correlationId = Guid.NewGuid().ToString("N");
         string messageId = Guid.NewGuid().ToString();
@@ -242,7 +242,10 @@ public sealed class A2AAgentClient(
             activity?.SetTag("http.status_code", (int)response.StatusCode);
             activity?.SetTag("http.response_content_length", responseBodyBytes.LongLength);
 
-            return (task, correlationId);
+            List<T> messages = extract(task, correlationId);
+            activity?.SetTag("a2ui.message_count", messages.Count);
+
+            return messages;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

@@ -8,7 +8,7 @@ namespace Blazejewicz.AgUi.Protocol;
 internal static class Diagnostics
 {
     public static readonly ActivitySource Source = new(
-        name: "AgUi.Protocol",
+        name: AgUiTelemetry.ActivitySourceName,
         version: typeof(Diagnostics).Assembly.GetName().Version?.ToString() ?? "0.0.0"
     );
 }

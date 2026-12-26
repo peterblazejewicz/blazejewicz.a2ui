@@ -9,34 +9,43 @@
 * **Structured logging:** Compile-time source-generated `[LoggerMessage]` partial methods (`Microsoft.Extensions.Logging`) for zero-allocation structured events.
 * **Ambient correlation:** `ILogger.BeginScope` key-value dictionaries flowing across `AsyncLocal` boundaries.
 
-Public OpenTelemetry registration constants for the core SDK are exposed on `Blazejewicz.A2Ui.Core.A2UiTelemetry` (`ActivitySourceName` and `MeterName`, both `"A2Ui.Core"`).
+Public OpenTelemetry registration constants are exposed per library package:
+
+* `Blazejewicz.A2Ui.Core.A2UiTelemetry`: `ActivitySourceName` (`"A2Ui.Core"`), `MeterName` (`"A2Ui.Core"`), `SurfaceOperationsInstrumentName` (`"a2ui.surface.operations"`), `ActiveSurfacesInstrumentName` (`"a2ui.surfaces.active"`), and `ErrorsInstrumentName` (`"a2ui.errors"`).
+* `Blazejewicz.AgUi.Protocol.AgUiTelemetry`: `ActivitySourceName` (`"AgUi.Protocol"`).
+* `Blazejewicz.A2Ui.Avalonia.A2UiAvaloniaTelemetry`: `RendererActivitySourceName` (`"A2Ui.Avalonia.Renderer"`) and `BridgeActivitySourceName` (`"A2Ui.Avalonia.Bridge"`).
 
 ## 2. Distributed tracing (`ActivitySource`)
 
 Five `ActivitySource` instances instrument execution across the solution:
 
-| `ActivitySource` Name | Defined In | Span Name(s) | Kind | Key Tags |
-|-----------------------|------------|--------------|------|----------|
-| `A2Ui.Core` | `src/A2Ui.Core/Diagnostics.cs` | `Surface.CreateSurface`<br/>`Surface.UpdateComponents`<br/>`Surface.UpdateDataModel`<br/>`Surface.DeleteSurface`<br/>`Surface.CallRendererFunction`<br/>`Surface.AgentFunctionResponse` | `Internal` | `a2ui.surface_id`, `a2ui.message_type` |
-| `AgUi.Protocol` | `src/AgUi.Protocol/Diagnostics.cs` | `ToolCallArgs.Complete` | `Internal` | `a2ui.tool_call_id`, `a2ui.total_length` |
-| `A2Ui.Avalonia.Renderer` | `src/A2Ui.Avalonia/Diagnostics.cs` | `Renderer.Render` | `Internal` | `a2ui.surface_id`, `a2ui.catalog_id` |
-| `A2Ui.Avalonia.Bridge` | `src/A2Ui.Avalonia/Diagnostics.cs` | `EventBridge.ProcessLoop`<br/>`EventBridge.DispatchEvent` | `Consumer`<br/>`Internal` | `a2ui.event_type`, `a2ui.event_index` |
-| `A2Ui.Shell.A2AClient` | `samples/A2Ui.Avalonia.Shell/Diagnostics.cs` | `A2A.SendMessage` | `Client` | `http.method`, `http.url`, `http.status_code`, `http.response_content_length`, `a2a.correlation_id`, `a2a.message_id`, `a2ui.message_count` |
+| `ActivitySource` Name | Public Constant | Defined In | Span Name(s) | Kind | Key Tags |
+|-----------------------|-----------------|------------|--------------|------|----------|
+| `A2Ui.Core` | `A2UiTelemetry.ActivitySourceName` | `src/A2Ui.Core/Diagnostics.cs` | `Surface.CreateSurface`<br/>`Surface.UpdateComponents`<br/>`Surface.UpdateDataModel`<br/>`Surface.DeleteSurface`<br/>`Surface.CallRendererFunction`<br/>`Surface.AgentFunctionResponse` | `Internal` | `a2ui.surface_id`, `a2ui.message_type` |
+| `AgUi.Protocol` | `AgUiTelemetry.ActivitySourceName` | `src/AgUi.Protocol/Diagnostics.cs` | `ToolCallArgs.Complete` | `Internal` | `a2ui.tool_call_id`, `a2ui.total_length` |
+| `A2Ui.Avalonia.Renderer` | `A2UiAvaloniaTelemetry.RendererActivitySourceName` | `src/A2Ui.Avalonia/Diagnostics.cs` | `Renderer.Render` | `Internal` | `a2ui.surface_id`, `a2ui.catalog_id` |
+| `A2Ui.Avalonia.Bridge` | `A2UiAvaloniaTelemetry.BridgeActivitySourceName` | `src/A2Ui.Avalonia/Diagnostics.cs` | `EventBridge.ProcessLoop`<br/>`EventBridge.DispatchEvent` | `Consumer`<br/>`Internal` | `a2ui.event_type`, `a2ui.event_index` |
+| `A2Ui.Shell.A2AClient` | *(none; sample app)* | `samples/A2Ui.Avalonia.Shell/Diagnostics.cs` | `A2A.SendMessage` | `Client` | `http.method`, `http.url`, `http.status_code`, `http.response_content_length`, `a2a.correlation_id`, `a2a.message_id`, `a2ui.message_count` |
 
 ### Span hierarchy and error semantics
 
-* **Context propagation:** When `A2AAgentClient.SendAsync` starts `A2A.SendMessage`, `Activity.Current` flows automatically to downstream `Surface.<Op>` and `Renderer.Render` child spans.
-* **Error status:** Validation failures, transport faults, and unhandled exceptions mark the active span via `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)`. Normal cancellation (`OperationCanceledException`) does not set error status.
+* **Context propagation:** When `A2AAgentClient.SendInternalAsync` starts `A2A.SendMessage`, `Activity.Current` flows automatically to downstream `Surface.<Op>` and `Renderer.Render` child spans.
+* **Error status:**
+  * `SurfaceManager.Process(A2UiMessage)` marks the active `Surface.<Op>` span via `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)` when `message.Validate()` throws `A2UiMessageValidationException`.
+  * `SurfaceManager.DispatchOperation` / `ExecuteOperationCore` (used by `Process(A2UiOperation)`, `Process(AgentToRendererMessage)`, `Process(string)`, `Process(JsonElement)`, and `TryProcess(...)`) does **not** set `ActivityStatusCode.Error` or call `AddException` on operation/diagnostic failures; instead it records `a2ui.status = "error"` on `a2ui.surface.operations` and increments `a2ui.errors` with `a2ui.error.code`.
+  * `A2UiRenderer.Render` (`Renderer.Render`), `AgentEventBridge.ProcessLoopAsync` (`EventBridge.ProcessLoop`), and `A2AAgentClient.SendInternalAsync` (`A2A.SendMessage`) catch exceptions where `ex is not OperationCanceledException`, call `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)`, and rethrow.
+  * Normal cancellation (`OperationCanceledException`) does not set error status.
+  * `ToolCallArgsAccumulator.TryComplete` (`ToolCallArgs.Complete`) validates `toolCallId` before starting the span and does not set error status.
 
 ## 3. Metrics (`System.Diagnostics.Metrics.Meter`)
 
 `Blazejewicz.A2Ui.Core` publishes low-cardinality OpenTelemetry metrics via the `"A2Ui.Core"` meter (`A2UiTelemetry.MeterName`):
 
-| Instrument Name | Type | Unit | Tags | Description |
-|-----------------|------|------|------|-------------|
-| `a2ui.surface.operations` | `Counter<long>` | `{operation}` | `a2ui.operation.type` (`createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`, `callRendererFunction`, `agentFunctionResponse`), `a2ui.status` (`ok`, `error`) | Number of A2UI surface and RPC operations processed. |
-| `a2ui.surfaces.active` | `UpDownCounter<int>` | `{surface}` | *(none)* | Number of currently active A2UI surfaces (`+1` on surface creation, `-1` on actual deletion, `-N` on `Clear()`). |
-| `a2ui.errors` | `Counter<long>` | `{error}` | `a2ui.error.code` (`INTEGRITY_ERROR`, `CATALOG_NOT_FOUND`, `DATA_ERROR`, etc.) | Number of A2UI protocol or operational errors reported. |
+| Instrument Name | Public Constant | Type | Unit | Tags | Description |
+|-----------------|-----------------|------|------|------|-------------|
+| `a2ui.surface.operations` | `A2UiTelemetry.SurfaceOperationsInstrumentName` | `Counter<long>` | `{operation}` | `a2ui.operation.type` (`createSurface`, `updateComponents`, `updateDataModel`, `deleteSurface`, `callRendererFunction`, `agentFunctionResponse`), `a2ui.status` (`ok`, `error`) | Number of A2UI surface and RPC operations processed. |
+| `a2ui.surfaces.active` | `A2UiTelemetry.ActiveSurfacesInstrumentName` | `UpDownCounter<int>` | `{surface}` | *(none)* | Number of currently active A2UI surfaces (`+1` on surface creation, `-1` on actual deletion, `-N` on `Clear()`). |
+| `a2ui.errors` | `A2UiTelemetry.ErrorsInstrumentName` | `Counter<long>` | `{error}` | `a2ui.error.code` (`INTEGRITY_ERROR`, `CATALOG_NOT_FOUND`, `DATA_ERROR`, etc.) | Number of A2UI protocol or operational errors reported. |
 
 ### Metric cardinality rule
 
@@ -50,6 +59,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 |--------------|-------------------------|----------|------------------|
 | `SurfaceManagerLog` | `Blazejewicz.A2Ui.Core.Surfaces.SurfaceManager` | `1`–`11` | Surface creation/deletion/clearing (`Information`), component/data-model updates and message dispatch (`Debug`), duplicate/unknown/missing-root/validation/data-model warnings (`Warning`). |
 | `FunctionLog` | `Blazejewicz.A2Ui.Core.Functions.FunctionRegistry` | `1`–`2` | Unknown function lookup and function evaluation errors (`Warning`). |
+| `RpcHandler.Log` | `Blazejewicz.A2Ui.Core.Rpc.RpcHandler` | `1`–`3` | Unhandled renderer function execution exception (`1`, `Error`), outbound RPC transport/handler dispatch failure (`2`, `Error`), and async renderer function execution/dispatch failure (`3`, `Error`). |
 | `SseLog` | Caller `ILogger` (`SseEventParser.ParseAsync`) | `1` | Malformed or unknown SSE event line skipped (`Warning`). |
 | `ToolCallArgsAccumulatorLog` | `Blazejewicz.AgUi.Protocol.ToolCallArgsAccumulator` | `1`–`4` | Tool-call accumulation start/completion (`Debug`), delta progress (`Trace`), and orphaned incomplete calls (`Warning`). |
 | `CatalogRegistryLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.CatalogRegistry` | `1`–`2` | Control registration (`Debug`) and unknown component lookup misses (`Warning`). |

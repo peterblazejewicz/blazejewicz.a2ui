@@ -182,6 +182,7 @@ public sealed class TelemetryScenarioTests
             .Single(a => a.OperationName == "Surface.CreateSurface");
         Assert.Equal("CreateSurface", span.GetTagItem("a2ui.message_type"));
         Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Single(span.Events, e => e.Name == "exception");
     }
 
     [Fact]
@@ -249,7 +250,8 @@ public sealed class TelemetryScenarioTests
             )
             .Single(a => a.OperationName == "Surface.UpdateComponents");
         Assert.Equal("UpdateComponents", span.GetTagItem("a2ui.message_type"));
-        Assert.Equal(ActivityStatusCode.Unset, span.Status);
+        Assert.Equal(ActivityStatusCode.Error, span.Status);
+        Assert.Empty(span.Events);
     }
 
     [Fact]
@@ -258,6 +260,7 @@ public sealed class TelemetryScenarioTests
         // Arrange
         using var provider = new TestLoggerProvider();
         using var factory = provider.CreateFactory();
+        using var listener = new TestActivityListener(CoreActivitySource);
         var sm = new SurfaceManager(
             factory,
             new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient }
@@ -319,6 +322,19 @@ public sealed class TelemetryScenarioTests
         var surface = sm.GetSurface("s-baddata");
         Assert.NotNull(surface);
         Assert.Equal("Alice", surface!.DataModel.Resolve(DynamicValue.FromPath("/user")));
+
+        var dataModelSpans = listener
+            .StoppedActivities.Where(a =>
+                a.Source.Name == CoreActivitySource
+                && Equals(a.GetTagItem("a2ui.surface_id"), "s-baddata")
+                && a.OperationName == "Surface.UpdateDataModel"
+            )
+            .ToList();
+        Assert.Equal(2, dataModelSpans.Count);
+        Assert.Equal(ActivityStatusCode.Unset, dataModelSpans[0].Status);
+        Assert.Empty(dataModelSpans[0].Events);
+        Assert.Equal(ActivityStatusCode.Error, dataModelSpans[1].Status);
+        Assert.Single(dataModelSpans[1].Events, e => e.Name == "exception");
     }
 
     [Fact]
@@ -355,5 +371,80 @@ public sealed class TelemetryScenarioTests
             .Select(e => e.Properties["MessageType"]?.ToString())
             .ToList();
         Assert.Equal(["CreateSurface", "UpdateComponents", "UpdateDataModel", "DeleteSurface"], dispatched);
+    }
+
+    [Fact]
+    public void Process_DuplicateCreateSurface_SetsErrorStatusForThrowAndTryProcess()
+    {
+        using var listener = new TestActivityListener(CoreActivitySource);
+        var sm = new SurfaceManager();
+        string createJson =
+            $$$"""{"version":"1.0","createSurface":{"surfaceId":"s-dup-err","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""";
+
+        sm.Process(createJson);
+        Assert.Throws<A2UiMessageValidationException>(() => sm.Process(createJson));
+
+        A2UiProcessResult tryResult = sm.TryProcess(createJson);
+        Assert.False(tryResult.Succeeded);
+
+        var reportOnly = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly }
+        );
+        string reportOnlyJson =
+            $$$"""{"version":"1.0","createSurface":{"surfaceId":"s-dup-report","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""";
+        reportOnly.Process(reportOnlyJson);
+        reportOnly.Process(reportOnlyJson);
+
+        var dupSpans = listener
+            .StoppedActivities.Where(a =>
+                a.Source.Name == CoreActivitySource
+                && Equals(a.GetTagItem("a2ui.surface_id"), "s-dup-err")
+                && a.OperationName == "Surface.CreateSurface"
+            )
+            .ToList();
+        Assert.Equal(3, dupSpans.Count);
+        Assert.Equal(ActivityStatusCode.Unset, dupSpans[0].Status);
+        Assert.Empty(dupSpans[0].Events);
+        Assert.Equal(ActivityStatusCode.Error, dupSpans[1].Status);
+        Assert.Single(dupSpans[1].Events, e => e.Name == "exception");
+        Assert.Equal(ActivityStatusCode.Error, dupSpans[2].Status);
+        Assert.Empty(dupSpans[2].Events);
+
+        var reportSpans = listener
+            .StoppedActivities.Where(a =>
+                a.Source.Name == CoreActivitySource
+                && Equals(a.GetTagItem("a2ui.surface_id"), "s-dup-report")
+                && a.OperationName == "Surface.CreateSurface"
+            )
+            .ToList();
+        Assert.Equal(2, reportSpans.Count);
+        Assert.Equal(ActivityStatusCode.Unset, reportSpans[0].Status);
+        Assert.Equal(ActivityStatusCode.Error, reportSpans[1].Status);
+        Assert.Empty(reportSpans[1].Events);
+    }
+
+    [Fact]
+    public void ProcessAndTryProcess_MalformedJsonInsideActiveActivity_SetsErrorStatusAndException()
+    {
+        using var outerSource = new ActivitySource("Test.SurfaceManager.Outer");
+        using var listener = new TestActivityListener("Test.SurfaceManager.Outer");
+        var sm = new SurfaceManager();
+
+        using (Activity? outerProcess = outerSource.StartActivity("Outer.Process"))
+        {
+            Assert.NotNull(outerProcess);
+            Assert.ThrowsAny<JsonException>(() => sm.Process("{not-json"));
+            Assert.Equal(ActivityStatusCode.Error, outerProcess.Status);
+            Assert.Single(outerProcess.Events, e => e.Name == "exception");
+        }
+
+        using (Activity? outerTryProcess = outerSource.StartActivity("Outer.TryProcess"))
+        {
+            Assert.NotNull(outerTryProcess);
+            A2UiProcessResult result = sm.TryProcess("{not-json");
+            Assert.False(result.Succeeded);
+            Assert.Equal(ActivityStatusCode.Error, outerTryProcess.Status);
+            Assert.Single(outerTryProcess.Events, e => e.Name == "exception");
+        }
     }
 }
