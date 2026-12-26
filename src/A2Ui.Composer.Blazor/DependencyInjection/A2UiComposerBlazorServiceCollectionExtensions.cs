@@ -27,11 +27,7 @@ public static class A2UiComposerBlazorServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddA2UiBlazor(configureBlazor);
-        services.AddA2UiComposer(options =>
-        {
-            options.SupportsHighlight = true;
-            configure?.Invoke(options);
-        }, ServiceLifetime.Scoped);
+        services.AddA2UiComposer(configure, ServiceLifetime.Scoped);
         services.TryAddScoped<IComposerBridgeTransport, BlazorComposerBridgeTransport>();
         return services;
     }

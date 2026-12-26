@@ -119,7 +119,7 @@ public sealed class AvaloniaComposerBridgeTransport(string moduleUrl = "../js/a2
         this._disposed = true;
         if (OperatingSystem.IsBrowser())
         {
-            BrowserComposerBridgeInterop.Detach();
+            BrowserComposerBridgeInterop.TryDetach();
             BrowserComposerBridgeInterop.SetInboundHandler(null);
         }
 

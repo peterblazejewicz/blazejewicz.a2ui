@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
@@ -18,14 +19,12 @@ namespace Blazejewicz.A2Ui.Composer;
 public sealed partial class ComposerBridgeSession(
     SurfaceManager surfaceManager,
     IComposerBridgeTransport transport,
-    IComposerCatalogProvider catalogProvider,
     IOptions<A2UiComposerOptions> options,
     ILogger<ComposerBridgeSession>? logger = null
 ) : IAsyncDisposable
 {
     private readonly SurfaceManager _surfaceManager = surfaceManager ?? throw new ArgumentNullException(nameof(surfaceManager));
     private readonly IComposerBridgeTransport _transport = transport ?? throw new ArgumentNullException(nameof(transport));
-    private readonly IComposerCatalogProvider _catalogProvider = catalogProvider ?? throw new ArgumentNullException(nameof(catalogProvider));
     private readonly A2UiComposerOptions _options = (options ?? throw new ArgumentNullException(nameof(options))).Value;
     private readonly ILogger<ComposerBridgeSession> _logger = logger ?? NullLogger<ComposerBridgeSession>.Instance;
     private readonly HashSet<string> _activeSurfaceIds = new(StringComparer.Ordinal);
@@ -36,7 +35,7 @@ public sealed partial class ComposerBridgeSession(
     private bool _disposed;
 
     /// <summary>Gets or sets the active theme name (<c>"light"</c> or <c>"dark"</c>).</summary>
-    public string CurrentTheme { get; private set; } = (options ?? throw new ArgumentNullException(nameof(options))).Value.DefaultTheme;
+    public string CurrentTheme { get; private set; } = options.Value.DefaultTheme;
 
     /// <summary>
     /// Gets or sets whether <see cref="ComposerMessageTypes.SurfaceResize"/> is emitted automatically
@@ -274,16 +273,74 @@ public sealed partial class ComposerBridgeSession(
         return this._transport.DisposeAsync();
     }
 
-    private async ValueTask HandleGetCatalogAsync()
+    /// <summary>
+    /// Builds Composer's <c>A2UI_CATALOG</c> payload from an ordered list of schema JSON objects:
+    /// empty <c>{}</c> when none are supplied, the schema directly when one is supplied, or
+    /// <c>{ ...primary, "catalog": primary, "catalogs": all }</c> when multiple are supplied.
+    /// </summary>
+    /// <param name="catalogs">Ordered catalog schema JSON objects (primary schema first).</param>
+    /// <returns>A cloned <see cref="JsonElement"/> representing the wire payload.</returns>
+    public static JsonElement BuildCatalogPayload(IReadOnlyList<JsonElement> catalogs)
     {
-        JsonElement payload = await this._catalogProvider.GetCatalogPayloadAsync().ConfigureAwait(false);
-        await this.PostAsync(
+        ArgumentNullException.ThrowIfNull(catalogs);
+
+        if (catalogs.Count == 0)
+        {
+            using var emptyDoc = JsonDocument.Parse("{}");
+            return emptyDoc.RootElement.Clone();
+        }
+
+        if (catalogs.Count == 1)
+        {
+            return catalogs[0].Clone();
+        }
+
+        JsonElement primary = catalogs[0];
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            if (primary.ValueKind == JsonValueKind.Object)
+            {
+                foreach (JsonProperty prop in primary.EnumerateObject())
+                {
+                    if (prop.Name is "catalog" or "catalogs")
+                    {
+                        continue;
+                    }
+
+                    prop.WriteTo(writer);
+                }
+            }
+
+            writer.WritePropertyName("catalog");
+            primary.WriteTo(writer);
+
+            writer.WritePropertyName("catalogs");
+            writer.WriteStartArray();
+            foreach (JsonElement schema in catalogs)
+            {
+                schema.WriteTo(writer);
+            }
+
+            writer.WriteEndArray();
+            writer.WriteEndObject();
+        }
+
+        using var doc = JsonDocument.Parse(buffer.WrittenMemory);
+        return doc.RootElement.Clone();
+    }
+
+    private ValueTask HandleGetCatalogAsync()
+    {
+        JsonElement payload = BuildCatalogPayload(this._options.Catalogs.ToArray());
+        return this.PostAsync(
             new ComposerBridgeMessage
             {
                 Type = ComposerMessageTypes.A2UiCatalog,
                 Payload = payload,
             }
-        ).ConfigureAwait(false);
+        );
     }
 
     private async ValueTask HandleGetDemosAsync()
@@ -323,7 +380,9 @@ public sealed partial class ComposerBridgeSession(
     {
         if (message.Payload is not { } payload || payload.ValueKind is not (JsonValueKind.Array or JsonValueKind.Object))
         {
-            await this.SendRenderErrorAsync(message.RenderId, "RENDER_A2UI payload must be an array or object.").ConfigureAwait(false);
+            const string ErrorMessage = "RENDER_A2UI payload must be an array or object.";
+            await this.SendRenderErrorAsync(message.RenderId, ErrorMessage).ConfigureAwait(false);
+            this.RenderCompleted?.Invoke(this, new ComposerRenderCompletedEventArgs(message.RenderId, succeeded: false, ErrorMessage));
             return;
         }
 
@@ -442,7 +501,11 @@ public sealed partial class ComposerBridgeSession(
             return;
         }
 
-        if (!update.TryGetProperty("surfaceId", out JsonElement surfaceIdProp) || surfaceIdProp.GetString() is not { Length: > 0 } surfaceId)
+        if (
+            !update.TryGetProperty("surfaceId", out JsonElement surfaceIdProp)
+            || surfaceIdProp.ValueKind != JsonValueKind.String
+            || surfaceIdProp.GetString() is not { Length: > 0 } surfaceId
+        )
         {
             return;
         }
@@ -459,6 +522,8 @@ public sealed partial class ComposerBridgeSession(
         JsonElement? value = update.TryGetProperty("value", out JsonElement valueProp)
             ? valueProp.Clone()
             : null;
+        bool isNullVal = value is null || value.Value.ValueKind == JsonValueKind.Null;
+        bool deleteOnNull = surface.Version == A2UiProtocolVersion.V10 && isNullVal && !string.IsNullOrEmpty(path) && path != "/";
 
         this._suppressDataModelEcho = true;
         try
@@ -469,6 +534,7 @@ public sealed partial class ComposerBridgeSession(
                     SurfaceId = surfaceId,
                     Path = path,
                     Value = value,
+                    DeleteOnNull = deleteOnNull,
                     Version = surface.Version,
                 }
             );

@@ -43,6 +43,14 @@ internal static partial class BrowserComposerBridgeInterop
     [JSImport("detach", ModuleName)]
     public static partial void Detach();
 
+    public static void TryDetach()
+    {
+        if (s_moduleImported)
+        {
+            Detach();
+        }
+    }
+
     public static void DispatchInbound(string json)
     {
         if (s_inboundHandler is { } handler)

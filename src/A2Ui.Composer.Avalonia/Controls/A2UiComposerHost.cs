@@ -14,7 +14,7 @@ namespace Blazejewicz.A2Ui.Composer.Avalonia;
 /// <see cref="A2UiSurface"/> controls, applies light/dark theme switches, and reports
 /// measured layout height via <see cref="ComposerBridgeSession.ReportLayoutReadyAsync"/>.
 /// </summary>
-public sealed class A2UiComposerHost : UserControl, IDisposable, IAsyncDisposable
+public sealed class A2UiComposerHost : UserControl, IDisposable
 {
     private readonly ComposerBridgeSession _session;
     private readonly StackPanel _surfacePanel = new() { Spacing = 8 };
@@ -70,13 +70,6 @@ public sealed class A2UiComposerHost : UserControl, IDisposable, IAsyncDisposabl
 
         this._surfaces.Clear();
         this._surfacePanel.Children.Clear();
-    }
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        this.Dispose();
-        return ValueTask.CompletedTask;
     }
 
     private void OnSurfacesChanged(object? sender, EventArgs e)

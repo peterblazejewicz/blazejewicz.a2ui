@@ -3,6 +3,7 @@ using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -34,7 +35,8 @@ public sealed class ComposerBridgeSessionTests
     [Fact]
     public void BridgeScript_SatisfiesSecurityAndOffscreenResizeConstraints()
     {
-        string js = ComposerBridgeScript.ReadSource();
+        string jsPath = Path.Combine(FindRepoRoot(), "src", "A2Ui.Composer", "Js", "a2ui-composer-bridge.js");
+        string js = File.ReadAllText(jsPath);
         Assert.NotEmpty(js);
         Assert.DoesNotContain("requestAnimationFrame", js, StringComparison.Ordinal);
         Assert.DoesNotContain("ResizeObserver", js, StringComparison.Ordinal);
@@ -72,12 +74,12 @@ public sealed class ComposerBridgeSessionTests
     [Fact]
     public async Task GetCatalog_EmptySingleAndDualVersion_MatchesComposerSchemaAsync()
     {
-        Assert.Equal("{}", OptionsComposerCatalogProvider.BuildCatalogPayload([]).GetRawText());
+        Assert.Equal("{}", ComposerBridgeSession.BuildCatalogPayload([]).GetRawText());
 
         using var v10Doc = JsonDocument.Parse("""{"catalogId":"urn:v10","protocolVersion":"1.0","components":{}}""");
         using var v09Doc = JsonDocument.Parse("""{"catalogId":"urn:v09","protocolVersion":"0.9","components":{}}""");
 
-        JsonElement single = OptionsComposerCatalogProvider.BuildCatalogPayload([v10Doc.RootElement]);
+        JsonElement single = ComposerBridgeSession.BuildCatalogPayload([v10Doc.RootElement]);
         Assert.Equal("urn:v10", single.GetProperty("catalogId").GetString());
         Assert.False(single.TryGetProperty("catalogs", out _));
 
@@ -143,7 +145,6 @@ public sealed class ComposerBridgeSessionTests
             var session = new ComposerBridgeSession(
                 manager,
                 transport,
-                new OptionsComposerCatalogProvider(Options.Create(new A2UiComposerOptions())),
                 Options.Create(new A2UiComposerOptions())
             );
             await using (session.ConfigureAwait(true))
@@ -204,7 +205,6 @@ public sealed class ComposerBridgeSessionTests
             var session = new ComposerBridgeSession(
                 manager,
                 transport,
-                new OptionsComposerCatalogProvider(Options.Create(new A2UiComposerOptions())),
                 Options.Create(new A2UiComposerOptions())
             );
             await using (session.ConfigureAwait(true))
@@ -272,7 +272,6 @@ public sealed class ComposerBridgeSessionTests
             var session = new ComposerBridgeSession(
                 manager,
                 transport,
-                new OptionsComposerCatalogProvider(Options.Create(new A2UiComposerOptions())),
                 Options.Create(new A2UiComposerOptions())
             );
             await using (session.ConfigureAwait(true))
@@ -362,14 +361,101 @@ public sealed class ComposerBridgeSessionTests
         }
     }
 
-    private static ComposerBridgeSession CreateSession(FakeComposerTransport transport, A2UiComposerOptions options)
+    [Fact]
+    public async Task HandleInboundDataModelChange_GuardsNonStringSurfaceId_AndHonorsVersionDeleteOnNullAsync()
     {
-        IOptions<A2UiComposerOptions> wrapped = Options.Create(options);
-        return new ComposerBridgeSession(
-            new SurfaceManager(),
-            transport,
-            new OptionsComposerCatalogProvider(wrapped),
-            wrapped
-        );
+        var manager = new SurfaceManager();
+        var transport = new FakeComposerTransport();
+        await using (transport.ConfigureAwait(true))
+        {
+            var session = new ComposerBridgeSession(manager, transport, Options.Create(new A2UiComposerOptions()));
+            await using (session.ConfigureAwait(true))
+            {
+                await session.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+                await transport.SimulateInboundAsync($$"""
+                    {
+                      "type": "RENDER_A2UI",
+                      "payload": [
+                        {"version":"1.0","createSurface":{"surfaceId":"v10dm","catalogId":"{{BasicV10CatalogId}}"} },
+                        {"version":"1.0","updateDataModel":{"surfaceId":"v10dm","path":"/","value":{"name":"Ada"} } }
+                      ]
+                    }
+                    """).ConfigureAwait(true);
+
+                // Non-string surfaceId must be ignored without throwing.
+                await transport.SimulateInboundAsync("""{"type":"DATA_MODEL_CHANGE","payload":{"updateDataModel":{"surfaceId":123,"path":"/name","value":"X"}}}""").ConfigureAwait(true);
+                Assert.Equal("Ada", manager.GetSurface("v10dm")!.DataModel.Resolve(Core.Bindings.DynamicValue.FromPath("/name")));
+
+                // v1.0 non-root null deletes the property.
+                await transport.SimulateInboundAsync("""{"type":"DATA_MODEL_CHANGE","payload":{"updateDataModel":{"surfaceId":"v10dm","path":"/name","value":null}}}""").ConfigureAwait(true);
+                Assert.DoesNotContain("name", manager.GetSurface("v10dm")!.DataModel.TopLevelKeys);
+
+                // v0.9 non-root null preserves the key (DeleteOnNull = false).
+                await transport.SimulateInboundAsync($$"""
+                    {
+                      "type": "RENDER_A2UI",
+                      "payload": [
+                        {"version":"v0.9","createSurface":{"surfaceId":"v09dm","catalogId":"{{BasicV09CatalogId}}"} },
+                        {"version":"v0.9","updateDataModel":{"surfaceId":"v09dm","path":"/","value":{"name":"Ada"} } }
+                      ]
+                    }
+                    """).ConfigureAwait(true);
+                await transport.SimulateInboundAsync("""{"type":"DATA_MODEL_CHANGE","payload":{"updateDataModel":{"surfaceId":"v09dm","path":"/name","value":null}}}""").ConfigureAwait(true);
+                Assert.Contains("name", manager.GetSurface("v09dm")!.DataModel.TopLevelKeys);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task RenderA2Ui_NonArrayPayload_RaisesRenderCompletedFailureAsync()
+    {
+        var transport = new FakeComposerTransport();
+        await using (transport.ConfigureAwait(true))
+        {
+            ComposerBridgeSession session = CreateSession(transport, new A2UiComposerOptions());
+            await using (session.ConfigureAwait(true))
+            {
+                ComposerRenderCompletedEventArgs? completed = null;
+                session.RenderCompleted += (_, e) => completed = e;
+
+                await session.StartAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+                await transport.SimulateInboundAsync("""{"type":"RENDER_A2UI","renderId":"bad-1","payload":"oops"}""").ConfigureAwait(true);
+
+                Assert.NotNull(completed);
+                Assert.Equal("bad-1", completed.RenderId);
+                Assert.False(completed.Succeeded);
+                Assert.NotNull(completed.ErrorMessage);
+            }
+        }
+    }
+
+    [Fact]
+    public void AddA2UiComposerBlazor_DefaultsSupportsHighlightToFalse()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiComposerBlazor();
+        using ServiceProvider sp = services.BuildServiceProvider();
+        A2UiComposerOptions options = sp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value;
+        Assert.False(options.SupportsHighlight);
+    }
+
+    private static ComposerBridgeSession CreateSession(FakeComposerTransport transport, A2UiComposerOptions options) =>
+        new(new SurfaceManager(), transport, Options.Create(options));
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "A2Ui.slnx")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root containing A2Ui.slnx.");
     }
 }

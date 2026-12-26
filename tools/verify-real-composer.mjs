@@ -31,7 +31,7 @@ const MIME_TYPES = {
   ".ico": "image/x-icon"
 };
 
-function startStaticServer(routes, headersFn) {
+function startStaticServer(routes, { headersFn = null, spaFallback = false } = {}) {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = new URL(req.url || "/", "http://127.0.0.1");
@@ -60,12 +60,13 @@ function startStaticServer(routes, headersFn) {
       }
 
       if (!target || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
-        // SPA fallback for Composer root.
-        const fallback = path.join(routes[0][1], "index.html");
-        if (fs.existsSync(fallback)) {
-          res.setHeader("Content-Type", "text/html; charset=utf-8");
-          fs.createReadStream(fallback).pipe(res);
-          return;
+        if (spaFallback) {
+          const fallback = path.join(routes[0][1], "index.html");
+          if (fs.existsSync(fallback)) {
+            res.setHeader("Content-Type", "text/html; charset=utf-8");
+            fs.createReadStream(fallback).pipe(res);
+            return;
+          }
         }
         res.statusCode = 404;
         res.end("Not Found");
@@ -94,7 +95,7 @@ function startStaticServer(routes, headersFn) {
 }
 
 async function run() {
-  const composer = await startStaticServer([["/", composerDist]]);
+  const composer = await startStaticServer([["/", composerDist]], { spaFallback: true });
   globalThis.__composerOrigin = composer.origin;
 
   const renderers = await startStaticServer(
@@ -102,10 +103,12 @@ async function run() {
       ["/a2ui/blazor/", blazorRoot],
       ["/a2ui/avalonia/", avaloniaRoot]
     ],
-    () => ({
-      "Content-Security-Policy": `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' https: data:; media-src 'self' https: data:; connect-src 'self' https:; frame-ancestors 'self' ${composer.origin}`,
-      "X-Content-Type-Options": "nosniff"
-    })
+    {
+      headersFn: () => ({
+        "Content-Security-Policy": `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' https: data:; media-src 'self' https: data:; connect-src 'self' https:; frame-ancestors 'self' ${composer.origin}`,
+        "X-Content-Type-Options": "nosniff"
+      })
+    }
   );
 
   const browser = await chromium.launch({ headless: true });
@@ -125,14 +128,20 @@ async function run() {
       await page.goto(targetUrl, { waitUntil: "networkidle", timeout: 60000 });
       await page.waitForTimeout(5000);
 
-      // Check for the previously failing "Interactive Button" demo card when Demos view is accessible.
+      // Assert the Demos view and the previously failing "Interactive Button" demo card both render.
       const demosLink = page.getByRole("link", { name: /demos/i }).first();
-      if (await demosLink.count()) {
-        await demosLink.click();
-        await page.waitForTimeout(10000);
-        const bodyText = await page.locator("body").innerText();
-        const hasInteractiveButton = bodyText.includes("Interactive Button");
-        console.log(`[Composer Nightly] ${name} Demos wall contains 'Interactive Button': ${hasInteractiveButton}`);
+      if (!(await demosLink.count())) {
+        await page.screenshot({ path: `composer-nightly-${name}.png`, fullPage: true });
+        throw new Error(`${name}: Demos link was not found in Composer UI.`);
+      }
+      await demosLink.click();
+      await page.waitForTimeout(10000);
+      const bodyText = await page.locator("body").innerText();
+      const hasInteractiveButton = bodyText.includes("Interactive Button");
+      console.log(`[Composer Nightly] ${name} Demos wall contains 'Interactive Button': ${hasInteractiveButton}`);
+      if (!hasInteractiveButton) {
+        await page.screenshot({ path: `composer-nightly-${name}.png`, fullPage: true });
+        throw new Error(`${name}: 'Interactive Button' demo card did not render on the Demos wall.`);
       }
 
       if (errors.length > 0) {

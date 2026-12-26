@@ -47,15 +47,6 @@ public static class ComposerMessageTypes
     /// <summary>Forwards a version-aware user action or RPC payload built by <c>A2UiActionSerializer</c>.</summary>
     public const string SendToServer = "SEND_TO_SERVER";
 
-    /// <summary>Forwards renderer console output to Composer (reserved for future phases).</summary>
-    public const string ConsoleLog = "CONSOLE_LOG";
-
-    /// <summary>Requests clearing a blocking UI state in Composer (reserved for future phases).</summary>
-    public const string ForceUnblock = "FORCE_UNBLOCK";
-
-    /// <summary>Requests an MCP tool invocation via Composer (reserved for future phases).</summary>
-    public const string McpRequest = "MCP_REQUEST";
-
     // Host -> Renderer
 
     /// <summary>Requests the renderer's catalog schema(s).</summary>
@@ -75,12 +66,6 @@ public static class ComposerMessageTypes
 
     /// <summary>Highlights a component by surface and component identifier.</summary>
     public const string HighlightComponent = "HIGHLIGHT_COMPONENT";
-
-    /// <summary>Toggles Composer's blocking overlay state (reserved for future phases).</summary>
-    public const string SetBlockingState = "SET_BLOCKING_STATE";
-
-    /// <summary>Delivers an MCP tool response from Composer (reserved for future phases).</summary>
-    public const string McpResponse = "MCP_RESPONSE";
 
     // Bidirectional
 

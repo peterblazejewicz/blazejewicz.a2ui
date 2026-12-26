@@ -9,12 +9,12 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class A2UiComposerServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers <see cref="A2UiComposerOptions"/>, <see cref="IComposerCatalogProvider"/>, and
-    /// <see cref="ComposerBridgeSession"/> using the specified <paramref name="lifetime"/>.
+    /// Registers <see cref="A2UiComposerOptions"/> and <see cref="ComposerBridgeSession"/>
+    /// using the specified <paramref name="lifetime"/>.
     /// </summary>
     /// <param name="services">The DI service collection.</param>
     /// <param name="configure">Optional callback to configure <see cref="A2UiComposerOptions"/>.</param>
-    /// <param name="lifetime">Service lifetime for the catalog provider and bridge session.</param>
+    /// <param name="lifetime">Service lifetime for the bridge session.</param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>
     public static IServiceCollection AddA2UiComposer(
         this IServiceCollection services,
@@ -33,7 +33,6 @@ public static class A2UiComposerServiceCollectionExtensions
             services.AddOptions<A2UiComposerOptions>();
         }
 
-        services.TryAdd(new ServiceDescriptor(typeof(IComposerCatalogProvider), typeof(OptionsComposerCatalogProvider), lifetime));
         services.TryAdd(new ServiceDescriptor(typeof(ComposerBridgeSession), typeof(ComposerBridgeSession), lifetime));
         return services;
     }

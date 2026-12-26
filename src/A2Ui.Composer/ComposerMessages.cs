@@ -67,20 +67,6 @@ public sealed record ComposerComponentUsage(
 );
 
 /// <summary>
-/// Payload emitted with <see cref="ComposerMessageTypes.SurfaceResize"/>.
-/// </summary>
-/// <param name="Height">Measured surface height in CSS pixels.</param>
-/// <param name="Width">Optional measured surface width in CSS pixels.</param>
-/// <param name="ViewportWidth">Optional viewport width in CSS pixels.</param>
-/// <param name="ContentReady">Indicates whether rendered content has settled and the height can be committed.</param>
-public sealed record ComposerSurfaceResize(
-    [property: JsonPropertyName("height")] int Height,
-    [property: JsonPropertyName("width")] int? Width = null,
-    [property: JsonPropertyName("viewportWidth")] int? ViewportWidth = null,
-    [property: JsonPropertyName("contentReady")] bool? ContentReady = null
-);
-
-/// <summary>
 /// Event payload raised when Composer requests a theme change via <see cref="ComposerMessageTypes.SetTheme"/>.
 /// </summary>
 /// <param name="theme">Normalized theme name (<c>"light"</c> or <c>"dark"</c>).</param>
@@ -142,6 +128,4 @@ public sealed class ComposerRenderCompletedEventArgs(
 [JsonSerializable(typeof(IReadOnlyList<ComposerDemo>))]
 [JsonSerializable(typeof(ComposerComponentUsage))]
 [JsonSerializable(typeof(IReadOnlyDictionary<string, ComposerComponentUsage>))]
-[JsonSerializable(typeof(ComposerSurfaceResize))]
-[JsonSerializable(typeof(IReadOnlyList<JsonElement>))]
 internal sealed partial class ComposerJsonContext : JsonSerializerContext;

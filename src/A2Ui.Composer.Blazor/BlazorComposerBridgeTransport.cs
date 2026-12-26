@@ -12,7 +12,7 @@ public sealed class BlazorComposerBridgeTransport(IJSRuntime jsRuntime) : ICompo
     private const string ModulePath = "./_content/Blazejewicz.A2Ui.Composer.Blazor/js/a2ui-composer-blazor.js";
 
     private readonly IJSRuntime _jsRuntime = jsRuntime ?? throw new ArgumentNullException(nameof(jsRuntime));
-    private IJSObjectReference? _module;
+    private Task<IJSObjectReference>? _moduleTask;
     private DotNetObjectReference<InboundCallbackAdapter>? _callbackRef;
     private bool _disposed;
 
@@ -118,9 +118,10 @@ public sealed class BlazorComposerBridgeTransport(IJSRuntime jsRuntime) : ICompo
         }
 
         this._disposed = true;
-        if (this._module is { } module)
+        if (this._moduleTask is { IsCompletedSuccessfully: true } completedTask)
         {
-            this._module = null;
+            this._moduleTask = null;
+            IJSObjectReference module = await completedTask.ConfigureAwait(false);
             await this.TryInvokeVoidAsync(module, "detach", CancellationToken.None).ConfigureAwait(false);
             try
             {
@@ -131,6 +132,10 @@ public sealed class BlazorComposerBridgeTransport(IJSRuntime jsRuntime) : ICompo
                 // Circuit or browser context already torn down.
             }
         }
+        else
+        {
+            this._moduleTask = null;
+        }
 
         this._callbackRef?.Dispose();
         this._callbackRef = null;
@@ -138,20 +143,27 @@ public sealed class BlazorComposerBridgeTransport(IJSRuntime jsRuntime) : ICompo
 
     private async ValueTask<IJSObjectReference?> EnsureModuleAsync(CancellationToken cancellationToken)
     {
-        if (this._module is not null)
+        Task<IJSObjectReference>? task = this._moduleTask;
+        if (task is null)
         {
-            return this._module;
+            task = this._jsRuntime
+                .InvokeAsync<IJSObjectReference>("import", cancellationToken, ModulePath)
+                .AsTask();
+            this._moduleTask = task;
         }
 
         try
         {
-            this._module = await this._jsRuntime
-                .InvokeAsync<IJSObjectReference>("import", cancellationToken, ModulePath)
-                .ConfigureAwait(false);
-            return this._module;
+            return await task.ConfigureAwait(false);
         }
         catch (Exception ex) when (IsDisconnectedOrCanceled(ex))
         {
+            // Clear failed task so SSR prerender failures do not poison subsequent interactive calls.
+            if (ReferenceEquals(this._moduleTask, task))
+            {
+                this._moduleTask = null;
+            }
+
             return null;
         }
     }

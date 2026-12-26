@@ -45,6 +45,17 @@ internal static class Program
                 }
 
                 options.Demos.Add(BuildInteractiveButtonDemo());
+                options.Demos.Add(BuildProfileFormDemo());
+
+                options.ComponentUsages["Text"] = new ComposerComponentUsage(
+                    [ParseElement("""{"id":"t1","component":"Text","text":"Hello from A2UI!"}""")]
+                );
+                options.ComponentUsages["Button"] = new ComposerComponentUsage(
+                    [
+                        ParseElement("""{"id":"b1","component":"Button","child":"bl1","action":{"event":{"name":"demo_click"}}}"""),
+                        ParseElement("""{"id":"bl1","component":"Text","text":"Click me"}"""),
+                    ]
+                );
             },
             configureAvalonia: avaloniaOptions =>
             {
@@ -129,13 +140,44 @@ internal static class Program
               }
             }
             """;
-        using var createDoc = JsonDocument.Parse(createJson);
-        using var componentsDoc = JsonDocument.Parse(ComponentsJson);
         return new ComposerDemo(
             "interactive-button",
             "Interactive Button",
             "Simple card with a clickable action button.",
-            [createDoc.RootElement.Clone(), componentsDoc.RootElement.Clone()]
+            [ParseElement(createJson), ParseElement(ComponentsJson)]
         );
+    }
+
+    private static ComposerDemo BuildProfileFormDemo()
+    {
+        string createJson = $$"""{"version":"1.0","createSurface":{"surfaceId":"profile-form","catalogId":"{{A2UiProtocol.BasicCatalogIdV10}}"} }""";
+        const string DataJson = """{"version":"1.0","updateDataModel":{"surfaceId":"profile-form","path":"/","value":{"name":"Ada Lovelace","newsletter":true}}}""";
+        const string ComponentsJson = """
+            {
+              "version": "1.0",
+              "updateComponents": {
+                "surfaceId": "profile-form",
+                "components": [
+                  {"id":"root","component":"Column","children":["nameField","newsCheck","saveBtn"]},
+                  {"id":"nameField","component":"TextField","label":"Full Name","value":{"@path":"/name"}},
+                  {"id":"newsCheck","component":"CheckBox","label":"Subscribe","value":{"@path":"/newsletter"}},
+                  {"id":"saveBtn","component":"Button","child":"saveLabel","action":{"event":{"name":"save_profile","context":{"name":{"@path":"/name"},"newsletter":{"@path":"/newsletter"}}}}},
+                  {"id":"saveLabel","component":"Text","text":"Save"}
+                ]
+              }
+            }
+            """;
+        return new ComposerDemo(
+            "profile-form",
+            "Profile Form",
+            "Two-way bound form with action context.",
+            [ParseElement(createJson), ParseElement(DataJson), ParseElement(ComponentsJson)]
+        );
+    }
+
+    private static JsonElement ParseElement(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
     }
 }

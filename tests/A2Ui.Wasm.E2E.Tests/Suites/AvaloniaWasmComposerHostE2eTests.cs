@@ -76,7 +76,11 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
 
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_DEMOS"})""").ConfigureAwait(true);
                 JsonElement demos = await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(demos.GetProperty("payload").GetArrayLength() >= 1);
+                Assert.True(demos.GetProperty("payload").GetArrayLength() >= 2);
+
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_COMPONENT_USAGES"})""").ConfigureAwait(true);
+                JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                Assert.True(usages.GetProperty("payload").TryGetProperty("Text", out _));
 
                 // Render all 18 Basic Catalog v1 components -> RENDER_SUCCESS + SURFACE_RESIZE(contentReady: true) + canvas PNG.
                 await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
