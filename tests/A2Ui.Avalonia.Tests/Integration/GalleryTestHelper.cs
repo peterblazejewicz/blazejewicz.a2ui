@@ -7,6 +7,7 @@ using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.Logging;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 
@@ -73,8 +74,8 @@ internal static class GalleryTestHelper
             ? new FunctionRegistryBuilder().RegisterExtendedHelpers().Build()
             : FunctionRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog, functions, loggerFactory);
-        var actionLog = new List<UserActionEventArgs>();
-        renderer.UserActionFired += (_, args) => actionLog.Add(args);
+        var actionLog = new List<CoreUserActionEventArgs>();
+        renderer.UserAction += (_, args) => actionLog.Add(args);
 
         Control rootControl = renderer.Render(surface);
 
@@ -131,8 +132,8 @@ internal static class GalleryTestHelper
 
         CatalogRegistry catalog = CatalogRegistry.CreateDefault();
         var renderer = new A2UiRenderer(catalog, FunctionRegistry.CreateDefault(), loggerFactory);
-        var actionLog = new List<UserActionEventArgs>();
-        renderer.UserActionFired += (_, args) => actionLog.Add(args);
+        var actionLog = new List<CoreUserActionEventArgs>();
+        renderer.UserAction += (_, args) => actionLog.Add(args);
 
         Control rootControl = renderer.Render(surface);
 
@@ -293,7 +294,7 @@ internal sealed record RenderResult(
     Surface Surface,
     A2UiRenderer Renderer,
     SurfaceManager SurfaceManager,
-    List<UserActionEventArgs> ActionLog,
+    List<CoreUserActionEventArgs> ActionLog,
     IReadOnlyList<string>? WarningsAndErrors = null
 )
 {

@@ -8,6 +8,7 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
 
@@ -242,28 +243,19 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
 
     // ── Action logging ────────────────────────────────────
 
-    public void LogAction(UserActionEventArgs e)
+    public void LogAction(CoreUserActionEventArgs e)
     {
         string timestamp = DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
         string time = DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
 
-        object contextValue = e.Payload switch
-        {
-            null => new Dictionary<string, JsonElement>(),
-            Dictionary<string, JsonElement> dict => dict,
-            IReadOnlyDictionary<string, object?> roDict => roDict,
-            _ when e.EventName == "valueChanged" => new Dictionary<string, object?> { ["value"] = e.Payload },
-            _ => e.Payload,
-        };
-
         // Build structured action log payload
         var actionMessage = new Dictionary<string, object?>
         {
-            ["name"] = e.EventName,
+            ["name"] = e.ActionName,
             ["surfaceId"] = e.SurfaceId,
             ["sourceComponentId"] = e.ComponentId,
             ["timestamp"] = timestamp,
-            ["context"] = contextValue,
+            ["context"] = e.Context,
         };
 
         if (e.UserMessage is not null)
@@ -289,7 +281,7 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         }
         catch (JsonException)
         {
-            entry = $"[{time}] Action: {e.EventName} on {e.SurfaceId}";
+            entry = $"[{time}] Action: {e.ActionName} on {e.SurfaceId}";
         }
 
         this.ActionLogs.Insert(0, entry);

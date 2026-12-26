@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Blazejewicz.A2Ui.Core.Actions;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Integration.Minimal;
@@ -102,9 +102,8 @@ public sealed class LoginFormTests
         Assert.NotNull(button);
         GalleryTestHelper.ClickButton(button);
 
-        UserActionEventArgs loginAction = result.ActionLog.Single(a => a.EventName == "login_submitted");
-        var payload = Assert.IsType<Dictionary<string, JsonElement>>(loginAction.Payload);
-        Assert.Equal("alice", payload["user"].GetString());
-        Assert.Equal("secret123", payload["pass"].GetString());
+        UserActionEventArgs loginAction = result.ActionLog.Single(a => a.ActionName == "login_submitted");
+        Assert.Equal("alice", loginAction.Context["user"].GetString());
+        Assert.Equal("secret123", loginAction.Context["pass"].GetString());
     }
 }

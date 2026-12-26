@@ -13,6 +13,7 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
 
@@ -211,8 +212,8 @@ public sealed class V10ComponentUpdatesTests
             }
         );
 
-        UserActionEventArgs? fired = null;
-        renderer.UserActionFired += (_, e) => fired = e;
+        CoreUserActionEventArgs? fired = null;
+        renderer.UserAction += (_, e) => fired = e;
 
         var control = renderer.Render(surface);
         var btn = Assert.IsType<Button>(control);
@@ -220,7 +221,8 @@ public sealed class V10ComponentUpdatesTests
         btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
         Assert.NotNull(fired);
-        Assert.Equal("submitForm", fired.EventName);
+        Assert.Equal("submitForm", fired.ActionName);
+        Assert.Equal("btn1", fired.ComponentId);
         Assert.Equal("User clicked submit button", fired.UserMessage);
     }
 

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Markup.Xaml;
+using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +21,7 @@ public sealed partial class App : Application
         )
         {
             var window = Services.GetRequiredService<GalleryWindow>();
+            A2UiSurface.SetHostServices(window, Services);
             window.DataContext = Services.GetRequiredService<GalleryViewModel>();
             desktop.MainWindow = window;
 

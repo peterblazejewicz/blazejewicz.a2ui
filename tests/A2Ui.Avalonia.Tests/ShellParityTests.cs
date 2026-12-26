@@ -5,27 +5,38 @@ using Blazejewicz.A2Ui.Avalonia.Shell.Models;
 using Blazejewicz.A2Ui.Avalonia.Shell.Services;
 using Blazejewicz.A2Ui.Avalonia.Shell.ViewModels;
 using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.TestHelpers;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests;
 
 public sealed class ShellParityTests
 {
     [Fact]
-    public void UserActionSerializer_V09AndV091_EmitsTypedClientToServerMessage()
+    public void A2UiActionSerializer_V09AndV091AndV10_EmitsTypedEnvelopes()
     {
-        var args = new UserActionEventArgs(
-            SurfaceId: "booking",
-            EventName: "book_restaurant",
-            Payload: new { partySize = 4 },
-            ComponentId: "btn_submit"
-        );
+        var context = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            ["partySize"] = JsonSerializer.SerializeToElement(4),
+        };
+        var args = new CoreUserActionEventArgs
+        {
+            SurfaceId = "booking",
+            ActionName = "book_restaurant",
+            Context = context,
+            ComponentId = "btn_submit",
+        };
 
-        var v091Envelope = Assert.IsType<ClientToServerMessage>(UserActionSerializer.Serialize(args, A2UiProtocol.Version091));
+        Surface v091Surface = CreateSurface("booking", A2UiProtocol.Version091, A2UiProtocol.BasicCatalogIdV091);
+        Surface v09Surface = CreateSurface("booking", A2UiProtocol.Version09, A2UiProtocol.BasicCatalogIdV09);
+        Surface v10Surface = CreateSurface("booking", A2UiProtocol.Version10, A2UiProtocol.BasicCatalogIdV10);
+
+        var v091Envelope = Assert.IsType<ClientToServerMessage>(A2UiActionSerializer.BuildMessage(args, v091Surface));
         Assert.Equal("v0.9.1", v091Envelope.Version);
         Assert.NotNull(v091Envelope.Action);
         Assert.Equal("book_restaurant", v091Envelope.Action.Name);
@@ -33,10 +44,10 @@ public sealed class ShellParityTests
         Assert.Equal("btn_submit", v091Envelope.Action.SourceComponentId);
         Assert.Equal(4, v091Envelope.Action.Context.GetProperty("partySize").GetInt32());
 
-        var v09Envelope = Assert.IsType<ClientToServerMessage>(UserActionSerializer.Serialize(args, A2UiProtocol.Version09));
+        var v09Envelope = Assert.IsType<ClientToServerMessage>(A2UiActionSerializer.BuildMessage(args, v09Surface));
         Assert.Equal("v0.9", v09Envelope.Version);
 
-        var v10Envelope = Assert.IsType<RendererToAgentMessage>(UserActionSerializer.Serialize(args, A2UiProtocol.Version10));
+        var v10Envelope = Assert.IsType<RendererToAgentMessage>(A2UiActionSerializer.BuildMessage(args, v10Surface));
         Assert.Equal("1.0", v10Envelope.Version);
         Assert.Equal("book_restaurant", v10Envelope.Action?.Name);
         Assert.NotNull(v10Envelope.Action?.Context);
@@ -44,35 +55,35 @@ public sealed class ShellParityTests
     }
 
     [Fact]
-    public void UserActionSerializer_NullPayload_EmitsNonNullEmptyContextAndValidatesAcrossAllVersions()
+    public void A2UiActionSerializer_EmptyContext_EmitsNonNullEmptyContextAndValidatesAcrossAllVersions()
     {
-        var args = new UserActionEventArgs(
-            SurfaceId: "product-card",
-            EventName: "addToCart",
-            Payload: null,
-            ComponentId: "add_cart_btn"
-        );
+        var args = new CoreUserActionEventArgs
+        {
+            SurfaceId = "product-card",
+            ActionName = "addToCart",
+            ComponentId = "add_cart_btn",
+        };
 
-        var v10Envelope = Assert.IsType<RendererToAgentMessage>(
-            UserActionSerializer.Serialize(args, A2UiProtocol.Version10)
-        );
+        Surface v10Surface = CreateSurface("product-card", A2UiProtocol.Version10, A2UiProtocol.BasicCatalogIdV10);
+        Surface v091Surface = CreateSurface("product-card", A2UiProtocol.Version091, A2UiProtocol.BasicCatalogIdV091);
+        Surface v09Surface = CreateSurface("product-card", A2UiProtocol.Version09, A2UiProtocol.BasicCatalogIdV09);
+
+        var v10Envelope = Assert.IsType<RendererToAgentMessage>(A2UiActionSerializer.BuildMessage(args, v10Surface));
         v10Envelope.Validate();
         Assert.NotNull(v10Envelope.Action);
         Assert.NotNull(v10Envelope.Action.Context);
         Assert.Empty(v10Envelope.Action.Context);
 
-        var v091Envelope = Assert.IsType<ClientToServerMessage>(
-            UserActionSerializer.Serialize(args, A2UiProtocol.Version091)
-        );
+        var v091Envelope = Assert.IsType<ClientToServerMessage>(A2UiActionSerializer.BuildMessage(args, v091Surface));
         v091Envelope.Validate();
-        Assert.Equal(JsonValueKind.Object, v091Envelope.Action!.Context.ValueKind);
+        Assert.NotNull(v091Envelope.Action);
+        Assert.Equal(JsonValueKind.Object, v091Envelope.Action.Context.ValueKind);
         Assert.Empty(v091Envelope.Action.Context.EnumerateObject());
 
-        var v09Envelope = Assert.IsType<ClientToServerMessage>(
-            UserActionSerializer.Serialize(args, A2UiProtocol.Version09)
-        );
+        var v09Envelope = Assert.IsType<ClientToServerMessage>(A2UiActionSerializer.BuildMessage(args, v09Surface));
         v09Envelope.Validate();
-        Assert.Equal(JsonValueKind.Object, v09Envelope.Action!.Context.ValueKind);
+        Assert.NotNull(v09Envelope.Action);
+        Assert.Equal(JsonValueKind.Object, v09Envelope.Action.Context.ValueKind);
         Assert.Empty(v09Envelope.Action.Context.EnumerateObject());
     }
 
@@ -272,13 +283,29 @@ public sealed class ShellParityTests
 
         // Action dispatch preserves existing surfaces and applies incremental update
         await vm.HandleUserActionAsync(
-                new UserActionEventArgs("s1", "click", null, "root"),
+                new CoreUserActionEventArgs
+                {
+                    SurfaceId = "s1",
+                    ActionName = "click",
+                    ComponentId = "root",
+                },
                 TestContext.Current.CancellationToken
             )
             .ConfigureAwait(true);
 
         Assert.Equal(2, vm.Surfaces.Count);
         Assert.Equal("true", manager.GetSurface("s1")?.DataModel.Resolve(Core.Bindings.DynamicValue.FromPath("/updated")));
+    }
+
+    private static Surface CreateSurface(string surfaceId, string version, string catalogId)
+    {
+        var manager = new SurfaceManager();
+        manager.Process(
+            $$$"""{"version":"{{{version}}}","createSurface":{"surfaceId":"{{{surfaceId}}}","catalogId":"{{{catalogId}}}"}}"""
+        );
+        Surface? surface = manager.GetSurface(surfaceId);
+        Assert.NotNull(surface);
+        return surface;
     }
 
     private sealed class StubHttpMessageHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> responder)

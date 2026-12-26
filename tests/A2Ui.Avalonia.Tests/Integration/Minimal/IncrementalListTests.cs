@@ -95,11 +95,11 @@ public sealed class IncrementalListTests
         GalleryTestHelper.ClickButton(buttons[0]);
 
         Assert.Single(result.ActionLog);
-        Assert.Equal("book_now", result.ActionLog[0].EventName);
+        Assert.Equal("book_now", result.ActionLog[0].ActionName);
 
         // The action context should have resolved the scoped "title" path
         // for the first restaurant (The Golden Fork)
-        var context = Assert.IsType<Dictionary<string, JsonElement>>(result.ActionLog[0].Payload);
+        IReadOnlyDictionary<string, JsonElement> context = result.ActionLog[0].Context;
         Assert.Equal("The Golden Fork", context["restaurantName"].GetString());
     }
 

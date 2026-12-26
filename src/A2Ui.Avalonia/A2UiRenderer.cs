@@ -8,6 +8,7 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
@@ -104,7 +105,6 @@ public sealed class A2UiRenderer(
                 this._functionRegistry,
                 (surfaceId, eventName, payload, componentId, userMessage) =>
                 {
-                    this.UserActionFired?.Invoke(this, new(surfaceId, eventName, payload, componentId, userMessage));
                     if (this.UserAction is { } userActionHandler)
                     {
                         userActionHandler.Invoke(
@@ -178,10 +178,7 @@ public sealed class A2UiRenderer(
     }
 
     /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
-    public event EventHandler<Core.Actions.UserActionEventArgs>? UserAction;
-
-    /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
-    public event EventHandler<UserActionEventArgs>? UserActionFired;
+    public event EventHandler<UserActionEventArgs>? UserAction;
 
     /// <summary>Raised when the data model is mutated via two-way binding (e.g., text input).</summary>
     public event EventHandler<DataModelChangedEventArgs>? DataModelChanged;
@@ -378,7 +375,7 @@ public sealed class A2UiRenderer(
         }
     }
 
-    private static Core.Actions.UserActionEventArgs BuildCoreUserActionEventArgs(
+    private static UserActionEventArgs BuildCoreUserActionEventArgs(
         string surfaceId,
         string eventName,
         object? payload,
@@ -451,20 +448,6 @@ public sealed class A2UiRenderer(
         }
     }
 }
-
-/// <summary>Event arguments for a user action triggered on a rendered A2UI component.</summary>
-/// <param name="SurfaceId">Identifier of the surface containing the source component.</param>
-/// <param name="EventName">Action event name from the component definition.</param>
-/// <param name="Payload">Resolved action context data, or <see langword="null"/>.</param>
-/// <param name="ComponentId">Optional component ID that triggered the action.</param>
-/// <param name="UserMessage">Optional human-readable description of the action (v1.0).</param>
-public sealed record UserActionEventArgs(
-    string SurfaceId,
-    string EventName,
-    object? Payload,
-    string? ComponentId = null,
-    string? UserMessage = null
-);
 
 /// <summary>Event arguments when the data model is mutated via two-way binding.</summary>
 /// <param name="SurfaceId">Identifier of the surface whose data model changed.</param>

@@ -1,9 +1,9 @@
 using Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Gallery.Views;
 
@@ -41,16 +41,7 @@ public partial class GalleryWindow : Window
                 return;
             }
 
-            // Wire logging into the XAML-constructed A2UiSurface so that
-            // renderer, function registry, and image loading all log via Serilog.
-            var loggerFactory = App.Services.GetService<ILoggerFactory>();
-            if (loggerFactory is not null)
-            {
-                this._surfaceHost.SetLoggerFactory(loggerFactory);
-            }
-
-            vm.SurfaceRefreshRequested += this.OnSurfaceRefreshRequested;
-            this._surfaceHost.UserActionFired += this.OnUserActionFired;
+            this._surfaceHost.UserAction += this.OnUserAction;
             this._surfaceHost.DataModelChanged += this.OnDataModelChanged;
         }
     }
@@ -85,25 +76,22 @@ public partial class GalleryWindow : Window
         base.OnClosed(e);
     }
 
-    private void OnSurfaceRefreshRequested(object? sender, EventArgs e) => this._surfaceHost?.Refresh();
-
-    private void OnUserActionFired(object? sender, UserActionEventArgs args) => this._vm?.LogAction(args);
+    private void OnUserAction(object? sender, CoreUserActionEventArgs args) => this._vm?.LogAction(args);
 
     private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e)
     {
         this._vm?.RefreshDataModelJson();
         // Re-render the surface so that check validations, data-bound text,
-        // and button enabled state update after two-way binding changes.
+        // and button enabled state update after client-side two-way binding changes
+        // (RenderContext.UpdateDataModel does not raise Surface.Changed).
         this._surfaceHost?.Refresh();
     }
 
     private void UnwireViewModel()
     {
-        this._vm?.SurfaceRefreshRequested -= this.OnSurfaceRefreshRequested;
-
         if (this._surfaceHost is not null)
         {
-            this._surfaceHost.UserActionFired -= this.OnUserActionFired;
+            this._surfaceHost.UserAction -= this.OnUserAction;
             this._surfaceHost.DataModelChanged -= this.OnDataModelChanged;
         }
     }

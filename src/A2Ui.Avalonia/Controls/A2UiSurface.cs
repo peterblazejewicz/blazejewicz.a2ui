@@ -123,35 +123,11 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
     public event EventHandler<Core.Actions.UserActionEventArgs>? UserAction;
 
-    /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
-    public event EventHandler<UserActionEventArgs>? UserActionFired;
-
     /// <summary>Raised when the data model is mutated via two-way binding.</summary>
     public event EventHandler<DataModelChangedEventArgs>? DataModelChanged;
 
     /// <summary>Raised when a renderer error occurs (e.g. invalid action or action failure).</summary>
     public event EventHandler<RendererToAgentMessage>? ErrorReported;
-
-    /// <summary>
-    /// Re-create the internal renderer with logging enabled.
-    /// Call this from code-behind after the XAML parameterless constructor
-    /// to wire logging from the application's DI container.
-    /// </summary>
-    public void SetLoggerFactory(ILoggerFactory loggerFactory)
-    {
-        if (this._disposed)
-        {
-            return;
-        }
-
-        this.RebuildRenderer(
-            CatalogRegistry.CreateDefault(loggerFactory),
-            FunctionRegistry.CreateDefault(loggerFactory),
-            loggerFactory,
-            options: null,
-            urlLauncher: null
-        );
-    }
 
     /// <summary>
     /// Re-render the current surface. Coalesces concurrent or off-thread requests onto <see cref="Dispatcher.UIThread"/>.
@@ -305,7 +281,6 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     private void AttachRendererEvents(A2UiRenderer renderer)
     {
         renderer.UserAction += this.OnUserAction;
-        renderer.UserActionFired += this.OnUserActionFired;
         renderer.DataModelChanged += this.OnDataModelChanged;
         renderer.ErrorReported += this.OnErrorReported;
     }
@@ -313,7 +288,6 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     private void DetachRendererEvents(A2UiRenderer renderer)
     {
         renderer.UserAction -= this.OnUserAction;
-        renderer.UserActionFired -= this.OnUserActionFired;
         renderer.DataModelChanged -= this.OnDataModelChanged;
         renderer.ErrorReported -= this.OnErrorReported;
     }
@@ -440,8 +414,6 @@ public sealed class A2UiSurface : ContentControl, IDisposable
 
         this.RaiseEvent(new UserActionRoutedEventArgs(UserActionEvent, e, this));
     }
-
-    private void OnUserActionFired(object? sender, UserActionEventArgs e) => this.UserActionFired?.Invoke(this, e);
 
     private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) => this.DataModelChanged?.Invoke(this, e);
 

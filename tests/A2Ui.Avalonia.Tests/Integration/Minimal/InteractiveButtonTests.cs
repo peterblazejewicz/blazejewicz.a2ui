@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Blazejewicz.A2Ui.Core.Actions;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Integration.Minimal;
@@ -60,7 +60,7 @@ public sealed class InteractiveButtonTests
 
         GalleryTestHelper.ClickButton(button);
 
-        Assert.Single(result.ActionLog, a => a.EventName == "button_clicked");
+        Assert.Single(result.ActionLog, a => a.ActionName == "button_clicked");
     }
 
     [AvaloniaFact]
@@ -73,8 +73,7 @@ public sealed class InteractiveButtonTests
 
         GalleryTestHelper.ClickButton(button);
 
-        UserActionEventArgs action = result.ActionLog.Single(a => a.EventName == "button_clicked");
-        var payload = Assert.IsType<Dictionary<string, JsonElement>>(action.Payload);
-        Assert.Empty(payload);
+        UserActionEventArgs action = result.ActionLog.Single(a => a.ActionName == "button_clicked");
+        Assert.Empty(action.Context);
     }
 }

@@ -18,6 +18,7 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests;
 
@@ -379,7 +380,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         surface.DataModel.SetSnapshot(JsonSerializer.SerializeToElement(new { counter = 10 }));
 
         string? firedEvent = null;
-        renderer.UserActionFired += (_, e) => firedEvent = e.EventName;
+        renderer.UserAction += (_, e) => firedEvent = e.ActionName;
 
         // 1. Initial button with action event
         UpdateComponents(manager, surface, [
@@ -831,8 +832,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
             counter = 10,
         }));
 
-        UserActionEventArgs? capturedEvent = null;
-        renderer.UserActionFired += (_, e) => capturedEvent = e;
+        CoreUserActionEventArgs? capturedEvent = null;
+        renderer.UserAction += (_, e) => capturedEvent = e;
 
         UpdateComponents(manager, surface, [
             new RowComponent
@@ -893,9 +894,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         // Event button dispatches action event with resolved context
         eventBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, eventBtn));
         Assert.NotNull(capturedEvent);
-        Assert.Equal("buy_item", capturedEvent.EventName);
-        var payload = Assert.IsType<Dictionary<string, JsonElement>>(capturedEvent.Payload);
-        Assert.Equal("sku-42", payload["sku"].GetString());
+        Assert.Equal("buy_item", capturedEvent.ActionName);
+        Assert.Equal("event_btn", capturedEvent.ComponentId);
+        Assert.Equal("sku-42", capturedEvent.Context["sku"].GetString());
 
         capturedEvent = null;
 

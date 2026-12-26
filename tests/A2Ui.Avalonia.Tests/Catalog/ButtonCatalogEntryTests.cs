@@ -261,7 +261,7 @@ public sealed class ButtonCatalogEntryTests
         );
 
         var fired = new List<UserActionEventArgs>();
-        renderer.UserActionFired += (_, e) => fired.Add(e);
+        renderer.UserAction += (_, e) => fired.Add(e);
 
         var col = Assert.IsType<StackPanel>(renderer.Render(surface));
         Assert.Equal(2, col.Children.Count);
@@ -270,7 +270,7 @@ public sealed class ButtonCatalogEntryTests
         secondButton.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
         UserActionEventArgs evt = Assert.Single(fired);
-        var context = Assert.IsType<Dictionary<string, JsonElement>>(evt.Payload);
+        IReadOnlyDictionary<string, JsonElement> context = evt.Context;
         Assert.Equal("Second", context["itemTitle"].GetString());
         Assert.Equal("Selected: Second", context["upperTitle"].GetString());
         Assert.Equal(JsonValueKind.Number, context["itemIndex"].ValueKind);
@@ -458,7 +458,7 @@ public sealed class ButtonCatalogEntryTests
         using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault(), FunctionRegistry.CreateDefault());
         var fired = new List<UserActionEventArgs>();
         var errors = new List<RendererToAgentMessage>();
-        renderer.UserActionFired += (_, e) => fired.Add(e);
+        renderer.UserAction += (_, e) => fired.Add(e);
         renderer.ErrorReported += (_, e) => errors.Add(e);
 
         var (manager, surface) = CreateV10Surface("s1");
@@ -530,7 +530,7 @@ public sealed class ButtonCatalogEntryTests
         ((Button)panel.Children[2]).RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Assert.Empty(errors);
         UserActionEventArgs dispatched = Assert.Single(fired);
-        Assert.Equal("submit_null", dispatched.EventName);
+        Assert.Equal("submit_null", dispatched.ActionName);
         Assert.Null(dispatched.UserMessage);
     }
 
@@ -540,7 +540,7 @@ public sealed class ButtonCatalogEntryTests
         using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault(), FunctionRegistry.CreateDefault());
         var fired = new List<UserActionEventArgs>();
         var errors = new List<RendererToAgentMessage>();
-        renderer.UserActionFired += (_, e) => fired.Add(e);
+        renderer.UserAction += (_, e) => fired.Add(e);
         renderer.ErrorReported += (_, e) => errors.Add(e);
 
         var (manager, surface) = CreateV10Surface("s1");

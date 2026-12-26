@@ -339,7 +339,7 @@ public sealed class A2UiSurfaceTests
         Button button = Assert.IsType<Button>(host.Content);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
-        Core.Actions.UserActionEventArgs executed = Assert.Single(allowingCommand.ExecutedActions);
+        UserActionEventArgs executed = Assert.Single(allowingCommand.ExecutedActions);
         Assert.Equal("cmd_surface", executed.SurfaceId);
         Assert.Equal("submit_btn", executed.ComponentId);
         Assert.Equal("submit", executed.ActionName);
@@ -484,9 +484,9 @@ public sealed class A2UiSurfaceTests
     {
         public int CanExecuteCallCount { get; private set; }
 
-        public List<Core.Actions.UserActionEventArgs> ExecutedActions { get; } = [];
+        public List<UserActionEventArgs> ExecutedActions { get; } = [];
 
-        public Action<Core.Actions.UserActionEventArgs>? OnExecuted { get; set; }
+        public Action<UserActionEventArgs>? OnExecuted { get; set; }
 
         public event EventHandler? CanExecuteChanged
         {
@@ -502,7 +502,7 @@ public sealed class A2UiSurfaceTests
 
         public void Execute(object? parameter)
         {
-            if (parameter is Core.Actions.UserActionEventArgs action)
+            if (parameter is UserActionEventArgs action)
             {
                 this.ExecutedActions.Add(action);
                 this.OnExecuted?.Invoke(action);

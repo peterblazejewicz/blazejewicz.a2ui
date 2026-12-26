@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Markup.Xaml;
+using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Shell.ViewModels;
 using Blazejewicz.A2Ui.Avalonia.Shell.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ public sealed partial class App : Application
         {
             var window = Services.GetRequiredService<ShellWindow>();
             window.DataContext = Services.GetRequiredService<ShellViewModel>();
+            A2UiSurface.SetHostServices(window, Services);
             desktop.MainWindow = window;
 
             desktop.ShutdownRequested += (_, _) => (Services as IDisposable)?.Dispose();

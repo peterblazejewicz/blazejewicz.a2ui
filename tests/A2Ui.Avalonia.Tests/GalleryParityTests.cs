@@ -39,7 +39,6 @@ public sealed class GalleryParityTests
                 surfaceHost.Surface = vm.ActiveSurface;
             }
         };
-        vm.SurfaceRefreshRequested += (_, _) => surfaceHost.Refresh();
 
         var window = new Window { Content = surfaceHost };
         window.Show();
@@ -216,7 +215,6 @@ public sealed class GalleryParityTests
                 surfaceHost.Surface = vm.ActiveSurface;
             }
         };
-        vm.SurfaceRefreshRequested += (_, _) => surfaceHost.Refresh();
         surfaceHost.DataModelChanged += (_, _) =>
         {
             vm.RefreshDataModelJson();
@@ -563,8 +561,7 @@ public sealed class GalleryParityTests
                 surfaceHost.Surface = vm.ActiveSurface;
             }
         };
-        vm.SurfaceRefreshRequested += (_, _) => surfaceHost.Refresh();
-        surfaceHost.UserActionFired += (_, e) => vm.LogAction(e);
+        surfaceHost.UserAction += (_, e) => vm.LogAction(e);
 
         var window = new Window { Content = surfaceHost };
         window.Show();

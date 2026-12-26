@@ -1,10 +1,11 @@
 using System.Collections.ObjectModel;
 using Blazejewicz.A2Ui.Avalonia.Shell.Services;
-using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Shell.ViewModels;
 
@@ -90,10 +91,19 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
     // ── Action dispatch ───────────────────────────────────
 
-    public async Task HandleUserActionAsync(UserActionEventArgs e, CancellationToken ct = default)
+    public async Task HandleUserActionAsync(CoreUserActionEventArgs e, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(e);
+
         if (this.IsBusy)
         {
+            return;
+        }
+
+        Surface? surface = this._manager.GetSurface(e.SurfaceId);
+        if (surface is null)
+        {
+            ShellViewModelLog.UnknownActionSurface(this._logger, e.ActionName, e.SurfaceId);
             return;
         }
 
@@ -101,9 +111,8 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
         this.IsBusy = true;
         try
         {
-            string? protocolVersion = this._manager.GetSurface(e.SurfaceId)?.Version.ToWireString();
-            object envelope = UserActionSerializer.Serialize(e, protocolVersion);
-            ShellViewModelLog.DispatchingAction(this._logger, e.EventName, e.SurfaceId);
+            object envelope = A2UiActionSerializer.BuildMessage(e, surface);
+            ShellViewModelLog.DispatchingAction(this._logger, e.ActionName, e.SurfaceId);
 
             IReadOnlyList<string> messages = await this._client.SendActionRawAsync(envelope, ct).ConfigureAwait(true);
 
@@ -111,7 +120,7 @@ public sealed partial class ShellViewModel : ObservableObject, IDisposable
 
             this.ProcessMessages(messages);
 
-            ShellViewModelLog.ProcessedActionMessages(this._logger, messages.Count, e.EventName);
+            ShellViewModelLog.ProcessedActionMessages(this._logger, messages.Count, e.ActionName);
         }
         catch (OperationCanceledException)
         {
@@ -291,4 +300,11 @@ internal static partial class ShellViewModelLog
         Message = "Could not fetch agent card"
     )]
     public static partial void AgentCardFetchFailed(ILogger logger, Exception ex);
+
+    [LoggerMessage(
+        EventId = 11,
+        Level = LogLevel.Warning,
+        Message = "Ignoring action {Action} for unknown surface {Surface}"
+    )]
+    public static partial void UnknownActionSurface(ILogger logger, string action, string surface);
 }

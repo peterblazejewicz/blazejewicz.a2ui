@@ -70,7 +70,7 @@ public sealed class BasicExampleTests
         Button? sendBtn = buttons.FirstOrDefault(b => GalleryTestHelper.FindFirst<TextBlock>(b)?.Text == "Send email");
         Assert.NotNull(sendBtn);
         GalleryTestHelper.ClickButton(sendBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "send");
+        Assert.Single(result.ActionLog, a => a.ActionName == "send");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -135,7 +135,7 @@ public sealed class BasicExampleTests
         Button? cartBtn = buttons.FirstOrDefault(b => GalleryTestHelper.FindFirst<TextBlock>(b)?.Text == "Add to Cart");
         Assert.NotNull(cartBtn);
         GalleryTestHelper.ClickButton(cartBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "addToCart");
+        Assert.Single(result.ActionLog, a => a.ActionName == "addToCart");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ public sealed class BasicExampleTests
 
         // Click play button
         GalleryTestHelper.ClickButton(buttons[1]);
-        Assert.Single(result.ActionLog, a => a.EventName == "playPause");
+        Assert.Single(result.ActionLog, a => a.ActionName == "playPause");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -223,7 +223,7 @@ public sealed class BasicExampleTests
         List<Button> buttons = GalleryTestHelper.FindAll<Button>(result.RootControl);
         Assert.NotEmpty(buttons);
         GalleryTestHelper.ClickButton(buttons[0]);
-        Assert.Single(result.ActionLog, a => a.EventName == "follow");
+        Assert.Single(result.ActionLog, a => a.ActionName == "follow");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -257,7 +257,7 @@ public sealed class BasicExampleTests
         Button? signupBtn = buttons.FirstOrDefault(b => GalleryTestHelper.FindFirst<TextBlock>(b)?.Text == "Sign up");
         Assert.NotNull(signupBtn);
         GalleryTestHelper.ClickButton(signupBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "signup");
+        Assert.Single(result.ActionLog, a => a.ActionName == "signup");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -284,7 +284,7 @@ public sealed class BasicExampleTests
         Button? yesBtn = buttons.FirstOrDefault(b => GalleryTestHelper.FindFirst<TextBlock>(b)?.Text == "Yes");
         Assert.NotNull(yesBtn);
         GalleryTestHelper.ClickButton(yesBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "accept");
+        Assert.Single(result.ActionLog, a => a.ActionName == "accept");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -314,7 +314,7 @@ public sealed class BasicExampleTests
         );
         Assert.NotNull(viewBtn);
         GalleryTestHelper.ClickButton(viewBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "view_details");
+        Assert.Single(result.ActionLog, a => a.ActionName == "view_details");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -412,7 +412,7 @@ public sealed class BasicExampleTests
         );
         Assert.NotNull(transferBtn);
         GalleryTestHelper.ClickButton(transferBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "transfer");
+        Assert.Single(result.ActionLog, a => a.ActionName == "transfer");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -463,7 +463,7 @@ public sealed class BasicExampleTests
         Button? acceptBtn = buttons.FirstOrDefault(b => GalleryTestHelper.FindFirst<TextBlock>(b)?.Text == "Accept");
         Assert.NotNull(acceptBtn);
         GalleryTestHelper.ClickButton(acceptBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "accept");
+        Assert.Single(result.ActionLog, a => a.ActionName == "accept");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -655,7 +655,7 @@ public sealed class BasicExampleTests
         Button? callBtn = buttons.FirstOrDefault(b => GalleryTestHelper.FindFirst<TextBlock>(b)?.Text == "Call");
         Assert.NotNull(callBtn);
         GalleryTestHelper.ClickButton(callBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "call");
+        Assert.Single(result.ActionLog, a => a.ActionName == "call");
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -752,7 +752,7 @@ public sealed class BasicExampleTests
         );
         Assert.NotNull(trailerBtn);
         GalleryTestHelper.ClickButton(trailerBtn);
-        Assert.Single(result.ActionLog, a => a.EventName == "open_trailer");
+        Assert.Single(result.ActionLog, a => a.ActionName == "open_trailer");
     }
 
     // ──────────────────────────────────────────────────────────────────
