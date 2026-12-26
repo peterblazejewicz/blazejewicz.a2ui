@@ -1,9 +1,12 @@
 using System.Text.Json;
+using AGUI.Abstractions;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
+using Avalonia.Threading;
+using Blazejewicz.A2Ui.AgUi;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Core;
@@ -582,6 +585,7 @@ public sealed class V10AvaloniaPhaseTests
     {
         Assert.Equal("Blazejewicz.A2Ui.Core", typeof(SurfaceManager).Assembly.GetName().Name);
         Assert.Equal("Blazejewicz.AgUi.Protocol", typeof(SseEventParser).Assembly.GetName().Name);
+        Assert.Equal("Blazejewicz.A2Ui.AgUi", typeof(AgentEventBridge).Assembly.GetName().Name);
         Assert.Equal("Blazejewicz.A2Ui.Avalonia", typeof(A2UiSurface).Assembly.GetName().Name);
 
         Version? coreVersion = typeof(SurfaceManager).Assembly.GetName().Version;
@@ -589,6 +593,7 @@ public sealed class V10AvaloniaPhaseTests
         Assert.Equal(0, coreVersion.Major);
         Assert.True(coreVersion >= new Version(0, 3, 0, 0), $"Expected version >= 0.3.0.0, actual: {coreVersion}");
         Assert.Equal(coreVersion, typeof(SseEventParser).Assembly.GetName().Version);
+        Assert.Equal(coreVersion, typeof(AgentEventBridge).Assembly.GetName().Version);
         Assert.Equal(coreVersion, typeof(A2UiSurface).Assembly.GetName().Version);
 
         var surfaceControl = new A2UiSurface();
@@ -996,6 +1001,37 @@ public sealed class V10AvaloniaPhaseTests
         Assert.Equal(call.FunctionCallId, errorMsg.Error.FunctionCallId);
         Assert.Null(errorMsg.Error.SurfaceId);
         Assert.Contains("Upstream timeout", errorMsg.Error.Message);
+    }
+
+    [AvaloniaFact]
+    public async Task AgentEventBridge_WithAvaloniaUiDispatcher_CreatesAndRendersSurfaceAsync()
+    {
+        var manager = new SurfaceManager();
+        var bridge = new AgentEventBridge(manager, AvaloniaUiDispatcher.Instance);
+        await using var bridgeScope = bridge.ConfigureAwait(true);
+
+        bridge.Start();
+        const string V10Jsonl =
+            """{"version":"1.0","createSurface":{"surfaceId":"agui-avalonia","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"Text","text":"Bridged!"}]}}""";
+
+        await bridge
+            .WriteEventAsync(new ToolCallStartEvent { ToolCallId = "tc-1", ToolCallName = "render_ui" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(new ToolCallArgsEvent { ToolCallId = "tc-1", Delta = V10Jsonl })
+            .ConfigureAwait(true);
+        await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = "tc-1" }).ConfigureAwait(true);
+
+        await bridge.FlushAsync().ConfigureAwait(true);
+        Dispatcher.UIThread.RunJobs();
+        await bridge.DisposeAsync().ConfigureAwait(true);
+
+        Surface? surface = manager.GetSurface("agui-avalonia");
+        Assert.NotNull(surface);
+
+        using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
+        var tb = Assert.IsType<TextBlock>(renderer.Render(surface));
+        Assert.Equal("Bridged!", tb.Text);
     }
 
     private static (SurfaceManager Manager, Surface Surface) CreateSurface(

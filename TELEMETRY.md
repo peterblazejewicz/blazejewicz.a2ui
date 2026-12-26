@@ -13,7 +13,8 @@ Public OpenTelemetry registration constants are exposed per library package:
 
 * `Blazejewicz.A2Ui.Core.A2UiTelemetry`: `ActivitySourceName` (`"A2Ui.Core"`), `MeterName` (`"A2Ui.Core"`), `SurfaceOperationsInstrumentName` (`"a2ui.surface.operations"`), `ActiveSurfacesInstrumentName` (`"a2ui.surfaces.active"`), and `ErrorsInstrumentName` (`"a2ui.errors"`).
 * `Blazejewicz.AgUi.Protocol.AgUiTelemetry`: `ActivitySourceName` (`"AgUi.Protocol"`).
-* `Blazejewicz.A2Ui.Avalonia.A2UiAvaloniaTelemetry`: `RendererActivitySourceName` (`"A2Ui.Avalonia.Renderer"`) and `BridgeActivitySourceName` (`"A2Ui.Avalonia.Bridge"`).
+* `Blazejewicz.A2Ui.AgUi.A2UiAgUiTelemetry`: `ActivitySourceName` (`"A2Ui.AgUi"`).
+* `Blazejewicz.A2Ui.Avalonia.A2UiAvaloniaTelemetry`: `RendererActivitySourceName` (`"A2Ui.Avalonia.Renderer"`).
 
 ## 2. Distributed tracing (`ActivitySource`)
 
@@ -24,7 +25,7 @@ Five `ActivitySource` instances instrument execution across the solution:
 | `A2Ui.Core` | `A2UiTelemetry.ActivitySourceName` | `src/A2Ui.Core/Diagnostics.cs` | `Surface.CreateSurface`<br/>`Surface.UpdateComponents`<br/>`Surface.UpdateDataModel`<br/>`Surface.DeleteSurface`<br/>`Surface.CallRendererFunction`<br/>`Surface.AgentFunctionResponse` | `Internal` | `a2ui.surface_id`, `a2ui.message_type` |
 | `AgUi.Protocol` | `AgUiTelemetry.ActivitySourceName` | `src/AgUi.Protocol/Diagnostics.cs` | `ToolCallArgs.Complete` | `Internal` | `a2ui.tool_call_id`, `a2ui.total_length` |
 | `A2Ui.Avalonia.Renderer` | `A2UiAvaloniaTelemetry.RendererActivitySourceName` | `src/A2Ui.Avalonia/Diagnostics.cs` | `Renderer.Render` | `Internal` | `a2ui.surface_id`, `a2ui.catalog_id` |
-| `A2Ui.Avalonia.Bridge` | `A2UiAvaloniaTelemetry.BridgeActivitySourceName` | `src/A2Ui.Avalonia/Diagnostics.cs` | `EventBridge.ProcessLoop`<br/>`EventBridge.DispatchEvent` | `Consumer`<br/>`Internal` | `a2ui.event_type`, `a2ui.event_index` |
+| `A2Ui.AgUi` | `A2UiAgUiTelemetry.ActivitySourceName` | `src/A2Ui.AgUi/Diagnostics.cs` | `EventBridge.ProcessLoop`<br/>`EventBridge.DispatchEvent` | `Consumer`<br/>`Internal` | `a2ui.event_type`, `a2ui.event_index` |
 | `A2Ui.Shell.A2AClient` | *(none; sample app)* | `samples/A2Ui.Avalonia.Shell/Diagnostics.cs` | `A2A.SendMessage` | `Client` | `http.method`, `http.url`, `http.status_code`, `http.response_content_length`, `a2a.correlation_id`, `a2a.message_id`, `a2ui.message_count` |
 
 ### Span hierarchy and error semantics
@@ -61,11 +62,13 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 | `RpcHandler.Log` | `Blazejewicz.A2Ui.Core.Rpc.RpcHandler` | `1`–`3` | Unhandled renderer function execution exception (`1`, `Error`), outbound RPC transport/handler dispatch failure (`2`, `Error`), and async renderer function execution/dispatch failure (`3`, `Error`). |
 | `SseLog` | Caller `ILogger` (`SseEventParser.ParseAsync`) | `1` | Malformed or unknown SSE event line skipped (`Warning`). |
 | `ToolCallArgsAccumulatorLog` | `Blazejewicz.AgUi.Protocol.ToolCallArgsAccumulator` | `1`–`4` | Tool-call accumulation start/completion (`Debug`), delta progress (`Trace`), and orphaned incomplete calls (`Warning`). |
-| `CatalogRegistryLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.CatalogRegistry` | `1`–`2` | Control registration (`Debug`) and unknown component lookup misses (`Warning`). |
-| `CheckLog` | Renderer `ILogger` (`Blazejewicz.A2Ui.Avalonia.A2UiRenderer`) | `1` | Check condition evaluation failure warnings (`Warning`). |
+| `CatalogRegistryLog` | `Blazejewicz.A2Ui.Core.Rendering.CatalogRegistry<TEntry>` | `1`–`2` | Control registration (`Debug`) and unknown component lookup misses (`Warning`). |
+| `CheckEvaluator` | Evaluation context `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.CheckEvaluator`) | `1` | Check condition evaluation failure warnings (`Warning`). |
+| `ActionDispatcherLog` | Evaluation context `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.ActionDispatcher`) | `15` | Component action evaluation failure warnings (`Warning`). |
+| `EvaluationLog` | Evaluation session `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.SurfaceEvaluationSession`) | `2`–`10` | Recursion depth, expression/function resolution, `formatString`, and data-model write-back warnings (`Warning`). |
 | `MediaLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.Entries.ImageCatalogEntry` | `1`–`2` | Oversized image skips and image download/decode failures (`Warning`). |
-| `RendererLog` | `Blazejewicz.A2Ui.Avalonia.A2UiRenderer` | `1`–`15` | Component rendering and template expansion (`Debug`); parent detach, recursion depth, expression/function resolution, data-model write-back, unknown component, cycle detection, and button action failures (`Warning`). |
-| `BridgeLog` | `Blazejewicz.A2Ui.Avalonia.AgentEventBridge` | `1`–`10` | Processing loop start/completion (`Information`), event and tool-call dispatch (`Debug`), malformed/invalid message skips and missing tool-call IDs (`Warning`), and subscriber, UI dispatch, or stream failures (`Error`). |
+| `RendererLog` | `Blazejewicz.A2Ui.Avalonia.A2UiRenderer` | `1`, `11`–`14` | Component rendering and template expansion (`Debug`); parent detach, unknown component, and cycle detection (`Warning`). |
+| `BridgeLog` | `Blazejewicz.A2Ui.AgUi.AgentEventBridge` | `1`–`10` | Processing loop start/completion (`Information`), event and tool-call dispatch (`Debug`), malformed/invalid message skips and missing tool-call IDs (`Warning`), and subscriber, UI dispatch, or stream failures (`Error`). |
 | `A2AAgentClientLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.A2AAgentClient` | `1`–`7`, `9`–`10` | Request start (`Information`), agent card and message extraction (`Debug`), empty/malformed responses (`Warning`), and transport or agent errors (`Error`). |
 | `LoggingHttpMessageHandlerLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.LoggingHttpMessageHandler` | `1`–`3` | HTTP request start and completion timing/byte counts (`Debug`) and transport failures (`Warning`). |
 | `RequestSummaryLoggerLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.RequestSummaryLogger` | `1` | Single-line request completion summary (`Information`) derived from stopped `A2A.SendMessage` activities. |

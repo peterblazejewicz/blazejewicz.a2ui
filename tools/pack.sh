@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Packs the three libraries of src/ (Blazejewicz.AgUi.Protocol, Blazejewicz.A2Ui.Core, and
-# Blazejewicz.A2Ui.Avalonia) into NuGet packages as the lock-step:a2ui train, and verifies
-# the generated .nuspec metadata.
+# Packs the four libraries of src/ (Blazejewicz.AgUi.Protocol, Blazejewicz.A2Ui.Core,
+# Blazejewicz.A2Ui.AgUi, and Blazejewicz.A2Ui.Avalonia) into NuGet packages as the
+# lock-step:a2ui train, and verifies the generated .nuspec metadata.
 #
 # Committed mode (no flag) writes artifacts/packages and refuses a dirty git working tree.
 # The version is <VersionPrefix>-dev.<count>.g<short sha>: <count> (`git rev-list --count HEAD`)
@@ -19,7 +19,7 @@
 #   tools/pack.sh [--local] [--out <folder>] [-- <msbuild args>]
 #
 # Exit:
-#   0  All three packages packed and verified (exact stamp, lock-step:a2ui tag, and [stamp]
+#   0  All four packages packed and verified (exact stamp, lock-step:a2ui tag, and [stamp]
 #      intra-repository dependency ranges).
 #   1  Dirty working tree in committed mode, existing local package collision, missing package,
 #      version/tag/dependency mismatch in .nuspec, or lock-step prefix disagreement.
@@ -32,6 +32,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PLANNED_PROJECTS=(
     "src/AgUi.Protocol/AgUi.Protocol.csproj"
     "src/A2Ui.Core/A2Ui.Core.csproj"
+    "src/A2Ui.AgUi/A2Ui.AgUi.csproj"
     "src/A2Ui.Avalonia/A2Ui.Avalonia.csproj"
 )
 TRAIN="a2ui"

@@ -1,4 +1,4 @@
-namespace Blazejewicz.A2Ui.Avalonia;
+namespace Blazejewicz.A2Ui.AgUi;
 
 /// <summary>
 /// Configuration options for <see cref="AgentEventBridge"/>.

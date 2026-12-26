@@ -22,7 +22,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../A2Ui.Core/A2Ui.Core.csproj" />
-    <ProjectReference Include="../AgUi.Protocol/AgUi.Protocol.csproj" />
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="Themes\A2UiDefaultStyles.axaml" />

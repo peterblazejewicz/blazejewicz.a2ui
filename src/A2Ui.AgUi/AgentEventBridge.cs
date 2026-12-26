@@ -2,8 +2,9 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
 using AGUI.Abstractions;
-using Avalonia.Threading;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Blazejewicz.AgUi.Protocol;
@@ -11,17 +12,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Blazejewicz.A2Ui.Avalonia;
+namespace Blazejewicz.A2Ui.AgUi;
 
 /// <summary>
-/// In-process bridge between an AG-UI agent and the A2UI SurfaceManager.
-/// Uses System.Threading.Channels for zero-serialization event passing.
+/// In-process bridge between an AG-UI agent and the A2UI <see cref="SurfaceManager"/>.
+/// Uses <see cref="Channel{T}"/> for zero-serialization event passing and dispatches UI callbacks
+/// exclusively through the injected <see cref="IUiDispatcher"/>.
 /// Only processes tool calls named in <see cref="AgentEventBridgeOptions.A2UiToolNames"/> as A2UI messages.
 /// </summary>
 public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
 {
     private readonly Channel<BaseEvent> _channel;
     private readonly SurfaceManager _surfaceManager;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<AgentEventBridge> _logger;
     private readonly AgentEventBridgeOptions _options;
     private readonly ToolCallArgsAccumulator _accumulator = new();
@@ -33,17 +36,21 @@ public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
     /// Initializes a new instance of the <see cref="AgentEventBridge"/> class.
     /// </summary>
     /// <param name="surfaceManager">Surface manager to dispatch A2UI messages to.</param>
+    /// <param name="dispatcher">UI thread dispatcher used to marshal callbacks and surface mutations.</param>
     /// <param name="logger">Optional logger for diagnostics.</param>
     /// <param name="options">Optional bridge configuration options.</param>
     [ActivatorUtilitiesConstructor]
     public AgentEventBridge(
         SurfaceManager surfaceManager,
+        IUiDispatcher dispatcher,
         ILogger<AgentEventBridge>? logger = null,
         AgentEventBridgeOptions? options = null
     )
     {
         ArgumentNullException.ThrowIfNull(surfaceManager);
+        ArgumentNullException.ThrowIfNull(dispatcher);
         this._surfaceManager = surfaceManager;
+        this._dispatcher = dispatcher;
         this._logger = logger ?? NullLogger<AgentEventBridge>.Instance;
         this._options = options ?? new AgentEventBridgeOptions();
         this._channel = Channel.CreateBounded<BaseEvent>(
@@ -55,11 +62,18 @@ public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
     /// Initializes a new instance of the <see cref="AgentEventBridge"/> class using an <see cref="ILoggerFactory"/>.
     /// </summary>
     /// <param name="surfaceManager">Surface manager to dispatch A2UI messages to.</param>
+    /// <param name="dispatcher">UI thread dispatcher used to marshal callbacks and surface mutations.</param>
     /// <param name="loggerFactory">Optional logger factory for diagnostics.</param>
     /// <param name="capacity">Bounded channel capacity for event buffering.</param>
-    public AgentEventBridge(SurfaceManager surfaceManager, ILoggerFactory? loggerFactory, int capacity = 1024)
+    public AgentEventBridge(
+        SurfaceManager surfaceManager,
+        IUiDispatcher dispatcher,
+        ILoggerFactory? loggerFactory,
+        int capacity = 1024
+    )
         : this(
             surfaceManager,
+            dispatcher,
             loggerFactory?.CreateLogger<AgentEventBridge>(),
             new AgentEventBridgeOptions { ChannelCapacity = capacity }
         )
@@ -183,13 +197,13 @@ public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
     /// The app must subscribe to this and serialize the action as a
     /// <see cref="ClientToServerMessage"/> or <see cref="RendererToAgentMessage"/> to send back to the agent.
     /// </summary>
-    public event EventHandler<Core.Actions.UserActionEventArgs>? UserActionReceived;
+    public event EventHandler<UserActionEventArgs>? UserActionReceived;
 
     /// <summary>
-    /// Event handler for forwarding a <see cref="Core.Actions.UserActionEventArgs"/>
+    /// Event handler for forwarding a <see cref="UserActionEventArgs"/>
     /// to <see cref="UserActionReceived"/> subscribers.
     /// </summary>
-    public void OnUserAction(object? sender, Core.Actions.UserActionEventArgs e)
+    public void OnUserAction(object? sender, UserActionEventArgs e)
     {
         _ = sender;
         try
@@ -311,12 +325,12 @@ public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Post an action to the UI thread, catching any exceptions to prevent
-    /// unhandled exceptions from crashing the Avalonia dispatcher thread.
+    /// Post an action to the UI dispatcher, catching any exceptions to prevent
+    /// unhandled exceptions from crashing the dispatcher thread.
     /// </summary>
     private void PostSafe(Action action)
     {
-        Dispatcher.UIThread.Post(() =>
+        this._dispatcher.Post(() =>
         {
             try
             {
