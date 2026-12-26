@@ -8,7 +8,7 @@ public sealed record TextComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Text";
+    public override string Component => "Text";
 
     /// <summary>Text variant: <c>caption</c> or <c>body</c> in v1.0 (<c>h1</c>–<c>h5</c> are supported in v0.9/v0.9.1 only and rejected in v1.0).</summary>
     [JsonPropertyName("variant")]

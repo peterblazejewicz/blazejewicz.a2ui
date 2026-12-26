@@ -85,10 +85,10 @@ public sealed partial class A2UiComponentConverter
             accessibility = accProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<AccessibilityAttributes>(options));
         }
 
-        ComponentMetadata? metadata = null;
+        ExtensionMetadata? metadata = null;
         if (TryGetMixinProperty(root, "@metadata", "metadata", id, isV10, out var metaProp, out _))
         {
-            metadata = metaProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<ComponentMetadata>(options));
+            metadata = metaProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<ExtensionMetadata>(options));
         }
 
         ChildList? children = null;
@@ -174,7 +174,7 @@ public sealed partial class A2UiComponentConverter
         string? child,
         ChildList? children,
         AccessibilityAttributes? accessibility,
-        ComponentMetadata? metadata,
+        ExtensionMetadata? metadata,
         CheckRule[]? checks,
         DynamicValue? text,
         DynamicValue? label,

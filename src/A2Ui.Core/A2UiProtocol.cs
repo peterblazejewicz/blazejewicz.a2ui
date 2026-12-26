@@ -17,15 +17,6 @@ public static class A2UiProtocol
     /// <summary>Protocol version v1.0 wire value (<c>"1.0"</c>, without leading <c>"v"</c>).</summary>
     public const string Version10 = "1.0";
 
-    /// <summary>Spec-named constant alias for v0.9.</summary>
-    public const string V0_9 = Version09;
-
-    /// <summary>Spec-named constant alias for v0.9.1.</summary>
-    public const string V0_9_1 = Version091;
-
-    /// <summary>Spec-named wire constant alias for v1.0 (<c>"1.0"</c>, without leading <c>"v"</c>).</summary>
-    public const string V1_0 = Version10;
-
     /// <summary>Canonical IANA MIME type for A2UI payloads (<c>application/a2ui+json</c>).</summary>
     public const string MimeType = "application/a2ui+json";
 
@@ -41,15 +32,6 @@ public static class A2UiProtocol
     /// <summary>A2A extension URI for v1.0.</summary>
     public const string A2AExtensionUriV10 = "https://a2ui.org/a2a-extension/a2ui/v1.0";
 
-    /// <summary>Spec-named extension URI alias for v0.9.</summary>
-    public const string ExtensionUriV0_9 = A2AExtensionUriV09;
-
-    /// <summary>Spec-named extension URI alias for v0.9.1.</summary>
-    public const string ExtensionUriV0_9_1 = A2AExtensionUriV091;
-
-    /// <summary>Spec-named extension URI alias for v1.0.</summary>
-    public const string ExtensionUriV1_0 = A2AExtensionUriV10;
-
     /// <summary>Basic catalog ID for v0.9.</summary>
     public const string BasicCatalogIdV09 = "https://a2ui.org/specification/v0_9/catalogs/basic/catalog.json";
 
@@ -58,15 +40,6 @@ public static class A2UiProtocol
 
     /// <summary>Basic catalog ID for v1.0.</summary>
     public const string BasicCatalogIdV10 = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json";
-
-    /// <summary>Spec-named basic catalog ID alias for v0.9.</summary>
-    public const string BasicCatalogIdV0_9 = BasicCatalogIdV09;
-
-    /// <summary>Spec-named basic catalog ID alias for v0.9.1.</summary>
-    public const string BasicCatalogIdV0_9_1 = BasicCatalogIdV091;
-
-    /// <summary>Spec-named basic catalog ID alias for v1.0.</summary>
-    public const string BasicCatalogIdV1_0 = BasicCatalogIdV10;
 
     /// <summary>Returns true when the version string is "v0.9", "v0.9.1", or "0.9.1".</summary>
     public static bool IsSupportedV09Version(string? version) => version is Version09 or Version091 or "0.9.1";

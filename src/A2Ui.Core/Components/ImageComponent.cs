@@ -8,7 +8,7 @@ public sealed record ImageComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Image";
+    public override string Component => "Image";
 
     /// <summary>Image source URL.</summary>
     [JsonPropertyName("url")]

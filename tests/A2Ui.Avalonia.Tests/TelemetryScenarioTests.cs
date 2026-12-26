@@ -45,7 +45,7 @@ public sealed class TelemetryScenarioTests
                 UpdateComponents = new UpdateComponents
                 {
                     SurfaceId = "s-unknown",
-                    Components = [new TextComponent { Id = "root", Component = "NotARealComponent" }],
+                    Components = [new GenericComponent { Id = "root", ComponentType = "NotARealComponent" }],
                 },
             }
         );

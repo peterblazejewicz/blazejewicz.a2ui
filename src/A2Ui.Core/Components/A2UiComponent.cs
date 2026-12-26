@@ -28,15 +28,15 @@ public abstract record A2UiComponent
 
     /// <summary>Optional component-level metadata for vendor extensions (<c>@metadata</c> in v1.0, bare <c>metadata</c> in v0.9/v0.9.1).</summary>
     [JsonPropertyName("metadata")]
-    public ComponentMetadata? Metadata { get; init; }
+    public ExtensionMetadata? Metadata { get; init; }
 
     /// <summary>
-    /// Component type discriminator. Populated by each sealed subtype's default value.
-    /// Ignored by JSON serialization — the <c>[JsonConverter]</c> handles
+    /// Component type discriminator overridden by each concrete component subtype.
+    /// Ignored by JSON serialization — <see cref="A2UiComponentConverter"/> handles
     /// the wire-format <c>"component"</c> field.
     /// </summary>
     [JsonIgnore]
-    public virtual string Component { get; init; } = "";
+    public abstract string Component { get; }
 
     // ── Tree structure ────────────────────────────────────────────────────
     /// <summary>Legacy back-reference. v0.9 prefers forward-ref via children/child.</summary>

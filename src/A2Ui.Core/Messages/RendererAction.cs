@@ -40,7 +40,7 @@ public sealed record RendererAction
 
     /// <summary>Optional renderer-side metadata to send back to the agent.</summary>
     [JsonPropertyName("metadata")]
-    public ActionMetadata? Metadata { get; init; }
+    public ExtensionMetadata? Metadata { get; init; }
 
     /// <summary>Validates required action properties.</summary>
     public void Validate()

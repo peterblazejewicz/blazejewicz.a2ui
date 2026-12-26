@@ -1048,10 +1048,10 @@ public sealed class V10SpecAndConformanceRunnerTests
             dataModel.SetSnapshot(dmEl);
         }
 
-        ActionMetadata? actionMetadata = null;
+        ExtensionMetadata? actionMetadata = null;
         if (tc.TryGetProperty("metadata", out JsonElement metaEl) && metaEl.ValueKind == JsonValueKind.Object)
         {
-            actionMetadata = metaEl.Deserialize<ActionMetadata>(options);
+            actionMetadata = metaEl.Deserialize<ExtensionMetadata>(options);
             try
             {
                 actionMetadata?.Validate();

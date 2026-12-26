@@ -13,7 +13,7 @@ public sealed record TableComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Table";
+    public override string Component => "Table";
 
     /// <summary>Table column definitions.</summary>
     [JsonPropertyName("columns")]

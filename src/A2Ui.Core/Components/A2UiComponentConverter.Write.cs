@@ -53,7 +53,7 @@ public sealed partial class A2UiComponentConverter
         if (value.Metadata is not null)
         {
             writer.WritePropertyName(isV10 ? "@metadata" : "metadata");
-            JsonSerializer.Serialize(writer, value.Metadata, A2UiJsonUtilities.GetTypeInfo<ComponentMetadata>(options));
+            JsonSerializer.Serialize(writer, value.Metadata, A2UiJsonUtilities.GetTypeInfo<ExtensionMetadata>(options));
         }
         if (value.Checks is not null)
         {

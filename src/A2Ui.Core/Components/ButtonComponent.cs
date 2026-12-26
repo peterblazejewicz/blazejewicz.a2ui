@@ -8,7 +8,7 @@ public sealed record ButtonComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Button";
+    public override string Component => "Button";
 
     /// <summary>Button variant: default, primary, borderless.</summary>
     [JsonPropertyName("variant")]

@@ -7,7 +7,7 @@ public sealed record DividerComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Divider";
+    public override string Component => "Divider";
 
     /// <summary>Divider axis: horizontal (default) or vertical.</summary>
     [JsonPropertyName("axis")]

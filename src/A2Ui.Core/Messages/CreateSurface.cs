@@ -34,7 +34,7 @@ public sealed record CreateSurface
 
     /// <summary>Optional surface-level metadata (v1.0).</summary>
     [JsonPropertyName("metadata")]
-    public SurfaceMetadata? Metadata { get; init; }
+    public ExtensionMetadata? Metadata { get; init; }
 
     /// <summary>Validates the createSurface payload.</summary>
     public void Validate()

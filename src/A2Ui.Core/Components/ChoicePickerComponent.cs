@@ -9,7 +9,7 @@ public sealed record ChoicePickerComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "ChoicePicker";
+    public override string Component => "ChoicePicker";
 
     /// <summary>Current selected value(s) (bound to data model).</summary>
     [JsonPropertyName("value")]

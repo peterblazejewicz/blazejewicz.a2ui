@@ -8,7 +8,7 @@ public sealed record SliderComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Slider";
+    public override string Component => "Slider";
 
     /// <summary>Current slider value (bound to data model).</summary>
     [JsonPropertyName("value")]

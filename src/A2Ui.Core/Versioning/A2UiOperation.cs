@@ -50,7 +50,7 @@ public abstract record A2UiOperation
         public bool SendDataModel { get; init; }
 
         /// <summary>Surface-level metadata.</summary>
-        public SurfaceMetadata? Metadata { get; init; }
+        public ExtensionMetadata? Metadata { get; init; }
 
         /// <summary>Supported catalog identifiers for this surface.</summary>
         public IReadOnlyList<string>? SupportedCatalogIds { get; init; }

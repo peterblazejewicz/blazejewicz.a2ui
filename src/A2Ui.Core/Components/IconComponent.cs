@@ -8,7 +8,7 @@ public sealed record IconComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Icon";
+    public override string Component => "Icon";
 
     /// <summary>Icon name (mapped to a Unicode symbol).</summary>
     [JsonPropertyName("name")]

@@ -8,7 +8,7 @@ public sealed record CheckBoxComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "CheckBox";
+    public override string Component => "CheckBox";
 
     /// <summary>Current checked state (bound to data model).</summary>
     [JsonPropertyName("value")]

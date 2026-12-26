@@ -748,7 +748,7 @@ public sealed class ConformanceCatalogAndTypesTests
             case "test_v10_catalog_from_json_root_metadata_invalid_uax31_key_error":
             {
                 JsonElement metadataEl = catalog.GetProperty("metadata");
-                ComponentMetadata? meta = JsonSerializer.Deserialize(metadataEl, A2UiJsonUtilities.V10Context.ComponentMetadata);
+                ExtensionMetadata? meta = JsonSerializer.Deserialize(metadataEl, A2UiJsonUtilities.V10Context.ExtensionMetadata);
                 Assert.NotNull(meta);
                 Assert.Throws<A2UiMessageValidationException>(() => meta.Validate());
                 break;
@@ -758,7 +758,7 @@ public sealed class ConformanceCatalogAndTypesTests
             {
                 JsonElement metadataEl = catalog.GetProperty("metadata");
                 Assert.Throws<JsonException>(
-                    () => JsonSerializer.Deserialize(metadataEl, A2UiJsonUtilities.V10Context.ComponentMetadata)
+                    () => JsonSerializer.Deserialize(metadataEl, A2UiJsonUtilities.V10Context.ExtensionMetadata)
                 );
                 break;
             }
@@ -956,9 +956,9 @@ public sealed class ConformanceCatalogAndTypesTests
                     {
                         if (value.TryGetProperty("@metadata", out JsonElement metaEl))
                         {
-                            ComponentMetadata? meta = JsonSerializer.Deserialize(
+                            ExtensionMetadata? meta = JsonSerializer.Deserialize(
                                 metaEl,
-                                A2UiJsonUtilities.V10Context.ComponentMetadata
+                                A2UiJsonUtilities.V10Context.ExtensionMetadata
                             );
                             meta?.Validate();
                         }

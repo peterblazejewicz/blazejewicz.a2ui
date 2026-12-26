@@ -8,7 +8,7 @@ public sealed record TextFieldComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "TextField";
+    public override string Component => "TextField";
 
     /// <summary>Current input value (bound to data model).</summary>
     [JsonPropertyName("value")]

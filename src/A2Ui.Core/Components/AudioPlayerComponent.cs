@@ -8,7 +8,7 @@ public sealed record AudioPlayerComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "AudioPlayer";
+    public override string Component => "AudioPlayer";
 
     /// <summary>Audio source URL.</summary>
     [JsonPropertyName("url")]

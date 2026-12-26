@@ -7,7 +7,7 @@ public sealed record ModalComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Modal";
+    public override string Component => "Modal";
 
     /// <summary>ID of the trigger component that opens the modal.</summary>
     [JsonPropertyName("trigger")]

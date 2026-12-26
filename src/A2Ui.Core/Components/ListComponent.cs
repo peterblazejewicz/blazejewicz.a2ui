@@ -7,7 +7,7 @@ public sealed record ListComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "List";
+    public override string Component => "List";
 
     /// <summary>List direction: vertical (default) or horizontal.</summary>
     [JsonPropertyName("direction")]

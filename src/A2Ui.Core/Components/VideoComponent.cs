@@ -8,7 +8,7 @@ public sealed record VideoComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Video";
+    public override string Component => "Video";
 
     /// <summary>Video source URL.</summary>
     [JsonPropertyName("url")]

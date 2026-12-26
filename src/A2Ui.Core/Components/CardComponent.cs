@@ -7,5 +7,5 @@ public sealed record CardComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Card";
+    public override string Component => "Card";
 }

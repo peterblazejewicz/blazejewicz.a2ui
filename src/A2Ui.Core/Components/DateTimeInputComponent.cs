@@ -8,7 +8,7 @@ public sealed record DateTimeInputComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "DateTimeInput";
+    public override string Component => "DateTimeInput";
 
     /// <summary>Current input value (bound to data model).</summary>
     [JsonPropertyName("value")]

@@ -49,7 +49,7 @@ public sealed class Surface(string surfaceId, string? catalogId = null)
     internal void NotifyChanged() => this.Changed?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Optional surface-level metadata.</summary>
-    public SurfaceMetadata? Metadata { get; internal set; }
+    public ExtensionMetadata? Metadata { get; internal set; }
 
     /// <summary>Per-surface data model store for two-way binding.</summary>
     public DataModel DataModel { get; } = new();

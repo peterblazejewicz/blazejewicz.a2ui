@@ -7,7 +7,7 @@ public sealed record RowComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Row";
+    public override string Component => "Row";
 
     /// <summary>Main-axis justify mode: start, center, end, spaceBetween.</summary>
     [JsonPropertyName("justify")]

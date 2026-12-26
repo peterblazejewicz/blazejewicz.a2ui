@@ -8,7 +8,7 @@ public sealed record TabsComponent : A2UiComponent
 {
     /// <inheritdoc />
     [JsonIgnore]
-    public override string Component { get; init; } = "Tabs";
+    public override string Component => "Tabs";
 
     /// <summary>Tab definitions with title and child reference.</summary>
     [JsonPropertyName("tabs")]

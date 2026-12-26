@@ -146,7 +146,7 @@ public sealed class SpecV10CatalogCasesTests
 
         if (root.TryGetProperty("metadata", out JsonElement metadataEl))
         {
-            SurfaceMetadata? metadata = metadataEl.Deserialize<SurfaceMetadata>(A2UiJsonUtilities.DefaultOptions);
+            ExtensionMetadata? metadata = metadataEl.Deserialize<ExtensionMetadata>(A2UiJsonUtilities.DefaultOptions);
             metadata?.Validate();
         }
 

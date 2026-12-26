@@ -74,7 +74,13 @@ public sealed record A2UiMessage
         }
     }
 
-    /// <summary>Returns which operation is set, or null if none/multiple.</summary>
+    /// <summary>
+    /// Returns the <see cref="A2UiOperationType"/> for this v0.9 / v0.9.1 single-operation envelope
+    /// (<c>createSurface</c>, <c>deleteSurface</c>, <c>updateComponents</c>, or <c>updateDataModel</c>),
+    /// or <see langword="null"/> if no operation is set.
+    /// If multiple operations are populated, returns the first match in that order;
+    /// call <see cref="Validate"/> to enforce the single-operation constraint.
+    /// </summary>
     [JsonIgnore]
     public A2UiOperationType? Operation =>
         this switch

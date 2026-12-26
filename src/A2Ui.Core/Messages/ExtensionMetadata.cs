@@ -5,16 +5,17 @@ using Blazejewicz.A2Ui.Core.Validation;
 namespace Blazejewicz.A2Ui.Core.Messages;
 
 /// <summary>
-/// Component-level metadata conforming to common_types.json#/$defs/Extensions.
+/// Extension metadata conforming to <c>common_types.json#/$defs/Extensions</c>.
+/// Used across surfaces, components, and actions.
 /// </summary>
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed record ComponentMetadata
+public sealed record ExtensionMetadata
 {
-    /// <summary>Optional extension metadata.</summary>
+    /// <summary>Optional extension metadata keyed by UAX 31 extension identifier.</summary>
     [JsonPropertyName("extensions")]
-    public Dictionary<string, JsonElement>? Extensions { get; init; }
+    public IReadOnlyDictionary<string, JsonElement>? Extensions { get; init; }
 
-    /// <summary>Validates the component metadata extensions.</summary>
+    /// <summary>Validates all extension metadata keys against UAX 31 and reserved-prefix rules.</summary>
     public void Validate()
     {
         if (this.Extensions is not null)
