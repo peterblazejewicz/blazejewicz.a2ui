@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using AGUI.Abstractions;
 using Microsoft.Extensions.Logging;
 
@@ -11,12 +12,21 @@ namespace Blazejewicz.AgUi.Protocol.Transport;
 /// </summary>
 public static class SseEventParser
 {
-    private static readonly JsonSerializerOptions s_options = new(JsonSerializerDefaults.Web)
+    private static readonly JsonSerializerOptions s_options = CreateOptions();
+    private static readonly JsonTypeInfo<BaseEvent> s_baseEventTypeInfo = (JsonTypeInfo<BaseEvent>)
+        s_options.GetTypeInfo(typeof(BaseEvent));
+
+    private static JsonSerializerOptions CreateOptions()
     {
-        PropertyNameCaseInsensitive = true,
-        AllowTrailingCommas = true,
-        TypeInfoResolver = AGUIJsonUtilities.DefaultTypeInfoResolver,
-    };
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            PropertyNameCaseInsensitive = true,
+            AllowTrailingCommas = true,
+            TypeInfoResolver = AGUIJsonUtilities.DefaultTypeInfoResolver,
+        };
+        options.MakeReadOnly();
+        return options;
+    }
 
     /// <summary>
     /// Parses an SSE stream, yielding deserialized <see cref="BaseEvent"/> instances.
@@ -57,7 +67,7 @@ public static class SseEventParser
             BaseEvent? evt;
             try
             {
-                evt = JsonSerializer.Deserialize<BaseEvent>(json, s_options);
+                evt = JsonSerializer.Deserialize(json, s_baseEventTypeInfo);
             }
             catch (Exception ex) when (ex is JsonException or AGUIUnknownEventTypeException)
             {

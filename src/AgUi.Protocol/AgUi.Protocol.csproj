@@ -7,6 +7,7 @@
     <PackageId>Blazejewicz.AgUi.Protocol</PackageId>
     <Description>AG-UI event types and transport for .NET</Description>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

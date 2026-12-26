@@ -258,17 +258,6 @@ public abstract record DynamicValue
         Func<ObjectValue, T> onObject
     );
 
-    /// <summary>Pattern matches over the 6 primitive, array, path, and function union cases.</summary>
-    [Obsolete("Use the 7-parameter overload that includes onObject.")]
-    public virtual T Match<T>(
-        Func<StringValue, T> onString,
-        Func<NumberValue, T> onNumber,
-        Func<BoolValue, T> onBool,
-        Func<ArrayValue, T> onArray,
-        Func<PathValue, T> onPath,
-        Func<FunctionValue, T> onFunction
-    ) => this.Match(onString, onNumber, onBool, onArray, onPath, onFunction, _ => default!);
-
     /// <summary>Executes side-effects exhaustively over all 7 union cases.</summary>
     public abstract void Switch(
         Action<StringValue> onString,
@@ -279,17 +268,6 @@ public abstract record DynamicValue
         Action<FunctionValue> onFunction,
         Action<ObjectValue> onObject
     );
-
-    /// <summary>Executes side-effects over the 6 primitive, array, path, and function union cases.</summary>
-    [Obsolete("Use the 7-parameter overload that includes onObject.")]
-    public virtual void Switch(
-        Action<StringValue> onString,
-        Action<NumberValue> onNumber,
-        Action<BoolValue> onBool,
-        Action<ArrayValue> onArray,
-        Action<PathValue> onPath,
-        Action<FunctionValue> onFunction
-    ) => this.Switch(onString, onNumber, onBool, onArray, onPath, onFunction, _ => { });
 
     // ── Factory methods ──────────────────────────────────────────────
 
