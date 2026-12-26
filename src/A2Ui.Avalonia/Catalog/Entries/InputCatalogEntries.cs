@@ -7,7 +7,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
-using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Surfaces;

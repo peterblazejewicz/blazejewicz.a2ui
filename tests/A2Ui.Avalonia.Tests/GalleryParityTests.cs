@@ -13,7 +13,6 @@ using Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Children;
-using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;

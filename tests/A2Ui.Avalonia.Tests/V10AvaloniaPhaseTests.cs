@@ -14,7 +14,6 @@ using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
-using Blazejewicz.A2Ui.Core.Tabs;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Blazejewicz.AgUi.Protocol.Transport;
 using Xunit;

@@ -1,5 +1,4 @@
 using System.Text.Json.Serialization;
-using Blazejewicz.A2Ui.Core.Tabs;
 
 namespace Blazejewicz.A2Ui.Core.Components;
 

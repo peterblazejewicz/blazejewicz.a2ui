@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
-namespace Blazejewicz.A2Ui.Core.Choices;
+namespace Blazejewicz.A2Ui.Core.Components;
 
 /// <summary>Option for ChoicePicker component.</summary>
 public sealed record ChoiceOption

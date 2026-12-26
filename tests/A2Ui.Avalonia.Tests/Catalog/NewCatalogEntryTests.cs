@@ -3,12 +3,9 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
-using Blazejewicz.A2Ui.Core.Accessibility;
 using Blazejewicz.A2Ui.Core.Bindings;
-using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
-using Blazejewicz.A2Ui.Core.Tabs;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;

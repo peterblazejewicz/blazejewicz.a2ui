@@ -4,7 +4,6 @@ using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Children;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Messages;
-using Blazejewicz.A2Ui.Core.Tabs;
 using Blazejewicz.A2Ui.Core.Validation;
 
 namespace Blazejewicz.A2Ui.Core.Tests;

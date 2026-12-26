@@ -1,7 +1,7 @@
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
-namespace Blazejewicz.A2Ui.Core.Accessibility;
+namespace Blazejewicz.A2Ui.Core.Components;
 
 /// <summary>Accessibility attributes for screen readers.</summary>
 public sealed record AccessibilityAttributes
