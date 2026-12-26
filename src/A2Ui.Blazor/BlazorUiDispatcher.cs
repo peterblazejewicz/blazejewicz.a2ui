@@ -21,10 +21,12 @@ public sealed class BlazorUiDispatcher(
         invokeActionAsync ?? throw new ArgumentNullException(nameof(invokeActionAsync));
     private readonly Func<Func<Task>, Task> _invokeTaskAsync =
         invokeTaskAsync ?? throw new ArgumentNullException(nameof(invokeTaskAsync));
+    private readonly SynchronizationContext? _owningContext = SynchronizationContext.Current;
     private readonly ILogger _logger = logger ?? NullLogger.Instance;
 
     /// <inheritdoc />
-    public bool CheckAccess() => SynchronizationContext.Current is not null;
+    public bool CheckAccess() =>
+        this._owningContext is not null && ReferenceEquals(SynchronizationContext.Current, this._owningContext);
 
     /// <inheritdoc />
     public void Post(Action action)

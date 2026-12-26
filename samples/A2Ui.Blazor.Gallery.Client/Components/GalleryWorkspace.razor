@@ -31,8 +31,9 @@
             <ul class="gallery-example-list">
                 @foreach (GalleryExampleItem item in FilteredExamples)
                 {
-                    bool isSelected = item.Id == _selectedId && item.ProtocolVersion == _selectedVersion;
-                    <li @key="@($"{item.ProtocolVersion}:{item.Filename}")">
+                    string key = ExampleKey(item);
+                    bool isSelected = string.Equals(key, _selectedKey, StringComparison.Ordinal);
+                    <li @key="key">
                         <button type="button"
                                 class="@(isSelected ? "selected" : null)"
                                 aria-current="@(isSelected ? "true" : null)"
@@ -54,7 +55,7 @@
                 </section>
 
                 <section class="gallery-surface-frame">
-                    <A2UiSurface @key="_activeSurfaceId"
+                    <A2UiSurface @key="ExampleKey(_activeExample)"
                                  SurfaceId="@_activeSurfaceId"
                                  OnUserAction="HandleUserAction"
                                  OnErrorReported="HandleErrorReported"
@@ -85,14 +86,12 @@
 
 @code {
     private const string PersistedExamplesKey = "a2ui-gallery-examples";
-    private const string PersistedSelectedIdKey = "a2ui-gallery-selected-id";
-    private const string PersistedSelectedVersionKey = "a2ui-gallery-selected-version";
+    private const string PersistedSelectedKey = "a2ui-gallery-selected-key";
 
     private IReadOnlyList<GalleryExampleItem> _examples = [];
     private GalleryExampleItem? _activeExample;
     private string? _activeSurfaceId;
-    private string? _selectedId;
-    private string? _selectedVersion;
+    private string? _selectedKey;
     private string _versionFilter = "all";
     private string _searchText = string.Empty;
     private string? _loadError;
@@ -129,11 +128,10 @@
                 this._examples = await this.ExampleSource.LoadAsync();
             }
 
-            this.ApplicationState.TryTakeFromJson<string>(PersistedSelectedIdKey, out this._selectedId);
-            this.ApplicationState.TryTakeFromJson<string>(PersistedSelectedVersionKey, out this._selectedVersion);
+            this.ApplicationState.TryTakeFromJson<string>(PersistedSelectedKey, out this._selectedKey);
 
             GalleryExampleItem? initial = this._examples.FirstOrDefault(e =>
-                e.Id == this._selectedId && e.ProtocolVersion == this._selectedVersion
+                string.Equals(ExampleKey(e), this._selectedKey, StringComparison.Ordinal)
             ) ?? this._examples.FirstOrDefault();
 
             if (initial is not null)
@@ -150,16 +148,14 @@
     private Task PersistState()
     {
         this.ApplicationState.PersistAsJson(PersistedExamplesKey, this._examples);
-        this.ApplicationState.PersistAsJson(PersistedSelectedIdKey, this._selectedId);
-        this.ApplicationState.PersistAsJson(PersistedSelectedVersionKey, this._selectedVersion);
+        this.ApplicationState.PersistAsJson(PersistedSelectedKey, this._selectedKey);
         return Task.CompletedTask;
     }
 
     private void SelectExample(GalleryExampleItem item)
     {
         this._activeExample = item;
-        this._selectedId = item.Id;
-        this._selectedVersion = item.ProtocolVersion;
+        this._selectedKey = ExampleKey(item);
         this._eventLog.Clear();
 
         this.SurfaceManager.Clear();
@@ -212,6 +208,9 @@
             this._eventLog.RemoveRange(50, this._eventLog.Count - 50);
         }
     }
+
+    private static string ExampleKey(GalleryExampleItem item) =>
+        $"{item.ProtocolVersion}:{(item.IsBasic ? "basic" : "minimal")}:{item.Filename}";
 
     /// <inheritdoc />
     public void Dispose() => this._persistingSubscription.Dispose();

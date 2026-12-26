@@ -102,7 +102,14 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
             return;
         }
 
-        this._weightObserverAttached = await this._jsInterop.ObserveWeightsAsync(this._surfaceElement);
+        bool attached = await this._jsInterop.ObserveWeightsAsync(this._surfaceElement);
+        if (attached && this._disposed)
+        {
+            await this._jsInterop.UnobserveWeightsAsync(this._surfaceElement);
+            return;
+        }
+
+        this._weightObserverAttached = attached;
     }
 
     private Activity? BeginRenderActivity()
@@ -181,19 +188,20 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
             return;
         }
 
-        _ = this.InvokeSafeAsync(async () =>
+        _ = this.InvokeSafeAsync(() => this.InvokeAsync(() =>
         {
-            await this.InvokeAsync(() =>
+            if (this._disposed || this.Surface is not null || string.IsNullOrEmpty(this.SurfaceId))
             {
-                if (this._disposed || this.Surface is not null || !string.Equals(e.Surface.SurfaceId, this.SurfaceId, StringComparison.Ordinal))
-                {
-                    return;
-                }
+                return;
+            }
 
-                this.ResetSurfaceState(e.Surface);
+            Surface? current = this._surfaceManager?.GetSurface(this.SurfaceId);
+            if (!ReferenceEquals(current, this._activeSurface))
+            {
+                this.ResetSurfaceState(current);
                 this.StateHasChanged();
-            });
-        });
+            }
+        }));
     }
 
     private bool HasWeightedComponents() =>

@@ -1,6 +1,7 @@
 @using Blazejewicz.A2Ui.Blazor.Services
+@using Microsoft.Extensions.DependencyInjection
 @implements IA2UiComponent
-@inject A2UiJsInterop JsInterop
+@inject IServiceProvider Services
 
 @if (Context.Component is ModalComponent typed)
 {
@@ -13,7 +14,7 @@
             </div>
         }
 
-        <dialog @ref="_dialogRef" class="a2ui-modal" @oncancel="HandleCancel">
+        <dialog @ref="_dialogRef" class="a2ui-modal" @oncancel="HandleCancel" @onclose="HandleCancel">
             <button type="button"
                     class="a2ui-modal-close"
                     aria-label="Close"
@@ -85,9 +86,15 @@
     {
         bool shouldOpen = this._isOpen;
         this._pendingSync = false;
+        A2UiJsInterop? jsInterop = this.Services.GetService<A2UiJsInterop>();
+        if (jsInterop is null)
+        {
+            return Task.CompletedTask;
+        }
+
         ValueTask task = shouldOpen
-            ? this.JsInterop.ShowModalAsync(this._dialogRef)
-            : this.JsInterop.CloseModalAsync(this._dialogRef);
+            ? jsInterop.ShowModalAsync(this._dialogRef)
+            : jsInterop.CloseModalAsync(this._dialogRef);
         return task.AsTask();
     }
 }

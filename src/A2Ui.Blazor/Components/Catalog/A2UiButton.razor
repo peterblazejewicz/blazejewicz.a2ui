@@ -2,8 +2,21 @@
 
 @if (Context.Component is ButtonComponent typed)
 {
-    bool allPass = CheckEvaluator.AllChecksPassing(typed, Context.EvaluationSession);
-    CheckEvaluationResult? firstFailure = CheckEvaluator.FirstFailingCheck(typed, Context.EvaluationSession);
+    IReadOnlyList<CheckEvaluationResult> checkResults = CheckEvaluator.EvaluateAll(typed, Context.EvaluationSession);
+    bool allPass = true;
+    CheckEvaluationResult? firstFailure = null;
+    foreach (CheckEvaluationResult result in checkResults)
+    {
+        if (!result.IsValid)
+        {
+            firstFailure ??= result;
+            if (string.Equals(result.Severity, "error", StringComparison.OrdinalIgnoreCase))
+            {
+                allPass = false;
+            }
+        }
+    }
+
     string? firstErrorMessage = firstFailure?.Message;
     bool hasError = !string.IsNullOrEmpty(firstErrorMessage);
     string errorId = $"{Context.ScopedComponentId}-error";
@@ -26,9 +39,12 @@
             @(Context.Resolve(typed.Text) ?? Context.Resolve(typed.Label) ?? string.Empty)
         }
     </button>
-    @if (hasError)
+    @if (hasError && firstFailure is { } failure)
     {
-        <span id="@errorId" class="a2ui-validation-error" role="alert">@firstErrorMessage</span>
+        <span id="@errorId"
+              class="a2ui-validation-error"
+              data-severity="@failure.Severity"
+              role="alert">@firstErrorMessage</span>
     }
 }
 

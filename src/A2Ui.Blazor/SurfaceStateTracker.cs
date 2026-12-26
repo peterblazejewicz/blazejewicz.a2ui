@@ -90,7 +90,7 @@ public sealed class SurfaceStateTracker : IDisposable
 
     private void OnDataModelUpdated(object? sender, DataModelUpdatedEventArgs e)
     {
-        if (!ReferenceEquals(e.Surface, this._surface) && e.Surface.SurfaceId != this._surface.SurfaceId)
+        if (e.Surface.SurfaceId != this._surface.SurfaceId)
         {
             return;
         }
@@ -100,7 +100,7 @@ public sealed class SurfaceStateTracker : IDisposable
 
     private void OnComponentsUpdated(object? sender, ComponentsUpdatedEventArgs e)
     {
-        if (!ReferenceEquals(e.Surface, this._surface) && e.Surface.SurfaceId != this._surface.SurfaceId)
+        if (e.Surface.SurfaceId != this._surface.SurfaceId)
         {
             return;
         }

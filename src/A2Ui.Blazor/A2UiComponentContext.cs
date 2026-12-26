@@ -231,12 +231,17 @@ public sealed class A2UiComponentContext
 
     private string ResolveWritePath(string path)
     {
-        if (string.IsNullOrEmpty(path) || path.StartsWith('/') || string.IsNullOrEmpty(this.ScopePath))
+        if (string.IsNullOrEmpty(this.ScopePath) || path.StartsWith('/'))
         {
             return path;
         }
 
         string basePointer = this.ScopePath.TrimEnd('/');
+        if (string.IsNullOrEmpty(path) || path == ".")
+        {
+            return basePointer.Length == 0 ? "/" : basePointer;
+        }
+
         return $"{basePointer}/{path}";
     }
 }

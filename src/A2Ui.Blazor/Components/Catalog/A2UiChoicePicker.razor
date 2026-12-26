@@ -6,12 +6,9 @@
     bool isMultiple = string.Equals(typed.Variant, "multipleSelection", StringComparison.OrdinalIgnoreCase);
     string? displayStyle = typed.DisplayStyle;
     bool isChips = string.Equals(displayStyle, "chips", StringComparison.OrdinalIgnoreCase);
-    bool isDropdown = string.Equals(displayStyle, "dropdown", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(displayStyle, "select", StringComparison.OrdinalIgnoreCase);
     bool isInteractive = Context.IsInteractive;
     string? label = Context.Resolve(typed.Label);
     string? bindingPath = typed.Value is DynamicValue.PathValue pathValue ? pathValue.DataPath : null;
-    string controlId = $"{Context.ScopedComponentId}-input";
     string filterId = $"{Context.ScopedComponentId}-filter";
     string groupName = Context.ScopedComponentId;
 
@@ -25,66 +22,7 @@
     string? severity = failingCheck?.Severity;
     string? errorMessage = failingCheck?.Message;
 
-    if (isDropdown)
-    {
-        <div class="a2ui-choice-picker a2ui-choice-picker-select">
-            @if (!string.IsNullOrEmpty(label))
-            {
-                <label class="a2ui-choice-picker-label" for="@controlId">@label</label>
-            }
-            @if (typed.Filterable is true)
-            {
-                <input type="search"
-                       id="@filterId"
-                       class="a2ui-choice-picker-filter"
-                       placeholder="Filter options..."
-                       value="@_filterText"
-                       disabled="@(!isInteractive)"
-                       aria-label="Filter options"
-                       @oninput="OnFilterInput" />
-            }
-            @if (isMultiple)
-            {
-                <select id="@controlId"
-                        class="a2ui-choice-picker-dropdown"
-                        multiple
-                        disabled="@(!isInteractive)"
-                        aria-invalid="@ariaInvalid"
-                        aria-describedby="@errorId"
-                        @onchange="@(e => this.OnSelectChanged(e, bindingPath, isMultiple: true))">
-                    @foreach ((string optionLabel, string optionValue) in filteredOptions)
-                    {
-                        <option value="@optionValue" selected="@selectedValues.Contains(optionValue)">@optionLabel</option>
-                    }
-                </select>
-            }
-            else
-            {
-                string singleSelectedValue = FirstSelectedValue(selectedValues);
-                <select id="@controlId"
-                        class="a2ui-choice-picker-dropdown"
-                        value="@singleSelectedValue"
-                        disabled="@(!isInteractive)"
-                        aria-invalid="@ariaInvalid"
-                        aria-describedby="@errorId"
-                        @onchange="@(e => this.OnSelectChanged(e, bindingPath, isMultiple: false))">
-                    <option value="">-- Select --</option>
-                    @foreach ((string optionLabel, string optionValue) in filteredOptions)
-                    {
-                        <option value="@optionValue" selected="@selectedValues.Contains(optionValue)">@optionLabel</option>
-                    }
-                </select>
-            }
-            @if (failingCheck is not null)
-            {
-                <span id="@errorId"
-                      class="a2ui-validation-error"
-                      data-severity="@severity"
-                      role="alert">@errorMessage</span>
-            }
-        </div>
-    }
-    else if (isChips)
+    if (isChips)
     {
         <fieldset class="a2ui-choice-picker a2ui-choice-picker-chips"
                   disabled="@(!isInteractive)"
@@ -278,30 +216,6 @@
         this._filterText = e.Value as string ?? string.Empty;
     }
 
-    private void OnSelectChanged(ChangeEventArgs e, string? bindingPath, bool isMultiple)
-    {
-        if (!this.Context.IsInteractive || bindingPath is null)
-        {
-            return;
-        }
-
-        if (isMultiple)
-        {
-            string[] selected = e.Value switch
-            {
-                string[] values => values,
-                string single when !string.IsNullOrEmpty(single) => [single],
-                _ => [],
-            };
-            this.WriteSelection(bindingPath, selected);
-            return;
-        }
-
-        string? value = e.Value as string;
-        string[] next = string.IsNullOrEmpty(value) ? [] : [value];
-        this.WriteSelection(bindingPath, next);
-    }
-
     private void OnCheckboxChanged(
         ChangeEventArgs e,
         string? bindingPath,
@@ -388,16 +302,6 @@
     {
         JsonElement encoded = InputValueCodec.EncodeStringArray(selectedValues);
         this.Context.UpdateDataModel(bindingPath, encoded);
-    }
-
-    private static string FirstSelectedValue(HashSet<string> selectedValues)
-    {
-        foreach (string item in selectedValues)
-        {
-            return item;
-        }
-
-        return string.Empty;
     }
 
     private static bool CoerceChecked(object? value) =>
