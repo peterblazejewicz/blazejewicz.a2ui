@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Blazejewicz.A2Ui.Blazor</AssemblyName>
+    <RootNamespace>Blazejewicz.A2Ui.Blazor</RootNamespace>
+    <PackageId>Blazejewicz.A2Ui.Blazor</PackageId>
+    <Description>A2UI renderer for ASP.NET Core Blazor (Server, WebAssembly, Auto, and Static SSR)</Description>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="A2Ui.Blazor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../A2Ui.Core/A2Ui.Core.csproj" />
+  </ItemGroup>
+</Project>

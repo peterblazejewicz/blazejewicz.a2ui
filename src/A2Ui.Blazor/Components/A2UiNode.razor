@@ -1,0 +1,26 @@
+@implements IDisposable
+
+@if (_cycleDetected)
+{
+    @* Cyclic component reference skipped; warning logged. *@
+}
+else if (_entry is null)
+{
+    <span class="a2ui-unknown"
+          data-a2ui-id="@Context.ScopedComponentId"
+          data-a2ui-type="@Context.Component.Component"
+          data-a2ui-index="@Context.CollectionIndex">[Unknown component: @Context.Component.Component]</span>
+}
+else
+{
+    <div class="a2ui-node"
+         data-a2ui-id="@Context.ScopedComponentId"
+         data-a2ui-type="@Context.Component.Component"
+         data-a2ui-index="@Context.CollectionIndex"
+         aria-label="@_accessibility.Label"
+         aria-description="@_accessibility.Description"
+         aria-live="@(_accessibility.Live is "polite" or "assertive" ? _accessibility.Live : null)"
+         aria-hidden="@(_accessibility.IsHidden ? "true" : null)">
+        @_entry.Render(Context)
+    </div>
+}
