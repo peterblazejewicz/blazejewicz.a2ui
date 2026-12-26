@@ -19,6 +19,7 @@
     <Project Path="tests/AgUi.Protocol.Tests/AgUi.Protocol.Tests.csproj" />
     <Project Path="tests/A2Ui.AgUi.Tests/A2Ui.AgUi.Tests.csproj" />
     <Project Path="tests/A2Ui.Avalonia.Tests/A2Ui.Avalonia.Tests.csproj" />
+    <Project Path="tests/A2Ui.Renderer.ContractTests/A2Ui.Renderer.ContractTests.csproj" />
     <Project Path="tests/A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
   </Folder>
   <Folder Name="/samples/">

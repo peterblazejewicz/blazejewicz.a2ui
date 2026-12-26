@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Blazejewicz.A2Ui.Renderer.ContractTests</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.assert" />
+    <PackageReference Include="YamlDotNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/A2Ui.Core/A2Ui.Core.csproj" />
+    <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content
+      Include="../../tests/fixtures/legacy-examples/v0_9/minimal/*.json"
+      Link="Specs/minimal/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../tests/fixtures/legacy-examples/v0_9_1/basic/*.json"
+      Exclude="../../tests/fixtures/legacy-examples/v0_9_1/basic/00_*.json"
+      Link="Specs/basic/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../catalogs/basic/v1/examples/*.json"
+      Exclude="../../catalogs/basic/v1/examples/scaffold-*.json"
+      Link="Specs/v1_0/basic/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../conformance/e2e/**/*.yaml"
+      Link="conformance/e2e/%(RecursiveDir)%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../conformance/adapter/markdown_subset.yaml"
+      Link="conformance/adapter/markdown_subset.yaml"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+</Project>

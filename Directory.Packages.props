@@ -42,7 +42,15 @@
   </ItemGroup>
   <ItemGroup Label="Test packages — xUnit v3 + MTP">
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
+    <PackageVersion Include="xunit.v3.assert" Version="3.2.2" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.1.5" />
+  </ItemGroup>
+  <ItemGroup Label="Test packages — Blazor &amp; E2E">
+    <PackageVersion Include="bunit" Version="2.15.2" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <!-- Direct Microsoft.Playwright only; never reference Microsoft.Playwright.Xunit (targets xUnit v2). -->
+    <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
+    <PackageVersion Include="Deque.AxeCore.Playwright" Version="4.14.0" />
   </ItemGroup>
   <ItemGroup Label="Test packages — shared">
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.5" />
