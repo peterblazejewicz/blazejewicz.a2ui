@@ -8,6 +8,7 @@ using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -17,22 +18,33 @@ namespace Blazejewicz.A2Ui.Core.Rpc;
 /// Manages catalog function definitions and bidirectional Remote Procedure Calls (RPC)
 /// between the renderer and the agent per A2UI Protocol v1.0.
 /// </summary>
-public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : IDisposable
+/// <param name="functionRegistry">Optional function registry used to evaluate nested basic catalog functions.</param>
+/// <param name="transport">Optional transport used to send outbound <see cref="RendererToAgentMessage"/> payloads.</param>
+/// <param name="loggerFactory">Optional logger factory for structured diagnostics.</param>
+public sealed partial class RpcHandler(
+    IFunctionRegistry? functionRegistry = null,
+    IRendererMessageTransport? transport = null,
+    ILoggerFactory? loggerFactory = null
+) : IDisposable, IAsyncDisposable
 {
     private const int MaxStructuralDepth = 50;
     private const int MaxExpressionDepth = 100;
     private const string IndexOutOfScopeMessage = "@index function can only be evaluated inside a collection template iteration scope.";
     private static readonly ExpressionParser s_expressionParser = new();
+    private static readonly JsonElement s_nullElement = CreateNullElement();
     private readonly ILogger _logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<RpcHandler>();
+    private readonly IRendererMessageTransport? _transport = transport;
     private readonly ConcurrentDictionary<string, FunctionDefinition> _functions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, byte> _registeredCatalogIds = new(StringComparer.Ordinal);
-    private readonly FunctionRegistry _functionRegistry = FunctionRegistry.CreateDefault();
+    private readonly IFunctionRegistry _functionRegistry = functionRegistry ?? FunctionRegistry.CreateDefault(loggerFactory);
     private readonly ConcurrentDictionary<
         string,
         (string? SurfaceId, TaskCompletionSource<FunctionResponse> Tcs)
     > _pendingAgentCalls = new(StringComparer.Ordinal);
+    private readonly Lock _subscriptionsLock = new();
+    private readonly List<Subscription> _subscriptions = [];
     private SurfaceManager? _surfaceManager;
-    private bool _disposed;
+    private volatile bool _disposed;
 
     /// <summary>
     /// Event raised when an outbound message (e.g. <see cref="CallAgentFunction"/>) must be sent to the agent asynchronously.
@@ -134,38 +146,217 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
     /// inbound <see cref="CallRendererFunction"/> execution, and inbound <see cref="FunctionResponse"/> correlation.
     /// </summary>
     /// <param name="surfaceManager">The surface manager to attach to.</param>
-    public void AttachTo(SurfaceManager surfaceManager)
+    /// <returns>An <see cref="IDisposable"/> subscription that detaches all event handlers when disposed.</returns>
+    public IDisposable AttachTo(SurfaceManager surfaceManager)
     {
         ArgumentNullException.ThrowIfNull(surfaceManager);
-        this._surfaceManager = surfaceManager;
-        surfaceManager.SurfaceDeleted += (_, e) => this.CancelSurfaceCalls(e.Surface.SurfaceId);
-        surfaceManager.AgentFunctionResponseReceived += (_, op) =>
-            this.HandleAgentFunctionResponse(
-                new FunctionResponse
-                {
-                    FunctionCallId = op.FunctionCallId,
-                    Value = op.Value,
-                    Error = op.Error,
-                }
-            );
-        surfaceManager.CallRendererFunctionReceived += (_, op) =>
+
+        EventHandler<SurfaceDeletedEventArgs> onSurfaceDeleted = this.OnSurfaceDeleted;
+        EventHandler<A2UiOperation.AgentFunctionResponse> onAgentFunctionResponseReceived =
+            this.OnAgentFunctionResponseReceived;
+        EventHandler<A2UiOperation.CallRendererFunction> onCallRendererFunctionReceived =
+            this.OnCallRendererFunctionReceived;
+
+        Subscription subscription;
+        lock (this._subscriptionsLock)
         {
-            var call = new CallRendererFunction
+            ObjectDisposedException.ThrowIf(this._disposed, this);
+            surfaceManager.SurfaceDeleted += onSurfaceDeleted;
+            surfaceManager.AgentFunctionResponseReceived += onAgentFunctionResponseReceived;
+            surfaceManager.CallRendererFunctionReceived += onCallRendererFunctionReceived;
+            this._surfaceManager = surfaceManager;
+            subscription = new Subscription(
+                this,
+                surfaceManager,
+                onSurfaceDeleted,
+                onAgentFunctionResponseReceived,
+                onCallRendererFunctionReceived
+            );
+            this._subscriptions.Add(subscription);
+        }
+
+        return subscription;
+    }
+
+    private void OnSurfaceDeleted(object? sender, SurfaceDeletedEventArgs e)
+    {
+        _ = sender;
+        this.CancelSurfaceCalls(e.Surface.SurfaceId);
+    }
+
+    private void OnAgentFunctionResponseReceived(object? sender, A2UiOperation.AgentFunctionResponse op)
+    {
+        _ = sender;
+        this.HandleAgentFunctionResponse(
+            new FunctionResponse
             {
-                SurfaceId = op.SurfaceId,
                 FunctionCallId = op.FunctionCallId,
-                CallFunction = op.CallFunction,
-            };
-            RendererToAgentMessage response = this.HandleCallRendererFunction(call);
-            this.MessageOutbound?.Invoke(response);
-            if (this.MessageOutboundAsync is { } asyncHandlers)
-            {
-                foreach (Delegate d in asyncHandlers.GetInvocationList())
-                {
-                    _ = ((Func<RendererToAgentMessage, Task>)d)(response);
-                }
+                Value = op.Value,
+                Error = op.Error,
             }
+        );
+    }
+
+    private void OnCallRendererFunctionReceived(object? sender, A2UiOperation.CallRendererFunction op)
+    {
+        _ = sender;
+        var call = new CallRendererFunction
+        {
+            SurfaceId = op.SurfaceId,
+            FunctionCallId = op.FunctionCallId,
+            CallFunction = op.CallFunction,
         };
+
+        if (this.HasAsyncImplementation(call.CallFunction))
+        {
+            _ = this.ExecuteAndDispatchInboundAsync(call);
+            return;
+        }
+
+        RendererToAgentMessage response = this.HandleCallRendererFunction(call);
+        this.DispatchOutboundSync(response);
+    }
+
+    private bool HasAsyncImplementation(FunctionCallValue callFunction)
+    {
+        string funcName = callFunction.Call;
+        if (!string.IsNullOrEmpty(callFunction.CatalogId))
+        {
+            return this._registeredCatalogIds.ContainsKey(callFunction.CatalogId)
+                && this._functions.TryGetValue($"{callFunction.CatalogId}:{funcName}", out FunctionDefinition? scopedDef)
+                && scopedDef.AsyncImplementation is not null;
+        }
+
+        return this._functions.TryGetValue(funcName, out FunctionDefinition? def)
+            && def.AsyncImplementation is not null;
+    }
+
+    private async Task ExecuteAndDispatchInboundAsync(CallRendererFunction call)
+    {
+        try
+        {
+            RendererToAgentMessage response = await this.HandleCallRendererFunctionAsync(call)
+                .ConfigureAwait(false);
+            await this.DispatchOutboundResponseAsync(response).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.OutboundDispatchFailed(this._logger, call.CallFunction.Call, call.FunctionCallId, ex);
+        }
+    }
+
+    private void DispatchOutboundSync(RendererToAgentMessage response)
+    {
+        if (this._transport is { } transport)
+        {
+            this.SendViaTransportObserved(transport, response);
+        }
+
+        this.MessageOutbound?.Invoke(response);
+        if (this.MessageOutboundAsync is { } asyncHandlers)
+        {
+            foreach (Delegate d in asyncHandlers.GetInvocationList())
+            {
+                this.ObserveOutboundTask(((Func<RendererToAgentMessage, Task>)d)(response), response);
+            }
+        }
+    }
+
+    private async Task DispatchOutboundResponseAsync(RendererToAgentMessage response)
+    {
+        if (this._transport is { } transport)
+        {
+            try
+            {
+                await transport.SendAsync(response).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.TransportSendFailed(this._logger, GetFunctionCallId(response), ex);
+            }
+        }
+
+        this.MessageOutbound?.Invoke(response);
+        if (this.MessageOutboundAsync is { } asyncHandlers)
+        {
+            Delegate[] invocationList = asyncHandlers.GetInvocationList();
+            var tasks = new Task[invocationList.Length];
+            for (int i = 0; i < invocationList.Length; i++)
+            {
+                tasks[i] = ((Func<RendererToAgentMessage, Task>)invocationList[i])(response);
+            }
+
+            await Task.WhenAll(tasks).ConfigureAwait(false);
+        }
+    }
+
+    private void SendViaTransportObserved(IRendererMessageTransport transport, RendererToAgentMessage message)
+    {
+        try
+        {
+            ValueTask sendTask = transport.SendAsync(message);
+            if (!sendTask.IsCompletedSuccessfully)
+            {
+                _ = this.AwaitTransportSendAsync(sendTask, message);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.TransportSendFailed(this._logger, GetFunctionCallId(message), ex);
+        }
+    }
+
+    private async Task AwaitTransportSendAsync(ValueTask sendTask, RendererToAgentMessage message)
+    {
+        try
+        {
+            await sendTask.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.TransportSendFailed(this._logger, GetFunctionCallId(message), ex);
+        }
+    }
+
+    private void ObserveOutboundTask(Task task, RendererToAgentMessage message)
+    {
+        if (task.IsCompletedSuccessfully)
+        {
+            return;
+        }
+
+        _ = this.AwaitOutboundHandlerAsync(task, message);
+    }
+
+    private async Task AwaitOutboundHandlerAsync(Task task, RendererToAgentMessage message)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.TransportSendFailed(this._logger, GetFunctionCallId(message), ex);
+        }
+    }
+
+    private static string? GetFunctionCallId(RendererToAgentMessage message) =>
+        message.RendererFunctionResponse?.FunctionCallId ?? message.CallAgentFunction?.FunctionCallId;
+
+    private void RemoveSubscription(Subscription subscription)
+    {
+        lock (this._subscriptionsLock)
+        {
+            this._subscriptions.Remove(subscription);
+            if (this._subscriptions.Count == 0)
+            {
+                this._surfaceManager = null;
+            }
+            else if (ReferenceEquals(this._surfaceManager, subscription.SurfaceManager))
+            {
+                this._surfaceManager = this._subscriptions[^1].SurfaceManager;
+            }
+        }
     }
 
     /// <summary>
@@ -197,6 +388,20 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (def.AsyncImplementation is not null)
+            {
+                var context = new FunctionInvocationContext(
+                    resolvedArgs,
+                    call.CallFunction.Args,
+                    call.SurfaceId,
+                    userActivationPresent
+                );
+                JsonElement? asyncResult = await def.AsyncImplementation(context, cancellationToken)
+                    .ConfigureAwait(false);
+
+                return CreateJsonSuccessResponse(call.FunctionCallId, asyncResult);
+            }
+
             string? result = await Task.Run(() => def.Implementation!(resolvedArgs), cancellationToken)
                 .ConfigureAwait(false);
 
@@ -237,9 +442,18 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
             return errorResponse;
         }
 
+        if (def.Implementation is null)
+        {
+            return CreateErrorResponse(
+                call.FunctionCallId,
+                A2UiErrorCodes.ExecutionError,
+                $"Function '{call.CallFunction.Call}' is asynchronous and cannot be executed synchronously."
+            );
+        }
+
         try
         {
-            string? result = def.Implementation!(resolvedArgs);
+            string? result = def.Implementation(resolvedArgs);
             return CreateSuccessResponse(call.FunctionCallId, result, def.ReturnType);
         }
         catch (OperationCanceledException)
@@ -272,9 +486,10 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
         errorResponse = null;
         def = null;
 
-        if (!string.IsNullOrEmpty(call.SurfaceId) && this._surfaceManager is not null)
+        SurfaceManager? surfaceManager = this._surfaceManager;
+        if (!string.IsNullOrEmpty(call.SurfaceId) && surfaceManager is not null)
         {
-            Surface? surface = this._surfaceManager.GetSurface(call.SurfaceId);
+            Surface? surface = surfaceManager.GetSurface(call.SurfaceId);
             if (surface is null)
             {
                 errorResponse = CreateErrorResponse(
@@ -324,7 +539,7 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
             return false;
         }
 
-        if (def.Implementation is null)
+        if (def.Implementation is null && def.AsyncImplementation is null)
         {
             errorResponse = CreateErrorResponse(
                 call.FunctionCallId,
@@ -597,6 +812,26 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
         }
     }
 
+    private static JsonElement CreateNullElement()
+    {
+        using JsonDocument nullDoc = JsonDocument.Parse("null");
+        return nullDoc.RootElement.Clone();
+    }
+
+    private static RendererToAgentMessage CreateJsonSuccessResponse(
+        string functionCallId,
+        JsonElement? result
+    ) =>
+        new()
+        {
+            Version = A2UiProtocol.Version10,
+            RendererFunctionResponse = new FunctionResponse
+            {
+                FunctionCallId = functionCallId,
+                Value = result is { ValueKind: not JsonValueKind.Undefined } value ? value.Clone() : s_nullElement,
+            },
+        };
+
     private static RendererToAgentMessage CreateSuccessResponse(
         string functionCallId,
         string? result,
@@ -658,7 +893,7 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
         ObjectDisposedException.ThrowIf(this._disposed, this);
         ArgumentException.ThrowIfNullOrWhiteSpace(surfaceId);
 
-        if (this.MessageOutboundAsync is null && this.MessageOutbound is null)
+        if (this._transport is null && this.MessageOutboundAsync is null && this.MessageOutbound is null)
         {
             throw new InvalidOperationException("RPC_NO_LISTENER: No outbound message listener is attached to RpcHandler.");
         }
@@ -684,6 +919,11 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
 
         try
         {
+            if (this._transport is { } transport)
+            {
+                await transport.SendAsync(msg, cancellationToken).ConfigureAwait(false);
+            }
+
             if (this.MessageOutboundAsync is { } asyncHandlers)
             {
                 Delegate[] invocationList = asyncHandlers.GetInvocationList();
@@ -702,9 +942,9 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
                     await Task.WhenAll(tasks).ConfigureAwait(false);
                 }
             }
-            else
+            else if (this.MessageOutbound is { } syncHandler)
             {
-                this.MessageOutbound?.Invoke(msg);
+                syncHandler.Invoke(msg);
             }
 
             if (timeout.HasValue)
@@ -1258,16 +1498,29 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
     }
 
     /// <summary>
-    /// Disposes the RPC handler, cancelling all pending agent function calls.
+    /// Disposes the RPC handler, detaching active subscriptions and cancelling all pending agent function calls.
     /// </summary>
     public void Dispose()
     {
-        if (this._disposed)
+        Subscription[] toDispose;
+        lock (this._subscriptionsLock)
         {
-            return;
+            if (this._disposed)
+            {
+                return;
+            }
+
+            this._disposed = true;
+            toDispose = [.. this._subscriptions];
+            this._subscriptions.Clear();
+            this._surfaceManager = null;
         }
 
-        this._disposed = true;
+        foreach (Subscription subscription in toDispose)
+        {
+            subscription.Dispose();
+        }
+
         foreach (var (k, _) in this._pendingAgentCalls)
         {
             if (this._pendingAgentCalls.TryRemove(k, out var removed))
@@ -1276,6 +1529,42 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
                     new ObjectDisposedException(nameof(RpcHandler), "RPC_DISPOSED: RpcHandler was disposed.")
                 );
             }
+        }
+    }
+
+    /// <summary>
+    /// Asynchronously disposes the RPC handler, detaching active subscriptions and cancelling all pending agent function calls.
+    /// </summary>
+    /// <returns>A completed <see cref="ValueTask"/>.</returns>
+    public ValueTask DisposeAsync()
+    {
+        this.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    private sealed class Subscription(
+        RpcHandler owner,
+        SurfaceManager surfaceManager,
+        EventHandler<SurfaceDeletedEventArgs> onSurfaceDeleted,
+        EventHandler<A2UiOperation.AgentFunctionResponse> onAgentFunctionResponseReceived,
+        EventHandler<A2UiOperation.CallRendererFunction> onCallRendererFunctionReceived
+    ) : IDisposable
+    {
+        private int _disposed;
+
+        public SurfaceManager SurfaceManager { get; } = surfaceManager;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref this._disposed, 1) != 0)
+            {
+                return;
+            }
+
+            this.SurfaceManager.SurfaceDeleted -= onSurfaceDeleted;
+            this.SurfaceManager.AgentFunctionResponseReceived -= onAgentFunctionResponseReceived;
+            this.SurfaceManager.CallRendererFunctionReceived -= onCallRendererFunctionReceived;
+            owner.RemoveSubscription(this);
         }
     }
 
@@ -1298,6 +1587,29 @@ public sealed partial class RpcHandler(ILoggerFactory? loggerFactory = null) : I
             Message = "Renderer function '{FunctionName}' (callId={FunctionCallId}) threw an unhandled exception"
         )]
         public static partial void FunctionExecutionFailed(
+            ILogger logger,
+            string functionName,
+            string functionCallId,
+            Exception exception
+        );
+
+        [LoggerMessage(
+            EventId = 2,
+            Level = LogLevel.Error,
+            Message = "Failed to dispatch outbound RPC message (callId={FunctionCallId})"
+        )]
+        public static partial void TransportSendFailed(
+            ILogger logger,
+            string? functionCallId,
+            Exception exception
+        );
+
+        [LoggerMessage(
+            EventId = 3,
+            Level = LogLevel.Error,
+            Message = "Failed to execute or dispatch async renderer function '{FunctionName}' (callId={FunctionCallId})"
+        )]
+        public static partial void OutboundDispatchFailed(
             ILogger logger,
             string functionName,
             string functionCallId,

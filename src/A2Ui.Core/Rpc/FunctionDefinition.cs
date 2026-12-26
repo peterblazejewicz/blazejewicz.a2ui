@@ -1,6 +1,21 @@
+using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Messages;
 
 namespace Blazejewicz.A2Ui.Core.Rpc;
+
+/// <summary>
+/// Context passed to asynchronous catalog function implementations invoked through <see cref="RpcHandler"/>.
+/// </summary>
+/// <param name="Args">Pre-resolved string representations of the call arguments keyed by parameter name.</param>
+/// <param name="RawArgs">Original JSON argument elements keyed by parameter name, when provided by the caller.</param>
+/// <param name="SurfaceId">Surface identifier associated with the call, or <see langword="null"/> if omitted.</param>
+/// <param name="UserActivationPresent">Whether a user activation gesture context is present for this invocation.</param>
+public sealed record FunctionInvocationContext(
+    IReadOnlyDictionary<string, string?> Args,
+    IReadOnlyDictionary<string, JsonElement>? RawArgs = null,
+    string? SurfaceId = null,
+    bool UserActivationPresent = false
+);
 
 /// <summary>
 /// Metadata and optional execution logic for a catalog function definition.
@@ -30,6 +45,11 @@ public sealed class FunctionDefinition
     /// Optional local implementation delegate executing pre-resolved string arguments.
     /// </summary>
     public Func<IReadOnlyDictionary<string, string?>, string?>? Implementation { get; init; }
+
+    /// <summary>
+    /// Optional asynchronous local implementation delegate executing with resolved invocation context and cancellation support.
+    /// </summary>
+    public Func<FunctionInvocationContext, CancellationToken, ValueTask<JsonElement?>>? AsyncImplementation { get; init; }
 
     /// <summary>Validates function definition constraints.</summary>
     /// <exception cref="A2UiMessageValidationException">Thrown when constraints are violated.</exception>

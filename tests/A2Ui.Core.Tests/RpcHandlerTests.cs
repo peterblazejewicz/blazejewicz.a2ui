@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
@@ -947,7 +948,7 @@ public sealed class RpcHandlerTests
     public void HandleCallRendererFunction_UnhandledException_LogsErrorAndSanitizesWireMessage()
     {
         using var logProvider = new TestLoggerProvider();
-        using var handler = new RpcHandler(logProvider.CreateFactory());
+        using var handler = new RpcHandler(loggerFactory: logProvider.CreateFactory());
         var thrown = new InvalidOperationException("sensitive-internal-detail");
         handler.RegisterFunction(
             new FunctionDefinition
@@ -976,6 +977,330 @@ public sealed class RpcHandlerTests
         Assert.Same(thrown, entry.Exception);
         Assert.Contains("failingFunc", entry.Message);
         Assert.Contains("call-log-err", entry.Message);
+    }
+
+    [Fact]
+    public async Task Transport_ReceivesCallAgentFunctionAndRendererFunctionResponseAsync()
+    {
+        var manager = new SurfaceManager();
+        var transport = new RecordingTransport();
+        using var handler = new RpcHandler(transport: transport);
+        using IDisposable subscription = handler.AttachTo(manager);
+
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "ping",
+                CatalogId = "basic",
+                ReturnType = "string",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                Implementation = _ => "pong",
+            }
+        );
+
+        var agentTask = handler.InvokeAgentFunctionAsync(
+            "s-transport",
+            new FunctionCallValue { Call = "remoteEcho", CatalogId = "basic" },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Single(transport.Sent);
+        CallAgentFunction? sentCall = transport.Sent[0].CallAgentFunction;
+        Assert.NotNull(sentCall);
+        Assert.Equal("s-transport", sentCall.SurfaceId);
+
+        manager.Process(
+            $$"""
+            {
+              "version": "1.0",
+              "agentFunctionResponse": {
+                "functionCallId": "{{sentCall.FunctionCallId}}",
+                "value": "echoed"
+              }
+            }
+            """
+        );
+
+        FunctionResponse response = await agentTask.ConfigureAwait(true);
+        Assert.Equal("echoed", response.Value?.GetString());
+
+        manager.Process(
+            """
+            {
+              "version": "1.0",
+              "callRendererFunction": {
+                "functionCallId": "in-transport-1",
+                "callFunction": {
+                  "@call": "ping",
+                  "catalogId": "basic"
+                }
+              }
+            }
+            """
+        );
+
+        Assert.Equal(2, transport.Sent.Count);
+        Assert.Equal("in-transport-1", transport.Sent[1].RendererFunctionResponse?.FunctionCallId);
+        Assert.Equal("pong", transport.Sent[1].RendererFunctionResponse?.Value?.GetString());
+    }
+
+    [Fact]
+    public async Task AttachTo_SubscriptionDispose_UnsubscribesAndIsIdempotentAsync()
+    {
+        var manager = new SurfaceManager();
+        var transport = new RecordingTransport();
+        using var handler = new RpcHandler(transport: transport);
+
+        int invocations = 0;
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "count",
+                CatalogId = "basic",
+                ReturnType = "string",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                Implementation = _ =>
+                {
+                    invocations++;
+                    return invocations.ToString(CultureInfo.InvariantCulture);
+                },
+            }
+        );
+
+        manager.Process(
+            """
+            {
+              "version": "1.0",
+              "createSurface": {
+                "surfaceId": "s-sub",
+                "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                "components": [{ "id": "root", "component": "Text", "text": "hi" }]
+              }
+            }
+            """
+        );
+
+        IDisposable subscription = handler.AttachTo(manager);
+        var pendingTask = handler.InvokeAgentFunctionAsync(
+            "s-sub",
+            new FunctionCallValue { Call = "waitOp", CatalogId = "basic" },
+            TestContext.Current.CancellationToken
+        );
+
+        subscription.Dispose();
+        subscription.Dispose(); // Idempotent double-dispose
+
+        manager.Process(
+            """
+            {
+              "version": "1.0",
+              "callRendererFunction": {
+                "functionCallId": "after-dispose",
+                "callFunction": {
+                  "@call": "count",
+                  "catalogId": "basic"
+                }
+              }
+            }
+            """
+        );
+
+        Assert.Equal(0, invocations);
+        Assert.Single(transport.Sent);
+
+        // Deleting the surface must no longer cancel the call after unsubscribing.
+        manager.Process(
+            """
+            {
+              "version": "1.0",
+              "deleteSurface": {
+                "surfaceId": "s-sub"
+              }
+            }
+            """
+        );
+        Assert.False(pendingTask.IsCompleted);
+
+        handler.CancelAll();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pendingTask);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_UnsubscribesAndCancelsPendingCallsAsync()
+    {
+        var manager = new SurfaceManager();
+        var transport = new RecordingTransport();
+        int invocations = 0;
+        Task<FunctionResponse> pendingTask;
+
+        var handler = new RpcHandler(transport: transport);
+        await using (handler.ConfigureAwait(false))
+        {
+            handler.AttachTo(manager);
+            handler.RegisterFunction(
+                new FunctionDefinition
+                {
+                    Name = "ping",
+                    CatalogId = "basic",
+                    ReturnType = "string",
+                    AllowedCallers = AllowedCallers.RendererOrAgent,
+                    Implementation = _ =>
+                    {
+                        invocations++;
+                        return "pong";
+                    },
+                }
+            );
+
+            pendingTask = handler.InvokeAgentFunctionAsync(
+                "s-async-dispose",
+                new FunctionCallValue { Call = "remoteOp", CatalogId = "basic" },
+                TestContext.Current.CancellationToken
+            );
+        }
+
+        var ex = await Assert.ThrowsAsync<ObjectDisposedException>(() => pendingTask);
+        Assert.Contains("RPC_DISPOSED: RpcHandler was disposed.", ex.Message);
+
+        manager.Process(
+            """
+            {
+              "version": "1.0",
+              "callRendererFunction": {
+                "functionCallId": "after-async-dispose",
+                "callFunction": {
+                  "@call": "ping",
+                  "catalogId": "basic"
+                }
+              }
+            }
+            """
+        );
+
+        Assert.Equal(0, invocations);
+        Assert.Single(transport.Sent);
+    }
+
+    [Fact]
+    public async Task HandleCallRendererFunctionAsync_NativeAsyncImplementation_ReturnsTypedJsonNullAndHonorsCancellationAsync()
+    {
+        var handler = new RpcHandler();
+        await using var _ = handler.ConfigureAwait(false);
+        var gate = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        CancellationToken observedToken = default;
+        FunctionInvocationContext? observedContext = null;
+
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "asyncEcho",
+                CatalogId = "basic",
+                ReturnType = "object",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                AsyncImplementation = async (context, cancellationToken) =>
+                {
+                    observedContext = context;
+                    observedToken = cancellationToken;
+                    return await gate.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                },
+            }
+        );
+
+        handler.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "asyncNull",
+                CatalogId = "basic",
+                ReturnType = "void",
+                AllowedCallers = AllowedCallers.RendererOrAgent,
+                AsyncImplementation = async (_, cancellationToken) =>
+                {
+                    await Task.Yield();
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return null;
+                },
+            }
+        );
+
+        using JsonDocument argsDoc = JsonDocument.Parse("""{"greeting": "hello", "count": 3}""");
+        var args = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+        foreach (JsonProperty prop in argsDoc.RootElement.EnumerateObject())
+        {
+            args[prop.Name] = prop.Value.Clone();
+        }
+
+        var call = new CallRendererFunction
+        {
+            SurfaceId = null,
+            FunctionCallId = "async-1",
+            CallFunction = new FunctionCallValue
+            {
+                Call = "asyncEcho",
+                CatalogId = "basic",
+                Args = args,
+            },
+        };
+
+        // Calling the synchronous overload for an async-only function returns EXECUTION_ERROR.
+        RendererToAgentMessage syncError = handler.HandleCallRendererFunction(call);
+        Assert.Equal(A2UiErrorCodes.ExecutionError, syncError.RendererFunctionResponse?.Error?.Code);
+
+        using var cts = new CancellationTokenSource();
+        Task<RendererToAgentMessage> responseTask = handler.HandleCallRendererFunctionAsync(
+            call,
+            cancellationToken: cts.Token,
+            userActivationPresent: true
+        );
+
+        Assert.False(responseTask.IsCompleted);
+        Assert.NotNull(observedContext);
+        Assert.Equal("hello", observedContext.Args["greeting"]);
+        Assert.NotNull(observedContext.RawArgs);
+        Assert.Equal(3, observedContext.RawArgs["count"].GetInt32());
+        Assert.True(observedContext.UserActivationPresent);
+        Assert.Equal(cts.Token, observedToken);
+
+        using JsonDocument resultDoc = JsonDocument.Parse("""{"ok": true, "count": 3}""");
+        gate.SetResult(resultDoc.RootElement.Clone());
+
+        RendererToAgentMessage response = await responseTask.ConfigureAwait(true);
+        Assert.NotNull(response.RendererFunctionResponse);
+        Assert.NotNull(response.RendererFunctionResponse.Value);
+        Assert.True(response.RendererFunctionResponse.Value.Value.GetProperty("ok").GetBoolean());
+        Assert.Equal(3, response.RendererFunctionResponse.Value.Value.GetProperty("count").GetInt32());
+
+        RendererToAgentMessage nullResponse = await handler.HandleCallRendererFunctionAsync(
+            new CallRendererFunction
+            {
+                FunctionCallId = "async-null",
+                CallFunction = new FunctionCallValue { Call = "asyncNull", CatalogId = "basic" },
+            },
+            cancellationToken: TestContext.Current.CancellationToken
+        ).ConfigureAwait(true);
+        Assert.NotNull(nullResponse.RendererFunctionResponse);
+        Assert.NotNull(nullResponse.RendererFunctionResponse.Value);
+        Assert.Equal(JsonValueKind.Null, nullResponse.RendererFunctionResponse.Value.Value.ValueKind);
+
+        gate = new TaskCompletionSource<JsonElement?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var cancelCts = new CancellationTokenSource();
+        Task<RendererToAgentMessage> canceledTask = handler.HandleCallRendererFunctionAsync(
+            call,
+            cancellationToken: cancelCts.Token
+        );
+        await cancelCts.CancelAsync().ConfigureAwait(true);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceledTask);
+    }
+
+    private sealed class RecordingTransport : IRendererMessageTransport
+    {
+        public List<RendererToAgentMessage> Sent { get; } = [];
+
+        public ValueTask SendAsync(RendererToAgentMessage message, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            this.Sent.Add(message);
+            return ValueTask.CompletedTask;
+        }
     }
 
     private static JsonElement BuildNestedObject(int depth)
