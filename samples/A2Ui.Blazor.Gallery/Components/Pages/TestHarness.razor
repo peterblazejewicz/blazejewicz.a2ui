@@ -1,0 +1,54 @@
+@page "/test-harness/{SessionId}"
+@rendermode InteractiveServer
+@using Blazejewicz.A2Ui.Blazor.Components
+@using Blazejewicz.A2Ui.Blazor.Gallery.Services
+@using Microsoft.Extensions.DependencyInjection
+@implements IDisposable
+@inject IServiceProvider Services
+
+<PageTitle>A2UI E2E Test Harness</PageTitle>
+
+@if (_session is not null)
+{
+    <main class="e2e-harness-root" data-a2ui-harness-session="@SessionId">
+        <A2UiSurface Surface="@_session.CurrentSurface"
+                     SurfaceId="@_session.TargetSurfaceId"
+                     OnUserAction="_session.RecordAction"
+                     OnErrorReported="_session.RecordError" />
+    </main>
+}
+else
+{
+    <p role="alert">Test harness session not found.</p>
+}
+
+@code {
+    private E2eHarnessSession? _session;
+
+    /// <summary>Gets or sets the harness session identifier.</summary>
+    [Parameter]
+    public string SessionId { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        IE2eHarnessStore? store = this.Services.GetService<IE2eHarnessStore>();
+        E2eHarnessSession? next = store?.GetSession(this.SessionId);
+        if (!ReferenceEquals(next, this._session))
+        {
+            this._session?.DetachInvokers();
+            this._session = next;
+            this._session?.AttachInvokers(
+                payloads => this.InvokeAsync(() =>
+                {
+                    this._session.ProcessPayloads(payloads);
+                    this.StateHasChanged();
+                }),
+                () => this.InvokeAsync(this.StateHasChanged)
+            );
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => this._session?.DetachInvokers();
+}

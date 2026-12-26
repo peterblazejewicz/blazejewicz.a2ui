@@ -25,6 +25,7 @@
                         aria-selected="@(isSelected ? "true" : "false")"
                         aria-controls="@panelId"
                         tabindex="@(isSelected ? 0 : -1)"
+                        @ref="_tabRefs[tabIndex]"
                         @key="tabId"
                         @onclick="() => SelectTab(tabIndex)"
                         @onkeydown="e => HandleKeyDown(e, tabs.Length)">@title</button>
@@ -46,6 +47,8 @@
 
 @code {
     private int _activeIndex;
+    private ElementReference[] _tabRefs = [];
+    private bool _pendingFocus;
 
     /// <summary>Gets or sets the per-node A2UI rendering context.</summary>
     [Parameter]
@@ -55,13 +58,37 @@
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
-        if (
-            this.Context.Component is not TabsComponent { Tabs: { Length: > 0 } tabs }
-            || this._activeIndex < 0
-            || this._activeIndex >= tabs.Length
-        )
+        if (this.Context.Component is TabsComponent { Tabs: { Length: > 0 } tabs })
         {
+            if (this._tabRefs.Length != tabs.Length)
+            {
+                this._tabRefs = new ElementReference[tabs.Length];
+            }
+
+            if (this._activeIndex < 0 || this._activeIndex >= tabs.Length)
+            {
+                this._activeIndex = 0;
+            }
+        }
+        else
+        {
+            this._tabRefs = [];
             this._activeIndex = 0;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!this._pendingFocus || !this.Context.IsInteractive)
+        {
+            return;
+        }
+
+        this._pendingFocus = false;
+        if (this._activeIndex >= 0 && this._activeIndex < this._tabRefs.Length)
+        {
+            await this._tabRefs[this._activeIndex].FocusAsync();
         }
     }
 
@@ -74,22 +101,19 @@
             return;
         }
 
-        switch (e.Key)
+        int next = e.Key switch
         {
-            case "ArrowRight":
-                this._activeIndex = (this._activeIndex + 1) % tabCount;
-                break;
-            case "ArrowLeft":
-                this._activeIndex = (this._activeIndex - 1 + tabCount) % tabCount;
-                break;
-            case "Home":
-                this._activeIndex = 0;
-                break;
-            case "End":
-                this._activeIndex = tabCount - 1;
-                break;
-            default:
-                break;
+            "ArrowRight" => (this._activeIndex + 1) % tabCount,
+            "ArrowLeft" => (this._activeIndex - 1 + tabCount) % tabCount,
+            "Home" => 0,
+            "End" => tabCount - 1,
+            _ => -1,
+        };
+
+        if (next >= 0)
+        {
+            this._activeIndex = next;
+            this._pendingFocus = true;
         }
     }
 

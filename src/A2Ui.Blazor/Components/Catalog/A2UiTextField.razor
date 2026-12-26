@@ -21,10 +21,12 @@
                       class="a2ui-textfield"
                       rows="@this._rows"
                       placeholder="@this._placeholder"
-                      value="@this._currentValue"
+                      value="@this._renderedValue"
                       disabled="@disabled"
                       aria-invalid="@ariaInvalid"
                       aria-describedby="@errorId"
+                      @onfocus="this.OnFocus"
+                      @onblur="this.OnBlur"
                       @oninput="this.OnInput"></textarea>
         }
         else
@@ -39,10 +41,12 @@
                    type="@inputType"
                    class="a2ui-textfield"
                    placeholder="@this._placeholder"
-                   value="@this._currentValue"
+                   value="@this._renderedValue"
                    disabled="@disabled"
                    aria-invalid="@ariaInvalid"
                    aria-describedby="@errorId"
+                   @onfocus="this.OnFocus"
+                   @onblur="this.OnBlur"
                    @oninput="this.OnInput" />
         }
 
@@ -64,6 +68,8 @@
     private string _inputId = string.Empty;
     private string _errorId = string.Empty;
     private string _currentValue = string.Empty;
+    private string _renderedValue = string.Empty;
+    private bool _isFocused;
     private string? _lastScopedId;
     private string? _lastModelValue;
     private string? _lastEmittedValue;
@@ -90,6 +96,7 @@
             this._lastScopedId = this.Context.ScopedComponentId;
             this._lastModelValue = null;
             this._lastEmittedValue = null;
+            this._isFocused = false;
         }
 
         this._inputId = $"a2ui-field-{this.Context.ScopedComponentId}";
@@ -112,14 +119,23 @@
             this._currentValue = modelValue;
             this._lastModelValue = modelValue;
             this._lastEmittedValue = null;
+            if (!this._isFocused)
+            {
+                this._renderedValue = modelValue;
+            }
         }
         else if (this._lastEmittedValue is not null && string.Equals(modelValue, this._lastModelValue, StringComparison.Ordinal))
         {
             this._currentValue = this._lastEmittedValue;
+            if (!this._isFocused)
+            {
+                this._renderedValue = this._currentValue;
+            }
         }
         else
         {
             this._currentValue = modelValue;
+            this._renderedValue = modelValue;
             this._lastModelValue = modelValue;
             this._lastEmittedValue = null;
         }
@@ -132,9 +148,22 @@
         string next = e.Value?.ToString() ?? string.Empty;
         this._currentValue = next;
         this._lastEmittedValue = next;
+        if (!this._isFocused)
+        {
+            this._renderedValue = next;
+        }
+
         if (this._bindingPath is not null)
         {
             this.Context.UpdateDataModel(this._bindingPath, InputValueCodec.EncodeString(next));
         }
+    }
+
+    private void OnFocus() => this._isFocused = true;
+
+    private void OnBlur()
+    {
+        this._isFocused = false;
+        this._renderedValue = this._currentValue;
     }
 }

@@ -9,6 +9,8 @@ builder.Services
     .AddInteractiveServerComponents()
     .AddInteractiveWebAssemblyComponents();
 
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 1024 * 1024);
+builder.Services.AddScoped<HttpClient>();
 builder.Services.AddA2UiBlazor();
 builder.Services.AddSingleton<IGalleryExampleSource, FileGalleryExampleSource>();
 
@@ -32,25 +34,49 @@ app.MapGet(
 
 app.MapPost(
     "/a2a",
-    () =>
-        Results.Ok(
+    async (HttpRequest request, IServiceProvider services, CancellationToken ct) =>
+    {
+        IE2eStreamHook? hook = services.GetService<IE2eStreamHook>();
+        if (hook is not null)
+        {
+            using StreamReader reader = new(request.Body);
+            string body = await reader.ReadToEndAsync(ct).ConfigureAwait(false);
+            await hook.RecordA2aPostAsync(body, ct).ConfigureAwait(false);
+        }
+
+        return Results.Ok(
             new
             {
                 status = "ok",
                 message = "A2UI Blazor Gallery demo A2A endpoint.",
             }
-        )
+        );
+    }
 );
 
 app.MapGet(
     "/agui/sse",
-    async (HttpResponse response, CancellationToken ct) =>
+    async (HttpResponse response, IServiceProvider services, CancellationToken ct) =>
     {
         response.Headers.ContentType = "text/event-stream";
         response.Headers.CacheControl = "no-cache";
+
         await response.WriteAsync(
                 "data: {\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"sse-demo\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\"}}\n\n"
-                + "data: {\"version\":\"1.0\",\"updateComponents\":{\"surfaceId\":\"sse-demo\",\"components\":[{\"id\":\"root\",\"component\":\"Text\",\"text\":\"Streamed from /agui/sse\"}]}}\n\n",
+                + "data: {\"version\":\"1.0\",\"updateComponents\":{\"surfaceId\":\"sse-demo\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"chunk1\",\"streamActionBtn\"]},{\"id\":\"chunk1\",\"component\":\"Text\",\"text\":\"Streamed from /agui/sse\"},{\"id\":\"streamActionBtn\",\"component\":\"Button\",\"child\":\"streamActionLabel\",\"action\":{\"event\":{\"name\":\"stream_ping\"}}},{\"id\":\"streamActionLabel\",\"component\":\"Text\",\"text\":\"Send Action\"}]}}\n\n",
+                ct
+            )
+            .ConfigureAwait(false);
+        await response.Body.FlushAsync(ct).ConfigureAwait(false);
+
+        IE2eStreamHook? hook = services.GetService<IE2eStreamHook>();
+        if (hook is not null)
+        {
+            await hook.WaitBeforeSecondChunkAsync(ct).ConfigureAwait(false);
+        }
+
+        await response.WriteAsync(
+                "data: {\"version\":\"1.0\",\"updateComponents\":{\"surfaceId\":\"sse-demo\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"chunk1\",\"chunk2\",\"streamActionBtn\"]},{\"id\":\"chunk2\",\"component\":\"Text\",\"text\":\"Chunk 2 streamed\"}]}}\n\n",
                 ct
             )
             .ConfigureAwait(false);

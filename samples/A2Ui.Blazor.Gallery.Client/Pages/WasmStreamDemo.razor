@@ -1,0 +1,111 @@
+@page "/wasm-stream"
+@rendermode InteractiveWebAssembly
+@using System.Text
+@using Microsoft.AspNetCore.Components.WebAssembly.Http
+@inject HttpClient Http
+@inject SurfaceManager SurfaceManager
+
+<PageTitle>A2UI Blazor Gallery — WASM SSE Stream</PageTitle>
+
+<main class="gallery-main"
+      data-a2ui-stream-status="@_streamStatus"
+      data-a2ui-last-action="@_lastActionJson">
+    <header class="gallery-preview-header">
+        <h1>WASM Streaming SSE Demo</h1>
+        <span class="gallery-mode-badge" data-a2ui-render-mode="@RendererInfo.Name">
+            InteractiveWebAssembly (@RendererInfo.Name@(RendererInfo.IsInteractive ? " · interactive" : " · prerender"))
+        </span>
+    </header>
+
+    <section class="gallery-surface-frame">
+        <A2UiSurface SurfaceId="@_surfaceId"
+                     OnUserAction="HandleUserActionAsync" />
+    </section>
+
+    @if (_errorMessage is not null)
+    {
+        <p role="alert">@_errorMessage</p>
+    }
+</main>
+
+@code {
+    private string _surfaceId = "sse-demo";
+    private string _streamStatus = "idle";
+    private string? _lastActionJson;
+    private string? _errorMessage;
+    private bool _started;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !this.RendererInfo.IsInteractive || this._started)
+        {
+            return;
+        }
+
+        this._started = true;
+        this._streamStatus = "streaming";
+        this.StateHasChanged();
+
+        try
+        {
+            using HttpRequestMessage request = new(HttpMethod.Get, "/agui/sse");
+            request.SetBrowserResponseStreamingEnabled(true);
+
+            using HttpResponseMessage response = await this.Http.SendAsync(
+                request,
+                HttpCompletionOption.ResponseHeadersRead
+            );
+            response.EnsureSuccessStatusCode();
+
+            using Stream stream = await response.Content.ReadAsStreamAsync();
+            using StreamReader reader = new(stream, Encoding.UTF8);
+
+            string? line;
+            while ((line = await reader.ReadLineAsync()) is not null)
+            {
+                if (!line.StartsWith("data: ", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string payload = line["data: ".Length..].Trim();
+                if (payload.Length == 0)
+                {
+                    continue;
+                }
+
+                A2UiProcessResult result = this.SurfaceManager.TryProcess(payload);
+                if (result.Succeeded)
+                {
+                    this._surfaceId = this.SurfaceManager.GetSurfaces().FirstOrDefault()?.SurfaceId ?? this._surfaceId;
+                }
+
+                this.StateHasChanged();
+            }
+
+            this._streamStatus = "done";
+            this.StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            this._streamStatus = "error";
+            this._errorMessage = ex.Message;
+            this.StateHasChanged();
+        }
+    }
+
+    private async Task HandleUserActionAsync(UserActionEventArgs args)
+    {
+        Surface? surface = this.SurfaceManager.GetSurface(args.SurfaceId);
+        string payload = surface is not null
+            ? A2UiActionSerializer.Serialize(args, surface)
+            : "{\"action\":{\"name\":\"" + args.ActionName + "\"}}";
+
+        this._lastActionJson = payload;
+        using StringContent content = new(payload, Encoding.UTF8, "application/json");
+        using HttpResponseMessage response = await this.Http.PostAsync("/a2a", content);
+        response.EnsureSuccessStatusCode();
+        this.StateHasChanged();
+    }
+}
