@@ -98,7 +98,7 @@ Applications can opt into **12** additional non-Basic helper functions via `Func
 
 ## Solution structure
 
-The solution (`A2Ui.slnx`) contains **17 projects** (all targeting `net10.0` LTS, built with the `.NET 11.0.101` SDK): 5 lockstep NuGet packages (`lock-step:a2ui`) under `src/`, 8 projects under `tests/` (6 runnable test projects + 2 shared non-test libraries), and 4 sample applications under `samples/`.
+The main solution (`A2Ui.slnx`) contains **21 projects** (all targeting `net10.0` LTS, built with the `.NET 11.0.101` SDK): 5 lockstep NuGet packages (`lock-step:a2ui`) + 3 preview Composer bridge packages (`0.1.0-preview.*`, outside `lock-step:a2ui`) under `src/`, 9 projects under `tests/` (7 runnable test projects + 2 shared non-test libraries), and 4 sample applications under `samples/`. The separate `A2Ui.Wasm.slnx` solution isolates the standalone WASM Composer hosts (`A2Ui.Blazor.Composer.Host`, `A2Ui.Avalonia.Composer.Host`) and Layer 3 E2E suite (`A2Ui.Wasm.E2E.Tests`) so `A2Ui.slnx` does not require `wasm-tools-net10`.
 
 | Project / Package ID | Group | Path | Notes |
 |----------------------|-------|------|-------|
@@ -107,18 +107,33 @@ The solution (`A2Ui.slnx`) contains **17 projects** (all targeting `net10.0` LTS
 | `Blazejewicz.A2Ui.AgUi` | `src/` | `src/A2Ui.AgUi/` | Framework-agnostic `AgentEventBridge` over `IUiDispatcher` (`<IsAotCompatible>true</IsAotCompatible>`) |
 | `Blazejewicz.A2Ui.Avalonia` | `src/` | `src/A2Ui.Avalonia/` | Native Avalonia `12.1.5` renderer with 18 Basic Catalog controls (no `AgUi.Protocol` dependency) |
 | `Blazejewicz.A2Ui.Blazor` | `src/` | `src/A2Ui.Blazor/` | Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`) with 18 Basic Catalog `v1` controls, CSP-safe interop (`<IsAotCompatible>true</IsAotCompatible>`, no `AgUi.Protocol` dependency) |
+| `Blazejewicz.A2Ui.Composer` | `src/` | `src/A2Ui.Composer/` | Preview (`0.1.0-preview.*`, outside `lock-step:a2ui`) A2UI Composer iframe bridge contract, session, and origin-checked JS module |
+| `Blazejewicz.A2Ui.Composer.Blazor` | `src/` | `src/A2Ui.Composer.Blazor/` | Preview (`0.1.0-preview.*`) Blazor `IJSRuntime` transport and `<A2UiComposerHost>` component |
+| `Blazejewicz.A2Ui.Composer.Avalonia` | `src/` | `src/A2Ui.Composer.Avalonia/` | Preview (`0.1.0-preview.*`) Avalonia WASM `[JSImport]` transport and `A2UiComposerHost` view |
 | `A2Ui.Core.Tests` | `tests/` | `tests/A2Ui.Core.Tests/` | Unit and telemetry scenario tests for core protocol, adapters, data model, and RPC |
 | `AgUi.Protocol.Tests` | `tests/` | `tests/AgUi.Protocol.Tests/` | Unit tests for AG-UI event parsing and accumulator logic |
 | `A2Ui.AgUi.Tests` | `tests/` | `tests/A2Ui.AgUi.Tests/` | Unit, lifecycle, and telemetry tests for `AgentEventBridge` using a deterministic fake `IUiDispatcher` |
 | `A2Ui.Avalonia.Tests` | `tests/` | `tests/A2Ui.Avalonia.Tests/` | Headless Avalonia UI tests, telemetry scenarios, and specification suites |
 | `A2Ui.Blazor.Tests` | `tests/` | `tests/A2Ui.Blazor.Tests/` | bUnit component, security, DI, reactivity, telemetry, and shared contract tests |
+| `A2Ui.Composer.Tests` | `tests/` | `tests/A2Ui.Composer.Tests/` | Unit, bUnit, and headless Avalonia tests for the Composer bridge packages |
 | `A2Ui.Blazor.E2E.Tests` | `tests/` | `tests/A2Ui.Blazor.E2E.Tests/` | Tier 2 real-browser Playwright + AxeCore E2E tests (`[Trait("Category", "E2E")]`) |
+| `A2Ui.Wasm.E2E.Tests` | `tests/` | `tests/A2Ui.Wasm.E2E.Tests/` | Layer 3 two-origin Playwright E2E suite in `A2Ui.Wasm.slnx` for trimmed standalone WASM hosts |
 | `A2Ui.Renderer.ContractTests` | `tests/` | `tests/A2Ui.Renderer.ContractTests/` | Shared non-test library (`IsTestProject=false`) containing cross-renderer contract and upstream E2E scenarios |
 | `A2Ui.TestHelpers` | `tests/` | `tests/A2Ui.TestHelpers/` | Shared non-test library (`IsTestProject=false`) providing `TestLoggerProvider` and `TestActivityListener` |
 | `A2Ui.Avalonia.Gallery` | `samples/` | `samples/A2Ui.Avalonia.Gallery/` | Offline desktop gallery with 79 specification examples across `v0.9`, `v0.9.1`, and `v1.0` |
 | `A2Ui.Avalonia.Shell` | `samples/` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
 | `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`) with strict CSP headers |
 | `A2Ui.Blazor.Gallery.Client` | `samples/` | `samples/A2Ui.Blazor.Gallery.Client/` | Blazor WebAssembly client project for `A2Ui.Blazor.Gallery` |
+| `A2Ui.Blazor.Composer.Host` | `samples/` | `samples/A2Ui.Blazor.Composer.Host/` | Standalone static Blazor WASM host for A2UI Composer (`A2Ui.Wasm.slnx`) |
+| `A2Ui.Avalonia.Composer.Host` | `samples/` | `samples/A2Ui.Avalonia.Composer.Host/` | Standalone static Avalonia WASM host (`net10.0-browser`, `A2Ui.Wasm.slnx`) |
+
+## WASM hosting and A2UI Composer
+
+The standalone static hosts under `samples/A2Ui.Blazor.Composer.Host/` and `samples/A2Ui.Avalonia.Composer.Host/` demonstrate embedding both renderers inside [A2UI Composer](https://github.com/a2ui-project/composer) using the preview `Blazejewicz.A2Ui.Composer*` packages (versioned outside `lock-step:a2ui`, tested against commit `00a78e471b002deb2c9fa6a4e3e8fdc3db7deeee`).
+
+* **Recommended WASM publish settings:** `<PublishTrimmed>true</PublishTrimmed>`, `<TrimMode>full</TrimMode>`, `<InvariantGlobalization>true</InvariantGlobalization>`, `<InvariantTimezone>true</InvariantTimezone>`, and `<RunAOTCompilation>false</RunAOTCompilation>`. Building `A2Ui.Avalonia.Composer.Host` (`net10.0-browser`) requires `dotnet workload install wasm-tools-net10`.
+* **Static hosting & CSP:** Serve from any subpath with `<base href="./" />`, precompressed Brotli `.br` sidecars, `application/wasm` MIME type, and HTTP headers allowing `script-src 'self' 'wasm-unsafe-eval'`, `style-src 'self'`, and `frame-ancestors 'self' https://a2ui-project.github.io`.
+* **Accessibility on WebAssembly:** Avalonia WebAssembly renders onto an HTML `<canvas>` and currently provides only **partial** ARIA accessibility support (desktop Avalonia on Windows UIA, macOS NSAccessibility, and Linux AT-SPI2 is unaffected). For accessible web deployments, prefer **`Blazejewicz.A2Ui.Blazor`**, which renders semantic HTML with WCAG 2.2 AA verification.
 
 ## Build, test, pack, and run
 
