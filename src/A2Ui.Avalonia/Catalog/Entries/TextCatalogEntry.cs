@@ -21,10 +21,10 @@ public sealed class TextCatalogEntry : ICatalogEntry
         var typed = (TextComponent)component;
         var tb = new TextBlock
         {
-            Text = context.Resolve(component.Text) ?? string.Empty,
             TextWrapping = TextWrapping.Wrap,
         };
 
+        AvaloniaMarkdownHelper.ApplyText(tb, context.Resolve(component.Text) ?? string.Empty);
         ApplyVariant(tb, typed.Variant, AllowsLegacyHeadings(context));
         return tb;
     }
@@ -38,7 +38,7 @@ public sealed class TextCatalogEntry : ICatalogEntry
             return false;
         }
 
-        tb.Text = context.Resolve(component.Text) ?? string.Empty;
+        AvaloniaMarkdownHelper.ApplyText(tb, context.Resolve(component.Text) ?? string.Empty);
         ApplyVariant(tb, typed.Variant, AllowsLegacyHeadings(context));
         return true;
     }

@@ -46,8 +46,8 @@ public sealed class V10GalleryExamplesReplayTests
         List<TextBlock> texts = GalleryTestHelper.FindAll<TextBlock>(result.RootControl);
         Assert.Contains(texts, tb => tb.Text == "OS 87");
         Assert.Contains(texts, tb => tb.Text == "Mon, Dec 15");
-        Assert.Contains(texts, tb => tb.Text?.Contains("Vienna") == true);
-        Assert.Contains(texts, tb => tb.Text?.Contains("New York") == true);
+        Assert.Contains(texts, tb => GalleryTestHelper.GetText(tb).Contains("Vienna", StringComparison.Ordinal));
+        Assert.Contains(texts, tb => GalleryTestHelper.GetText(tb).Contains("New York", StringComparison.Ordinal));
         Assert.Contains(texts, tb => tb.Text == "On Time");
         Assert.Contains(texts, tb => tb.Text == "Departs");
         Assert.Contains(texts, tb => tb.Text == "10:15 AM");

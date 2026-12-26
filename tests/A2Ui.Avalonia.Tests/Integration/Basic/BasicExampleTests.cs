@@ -768,7 +768,7 @@ public sealed class BasicExampleTests
         Assert.IsType<StackPanel>(result.RootControl);
 
         List<TextBlock> texts = GalleryTestHelper.FindAll<TextBlock>(result.RootControl);
-        Assert.Contains(texts, tb => tb.Text == "# Invitation Builder");
+        Assert.Contains(texts, tb => GalleryTestHelper.GetText(tb) == "Invitation Builder");
         Assert.Contains(texts, tb => tb.Text == "Live Preview");
         Assert.Contains(texts, tb => tb.Text == "Celebrating");
 

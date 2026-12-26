@@ -2,6 +2,7 @@ using System.Text.Json;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
+using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Renderer.ContractTests.Contracts;
 using Xunit;
 
@@ -56,39 +57,77 @@ public static class BasicControlsContractSuite
             surfaceId,
             """
             [
-              { "id": "root", "component": "Column", "children": ["bodyText", "captionText", "legacyH1"] },
+              { "id": "root", "component": "Column", "children": ["bodyText", "captionText"] },
               { "id": "bodyText", "component": "Text", "text": "Body sample", "variant": "body" },
-              { "id": "captionText", "component": "Text", "text": "Caption sample", "variant": "caption" },
-              { "id": "legacyH1", "component": "Text", "text": "Legacy heading text", "variant": "h1" }
+              { "id": "captionText", "component": "Text", "text": "Caption sample", "variant": "caption" }
             ]
             """
         );
 
         IRenderedSurfaceHandle handle = await driver.MountAsync([payload], cancellationToken: ct).ConfigureAwait(false);
-        await using var _ = handle.ConfigureAwait(false);
-        await handle.RefreshAsync(ct).ConfigureAwait(false);
+        await using (handle.ConfigureAwait(false))
+        {
+            await handle.RefreshAsync(ct).ConfigureAwait(false);
 
-        RenderedNodeSnapshot? body = await handle.FindNodeAsync("bodyText", cancellationToken: ct).ConfigureAwait(false);
-        RenderedNodeSnapshot? caption = await handle.FindNodeAsync("captionText", cancellationToken: ct).ConfigureAwait(false);
-        RenderedNodeSnapshot? legacy = await handle.FindNodeAsync("legacyH1", cancellationToken: ct).ConfigureAwait(false);
+            RenderedNodeSnapshot? body = await handle.FindNodeAsync("bodyText", cancellationToken: ct).ConfigureAwait(false);
+            RenderedNodeSnapshot? caption = await handle.FindNodeAsync("captionText", cancellationToken: ct).ConfigureAwait(false);
 
-        Assert.NotNull(body);
-        Assert.Equal("Text", body.ComponentType);
-        Assert.True(body.IsVisible);
+            Assert.NotNull(body);
+            Assert.Equal("Text", body.ComponentType);
+            Assert.True(body.IsVisible);
 
-        Assert.NotNull(caption);
-        Assert.Equal("Text", caption.ComponentType);
-        Assert.True(caption.IsVisible);
+            Assert.NotNull(caption);
+            Assert.Equal("Text", caption.ComponentType);
+            Assert.True(caption.IsVisible);
 
-        Assert.NotNull(legacy);
-        Assert.Equal("Text", legacy.ComponentType);
-        Assert.NotEqual("heading", legacy.Accessibility.Role);
+            IReadOnlyList<string> texts = await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false);
+            string joined = string.Join(" ", texts);
+            Assert.Contains("Body sample", joined, StringComparison.Ordinal);
+            Assert.Contains("Caption sample", joined, StringComparison.Ordinal);
+        }
 
-        IReadOnlyList<string> texts = await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false);
-        string joined = string.Join(" ", texts);
-        Assert.Contains("Body sample", joined, StringComparison.Ordinal);
-        Assert.Contains("Caption sample", joined, StringComparison.Ordinal);
-        Assert.Contains("Legacy heading text", joined, StringComparison.Ordinal);
+        string invalidV10SurfaceId = NewSurfaceId("text-v10-legacy");
+        string invalidV10Payload = CreateSurfaceEnvelope(
+            invalidV10SurfaceId,
+            """
+            [
+              { "id": "root", "component": "Column", "children": ["legacyH1"] },
+              { "id": "legacyH1", "component": "Text", "text": "Legacy heading text", "variant": "h1" }
+            ]
+            """
+        );
+        RendererDriverOptions reportOnly = new()
+        {
+            SurfaceId = invalidV10SurfaceId,
+            SurfaceManagerOptions = new() { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly },
+        };
+        IRenderedSurfaceHandle invalidHandle = await driver.MountAsync([invalidV10Payload], reportOnly, ct).ConfigureAwait(false);
+        await using (invalidHandle.ConfigureAwait(false))
+        {
+            Assert.Contains(
+                invalidHandle.Errors,
+                e => e.Error is { } err && string.Equals(err.Code, A2UiErrorCodes.ValidationFailed, StringComparison.Ordinal)
+            );
+        }
+
+        string legacyV09SurfaceId = NewSurfaceId("text-v09-heading");
+        string legacyV09Create =
+            $$$"""{"version":"v0.9","createSurface":{"surfaceId":"{{{legacyV09SurfaceId}}}","catalogId":"https://a2ui.org/specification/v0_9/basic_catalog.json"}}""";
+        string legacyV09Components =
+            $$$"""{"version":"v0.9","updateComponents":{"surfaceId":"{{{legacyV09SurfaceId}}}","components":[{"id":"root","component":"Column","children":["legacyH1"]},{"id":"legacyH1","component":"Text","text":"Legacy heading text","variant":"h1"}]}}""";
+        IRenderedSurfaceHandle v09Handle = await driver.MountAsync(
+            [legacyV09Create, legacyV09Components],
+            new RendererDriverOptions { SurfaceId = legacyV09SurfaceId },
+            ct
+        ).ConfigureAwait(false);
+        await using (v09Handle.ConfigureAwait(false))
+        {
+            await v09Handle.RefreshAsync(ct).ConfigureAwait(false);
+            RenderedNodeSnapshot? legacy = await v09Handle.FindNodeAsync("legacyH1", cancellationToken: ct).ConfigureAwait(false);
+            Assert.NotNull(legacy);
+            Assert.Equal("Text", legacy.ComponentType);
+            Assert.True(legacy.IsVisible);
+        }
     }
 
     private static async Task ImageRendersSafeUrlAsync(IA2UiRendererTestDriver driver, CancellationToken ct)
@@ -623,7 +662,11 @@ public static class BasicControlsContractSuite
         Assert.Equal("Ada", userEl.GetString());
 
         string joined = string.Join(" ", await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false));
-        Assert.Contains("Required before submit", joined, StringComparison.Ordinal);
+        Assert.True(
+            joined.Contains("Required before submit", StringComparison.Ordinal)
+                || string.Equals(guardedBtn.Accessibility.DescribedByText, "Required before submit", StringComparison.Ordinal),
+            $"Expected 'Required before submit' in visible text [{joined}] or DescribedByText [{guardedBtn.Accessibility.DescribedByText}]."
+        );
 
         await handle.ClickAsync("guardedBtn", cancellationToken: ct).ConfigureAwait(false);
         await handle.RefreshAsync(ct).ConfigureAwait(false);

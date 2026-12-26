@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
@@ -157,6 +158,9 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         public string ComponentId { get; set; } = componentId;
         public bool IsUpdating { get; set; }
         public bool IsNotifying { get; set; }
+        public DateTime? LastSyncedDateTime { get; set; }
+        public DateTime? LastSyncedDate { get; set; }
+        public TimeSpan? LastSyncedTime { get; set; }
     }
 
     /// <inheritdoc />
@@ -172,30 +176,21 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         string componentId = component.Id;
         var raw = context.Resolve(typed.Value);
 
-        if (enableDate && enableTime)
+        Control inner = (enableDate, enableTime) switch
         {
-            return CheckHelper.ApplyChecks(
-                CreateDateTimePicker(raw, bindingPath, componentId, context, component),
-                component,
-                context
-            );
+            (true, true) => CreateDateTimePicker(raw, bindingPath, componentId, context, component),
+            (false, true) => CreateTimePicker(raw, bindingPath, componentId, context),
+            _ => CreateDatePicker(raw, bindingPath, componentId, context, component),
+        };
+
+        Control result = CheckHelper.ApplyChecks(inner, component, context);
+        string? label = context.Resolve(typed.Label);
+        if (!string.IsNullOrEmpty(label))
+        {
+            AutomationProperties.SetName(result, label);
         }
 
-        if (!enableDate && enableTime)
-        {
-            return CheckHelper.ApplyChecks(
-                CreateTimePicker(raw, bindingPath, componentId, context),
-                component,
-                context
-            );
-        }
-
-        // Default: date only
-        return CheckHelper.ApplyChecks(
-            CreateDatePicker(raw, bindingPath, componentId, context, component),
-            component,
-            context
-        );
+        return result;
     }
 
     /// <inheritdoc />
@@ -254,7 +249,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 && !timePicker.IsFocused
                 && dateState?.IsNotifying != true
                 && raw is not null
-                && DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
+                && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto)
             )
             {
                 if (dateState is not null)
@@ -264,8 +259,14 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
                 try
                 {
-                    datePicker.SelectedDate = dt.Date;
-                    timePicker.SelectedTime = dt.TimeOfDay;
+                    DateTime syncedDate = dto.DateTime.Date;
+                    TimeSpan syncedTime = dto.DateTime.TimeOfDay;
+                    datePicker.SelectedDate = syncedDate;
+                    timePicker.SelectedTime = syncedTime;
+                    if (dateState is not null)
+                    {
+                        dateState.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
+                    }
                 }
                 finally
                 {
@@ -277,6 +278,11 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
             }
 
             datePicker.PlaceholderText = context.Resolve(component.Label) ?? "Select date";
+            string? compositeLabel = context.Resolve(typed.Label);
+            if (!string.IsNullOrEmpty(compositeLabel))
+            {
+                AutomationProperties.SetName(existing, compositeLabel);
+            }
 
             if (existing is StackPanel compositeWrapper && !ReferenceEquals(compositeWrapper, panel))
             {
@@ -317,6 +323,10 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 try
                 {
                     tp.SelectedTime = ts;
+                    if (tpState is not null)
+                    {
+                        tpState.LastSyncedTime = ts;
+                    }
                 }
                 finally
                 {
@@ -330,6 +340,12 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
             if (existing is StackPanel tpWrapper)
             {
                 CheckHelper.UpdateChecks(tpWrapper, component, context);
+            }
+
+            string? timeLabel = context.Resolve(typed.Label);
+            if (!string.IsNullOrEmpty(timeLabel))
+            {
+                AutomationProperties.SetName(existing, timeLabel);
             }
 
             return true;
@@ -359,10 +375,15 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
             try
             {
-                picker.SelectedDate =
+                DateTime? syncedDate =
                     raw is not null && DateOnly.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
                         ? date.ToDateTime(TimeOnly.MinValue)
                         : null;
+                picker.SelectedDate = syncedDate;
+                if (pickerState is not null)
+                {
+                    pickerState.LastSyncedDate = syncedDate;
+                }
             }
             finally
             {
@@ -374,6 +395,11 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         }
 
         picker.PlaceholderText = context.Resolve(component.Label) ?? "Select date";
+        string? dateLabel = context.Resolve(typed.Label);
+        if (!string.IsNullOrEmpty(dateLabel))
+        {
+            AutomationProperties.SetName(existing, dateLabel);
+        }
 
         if (existing is StackPanel wrapper)
         {
@@ -391,21 +417,30 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         A2UiComponent c
     )
     {
+        var state = new DateTimeBindingState(ctx, bindingPath, componentId);
         var picker = new CalendarDatePicker
         {
             PlaceholderText = ctx.Resolve(c.Label) ?? "Select date",
-            Tag = new DateTimeBindingState(ctx, bindingPath, componentId),
+            Tag = state,
         };
 
         if (raw is not null && DateOnly.TryParse(raw, out var date))
         {
-            picker.SelectedDate = date.ToDateTime(TimeOnly.MinValue);
+            DateTime syncedDate = date.ToDateTime(TimeOnly.MinValue);
+            picker.SelectedDate = syncedDate;
+            state.LastSyncedDate = syncedDate;
         }
 
         picker.SelectedDateChanged += (_, _) =>
         {
             if (picker.Tag is DateTimeBindingState s && !s.IsUpdating)
             {
+                if (s.LastSyncedDate == picker.SelectedDate)
+                {
+                    return;
+                }
+
+                s.LastSyncedDate = picker.SelectedDate;
                 s.IsNotifying = true;
                 try
                 {
@@ -430,17 +465,21 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         A2UiComponent c
     )
     {
+        var state = new DateTimeBindingState(ctx, bindingPath, componentId);
         var datePicker = new CalendarDatePicker
         {
             PlaceholderText = ctx.Resolve(c.Label) ?? "Select date",
-            Tag = new DateTimeBindingState(ctx, bindingPath, componentId),
+            Tag = state,
         };
         var timePicker = new TimePicker { ClockIdentifier = "24HourClock" };
 
-        if (raw is not null && DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        if (raw is not null && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto))
         {
-            datePicker.SelectedDate = dt.Date;
-            timePicker.SelectedTime = dt.TimeOfDay;
+            DateTime syncedDate = dto.DateTime.Date;
+            TimeSpan syncedTime = dto.DateTime.TimeOfDay;
+            datePicker.SelectedDate = syncedDate;
+            timePicker.SelectedTime = syncedTime;
+            state.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
         }
 
         void NotifyCombined()
@@ -450,20 +489,42 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 return;
             }
 
-            s.IsNotifying = true;
-            try
+            var d = datePicker.SelectedDate;
+            var t = timePicker.SelectedTime;
+            if (d is null && t is null)
             {
-                var d = datePicker.SelectedDate;
-                var t = timePicker.SelectedTime;
-                if (d is null && t is null)
+                if (s.LastSyncedDateTime is null)
                 {
-                    InputHelper.NotifyValueChanged(s.Context, s.BindingPath, null, s.ComponentId);
                     return;
                 }
 
-                var dateVal = d?.Date ?? DateTime.Today;
-                var timeVal = t ?? TimeSpan.Zero;
-                string iso = new DateTime(dateVal.Ticks + timeVal.Ticks).ToString(
+                s.LastSyncedDateTime = null;
+                s.IsNotifying = true;
+                try
+                {
+                    InputHelper.NotifyValueChanged(s.Context, s.BindingPath, null, s.ComponentId);
+                }
+                finally
+                {
+                    s.IsNotifying = false;
+                }
+
+                return;
+            }
+
+            var dateVal = d?.Date ?? DateTime.Today;
+            var timeVal = t ?? TimeSpan.Zero;
+            DateTime combined = new(dateVal.Ticks + timeVal.Ticks);
+            if (s.LastSyncedDateTime == combined)
+            {
+                return;
+            }
+
+            s.LastSyncedDateTime = combined;
+            s.IsNotifying = true;
+            try
+            {
+                string iso = combined.ToString(
                     "yyyy-MM-ddTHH:mm:ss",
                     CultureInfo.InvariantCulture
                 );
@@ -489,21 +550,29 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
     private static TimePicker CreateTimePicker(string? raw, string? bindingPath, string componentId, IRenderContext ctx)
     {
+        var state = new DateTimeBindingState(ctx, bindingPath, componentId);
         var timePicker = new TimePicker
         {
             ClockIdentifier = "24HourClock",
-            Tag = new DateTimeBindingState(ctx, bindingPath, componentId),
+            Tag = state,
         };
 
         if (raw is not null && TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts))
         {
             timePicker.SelectedTime = ts;
+            state.LastSyncedTime = ts;
         }
 
         timePicker.SelectedTimeChanged += (_, _) =>
         {
             if (timePicker.Tag is DateTimeBindingState s && !s.IsUpdating)
             {
+                if (s.LastSyncedTime == timePicker.SelectedTime)
+                {
+                    return;
+                }
+
+                s.LastSyncedTime = timePicker.SelectedTime;
                 s.IsNotifying = true;
                 try
                 {

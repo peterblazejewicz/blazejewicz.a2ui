@@ -324,7 +324,10 @@ public sealed class A2UiRenderer(
 
         AccessibilityProjectionResult projected = AccessibilityProjection.Project(component, evalContext);
 
-        AutomationProperties.SetName(control, projected.Label);
+        if (projected.Label is not null || component is not (ImageComponent or DateTimeInputComponent))
+        {
+            AutomationProperties.SetName(control, projected.Label);
+        }
         AutomationProperties.SetHelpText(control, projected.Description);
 
         var setting = projected.Live switch

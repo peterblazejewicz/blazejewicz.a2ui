@@ -502,10 +502,32 @@ public static class E2eScenarioRunner
         string expectedLabel
     ) => MatchesLabelOnNode(node, expectedLabel) || MatchesVisibleText(visibleTexts, expectedLabel);
 
-    private static bool MatchesValue(string? actual, string expected) =>
-        expected.Length == 0
-            ? string.IsNullOrEmpty(actual)
-            : string.Equals(actual, expected, StringComparison.Ordinal);
+    private static bool MatchesValue(string? actual, string expected)
+    {
+        if (expected.Length == 0)
+        {
+            return string.IsNullOrEmpty(actual);
+        }
+
+        if (string.Equals(actual, expected, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // Native HTML datetime-local and desktop pickers omit trailing 'Z' offsets in widget values
+        // while the underlying DataModel preserves the original ISO-8601 instant.
+        if (
+            actual is not null
+            && DateTimeOffset.TryParse(expected, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset expectedDt)
+            && DateTimeOffset.TryParse(actual, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out DateTimeOffset actualDt)
+            && expectedDt.UtcDateTime == actualDt.UtcDateTime
+        )
+        {
+            return true;
+        }
+
+        return false;
+    }
 
     private static string StripMarkdownHeadingPrefix(string text)
     {

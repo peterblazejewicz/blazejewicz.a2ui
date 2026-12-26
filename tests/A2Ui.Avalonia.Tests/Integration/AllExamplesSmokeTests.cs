@@ -5,40 +5,28 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 
 public sealed class AllExamplesSmokeTests
 {
-    public static IEnumerable<object[]> MinimalExamples()
+    // Full corpus replay for minimal, basic, and v1.0 examples runs in
+    // Contract/AvaloniaContractTests.cs via GoldenGalleryContractSuite.
+    // Keep the 00_*.json smoke fixtures verified directly here.
+    public static IEnumerable<object[]> SmokeBasicExamples()
     {
-        var dir = Path.Combine(AppContext.BaseDirectory, "Specs", "minimal");
+        string dir = Path.Combine(AppContext.BaseDirectory, "Specs", "basic");
         if (!Directory.Exists(dir))
         {
             yield break;
         }
 
-        foreach (var f in Directory.GetFiles(dir, "*.json").Order())
-        {
-            yield return [Path.Combine("minimal", Path.GetFileName(f))];
-        }
-    }
-
-    public static IEnumerable<object[]> BasicExamples()
-    {
-        var dir = Path.Combine(AppContext.BaseDirectory, "Specs", "basic");
-        if (!Directory.Exists(dir))
-        {
-            yield break;
-        }
-
-        foreach (var f in Directory.GetFiles(dir, "*.json").Order())
+        foreach (string f in Directory.GetFiles(dir, "00_*.json").Order())
         {
             yield return [Path.Combine("basic", Path.GetFileName(f))];
         }
     }
 
     [AvaloniaTheory]
-    [MemberData(nameof(MinimalExamples))]
-    [MemberData(nameof(BasicExamples))]
+    [MemberData(nameof(SmokeBasicExamples))]
     public void Example_LoadsAndRenders_WithoutException(string specPath)
     {
-        var result = GalleryTestHelper.ReplayExample(specPath);
+        RenderResult result = GalleryTestHelper.ReplayExample(specPath);
 
         Assert.NotNull(result.RootControl);
         Assert.NotEmpty(result.Surface.Components);

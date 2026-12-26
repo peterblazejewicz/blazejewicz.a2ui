@@ -1,0 +1,82 @@
+using Avalonia.Headless.XUnit;
+using Blazejewicz.A2Ui.Renderer.ContractTests.Contracts;
+using Blazejewicz.A2Ui.Renderer.ContractTests.E2e;
+using Blazejewicz.A2Ui.Renderer.ContractTests.Suites;
+using Xunit;
+
+namespace Blazejewicz.A2Ui.Avalonia.Tests.Contract;
+
+/// <summary>
+/// Executes shared cross-renderer contract, telemetry, accessibility/security, golden gallery,
+/// and end-to-end conformance suites against the headless Avalonia renderer.
+/// </summary>
+public sealed class AvaloniaContractTests
+{
+    private static readonly AvaloniaHeadlessTestDriver s_driver = new();
+
+    public static TheoryData<RendererContractCase> BasicControlsCases =>
+        ToTheoryData(BasicControlsContractSuite.All);
+
+    public static TheoryData<RendererContractCase> LifecycleAndTelemetryCases =>
+        ToTheoryData(LifecycleAndTelemetryContractSuite.All);
+
+    public static TheoryData<RendererContractCase> AccessibilityAndSecurityCases =>
+        ToTheoryData(AccessibilityAndSecurityContractSuite.All);
+
+    public static TheoryData<RendererContractCase> GoldenGalleryCases =>
+        ToTheoryData(GoldenGalleryContractSuite.All);
+
+    public static TheoryData<RendererContractCase> E2eCases =>
+        ToTheoryData(E2eScenarioRunner.LoadAll());
+
+    [AvaloniaTheory]
+    [MemberData(nameof(BasicControlsCases))]
+    public async Task BasicControls_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(LifecycleAndTelemetryCases))]
+    public async Task LifecycleAndTelemetry_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AccessibilityAndSecurityCases))]
+    public async Task AccessibilityAndSecurity_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(GoldenGalleryCases))]
+    public async Task GoldenGallery_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(E2eCases))]
+    public async Task E2e_ConformanceAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    private static TheoryData<RendererContractCase> ToTheoryData(IReadOnlyList<RendererContractCase> cases)
+    {
+        TheoryData<RendererContractCase> data = [];
+        foreach (RendererContractCase testCase in cases)
+        {
+            data.Add(testCase);
+        }
+
+        return data;
+    }
+}

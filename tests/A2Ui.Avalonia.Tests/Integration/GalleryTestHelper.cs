@@ -284,6 +284,18 @@ internal static class GalleryTestHelper
     {
         textBox.Text = text;
     }
+
+    /// <summary>
+    /// Returns the rendered plain text of a <see cref="TextBlock"/>, flattening <c>Inlines</c>
+    /// runs produced by Markdown subset formatting when <see cref="TextBlock.Text"/> is <see langword="null"/>.
+    /// </summary>
+    public static string GetText(TextBlock tb) =>
+        tb.Text
+        ?? (
+            tb.Inlines is { Count: > 0 }
+                ? string.Concat(tb.Inlines.OfType<global::Avalonia.Controls.Documents.Run>().Select(static r => r.Text))
+                : string.Empty
+        );
 }
 
 /// <summary>

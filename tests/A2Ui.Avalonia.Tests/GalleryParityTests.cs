@@ -82,7 +82,7 @@ public sealed class GalleryParityTests
             Assert.False(vm.ShowPlaceholder);
             Assert.NotNull(surfaceHost.Content);
             List<TextBlock> step2Texts = GalleryTestHelper.FindAll<TextBlock>((Control)surfaceHost.Content);
-            Assert.Contains(step2Texts, tb => tb.Text?.Contains("Invitation Builder") == true);
+            Assert.Contains(step2Texts, tb => GalleryTestHelper.GetText(tb).Contains("Invitation Builder", StringComparison.Ordinal));
 
             // Step 3: updateDataModel -> populates Summer Gala & Alex Johnson
             vm.StepOneCommand.Execute(null);
