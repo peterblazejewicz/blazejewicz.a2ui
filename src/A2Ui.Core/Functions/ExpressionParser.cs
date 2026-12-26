@@ -7,7 +7,10 @@ namespace Blazejewicz.A2Ui.Core.Functions;
 /// <summary>
 /// Discriminated union for expression tokens produced by <see cref="ExpressionParser"/>.
 /// </summary>
-public abstract record ExpressionToken;
+public abstract record ExpressionToken
+{
+    private protected ExpressionToken() { }
+}
 
 /// <summary>Literal text token.</summary>
 public sealed record LiteralToken(string Value) : ExpressionToken;
@@ -45,7 +48,12 @@ public sealed class ExpressionParser
     /// Literal text between <c>${...}</c> markers becomes <see cref="LiteralToken"/>;
     /// interpolations are recursively parsed into typed tokens.
     /// </summary>
-    public IReadOnlyList<ExpressionToken> Parse(string input, int depth = 0, string? catalogId = null)
+    public IReadOnlyList<ExpressionToken> Parse(string input, string? catalogId = null)
+    {
+        return this.ParseCore(input, depth: 0, catalogId);
+    }
+
+    private List<ExpressionToken> ParseCore(string input, int depth, string? catalogId)
     {
         if (depth > MaxDepth)
         {
@@ -256,7 +264,7 @@ public sealed class ExpressionParser
                 scanner.Advance();
             }
             else if (
-                Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune rune) && Scanner.IsXidContinue(rune)
+                Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune rune) && Uax31Validator.IsIdContinue(rune)
             )
             {
                 scanner.Advance(rune.Utf16SequenceLength);
@@ -276,7 +284,7 @@ public sealed class ExpressionParser
         if (
             scanner.IsAtEnd
             || !Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune firstRune)
-            || !Scanner.IsXidStart(firstRune)
+            || !Uax31Validator.IsIdStart(firstRune)
         )
         {
             return "";
@@ -285,7 +293,7 @@ public sealed class ExpressionParser
         scanner.Advance(firstRune.Utf16SequenceLength);
         while (!scanner.IsAtEnd)
         {
-            if (Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune rune) && Scanner.IsXidContinue(rune))
+            if (Rune.TryGetRuneAt(scanner.Input, scanner.Position, out Rune rune) && Uax31Validator.IsIdContinue(rune))
             {
                 scanner.Advance(rune.Utf16SequenceLength);
             }
@@ -578,7 +586,7 @@ internal sealed class Scanner(string input)
             char next = this.Input[afterEnd];
             if (
                 next is '/' or '.' or '-' or '_'
-                || (Rune.TryGetRuneAt(this.Input, afterEnd, out Rune nextRune) && IsXidContinue(nextRune))
+                || (Rune.TryGetRuneAt(this.Input, afterEnd, out Rune nextRune) && Uax31Validator.IsIdContinue(nextRune))
             )
             {
                 return false;
@@ -610,29 +618,6 @@ internal sealed class Scanner(string input)
         this.Position = after;
         return true;
     }
-
-    public static bool IsXidStart(Rune rune) =>
-        rune.Value == '_'
-        || Rune.GetUnicodeCategory(rune)
-            is UnicodeCategory.UppercaseLetter
-                or UnicodeCategory.LowercaseLetter
-                or UnicodeCategory.TitlecaseLetter
-                or UnicodeCategory.ModifierLetter
-                or UnicodeCategory.OtherLetter
-                or UnicodeCategory.LetterNumber;
-
-    public static bool IsXidContinue(Rune rune) =>
-        Rune.GetUnicodeCategory(rune)
-            is UnicodeCategory.UppercaseLetter
-                or UnicodeCategory.LowercaseLetter
-                or UnicodeCategory.TitlecaseLetter
-                or UnicodeCategory.ModifierLetter
-                or UnicodeCategory.OtherLetter
-                or UnicodeCategory.LetterNumber
-                or UnicodeCategory.NonSpacingMark
-                or UnicodeCategory.SpacingCombiningMark
-                or UnicodeCategory.DecimalDigitNumber
-                or UnicodeCategory.ConnectorPunctuation;
 
     public void SkipWhitespace()
     {

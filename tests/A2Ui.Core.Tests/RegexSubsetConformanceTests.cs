@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Blazejewicz.A2Ui.Core.Functions;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
@@ -385,5 +387,38 @@ public sealed class RegexSubsetConformanceTests
     {
         Assert.True(RegexSubset.IsMatch("^.*foo.*bar$", "xxfooyybar"));
         Assert.False(RegexSubset.IsMatch("^.*(?=a)b$", "ab"));
+    }
+
+    [Fact]
+    public void Test_PublicSurface_DoesNotExportAstNodeTypes()
+    {
+        string[] exportedFunctionTypes = typeof(RegexSubset).Assembly
+            .GetExportedTypes()
+            .Where(t => string.Equals(t.Namespace, typeof(RegexSubset).Namespace, StringComparison.Ordinal))
+            .Select(t => t.Name)
+            .ToArray();
+
+        string[] astTypeNames =
+        [
+            "CodePointRange",
+            "AnchorKind",
+            "RegexNode",
+            "EmptyNode",
+            "CharSetNode",
+            "GroupNode",
+            "LookaheadNode",
+            "AnchorNode",
+            "ConcatNode",
+            "AltNode",
+            "RepeatNode",
+        ];
+
+        foreach (string astTypeName in astTypeNames)
+        {
+            Assert.DoesNotContain(astTypeName, exportedFunctionTypes);
+        }
+
+        Assert.DoesNotContain(exportedFunctionTypes, name => name.EndsWith("Node", StringComparison.Ordinal));
+        Assert.Contains(nameof(RegexSubset), exportedFunctionTypes);
     }
 }

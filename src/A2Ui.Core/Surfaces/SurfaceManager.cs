@@ -449,7 +449,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             SurfaceManagerLog.ComponentsUpdated(
                 this._logger,
                 componentsArgs.Surface.SurfaceId,
-                componentsArgs.Updated.Length,
+                componentsArgs.Updated.Count,
                 componentsRootId,
                 componentsRootType
             );

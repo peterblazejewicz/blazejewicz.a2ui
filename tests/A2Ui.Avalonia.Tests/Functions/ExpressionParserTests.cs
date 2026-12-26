@@ -1,3 +1,4 @@
+using System.Reflection;
 using Blazejewicz.A2Ui.Core.Functions;
 using Xunit;
 
@@ -115,9 +116,39 @@ public sealed class ExpressionParserTests
     [Fact]
     public void Parse_MaxDepthExceeded_ThrowsA2UiExpressionException()
     {
-        Action act = () => this._parser.Parse("depth", 101);
+        string deeplyNested = string.Concat(Enumerable.Repeat("${", 102)) + "x" + new string('}', 102);
+        Action act = () => this._parser.Parse(deeplyNested);
         var ex = Assert.Throws<A2UiExpressionException>(act);
         Assert.Contains("Max recursion depth", ex.Message);
+    }
+
+    [Fact]
+    public void Parse_PublicSignature_DoesNotExposeDepthParameter()
+    {
+        MethodInfo? method = typeof(ExpressionParser).GetMethod(nameof(ExpressionParser.Parse));
+
+        Assert.NotNull(method);
+        ParameterInfo[] parameters = method.GetParameters();
+        Assert.Equal(2, parameters.Length);
+        Assert.Equal("input", parameters[0].Name);
+        Assert.Equal(typeof(string), parameters[0].ParameterType);
+        Assert.Equal("catalogId", parameters[1].Name);
+        Assert.Equal(typeof(string), parameters[1].ParameterType);
+    }
+
+    [Fact]
+    public void ExpressionToken_ParameterlessConstructor_IsPrivateProtected()
+    {
+        ConstructorInfo? ctor = typeof(ExpressionToken).GetConstructor(
+            BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+            Type.EmptyTypes
+        );
+
+        Assert.NotNull(ctor);
+        Assert.False(ctor.IsPublic);
+        Assert.False(ctor.IsFamily);
+        Assert.False(ctor.IsFamilyOrAssembly);
+        Assert.True(ctor.IsFamilyAndAssembly);
     }
 
     // ── Parse: unclosed interpolation ────────────────────────────────

@@ -26,9 +26,15 @@ public sealed class DataModel
     private static readonly JsonSerializerOptions s_indentedOptions = new() { WriteIndented = true };
 
     /// <summary>Cached <see cref="JsonElement"/> representing JSON <c>null</c>.</summary>
-    public static JsonElement NullElement { get; } = JsonDocument.Parse("null").RootElement.Clone();
+    public static JsonElement NullElement { get; } = CreateNullElement();
 
     private JsonNode _root = new JsonObject();
+
+    private static JsonElement CreateNullElement()
+    {
+        using var doc = JsonDocument.Parse("null");
+        return doc.RootElement.Clone();
+    }
 
     /// <summary>
     /// Snapshot of the top-level keys currently present in the data model root.
@@ -291,6 +297,30 @@ public sealed class DataModel
         return node is JsonArray arr ? arr.Count : -1;
     }
 
+    /// <summary>
+    /// Attempts to get the number of elements in the array at the given JSON Pointer path.
+    /// </summary>
+    /// <param name="path">The JSON Pointer path to resolve.</param>
+    /// <param name="length">
+    /// When this method returns <see langword="true"/>, the number of elements in the array;
+    /// otherwise, <c>0</c>.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> if <paramref name="path"/> resolves to a JSON array;
+    /// otherwise, <see langword="false"/>.
+    /// </returns>
+    public bool TryGetArrayLength(string path, out int length)
+    {
+        if (this.ResolvePath(path) is JsonArray arr)
+        {
+            length = arr.Count;
+            return true;
+        }
+
+        length = 0;
+        return false;
+    }
+
     /// <summary>Resolve a DynamicValue. Returns null if path not found or FunctionCall.</summary>
     public string? Resolve(DynamicValue? value)
     {
@@ -397,7 +427,7 @@ public sealed class DataModel
     /// Serializes a <see cref="double"/> to a <see cref="JsonElement"/>, writing integral values as
     /// JSON integers (<see cref="long"/>) and fractional values as JSON floating-point numbers.
     /// </summary>
-    public static JsonElement SerializeNumberToElement(double d)
+    internal static JsonElement SerializeNumberToElement(double d)
     {
         if (double.IsFinite(d) && Math.Truncate(d) == d && d is >= long.MinValue and <= long.MaxValue)
         {
