@@ -33,7 +33,7 @@ public sealed class ImageCatalogEntry(
     };
 
     private readonly ILogger<ImageCatalogEntry> _logger = logger ?? NullLogger<ImageCatalogEntry>.Instance;
-    private readonly HttpClient _http = httpClient ?? options?.HttpClient ?? s_defaultHttp;
+    private readonly HttpClient _http = httpClient ?? s_defaultHttp;
     private readonly A2UiAvaloniaOptions? _options = options;
 
     /// <inheritdoc />

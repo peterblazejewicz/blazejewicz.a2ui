@@ -17,6 +17,7 @@ internal sealed record RenderSession(
     CancellationToken SurfaceCancellation = default,
     RpcHandler? RpcHandler = null,
     A2UiAvaloniaOptions? Options = null,
+    IUrlLauncher? UrlLauncher = null,
     SurfaceRpcCache? RpcCache = null,
     Action<Surface>? OnRpcSettled = null,
     Action<RendererError>? OnRendererError = null

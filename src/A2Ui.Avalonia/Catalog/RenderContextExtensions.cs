@@ -11,15 +11,8 @@ public static class RenderContextExtensions
     /// <summary>
     /// Checks whether all error-severity checks on the specified component pass.
     /// </summary>
-    public static bool AreComponentChecksPassing(this IRenderContext context, string componentId)
-    {
-        if (context is RenderContext rc)
-        {
-            return rc.AreComponentChecksPassing(componentId);
-        }
-
-        return true;
-    }
+    public static bool AreComponentChecksPassing(this IRenderContext context, string componentId) =>
+        context.AreComponentChecksPassing(componentId);
 
     /// <summary>
     /// Renders child controls paired with their layout weights.
@@ -28,15 +21,7 @@ public static class RenderContextExtensions
     public static IReadOnlyList<(Control Control, double Weight)> RenderChildrenWithWeights(
         this IRenderContext context,
         string parentId
-    )
-    {
-        if (context is RenderContext rc)
-        {
-            return rc.RenderChildrenWithWeights(parentId);
-        }
-
-        return context.RenderChildren(parentId).Select(c => (c, 0.0)).ToList();
-    }
+    ) => context.RenderChildrenWithWeights(parentId);
 
     /// <summary>
     /// Renders child controls paired with their layout weights for the given component.
@@ -47,11 +32,6 @@ public static class RenderContextExtensions
         A2UiComponent component
     )
     {
-        if (context is RenderContext rc)
-        {
-            return rc.RenderChildrenWithWeights(component.Id);
-        }
-
         if (component.Children?.Ids is { } ids)
         {
             var list = new List<(Control Control, double Weight)>(ids.Length);
@@ -68,6 +48,6 @@ public static class RenderContextExtensions
             return list;
         }
 
-        return context.RenderChildren(component.Id).Select(c => (c, 0.0)).ToList();
+        return context.RenderChildrenWithWeights(component.Id);
     }
 }

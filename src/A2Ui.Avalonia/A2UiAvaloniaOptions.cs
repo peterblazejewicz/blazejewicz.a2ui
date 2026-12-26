@@ -1,5 +1,3 @@
-using Blazejewicz.A2Ui.Core.Functions;
-
 namespace Blazejewicz.A2Ui.Avalonia;
 
 /// <summary>
@@ -24,17 +22,4 @@ public sealed class A2UiAvaloniaOptions
     /// Defaults to <see cref="DefaultMaxImageBytes"/> (10 MB).
     /// </summary>
     public int MaxImageBytes { get; set; } = DefaultMaxImageBytes;
-
-    /// <summary>
-    /// Gets or sets an optional <see cref="HttpClient"/> instance used by
-    /// <see cref="Catalog.Entries.ImageCatalogEntry"/> when downloading remote images.
-    /// When <see langword="null"/>, a shared client with <see cref="SocketsHttpHandler.PooledConnectionLifetime"/>
-    /// configured is used.
-    /// </summary>
-    public HttpClient? HttpClient { get; set; }
-
-    /// <summary>
-    /// Gets or sets an optional <see cref="IUrlLauncher"/> used when evaluating the <c>openUrl</c> catalog function.
-    /// </summary>
-    public IUrlLauncher? UrlLauncher { get; set; }
 }

@@ -878,7 +878,7 @@ internal sealed class RenderContext(
         new()
         {
             CallerRole = callerRole,
-            UrlLauncher = session.Options?.UrlLauncher,
+            UrlLauncher = session.UrlLauncher,
             CollectionIndex = collectionIndex,
             ProtocolVersion = session.Surface.Version.ToWireString(),
         };
@@ -1469,6 +1469,9 @@ internal sealed class RenderContext(
     public double? GetComponentWeight(string componentId) =>
         session.Surface.Components.TryGetValue(componentId, out var comp) ? comp.Weight : null;
 
+    bool IRenderContext.AreComponentChecksPassing(string componentId) =>
+        this.AreComponentChecksPassing(componentId);
+
     internal bool AreComponentChecksPassing(string componentId)
     {
         if (session.Surface.Components.TryGetValue(componentId, out var comp))
@@ -1478,6 +1481,9 @@ internal sealed class RenderContext(
 
         return true;
     }
+
+    IReadOnlyList<(Control Control, double Weight)> IRenderContext.RenderChildrenWithWeights(string parentId) =>
+        this.RenderChildrenWithWeights(parentId);
 
     internal IReadOnlyList<(Control Control, double Weight)> RenderChildrenWithWeights(string parentId)
     {

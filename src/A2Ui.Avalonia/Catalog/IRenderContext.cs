@@ -108,6 +108,18 @@ public interface IRenderContext
     double? GetComponentWeight(string componentId);
 
     /// <summary>
+    /// Checks whether all error-severity checks on the specified component pass.
+    /// </summary>
+    bool AreComponentChecksPassing(string componentId) => true;
+
+    /// <summary>
+    /// Renders child controls paired with their layout weights.
+    /// Children that render null are excluded so weights remain aligned with rendered controls.
+    /// </summary>
+    IReadOnlyList<(Control Control, double Weight)> RenderChildrenWithWeights(string parentId) =>
+        this.RenderChildren(parentId).Select(c => (c, 0.0)).ToList();
+
+    /// <summary>
     /// Optional logger for catalog entries and helpers that need diagnostics.
     /// May be null when logging is not configured.
     /// </summary>

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
@@ -16,9 +17,16 @@ namespace Blazejewicz.A2Ui.Avalonia.Catalog;
 public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
 {
     private readonly Dictionary<string, ICatalogEntry> _entries = new(StringComparer.Ordinal);
+    private FrozenDictionary<string, ICatalogEntry>? _frozenEntries;
     private readonly Dictionary<string, CatalogRegistry> _catalogs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _catalogVersions = new(StringComparer.Ordinal);
     private readonly ILogger<CatalogRegistry> _logger = logger ?? NullLogger<CatalogRegistry>.Instance;
+
+    private FrozenDictionary<string, ICatalogEntry> EntriesSnapshot =>
+        this._frozenEntries ??= this._entries.ToFrozenDictionary(StringComparer.Ordinal);
+
+    internal void Freeze() =>
+        this._frozenEntries ??= this._entries.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>Identifier for this catalog (default: Basic Catalog v1.0).</summary>
     public string CatalogId { get; set; } = A2UiProtocol.BasicCatalogIdV10;
@@ -30,6 +38,7 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
     public CatalogRegistry Register(ICatalogEntry entry)
     {
         this._entries.Add(entry.ComponentType, entry);
+        this._frozenEntries = null;
         CatalogRegistryLog.CatalogEntryRegistered(this._logger, entry.ComponentType, entry.GetType().Name);
         return this;
     }
@@ -72,12 +81,13 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
     /// <summary>Looks up a catalog entry by component type string in the primary catalog.</summary>
     public bool TryGetEntry(string componentType, [NotNullWhen(true)] out ICatalogEntry? entry)
     {
-        if (this._entries.TryGetValue(componentType, out entry))
+        FrozenDictionary<string, ICatalogEntry> entries = this.EntriesSnapshot;
+        if (entries.TryGetValue(componentType, out entry))
         {
             return true;
         }
 
-        CatalogRegistryLog.CatalogLookupMiss(this._logger, componentType, string.Join(",", this._entries.Keys));
+        CatalogRegistryLog.CatalogLookupMiss(this._logger, componentType, string.Join(",", entries.Keys));
         entry = null;
         return false;
     }
@@ -156,6 +166,65 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
         return this.TryGetEntry(componentType, out entry);
     }
 
+    internal (ICatalogEntry? Entry, string? ErrorMessage) ResolveEntryCore(Surface surface, A2UiComponent component)
+    {
+        string? catId = !string.IsNullOrEmpty(component.CatalogId) ? component.CatalogId : surface.CatalogId;
+
+        if (surface.SupportedCatalogIds is not null && !string.IsNullOrEmpty(catId) && !surface.SupportedCatalogIds.Contains(catId))
+        {
+            return (null, $"Catalog '{catId}' is not supported by surface '{surface.SurfaceId}'.");
+        }
+
+        bool isV10 = surface.Version == A2UiProtocolVersion.V10;
+        if (isV10)
+        {
+            if (string.IsNullOrEmpty(catId))
+            {
+                return (
+                    null,
+                    $"Component '{component.Id}' does not specify a catalogId and surface '{surface.SurfaceId}' has no default catalogId."
+                );
+            }
+
+            if (this._catalogVersions.TryGetValue(catId, out var ver) && ver != A2UiProtocol.Version10)
+            {
+                return (
+                    null,
+                    $"Protocol version mismatch: cannot mix catalog '{catId}' ({ver}) with surface version {A2UiProtocol.Version10}."
+                );
+            }
+
+            if (this._catalogs.TryGetValue(catId, out var subCatalog))
+            {
+                if (subCatalog.TryGetEntry(component.Component, out var entry))
+                {
+                    return (entry, null);
+                }
+
+                return (null, $"Component type '{component.Component}' was not found in catalog '{catId}'.");
+            }
+
+            if (IsBuiltInCatalog(catId) || catId == this.CatalogId)
+            {
+                if (this.TryGetEntry(component.Component, out var entry))
+                {
+                    return (entry, null);
+                }
+
+                return (null, $"Component type '{component.Component}' was not found in catalog '{catId}'.");
+            }
+
+            return (null, $"Catalog '{catId}' is not supported by surface '{surface.SurfaceId}'.");
+        }
+
+        if (this.TryResolveEntry(component.CatalogId, surface.DefaultCatalogId, component.Component, out var legacyEntry))
+        {
+            return (legacyEntry, null);
+        }
+
+        return (null, $"Component type '{component.Component}' was not found in catalog '{catId ?? "(default)"}'.");
+    }
+
     /// <summary>
     /// Resolves a catalog entry for a component on a surface, strictly validating
     /// catalog support and protocol version matching per v1.0 rules.
@@ -166,44 +235,8 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
         [NotNullWhen(true)] out ICatalogEntry? entry
     )
     {
-        string? catId = !string.IsNullOrEmpty(component.CatalogId) ? component.CatalogId : surface.CatalogId;
-
-        if (surface.SupportedCatalogIds is not null && !string.IsNullOrEmpty(catId) && !surface.SupportedCatalogIds.Contains(catId))
-        {
-            entry = null;
-            return false;
-        }
-
-        bool isV10 = surface.Version == A2UiProtocolVersion.V10;
-        if (isV10)
-        {
-            if (string.IsNullOrEmpty(catId))
-            {
-                entry = null;
-                return false;
-            }
-
-            if (this._catalogVersions.TryGetValue(catId, out var ver) && ver != A2UiProtocol.Version10)
-            {
-                entry = null;
-                return false;
-            }
-
-            if (this._catalogs.TryGetValue(catId, out var subCatalog))
-            {
-                return subCatalog.TryGetEntry(component.Component, out entry);
-            }
-
-            if (IsBuiltInCatalog(catId) || catId == this.CatalogId)
-            {
-                return this.TryGetEntry(component.Component, out entry);
-            }
-
-            entry = null;
-            return false;
-        }
-
-        return this.TryResolveEntry(component.CatalogId, surface.DefaultCatalogId, component.Component, out entry);
+        (entry, _) = this.ResolveEntryCore(surface, component);
+        return entry is not null;
     }
 
     /// <summary>
@@ -213,82 +246,31 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
     /// <exception cref="A2UiCatalogException">Thrown when catalog resolution or version constraints fail.</exception>
     public ICatalogEntry ResolveEntry(Surface surface, A2UiComponent component)
     {
-        string? catId = !string.IsNullOrEmpty(component.CatalogId) ? component.CatalogId : surface.CatalogId;
-
-        if (surface.SupportedCatalogIds is not null && !string.IsNullOrEmpty(catId) && !surface.SupportedCatalogIds.Contains(catId))
+        (ICatalogEntry? entry, string? errorMessage) = this.ResolveEntryCore(surface, component);
+        if (entry is not null)
         {
-            throw new A2UiCatalogException($"Catalog '{catId}' is not supported by surface '{surface.SurfaceId}'.");
+            return entry;
         }
 
-        bool isV10 = surface.Version == A2UiProtocolVersion.V10;
-        if (isV10)
-        {
-            if (string.IsNullOrEmpty(catId))
-            {
-                throw new A2UiCatalogException(
-                    $"Component '{component.Id}' does not specify a catalogId and surface '{surface.SurfaceId}' has no default catalogId."
-                );
-            }
-
-            if (this._catalogVersions.TryGetValue(catId, out var ver) && ver != A2UiProtocol.Version10)
-            {
-                throw new A2UiCatalogException(
-                    $"Protocol version mismatch: cannot mix catalog '{catId}' ({ver}) with surface version {A2UiProtocol.Version10}."
-                );
-            }
-
-            if (this._catalogs.TryGetValue(catId, out var subCatalog))
-            {
-                if (subCatalog.TryGetEntry(component.Component, out var entry) && entry is not null)
-                {
-                    return entry;
-                }
-
-                throw new A2UiCatalogException(
-                    $"Component type '{component.Component}' was not found in catalog '{catId}'."
-                );
-            }
-
-            if (IsBuiltInCatalog(catId) || catId == this.CatalogId)
-            {
-                if (this.TryGetEntry(component.Component, out var entry) && entry is not null)
-                {
-                    return entry;
-                }
-
-                throw new A2UiCatalogException(
-                    $"Component type '{component.Component}' was not found in catalog '{catId}'."
-                );
-            }
-
-            throw new A2UiCatalogException($"Catalog '{catId}' is not supported by surface '{surface.SurfaceId}'.");
-        }
-
-        if (this.TryResolveEntry(component.CatalogId, surface.DefaultCatalogId, component.Component, out var legacyEntry))
-        {
-            return legacyEntry;
-        }
-
-        throw new A2UiCatalogException(
-            $"Component type '{component.Component}' was not found in catalog '{catId ?? "(default)"}'."
-        );
+        throw new A2UiCatalogException(errorMessage ?? $"Component type '{component.Component}' could not be resolved.");
     }
 
     /// <summary>Gets the set of registered component type strings in the primary catalog.</summary>
-    public IReadOnlyCollection<string> RegisteredTypes => this._entries.Keys;
+    public IReadOnlyCollection<string> RegisteredTypes => this.EntriesSnapshot.Keys;
 
     /// <summary>
     /// Builds the default catalog with all 18 Basic Catalog component types.
     /// </summary>
     public static CatalogRegistry CreateDefault(
         ILoggerFactory? loggerFactory = null,
-        A2UiAvaloniaOptions? options = null
+        A2UiAvaloniaOptions? options = null,
+        HttpClient? httpClient = null
     )
     {
-        return new CatalogRegistry(loggerFactory?.CreateLogger<CatalogRegistry>())
+        return new CatalogRegistryBuilder(loggerFactory?.CreateLogger<CatalogRegistry>())
             // Display
             .Register(new TextCatalogEntry())
-            .Register(new ImageCatalogEntry(loggerFactory?.CreateLogger<ImageCatalogEntry>(), options?.HttpClient, options))
+            .Register(new ImageCatalogEntry(loggerFactory?.CreateLogger<ImageCatalogEntry>(), httpClient, options))
             .Register(new IconCatalogEntry())
             .Register(new VideoCatalogEntry(options))
             .Register(new AudioPlayerCatalogEntry(options))
@@ -306,7 +288,88 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
             .Register(new CheckBoxCatalogEntry())
             .Register(new ChoicePickerCatalogEntry())
             .Register(new DateTimeInputCatalogEntry())
-            .Register(new SliderCatalogEntry());
+            .Register(new SliderCatalogEntry())
+            .Build();
+    }
+}
+
+/// <summary>
+/// Fluent builder for constructing a <see cref="CatalogRegistry"/> with an immediately frozen entry snapshot.
+/// </summary>
+public sealed class CatalogRegistryBuilder(ILogger<CatalogRegistry>? logger = null)
+{
+    private readonly Dictionary<string, ICatalogEntry> _entries = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CatalogRegistry> _catalogs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _catalogVersions = new(StringComparer.Ordinal);
+    private readonly ILogger<CatalogRegistry>? _logger = logger;
+
+    /// <summary>Identifier for the resulting catalog (default: Basic Catalog v1.0).</summary>
+    public string CatalogId { get; set; } = A2UiProtocol.BasicCatalogIdV10;
+
+    /// <summary>Protocol specification version for the resulting catalog (default: "1.0").</summary>
+    public string ProtocolVersion { get; set; } = A2UiProtocol.Version10;
+
+    /// <summary>Register a catalog entry. Throws if already registered.</summary>
+    public CatalogRegistryBuilder Register(ICatalogEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        this._entries.Add(entry.ComponentType, entry);
+        return this;
+    }
+
+    /// <summary>Register a simple factory function without implementing <see cref="ICatalogEntry"/>.</summary>
+    public CatalogRegistryBuilder Register(
+        string componentType,
+        Func<A2UiComponent, DataModel, IRenderContext, Control?> factory
+    )
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        return this.Register(
+            new DelegateCatalogEntry(
+                componentType,
+                (component, dataModel, context) =>
+                    factory(component, dataModel, context)
+                    ?? throw new InvalidOperationException(
+                        $"Factory for component type '{componentType}' returned null."
+                    )
+            )
+        );
+    }
+
+    /// <summary>Register a separate sub-catalog by catalog ID.</summary>
+    public CatalogRegistryBuilder RegisterCatalog(
+        string catalogId,
+        CatalogRegistry catalog,
+        string? protocolVersion = null
+    )
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        this._catalogs[catalogId] = catalog;
+        this._catalogVersions[catalogId] = protocolVersion ?? catalog.ProtocolVersion;
+        return this;
+    }
+
+    /// <summary>Builds a <see cref="CatalogRegistry"/> with an immediately frozen entry snapshot.</summary>
+    public CatalogRegistry Build()
+    {
+        var registry = new CatalogRegistry(this._logger)
+        {
+            CatalogId = this.CatalogId,
+            ProtocolVersion = this.ProtocolVersion,
+        };
+
+        foreach (var entry in this._entries.Values)
+        {
+            registry.Register(entry);
+        }
+
+        foreach (var (catalogId, subCatalog) in this._catalogs)
+        {
+            registry.RegisterCatalog(catalogId, subCatalog, this._catalogVersions[catalogId]);
+        }
+
+        registry.Freeze();
+        return registry;
     }
 }
 

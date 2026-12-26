@@ -14,7 +14,7 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class A2UiAvaloniaServiceCollectionExtensions
 {
     /// <summary>
-    /// Register the default catalog (<see cref="CatalogRegistry.CreateDefault(ILoggerFactory?, A2UiAvaloniaOptions?)"/>)
+    /// Register the default catalog (<see cref="CatalogRegistry.CreateDefault(ILoggerFactory?, A2UiAvaloniaOptions?, HttpClient?)"/>)
     /// and function registry (<see cref="FunctionRegistry.CreateDefault(ILoggerFactory?)"/>) as
     /// singletons. Both resolve an optional <see cref="ILoggerFactory"/> from the container so
     /// catalog entries and function evaluation participate in the app's logging pipeline.
@@ -46,7 +46,8 @@ public static class A2UiAvaloniaServiceCollectionExtensions
         services.TryAddSingleton(sp =>
             CatalogRegistry.CreateDefault(
                 sp.GetService<ILoggerFactory>(),
-                sp.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value
+                sp.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value,
+                sp.GetService<HttpClient>()
             )
         );
         services.TryAddSingleton<IFunctionRegistry>(sp =>

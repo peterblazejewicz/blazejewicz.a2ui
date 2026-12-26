@@ -27,7 +27,8 @@ public sealed class A2UiRenderer(
     IFunctionRegistry? functionRegistry = null,
     ILoggerFactory? loggerFactory = null,
     RpcHandler? rpcHandler = null,
-    A2UiAvaloniaOptions? options = null
+    A2UiAvaloniaOptions? options = null,
+    IUrlLauncher? urlLauncher = null
 ) : IDisposable
 {
     private readonly CatalogRegistry _catalog = catalog;
@@ -38,6 +39,7 @@ public sealed class A2UiRenderer(
     private readonly Dictionary<string, SurfaceRpcCache> _rpcCaches = [];
     private readonly Dictionary<string, CancellationTokenSource> _surfaceCts = [];
     private readonly A2UiAvaloniaOptions? _options = options;
+    private readonly IUrlLauncher? _urlLauncher = urlLauncher;
     private bool _disposed;
 
     /// <summary>Optional RPC handler for agent-backed catalog functions.</summary>
@@ -123,6 +125,7 @@ public sealed class A2UiRenderer(
                 SurfaceCancellation: cts.Token,
                 RpcHandler: this.RpcHandler,
                 Options: this._options,
+                UrlLauncher: this._urlLauncher,
                 RpcCache: rpcCache,
                 OnRpcSettled: s =>
                 {
