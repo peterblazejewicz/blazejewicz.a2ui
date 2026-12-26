@@ -93,12 +93,12 @@ public sealed class SpecV10MessageCasesTests
 
         if (expectedValid)
         {
-            InternalOperation op = adapter.AdaptAgentToRenderer(payloadJson);
-            Assert.IsType<CallRendererFunctionOp>(op);
+            A2UiOperation op = adapter.Adapt(payloadJson);
+            Assert.IsType<A2UiOperation.CallRendererFunction>(op);
             return;
         }
 
-        Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(payloadJson));
+        Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(payloadJson));
     }
 
     public static TheoryData<string, bool, string> AgentCapabilitiesCases() =>

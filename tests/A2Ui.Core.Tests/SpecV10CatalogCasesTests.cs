@@ -363,16 +363,16 @@ public sealed class SpecV10CatalogCasesTests
 
         if (expectedValid)
         {
-            InternalOperation op = adapter.AdaptAgentToRenderer(payloadJson);
-            UpdateComponentsOp update = Assert.IsType<UpdateComponentsOp>(op);
+            A2UiOperation op = adapter.Adapt(payloadJson);
+            A2UiOperation.UpdateComponents update = Assert.IsType<A2UiOperation.UpdateComponents>(op);
             VerifyBasicCatalogFunctions(update.Components, registry);
             return;
         }
 
         Assert.Throws<A2UiMessageValidationException>(() =>
         {
-            InternalOperation op = adapter.AdaptAgentToRenderer(payloadJson);
-            if (op is UpdateComponentsOp update)
+            A2UiOperation op = adapter.Adapt(payloadJson);
+            if (op is A2UiOperation.UpdateComponents update)
             {
                 VerifyBasicCatalogFunctions(update.Components, registry);
             }

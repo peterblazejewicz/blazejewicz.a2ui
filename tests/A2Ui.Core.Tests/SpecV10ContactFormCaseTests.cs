@@ -228,12 +228,12 @@ public sealed class SpecV10ContactFormCaseTests
 
         if (expectedValid)
         {
-            InternalOperation op = adapter.AdaptAgentToRenderer(payloadJson);
+            A2UiOperation op = adapter.Adapt(payloadJson);
             Assert.NotNull(op);
             return;
         }
 
-        Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(payloadJson));
+        Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(payloadJson));
     }
 
     [Fact]

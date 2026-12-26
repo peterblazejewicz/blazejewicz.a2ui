@@ -268,7 +268,7 @@ public sealed class AgentEventBridge : IDisposable
             try
             {
                 // Parse and validate on the background worker thread before posting to the UI thread
-                InternalOperation op = SurfaceManager.ParseAndAdapt(trimmed);
+                A2UiOperation op = SurfaceManager.Parse(trimmed);
                 this.PostSafe(() => this._surfaceManager.Process(op));
                 messageCount++;
             }

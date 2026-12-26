@@ -62,12 +62,12 @@ public sealed class SpecV10ComponentCasesTests
 
         if (expectedValid)
         {
-            InternalOperation op = adapter.AdaptAgentToRenderer(payloadJson);
-            Assert.IsType<UpdateComponentsOp>(op);
+            A2UiOperation op = adapter.Adapt(payloadJson);
+            Assert.IsType<A2UiOperation.UpdateComponents>(op);
             return;
         }
 
-        Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(payloadJson));
+        Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(payloadJson));
     }
 
     public static TheoryData<string, bool, string> ButtonChecksCases() =>

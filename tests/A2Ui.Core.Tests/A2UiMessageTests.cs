@@ -477,7 +477,7 @@ public sealed class A2UiMessageTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(json));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(json));
         Assert.Contains("listStyle", ex.Message);
         Assert.Contains(A2UiErrorCodes.ValidationFailed, ex.Message);
     }
@@ -503,7 +503,7 @@ public sealed class A2UiMessageTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(json));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(json));
         Assert.Contains(variant, ex.Message);
         Assert.Contains(A2UiErrorCodes.ValidationFailed, ex.Message);
     }
@@ -526,7 +526,7 @@ public sealed class A2UiMessageTests
             }
             """;
 
-        var op = Assert.IsType<CreateSurfaceOp>(adapter.AdaptAgentToRenderer(json));
+        var op = Assert.IsType<A2UiOperation.CreateSurface>(adapter.Adapt(json));
         var text = Assert.IsType<TextComponent>(Assert.Single(op.Components!));
         Assert.Equal(variant, text.Variant);
     }
@@ -552,7 +552,7 @@ public sealed class A2UiMessageTests
             }
             """;
 
-        var op = Assert.IsType<UpdateComponentsOp>(adapter.AdaptAgentToRenderer(json));
+        var op = Assert.IsType<A2UiOperation.UpdateComponents>(adapter.Adapt(json));
         var text = Assert.IsType<TextComponent>(Assert.Single(op.Components));
         Assert.Equal(variant, text.Variant);
     }

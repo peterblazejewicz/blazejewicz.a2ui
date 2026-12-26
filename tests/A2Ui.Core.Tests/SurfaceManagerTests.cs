@@ -658,7 +658,7 @@ public sealed class SurfaceManagerTests
     }
 
     [Fact]
-    public async Task ParseAndAdapt_StringAndUtf8Span_WorksConcurrentlyOffThreadAndAppliesCleanlyAsync()
+    public async Task Parse_StringAndUtf8Span_WorksConcurrentlyOffThreadAndAppliesCleanlyAsync()
     {
         var utf8Payloads = new byte[16][];
         var stringPayloads = new string[16];
@@ -702,15 +702,15 @@ public sealed class SurfaceManagerTests
             }
         }
 
-        InternalOperation[] operations = await Task.WhenAll(
+        A2UiOperation[] operations = await Task.WhenAll(
                 Enumerable
                     .Range(0, 16)
                     .Select(idx =>
                         Task.Run(
                             () =>
                                 idx < 8
-                                    ? SurfaceManager.ParseAndAdapt(stringPayloads[idx])
-                                    : SurfaceManager.ParseAndAdapt(utf8Payloads[idx].AsSpan()),
+                                    ? SurfaceManager.Parse(stringPayloads[idx])
+                                    : SurfaceManager.Parse(utf8Payloads[idx].AsSpan()),
                             TestContext.Current.CancellationToken
                         )
                     )
@@ -733,7 +733,7 @@ public sealed class SurfaceManagerTests
         }
 
         Assert.ThrowsAny<JsonException>(() =>
-            SurfaceManager.ParseAndAdapt("""{"version":"1.0","deleteSurface":{"surfaceId":"x"}} {"extra":1}"""u8)
+            SurfaceManager.Parse("""{"version":"1.0","deleteSurface":{"surfaceId":"x"}} {"extra":1}"""u8)
         );
     }
 
@@ -783,9 +783,9 @@ public sealed class SurfaceManagerTests
             """;
 
         var adapter = new V09VersionAdapter();
-        InternalOperation adaptedOp = adapter.AdaptAgentToRenderer(json);
-        var udOp = Assert.IsType<UpdateDataModelOp>(adaptedOp);
-        Assert.Equal(version, udOp.ProtocolVersion);
+        A2UiOperation adaptedOp = adapter.Adapt(json);
+        var udOp = Assert.IsType<A2UiOperation.UpdateDataModel>(adaptedOp);
+        Assert.Equal(version, udOp.Version.ToWireString());
 
         var strictSm = new SurfaceManager();
         var strictReported = new List<RendererToAgentMessage>();
@@ -851,8 +851,8 @@ public sealed class SurfaceManagerTests
             """;
 
         var adapter = new V09VersionAdapter();
-        var ucOp = Assert.IsType<UpdateComponentsOp>(adapter.AdaptAgentToRenderer(updateJson));
-        Assert.Equal(version, ucOp.ProtocolVersion);
+        var ucOp = Assert.IsType<A2UiOperation.UpdateComponents>(adapter.Adapt(updateJson));
+        Assert.Equal(version, ucOp.Version.ToWireString());
 
         Assert.Throws<A2UiMessageValidationException>(() => sm.Process(updateJson));
 
@@ -939,5 +939,190 @@ public sealed class SurfaceManagerTests
         Assert.NotNull(reported[0].Error);
         Assert.Equal(A2UiErrorCodes.ValidationFailed, reported[0].Error!.Code);
         Assert.Equal("", reported[0].Error!.SurfaceId);
+    }
+
+    [Fact]
+    public void TryParse_ValidV10_ReturnsTrueWithOperation()
+    {
+        bool parsed = SurfaceManager.TryParse(
+            """{"version":"1.0","deleteSurface":{"surfaceId":"s1"}}""",
+            out A2UiOperation? op,
+            out A2UiDiagnostic? error
+        );
+
+        Assert.True(parsed);
+        Assert.Null(error);
+        var deleteOp = Assert.IsType<A2UiOperation.DeleteSurface>(op);
+        Assert.Equal("s1", deleteOp.SurfaceId);
+        Assert.Equal(A2UiProtocolVersion.V10, deleteOp.Version);
+    }
+
+    [Fact]
+    public void TryParse_MalformedJson_ReturnsFalseWithValidationFailedDiagnostic()
+    {
+        bool parsed = SurfaceManager.TryParse("{bad", out A2UiOperation? op, out A2UiDiagnostic? error);
+
+        Assert.False(parsed);
+        Assert.Null(op);
+        Assert.NotNull(error);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, error.Code);
+        Assert.Equal("", error.SurfaceId);
+        Assert.Equal(A2UiProtocolVersion.V10, error.Version);
+        Assert.IsAssignableFrom<JsonException>(error.Cause);
+    }
+
+    [Fact]
+    public void TryParse_MissingVersion_ReturnsFalseWithValidationFailedDiagnostic()
+    {
+        bool parsed = SurfaceManager.TryParse(
+            """{"deleteSurface":{"surfaceId":"s1"}}""",
+            out A2UiOperation? op,
+            out A2UiDiagnostic? error
+        );
+
+        Assert.False(parsed);
+        Assert.Null(op);
+        Assert.NotNull(error);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, error.Code);
+        Assert.Equal("s1", error.SurfaceId);
+        Assert.Equal(A2UiProtocolVersion.V10, error.Version);
+        Assert.IsType<A2UiMessageValidationException>(error.Cause);
+        Assert.Contains("version", error.Message);
+    }
+
+    [Fact]
+    public void TryProcess_ValidMessage_ReturnsSucceededAndUpdatesSurface()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
+        );
+        var diagnostics = new List<A2UiDiagnostic>();
+        var reported = new List<RendererToAgentMessage>();
+        sm.DiagnosticReported += (_, d) => diagnostics.Add(d);
+        sm.ErrorReported += (_, err) => reported.Add(err);
+
+        A2UiProcessResult result = sm.TryProcess(
+            """{"version":"1.0","createSurface":{"surfaceId":"s_try_ok","catalogId":"basic"}}"""
+        );
+
+        Assert.True(result.Succeeded);
+        Assert.Empty(result.Diagnostics);
+        Assert.Null(result.ToWireError());
+        Assert.Empty(diagnostics);
+        Assert.Empty(reported);
+        Assert.NotNull(sm.GetSurface("s_try_ok"));
+    }
+
+    [Fact]
+    public void TryProcess_ValidationErrorInThrowOnErrorMode_ReturnsFailureWithoutThrowingAndEmitsBothEvents()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
+        );
+        var diagnostics = new List<A2UiDiagnostic>();
+        var reported = new List<RendererToAgentMessage>();
+        sm.DiagnosticReported += (_, d) => diagnostics.Add(d);
+        sm.ErrorReported += (_, err) => reported.Add(err);
+
+        A2UiProcessResult result = sm.TryProcess(
+            """
+            {
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "s_try_invalid",
+                    "components": [
+                        { "id": "root", "component": "Text", "text": "Heading", "variant": "h1" }
+                    ]
+                }
+            }
+            """
+        );
+
+        Assert.False(result.Succeeded);
+        A2UiDiagnostic resultDiag = Assert.Single(result.Diagnostics);
+        A2UiDiagnostic eventDiag = Assert.Single(diagnostics);
+        RendererToAgentMessage wireError = Assert.Single(reported);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, resultDiag.Code);
+        Assert.Equal("s_try_invalid", resultDiag.SurfaceId);
+        Assert.Equal(resultDiag, eventDiag);
+        Assert.Equal(A2UiProtocol.Version10, wireError.Version);
+        Assert.NotNull(wireError.Error);
+        Assert.Equal(A2UiErrorCodes.ValidationFailed, wireError.Error.Code);
+        Assert.Equal("s_try_invalid", wireError.Error.SurfaceId);
+        Assert.Null(sm.GetSurface("s_try_invalid"));
+    }
+
+    [Fact]
+    public void TryProcess_IntegrityErrorInThrowOnErrorMode_ReturnsFailureWithoutThrowingAndEmitsBothEvents()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
+        );
+        var diagnostics = new List<A2UiDiagnostic>();
+        var reported = new List<RendererToAgentMessage>();
+        sm.DiagnosticReported += (_, d) => diagnostics.Add(d);
+        sm.ErrorReported += (_, err) => reported.Add(err);
+
+        A2UiProcessResult result = sm.TryProcess(
+            """{"version":"1.0","updateDataModel":{"surfaceId":"missing_surface","path":"/a","value":1}}"""
+        );
+
+        Assert.False(result.Succeeded);
+        A2UiDiagnostic resultDiag = Assert.Single(result.Diagnostics);
+        A2UiDiagnostic eventDiag = Assert.Single(diagnostics);
+        RendererToAgentMessage wireError = Assert.Single(reported);
+        Assert.Equal(A2UiErrorCodes.IntegrityError, resultDiag.Code);
+        Assert.Equal("missing_surface", resultDiag.SurfaceId);
+        Assert.Equal(resultDiag, eventDiag);
+        Assert.Equal(A2UiProtocol.Version10, wireError.Version);
+        Assert.NotNull(wireError.Error);
+        Assert.Equal(A2UiErrorCodes.IntegrityError, wireError.Error.Code);
+        Assert.Equal("missing_surface", wireError.Error.SurfaceId);
+    }
+
+    [Fact]
+    public void Process_UpdateComponentsMissingRoot_ThrowOnError_ThrowsAndDoesNotMutateSurface()
+    {
+        var sm = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError }
+        );
+        sm.Process("""{"version":"1.0","createSurface":{"surfaceId":"s_missing_root","catalogId":"basic"}}""");
+        Surface? surface = sm.GetSurface("s_missing_root");
+        Assert.NotNull(surface);
+        Assert.Empty(surface.Components);
+
+        bool componentsUpdatedFired = false;
+        var diagnostics = new List<A2UiDiagnostic>();
+        var reported = new List<RendererToAgentMessage>();
+        sm.ComponentsUpdated += (_, _) => componentsUpdatedFired = true;
+        sm.DiagnosticReported += (_, d) => diagnostics.Add(d);
+        sm.ErrorReported += (_, err) => reported.Add(err);
+
+        var ex = Assert.Throws<A2UiMessageValidationException>(() =>
+            sm.Process(
+                """
+                {
+                    "version": "1.0",
+                    "updateComponents": {
+                        "surfaceId": "s_missing_root",
+                        "components": [
+                            { "id": "c1", "component": "Text", "text": "No root" }
+                        ]
+                    }
+                }
+                """
+            )
+        );
+
+        Assert.Contains("root", ex.Message);
+        Assert.False(componentsUpdatedFired);
+        Assert.Empty(surface.Components);
+        A2UiDiagnostic diag = Assert.Single(diagnostics);
+        Assert.Equal(A2UiErrorCodes.IntegrityError, diag.Code);
+        Assert.Equal("s_missing_root", diag.SurfaceId);
+        RendererToAgentMessage wireError = Assert.Single(reported);
+        Assert.NotNull(wireError.Error);
+        Assert.Equal(A2UiErrorCodes.IntegrityError, wireError.Error.Code);
+        Assert.Equal("s_missing_root", wireError.Error.SurfaceId);
     }
 }

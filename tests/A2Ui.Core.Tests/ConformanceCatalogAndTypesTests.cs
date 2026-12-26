@@ -789,7 +789,7 @@ public sealed class ConformanceCatalogAndTypesTests
             foreach (JsonElement comp in validComps.EnumerateArray())
             {
                 string envelope = WrapCreateSurfaceV10(comp);
-                InternalOperation op = adapter.AdaptAgentToRenderer(envelope);
+                A2UiOperation op = adapter.Adapt(envelope);
                 Assert.NotNull(op);
             }
         }
@@ -800,7 +800,7 @@ public sealed class ConformanceCatalogAndTypesTests
             {
                 string envelope = WrapCreateSurfaceV10(comp);
                 string compId = comp.GetProperty("id").GetString()!;
-                Exception? ex = Record.Exception(() => adapter.AdaptAgentToRenderer(envelope));
+                Exception? ex = Record.Exception(() => adapter.Adapt(envelope));
                 Assert.True(
                     ex is A2UiMessageValidationException,
                     $"[{name}] Expected A2UiMessageValidationException for invalid component '{compId}', got {(ex is null ? "no exception (A2Ui.Core does not validate component function calls against catalog JSON schemas)" : ex.GetType().Name + ": " + ex.Message)}."

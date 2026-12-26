@@ -225,7 +225,7 @@ public sealed class V10EnvelopeAndAdapterTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(Json));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(Json));
         Assert.Contains("theme", ex.Message);
     }
 
@@ -250,7 +250,7 @@ public sealed class V10EnvelopeAndAdapterTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(Json));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(Json));
         Assert.Contains("validationRegexp", ex.Message);
     }
 
@@ -273,7 +273,7 @@ public sealed class V10EnvelopeAndAdapterTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(Json));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(Json));
         Assert.Contains("requires 'value'", ex.Message);
     }
 
@@ -291,7 +291,7 @@ public sealed class V10EnvelopeAndAdapterTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(JsonMissingValue));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(JsonMissingValue));
         Assert.Contains("value", ex.Message);
 
         const string JsonWithNullValue = """
@@ -305,9 +305,9 @@ public sealed class V10EnvelopeAndAdapterTests
             }
             """;
 
-        var op = adapter.AdaptAgentToRenderer(JsonWithNullValue);
-        Assert.IsType<UpdateDataModelOp>(op);
-        var udOp = (UpdateDataModelOp)op;
+        var op = adapter.Adapt(JsonWithNullValue);
+        Assert.IsType<A2UiOperation.UpdateDataModel>(op);
+        var udOp = (A2UiOperation.UpdateDataModel)op;
         Assert.True(udOp.DeleteOnNull);
         Assert.Equal("/user/name", udOp.Path);
     }
@@ -500,7 +500,7 @@ public sealed class V10EnvelopeAndAdapterTests
     public void V10VersionAdapter_MissingOrNonStringVersion_ThrowsA2UiMessageValidationException(string json)
     {
         var adapter = new V10VersionAdapter();
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(json));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(json));
         Assert.Contains("expected '1.0'", ex.Message);
     }
 
