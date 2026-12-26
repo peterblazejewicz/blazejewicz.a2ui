@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Composer;
-using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Wasm.E2E.Tests.Fixtures;
 using Microsoft.Playwright;
 using Xunit;
@@ -13,8 +12,8 @@ namespace Blazejewicz.A2Ui.Wasm.E2E.Tests.Suites;
 [Trait("Layer", "WasmHost")]
 public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture)
 {
-    private const long CompressedBudgetBytes = 5_000_000;
-    private const string BasicV10CatalogId = A2UiProtocol.BasicCatalogIdV10;
+    // Measured 2,036,408 bytes + 10% headroom per REQ-SIZE-3.
+    private const long CompressedBudgetBytes = 2_240_049;
 
     [Fact]
     public async Task BlazorWasmComposerHost_MeetsAcceptanceSecurityAndSizeBudgetAsync()
@@ -95,7 +94,7 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
 
                 // 2. Render all 18 Basic Catalog components -> RENDER_SUCCESS + SURFACE_RESIZE(contentReady: true)
                 await ClearMessagesAsync(page).ConfigureAwait(true);
-                await SendToRendererAsync(page, BuildAll18ComponentsRenderJson("all18")).ConfigureAwait(true);
+                await SendToRendererAsync(page, ComposerE2ePayloads.BuildAll18ComponentsRenderJson("all18")).ConfigureAwait(true);
                 JsonElement renderOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
                 Assert.Equal("all18", renderOk.GetProperty("renderId").GetString());
                 JsonElement resize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
@@ -108,7 +107,7 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
 
                 // 3. Typing + clicking sends exactly ONE SEND_TO_SERVER; host edit updates input.
                 await ClearMessagesAsync(page).ConfigureAwait(true);
-                await SendToRendererAsync(page, BuildInteractiveFormJson("form-e2e")).ConfigureAwait(true);
+                await SendToRendererAsync(page, ComposerE2ePayloads.BuildInteractiveFormJson("form-e2e")).ConfigureAwait(true);
                 await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
                 IFrameLocator frame = page.FrameLocator("#renderer");
@@ -137,7 +136,7 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                 await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
                 await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
                 await ClearMessagesAsync(page).ConfigureAwait(true);
-                await SendToRendererAsync(page, BuildInteractiveFormJson("offscreen-1")).ConfigureAwait(true);
+                await SendToRendererAsync(page, ComposerE2ePayloads.BuildInteractiveFormJson("offscreen-1")).ConfigureAwait(true);
                 await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
                 JsonElement offscreenResize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
                 Assert.True(offscreenResize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
@@ -264,64 +263,4 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
             "(msgType) => window.__composerMessages.filter(m => m && m.type === msgType).length",
             type
         );
-
-    private static string BuildInteractiveFormJson(string renderId) =>
-        """
-        {
-          "type": "RENDER_A2UI",
-          "renderId": "__RENDER_ID__",
-          "payload": [
-            {"version":"1.0","createSurface":{"surfaceId":"form1","catalogId":"__CATALOG_ID__"}},
-            {"version":"1.0","updateDataModel":{"surfaceId":"form1","path":"/","value":{"name":"Ada"}}},
-            {"version":"1.0","updateComponents":{"surfaceId":"form1","components":[
-              {"id":"root","component":"Column","children":["tf1","btn1"]},
-              {"id":"tf1","component":"TextField","label":"Name","value":{"@path":"/name"}},
-              {"id":"btn1","component":"Button","child":"btn1Label","action":{"event":{"name":"save","context":{"name":{"@path":"/name"}}}}},
-              {"id":"btn1Label","component":"Text","text":"Save"}
-            ]}}
-          ]
-        }
-        """
-            .Replace("__RENDER_ID__", renderId, StringComparison.Ordinal)
-            .Replace("__CATALOG_ID__", BasicV10CatalogId, StringComparison.Ordinal);
-
-    private static string BuildAll18ComponentsRenderJson(string renderId) =>
-        """
-        {
-          "type": "RENDER_A2UI",
-          "renderId": "__RENDER_ID__",
-          "payload": [
-            {"version":"1.0","createSurface":{"surfaceId":"all18","catalogId":"__CATALOG_ID__"}},
-            {"version":"1.0","updateDataModel":{"surfaceId":"all18","path":"/","value":{"text":"Hello","checked":true,"choice":["a"],"date":"2026-12-26","slider":50}}},
-            {"version":"1.0","updateComponents":{"surfaceId":"all18","components":[
-              {"id":"root","component":"Column","children":["card1","row1","list1","tabs1","modal1","div1","tf1","cb1","cp1","dt1","sl1","btn1"]},
-              {"id":"card1","component":"Card","child":"cardText"},
-              {"id":"cardText","component":"Text","text":"All 18 Basic Catalog Components"},
-              {"id":"row1","component":"Row","children":["icon1","img1","vid1","aud1"]},
-              {"id":"icon1","component":"Icon","name":"star"},
-              {"id":"img1","component":"Image","url":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","description":"1px"},
-              {"id":"vid1","component":"Video","url":"https://example.com/v.mp4"},
-              {"id":"aud1","component":"AudioPlayer","url":"https://example.com/a.mp3"},
-              {"id":"list1","component":"List","children":["li1"]},
-              {"id":"li1","component":"Text","text":"List item"},
-              {"id":"tabs1","component":"Tabs","tabs":[{"title":"Tab 1","child":"tabBody1"}]},
-              {"id":"tabBody1","component":"Text","text":"Tab body"},
-              {"id":"modal1","component":"Modal","trigger":"modalTrigger","content":"modalContent"},
-              {"id":"modalTrigger","component":"Button","child":"modalTrigLabel","action":{"event":{"name":"noop"}}},
-              {"id":"modalTrigLabel","component":"Text","text":"Open Modal"},
-              {"id":"modalContent","component":"Text","text":"Modal body"},
-              {"id":"div1","component":"Divider"},
-              {"id":"tf1","component":"TextField","label":"Text","value":{"@path":"/text"}},
-              {"id":"cb1","component":"CheckBox","label":"Agree","value":{"@path":"/checked"}},
-              {"id":"cp1","component":"ChoicePicker","label":"Pick","options":[{"label":"A","value":"a"}],"value":{"@path":"/choice"}},
-              {"id":"dt1","component":"DateTimeInput","label":"Date","value":{"@path":"/date"}},
-              {"id":"sl1","component":"Slider","label":"Volume","min":0,"max":100,"value":{"@path":"/slider"}},
-              {"id":"btn1","component":"Button","child":"btn1Label","action":{"event":{"name":"submit"}}},
-              {"id":"btn1Label","component":"Text","text":"Submit"}
-            ]}}
-          ]
-        }
-        """
-            .Replace("__RENDER_ID__", renderId, StringComparison.Ordinal)
-            .Replace("__CATALOG_ID__", BasicV10CatalogId, StringComparison.Ordinal);
 }

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using Blazejewicz.A2Ui.Composer;
-using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Wasm.E2E.Tests.Fixtures;
 using Microsoft.Playwright;
 using Xunit;
@@ -12,7 +11,8 @@ namespace Blazejewicz.A2Ui.Wasm.E2E.Tests.Suites;
 [Trait("Layer", "WasmHost")]
 public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixture)
 {
-    private const long CompressedBudgetBytes = 10_000_000;
+    // Measured 4,930,646 bytes + 10% headroom per REQ-SIZE-3.
+    private const long CompressedBudgetBytes = 5_423_711;
 
     [Fact]
     public async Task AvaloniaWasmComposerHost_MeetsAcceptanceSecurityAndSizeBudgetAsync()
@@ -74,33 +74,35 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 JsonElement catalog = await WaitForMessageTypeAsync(page, ComposerMessageTypes.A2UiCatalog, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
                 Assert.True(catalog.GetProperty("payload").TryGetProperty("catalogId", out _));
 
-                await page.EvaluateAsync("""() => window.__composerHarness.clear()""").ConfigureAwait(true);
-                string renderJson = """
-                    {
-                      "type": "RENDER_A2UI",
-                      "renderId": "av-1",
-                      "payload": [
-                        {"version":"1.0","createSurface":{"surfaceId":"av1","catalogId":"__CATALOG_ID__"}},
-                        {"version":"1.0","updateComponents":{"surfaceId":"av1","components":[
-                          {"id":"root","component":"Card","child":"col"},
-                          {"id":"col","component":"Column","children":["t1","b1"]},
-                          {"id":"t1","component":"Text","text":"Hello Avalonia WASM"},
-                          {"id":"b1","component":"Button","child":"bl1","action":{"event":{"name":"ping"}}},
-                          {"id":"bl1","component":"Text","text":"Ping"}
-                        ]}}
-                      ]
-                    }
-                    """.Replace("__CATALOG_ID__", A2UiProtocol.BasicCatalogIdV10, StringComparison.Ordinal);
-                await page.EvaluateAsync($"() => window.__composerHarness.send({renderJson})").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_DEMOS"})""").ConfigureAwait(true);
+                JsonElement demos = await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+                Assert.True(demos.GetProperty("payload").GetArrayLength() >= 1);
+
+                // Render all 18 Basic Catalog v1 components -> RENDER_SUCCESS + SURFACE_RESIZE(contentReady: true) + canvas PNG.
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync($"() => window.__composerHarness.send({ComposerE2ePayloads.BuildAll18ComponentsRenderJson("av-all18")})").ConfigureAwait(true);
                 JsonElement renderOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-                Assert.Equal("av-1", renderOk.GetProperty("renderId").GetString());
+                Assert.Equal("av-all18", renderOk.GetProperty("renderId").GetString());
                 JsonElement resize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
                 Assert.True(resize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
                 Assert.True(resize.GetProperty("payload").GetProperty("height").GetInt32() > 32);
 
-                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"dark"}})""").ConfigureAwait(true);
                 byte[] png = await page.FrameLocator("#renderer").Locator("canvas").First.ScreenshotAsync().ConfigureAwait(true);
                 Assert.True(png.Length > 1000, $"Expected rendered canvas PNG > 1000 bytes, got {png.Length}.");
+
+                // Theme switching (dark then light).
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"dark"}})""").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"light"}})""").ConfigureAwait(true);
+
+                // Off-screen below-the-fold iframe still emits RENDER_SUCCESS + SURFACE_RESIZE within 8s (REQ-BRG-2..3).
+                await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync($"() => window.__composerHarness.send({ComposerE2ePayloads.BuildInteractiveFormJson("av-offscreen")})").ConfigureAwait(true);
+                JsonElement offscreenOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
+                Assert.Equal("av-offscreen", offscreenOk.GetProperty("renderId").GetString());
+                JsonElement offscreenResize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
+                Assert.True(offscreenResize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
 
                 Assert.Empty(cspViolations);
                 Assert.Empty(pageErrors);
@@ -157,11 +159,21 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
 
     private static async Task<JsonElement> WaitForMessageTypeAsync(IPage page, string type, TimeSpan timeout)
     {
-        await page.WaitForFunctionAsync(
-            "(msgType) => window.__composerMessages.some(m => m && m.type === msgType)",
-            type,
-            new PageWaitForFunctionOptions { Timeout = (float)timeout.TotalMilliseconds }
-        ).ConfigureAwait(false);
+        const string Js = "(msgType) => window.__composerMessages.some(m => m && m.type === msgType)";
+        try
+        {
+            await page.WaitForFunctionAsync(
+                Js,
+                type,
+                new PageWaitForFunctionOptions { Timeout = (float)timeout.TotalMilliseconds }
+            ).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            string received = await page.EvaluateAsync<string>("() => JSON.stringify(window.__composerMessages)").ConfigureAwait(false);
+            throw new TimeoutException($"Timed out waiting for Composer message '{type}'. Received: {received}", ex);
+        }
+
         string json = await page.EvaluateAsync<string>(
             "(msgType) => { const list = window.__composerMessages.filter(m => m && m.type === msgType); return JSON.stringify(list[list.length - 1]); }",
             type
