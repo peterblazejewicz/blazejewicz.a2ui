@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tier0-tier1:
+    name: Tier 0/1 (Format, Build, Tests)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Verify formatting
+        run: dotnet format A2Ui.slnx --verify-no-changes
+
+      - name: Build solution
+        run: dotnet build A2Ui.slnx --configuration Release --tl:off
+
+      - name: Run non-E2E tests
+        run: dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+
+  tier2-browser-e2e:
+    name: Tier 2 (Blazor Browser E2E)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect relevant path changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! changed="$(git diff --name-only HEAD^1 HEAD 2>/dev/null)"; then
+            echo "Could not compute PR diff; running E2E tests."
+            echo "run_e2e=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Changed files:"
+          echo "$changed"
+          if echo "$changed" | grep -qE '^(src|samples|tests|conformance|catalogs)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|\.github/workflows/ci\.yml)$'; then
+            echo "run_e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No E2E-relevant paths changed; skipping browser E2E tests."
+            echo "run_e2e=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup .NET SDK
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_e2e == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache Playwright browsers
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_e2e == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Build E2E test project
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_e2e == 'true'
+        run: dotnet build tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --tl:off
+
+      - name: Install Playwright Chromium and OS dependencies
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_e2e == 'true'
+        run: pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium --with-deps
+
+      - name: Run browser E2E tests
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_e2e == 'true'
+        run: dotnet test tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
+
+      - name: Upload E2E test results on failure
+        if: failure() && (github.event_name != 'pull_request' || steps.changes.outputs.run_e2e == 'true')
+        uses: actions/upload-artifact@v4
+        with:
+          name: blazor-e2e-test-results
+          path: tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/TestResults/
+          if-no-files-found: ignore
+
+  lockstep-pack:
+    name: Lockstep Pack
+    needs: tier0-tier1
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Full history is required so tools/pack.sh computes the real `git rev-list --count HEAD`.
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Pack lock-step:a2ui train
+        run: bash tools/pack.sh
+
+      - name: Verify all 5 .nupkg artifacts exist
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pkg in \
+            Blazejewicz.AgUi.Protocol \
+            Blazejewicz.A2Ui.Core \
+            Blazejewicz.A2Ui.AgUi \
+            Blazejewicz.A2Ui.Avalonia \
+            Blazejewicz.A2Ui.Blazor; do
+            if ! compgen -G "artifacts/packages/${pkg}.*.nupkg" > /dev/null; then
+              echo "::error::Missing .nupkg artifact for ${pkg} in artifacts/packages/"
+              exit 1
+            fi
+          done
+          ls -la artifacts/packages/

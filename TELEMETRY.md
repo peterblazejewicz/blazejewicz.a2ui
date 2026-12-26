@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-`Blazejewicz.A2Ui` instruments the core protocol SDK, AG-UI streaming parser, Avalonia renderer, and desktop sample apps (`Shell` and `Gallery`) using standard .NET observability primitives:
+`Blazejewicz.A2Ui` instruments the core protocol SDK, AG-UI streaming parser, framework-agnostic AG-UI event bridge (`Blazejewicz.A2Ui.AgUi`), Avalonia renderer, Blazor renderer, and sample apps (`Avalonia.Shell`, `Avalonia.Gallery`, and `Blazor.Gallery`) using standard .NET observability primitives:
 
 * **Distributed tracing:** `System.Diagnostics.ActivitySource` spans across transport, surface state mutations, and UI rendering.
 * **Metrics:** `System.Diagnostics.Metrics.Meter` counters and gauges for surface lifecycle, operation throughput, and error rates.
@@ -35,7 +35,8 @@ Six `ActivitySource` instances instrument execution across the solution:
 * **Context propagation:** When `A2AAgentClient.SendInternalAsync` starts `A2A.SendMessage`, `Activity.Current` flows automatically to downstream `Surface.<Op>` and `Renderer.Render` child spans.
 * **Error status:**
   * `SurfaceManager.TryProcess`, `DispatchOperation` / `ExecuteOperationCore`, and `ReportValidationFailure` (used by `Process(A2UiMessage)`, `Process(AgentToRendererMessage)`, `Process(A2UiOperation)`, `Process(string)`, `Process(JsonElement)`, and `TryProcess(...)`) call `RecordActivityError` to set `Activity.SetStatus(ActivityStatusCode.Error, ...)` on diagnostic/validation failures and call `Activity.AddException(...)` when throwing (or when `diagnostic.Cause` is present on caught data-model/parse exceptions), in addition to recording `a2ui.status = "error"` on `a2ui.surface.operations` and incrementing `a2ui.errors` with `a2ui.error.code`.
-  * `A2UiRenderer.Render` (`Renderer.Render`), `AgentEventBridge.ProcessLoopAsync` (`EventBridge.ProcessLoop`), and `A2AAgentClient.SendInternalAsync` (`A2A.SendMessage`) catch exceptions where `ex is not OperationCanceledException`, call `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)`, and rethrow.
+  * `A2UiRenderer.Render` (`Renderer.Render`), `AgentEventBridge.ProcessLoopAsync` (`Blazejewicz.A2Ui.AgUi`, `EventBridge.ProcessLoop`), and `A2AAgentClient.SendInternalAsync` (`A2A.SendMessage`) catch exceptions where `ex is not OperationCanceledException`, call `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)`, and rethrow.
+  * `A2UiSurface.BeginRenderActivity` (`Blazejewicz.A2Ui.Blazor`, `Renderer.Render`) calls `Activity.SetStatus(ActivityStatusCode.Error, ex.Message)` and `Activity.AddException(ex)` when a `v1.0` surface specifies an unregistered catalog (`A2UiCatalogException`).
   * Normal cancellation (`OperationCanceledException`) does not set error status.
   * `ToolCallArgsAccumulator.TryComplete` (`ToolCallArgs.Complete`) validates `toolCallId` before starting the span and does not set error status.
 
@@ -70,7 +71,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 | `EvaluationLog` | Evaluation session `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.SurfaceEvaluationSession`) | `1`–`10` | Recursion depth, expression/function resolution, `formatString`, data-model write-back, and async RPC observation failure warnings (`Warning`). |
 | `MediaLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.Entries.ImageCatalogEntry` | `1`–`2` | Oversized image skips and image download/decode failures (`Warning`). |
 | `RendererLog` | `Blazejewicz.A2Ui.Avalonia.A2UiRenderer` | `1`, `11`–`14` | Component rendering and template expansion (`Debug`); parent detach, unknown component, and cycle detection (`Warning`). |
-| `BlazorRendererLog` | `Blazejewicz.A2Ui.Blazor.Components.A2UiSurface` / `A2UiNode` | `1`–`6` | Component render (`Debug`), unknown component, cycle detection, blocked unsafe URL, invalid SVG path (`Warning`), and UI dispatcher failure (`Error`). |
+| `BlazorRendererLog` | `Blazejewicz.A2Ui.Blazor.Components.A2UiSurface` *(passed to `A2UiNode` and catalog components via `A2UiComponentContext.Logger`)* | `1`–`6` | `1`: `RenderComponent` (`Debug`); `2`: `UnknownComponentTypeRendered` (`Warning`); `3`: `CyclicReferenceDetected` (`Warning`); `4`: `DispatcherActionFailed` (`Error`); `5`: `BlockedUnsafeUrl` (`Warning`); `6`: `InvalidSvgPath` (`Warning`). |
 | `BridgeLog` | `Blazejewicz.A2Ui.AgUi.AgentEventBridge` | `1`–`10` | Processing loop start/completion (`Information`), event and tool-call dispatch (`Debug`), malformed/invalid message skips and missing tool-call IDs (`Warning`), and subscriber, UI dispatch, or stream failures (`Error`). |
 | `A2AAgentClientLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.A2AAgentClient` | `1`–`7`, `9`–`10` | Request start (`Information`), agent card and message extraction (`Debug`), empty/malformed responses (`Warning`), and transport or agent errors (`Error`). |
 | `LoggingHttpMessageHandlerLog` | `Blazejewicz.A2Ui.Avalonia.Shell.Services.LoggingHttpMessageHandler` | `1`–`3` | HTTP request start and completion timing/byte counts (`Debug`) and transport failures (`Warning`). |
@@ -97,7 +98,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 
 ## 6. Testing telemetry (`Blazejewicz.A2Ui.TestHelpers`)
 
-`Blazejewicz.A2Ui.TestHelpers` provides thread-safe in-memory capture utilities (`TestLoggerProvider` and `TestActivityListener`) for asserting telemetry contracts in unit and integration tests:
+`Blazejewicz.A2Ui.TestHelpers` provides thread-safe in-memory capture utilities (`TestLoggerProvider` and `TestActivityListener`) used across core, AG-UI bridge, Avalonia renderer, and Blazor renderer test suites (`A2Ui.Core.Tests/TelemetryScenarioTests.cs`, `A2Ui.Core.Tests/RpcHandlerTests.cs`, `A2Ui.AgUi.Tests/AgentEventBridgeTests.cs`, `A2Ui.Avalonia.Tests/TelemetryScenarioTests.cs`, `A2Ui.Avalonia.Tests/ShellParityTests.cs`, and `A2Ui.Blazor.Tests/BlazorReactivityAndTelemetryTests.cs`) to assert telemetry contracts:
 
 ```csharp
 using var loggerProvider = new TestLoggerProvider();

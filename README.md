@@ -1,17 +1,19 @@
-# Blazejewicz.A2Ui — .NET 10 SDK and Avalonia 12.1.5 renderer for A2UI
+# Blazejewicz.A2Ui — .NET 10 SDK with Avalonia and Blazor renderers for A2UI
 
 ## Overview
 
-`Blazejewicz.A2Ui` is a .NET 10 (`net10.0`, built on `.NET 11.0.101` SDK) / C# 14 client SDK and native Avalonia `12.1.5` (`net10.0`) renderer implementing the [A2UI (Agent-to-User Interface)](https://github.com/google/A2UI) protocol (`v0.9`, `v0.9.1`, and `v1.0`).
+`Blazejewicz.A2Ui` is a .NET 10 (`net10.0`, built on `.NET 11.0.101` SDK via `global.json`) / C# 14 client SDK with native Avalonia `12.1.5` and ASP.NET Core Blazor (`Server`, `WebAssembly`, `Auto`, and Static SSR) renderers implementing the [A2UI (Agent-to-User Interface)](https://github.com/google/A2UI) protocol (`v0.9`, `v0.9.1`, and `v1.0`).
 
-A2UI is a declarative protocol that allows autonomous agents and large language models to send streaming, updatable user interfaces across process and network boundaries. `Blazejewicz.A2Ui` provides state management, data binding, protocol version normalization, validation, remote procedure call execution, and desktop UI controls for .NET applications.
+A2UI is a declarative protocol that allows autonomous agents and large language models to send streaming, updatable user interfaces across process and network boundaries. `Blazejewicz.A2Ui` provides state management, data binding, protocol version normalization, validation, remote procedure call execution, AG-UI streaming integration, and desktop/web UI controls for .NET applications.
 
 ## Capabilities
 
-* Multi-version A2UI protocol support (`v1.0`, `v0.9.1`, `v0.9`) via `IVersionAdapter`, `SurfaceManager`, RFC 6901 JSON Pointer `DataModel`, `DynamicValue` bindings (`@path`, `@call`, `@index`, `ObjectValue`), 26 built-in functions (`FunctionRegistry`, `BuiltInFunctions`, `ExpressionParser`), bidirectional `RpcHandler`, and UAX 31 / composition validation.
-* Native Avalonia `12.1.5` renderer (`Blazejewicz.A2Ui.Avalonia`) with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`), render-time version scoping, media URL security filtering, and in-place control updates.
-* Streaming AG-UI integration (`Blazejewicz.AgUi.Protocol`) providing `SseEventParser` and `ToolCallArgsAccumulator` over `AGUI.Abstractions` (`1.0.1`).
-* Connected A2A desktop client (`Blazejewicz.A2Ui.Avalonia.Shell`) built on `A2A.V0_3` (`1.0.0-preview4`), and offline specification replay harness (`Blazejewicz.A2Ui.Avalonia.Gallery`) with 79 `v0.9`, `v0.9.1`, and `v1.0` examples.
+* Multi-version A2UI protocol support (`v1.0`, `v0.9.1`, `v0.9`) via `IVersionAdapter`, `SurfaceManager`, RFC 6901 JSON Pointer `DataModel`, `DynamicValue` bindings (`@path`, `@call`, `@index`, `ObjectValue`), strict Basic Catalog `v1` default (18 components, 14 functions + `@index`, with 12 opt-in extended helpers via `RegisterExtendedHelpers()`), bidirectional `RpcHandler`, and UAX 31 / composition validation.
+* Shared renderer-agnostic engine (`Blazejewicz.A2Ui.Core.Rendering`) providing `IUiDispatcher`, `IUrlLauncher`, `CatalogRegistry<TEntry>`, `SurfaceEvaluationSession`, `SurfaceRpcCache`, `CheckEvaluator`, `ActionDispatcher`, `AccessibilityProjection`, `MediaUrlPolicy`, `IconResolver`, and `InputValueCodec`.
+* Native Avalonia `12.1.5` renderer (`Blazejewicz.A2Ui.Avalonia`) with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`, `AvaloniaUiDispatcher`), render-time version scoping, media URL security filtering, `AutomationId` node markers, and in-place control updates.
+* ASP.NET Core Blazor renderer (`Blazejewicz.A2Ui.Blazor`, `Microsoft.NET.Sdk.Razor`, `<IsAotCompatible>true</IsAotCompatible>`) with 18 Basic Catalog `v1` controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), CSP-safe ES module (`wwwroot/js/a2ui-interop.js` for `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight`), opt-in `@layer a2ui` stylesheet, and scoped `AddA2UiBlazor()` DI.
+* Streaming AG-UI integration split across `Blazejewicz.AgUi.Protocol` (`SseEventParser` and `ToolCallArgsAccumulator` over `AGUI.Abstractions` `1.0.1`) and `Blazejewicz.A2Ui.AgUi` (framework-agnostic `AgentEventBridge` parameterized by `IUiDispatcher`, `AddA2UiAgUi`).
+* Sample applications covering desktop and web hosts: connected A2A desktop client (`A2Ui.Avalonia.Shell`, `A2A.V0_3` `1.0.0-preview4`), offline desktop gallery (`A2Ui.Avalonia.Gallery`), and Blazor Web App gallery (`A2Ui.Blazor.Gallery` + `A2Ui.Blazor.Gallery.Client`, `/server`, `/wasm`, `/auto`) over 79 `v0.9`, `v0.9.1`, and `v1.0` examples with strict CSP headers.
 * Structured `[LoggerMessage]` logging and `ActivitySource` distributed tracing across all layers (see [`TELEMETRY.md`](TELEMETRY.md)).
 
 ## Architecture and rendering pipeline
@@ -19,49 +21,54 @@ A2UI is a declarative protocol that allows autonomous agents and large language 
 ```mermaid
 flowchart TD
     subgraph Transport["Agent Transport Layer"]
-        SSE["AG-UI SSE Stream<br/>(SseEventParser + ToolCallArgsAccumulator)"]
+        SSE["AG-UI SSE Stream<br/>(Blazejewicz.AgUi.Protocol)"]
         A2A["A2A JSON-RPC 2.0<br/>(A2AAgentClient)"]
     end
 
-    subgraph Core["Protocol & Surface State (Blazejewicz.A2Ui.Core)"]
+    subgraph Bridge["Event Bridge (Blazejewicz.A2Ui.AgUi)"]
+        EB["AgentEventBridge<br/>(Async Channel + IUiDispatcher)"]
+    end
+
+    subgraph Core["Protocol & Rendering Engine (Blazejewicz.A2Ui.Core)"]
         Adapter["IVersionAdapter<br/>(V09VersionAdapter / V10VersionAdapter)"]
         SM["SurfaceManager<br/>(Surface + CompositionValidator)"]
         DM["DataModel<br/>(RFC 6901 JSON Pointers)"]
-        Functions["FunctionRegistry (26 Functions)<br/>+ ExpressionParser"]
+        Functions["FunctionRegistry (13 + formatString)<br/>+ ExpressionParser + 12 opt-in helpers"]
         RPC["RpcHandler<br/>(Bidirectional Function Execution)"]
+        Shared["Core.Rendering<br/>(CatalogRegistry, EvaluationSession, Policies)"]
     end
 
-    subgraph Avalonia["Desktop Renderer (Blazejewicz.A2Ui.Avalonia)"]
-        Bridge["AgentEventBridge<br/>(Async Channel + UI Thread Dispatch)"]
-        Renderer["A2UiRenderer<br/>(Control Cache + In-Place Updates)"]
-        Registry["CatalogRegistry (18 Controls)"]
-        Surface["A2UiSurface<br/>(Avalonia UserControl)"]
+    subgraph Renderers["UI Renderers"]
+        Avalonia["Blazejewicz.A2Ui.Avalonia<br/>(18 Controls + A2UiRenderer + A2UiSurface)"]
+        Blazor["Blazejewicz.A2Ui.Blazor<br/>(18 Controls + A2UiSurface + a2ui-interop.js)"]
     end
 
-    SSE --> Bridge
-    Bridge --> Adapter
+    SSE --> EB
+    EB --> Adapter
     A2A --> Adapter
     Adapter --> SM
     SM --> DM
     SM --> RPC
-    SM --> Renderer
-    Renderer --> Registry
-    Renderer --> Functions
-    Renderer --> Surface
-    Surface -- "InputHelper write-back" --> DM
-    Surface -- "UserActionFired" --> RPC
+    SM --> Shared
+    Shared --> Functions
+    Shared --> Avalonia
+    Shared --> Blazor
+    Avalonia -- "InputHelper write-back" --> DM
+    Blazor -- "InputValueCodec write-back" --> DM
+    Avalonia -- "UserActionFired" --> RPC
+    Blazor -- "ActionDispatcher" --> RPC
 ```
 
 ### Threading, lifecycle, and validation guarantees
 
-* **Threading and UI dispatch:** `AgentEventBridge` reads streaming events on a background channel loop and marshals surface mutations onto the Avalonia UI thread via `PostSafe` (`Dispatcher.UIThread.Post`), isolating subscriber exceptions. `SurfaceManager` synchronizes state mutations under `System.Threading.Lock` and raises lifecycle events (`SurfaceCreated`, `ComponentsUpdated`, `DataModelUpdated`, `SurfaceDeleted`) outside the lock to prevent deadlocks.
-* **In-place control updates:** `A2UiRenderer` caches rendered controls by component ID and invokes `ICatalogEntry.Update()` (preserving focus on active input controls and resetting omitted properties) before falling back to `Create()`.
+* **Threading and UI dispatch:** `AgentEventBridge` (`Blazejewicz.A2Ui.AgUi`) reads streaming events on a background channel loop and marshals surface mutations through `IUiDispatcher` (`AvaloniaUiDispatcher` on Avalonia, `BlazorUiDispatcher` on Blazor), isolating subscriber exceptions. `SurfaceManager` synchronizes state mutations under `System.Threading.Lock` and raises lifecycle events (`SurfaceCreated`, `ComponentsUpdated`, `DataModelUpdated`, `SurfaceDeleted`) outside the lock to prevent deadlocks.
+* **In-place control updates:** `A2UiRenderer` (Avalonia) caches rendered controls by component ID and invokes `ICatalogEntry.Update()` (preserving focus on active input controls and resetting omitted properties) before falling back to `Create()`. On Blazor, `SurfaceStateTracker` coalesces burst surface mutations onto a single render pass on the owning `SynchronizationContext`.
 * **Data binding and template expansion:** `DataModel` evaluates RFC 6901 JSON Pointers (`~0`/`~1` unescaping and `v1.0` `null` deletion) and version-scoped `DynamicValue` expressions (`@path`, `@call`, `@index`, `ObjectValue`), expanding `List` `children.template` items with per-index scoped contexts.
-* **Security and validation:** Enforces Unicode Standard Annex 31 (UAX 31) identifier syntax (`Uax31Validator`), component hierarchy rules and cycle detection (`CompositionValidator`), linear-time portable regular expression safety (`RegexSubset`), and media URL scheme allowlisting (`MediaSecurityHelper`).
+* **Security and validation:** Enforces Unicode Standard Annex 31 (UAX 31) identifier syntax (`Uax31Validator`), component hierarchy rules and cycle detection (`CompositionValidator`), linear-time portable regular expression safety (`RegexSubset`), shared media URL scheme allowlisting (`MediaUrlPolicy` + Avalonia `MediaSecurityHelper`), and strict CSP compliance in Blazor (zero `MarkupString`, zero inline `style="..."` or scripts).
 
 ## Catalog and built-in functions
 
-### Basic Catalog controls (`CatalogRegistry` in `Blazejewicz.A2Ui.Avalonia`)
+### Basic Catalog `v1` controls (18 components in Avalonia & Blazor)
 
 | Category | Components |
 |----------|------------|
@@ -71,44 +78,70 @@ flowchart TD
 
 ### Built-in functions (`FunctionRegistry` & `ExpressionParser` in `Blazejewicz.A2Ui.Core`)
 
-`FunctionRegistry.CreateDefault()` registers 25 built-in functions and `ExpressionParser` evaluates `${...}` / `formatString` interpolation (26 functions total):
+By default, `FunctionRegistry.CreateDefault()` registers the **13** Basic Catalog `v1` functions and `ExpressionParser` evaluates `formatString` / `${...}` interpolation (**14** Basic Catalog `v1` functions total, plus the `@index` scoped variable for `List` template expansion):
 
 | Category | Functions |
 |----------|-----------|
-| Formatting | `capitalize`, `formatNumber`, `formatCurrency`, `formatDate`, `formatString`, `pluralize` |
-| Arithmetic | `add`, `subtract`, `multiply`, `divide` |
-| Comparison | `equals`, `not_equals`, `greater_than`, `less_than` |
+| Formatting | `formatNumber`, `formatCurrency`, `formatDate`, `formatString`, `pluralize` |
 | Logical | `and`, `or`, `not` |
-| String | `contains`, `starts_with`, `ends_with` |
 | Validation | `required`, `email`, `regex`, `length`, `numeric` |
 | Action | `openUrl` |
 
+Applications can opt into **12** additional non-Basic helper functions via `FunctionRegistryBuilder.RegisterExtendedHelpers()` (`FunctionRegistryExtensions.cs`):
+
+| Category | Opt-in Functions |
+|----------|------------------|
+| Formatting | `capitalize` |
+| Arithmetic | `add`, `subtract`, `multiply`, `divide` |
+| Comparison | `equals`, `not_equals`, `greater_than`, `less_than` |
+| String | `contains`, `starts_with`, `ends_with` |
+
 ## Solution structure
 
-The solution (`A2Ui.slnx`) contains 9 projects:
+The solution (`A2Ui.slnx`) contains **17 projects** (all targeting `net10.0` LTS, built with the `.NET 11.0.101` SDK): 5 lockstep NuGet packages (`lock-step:a2ui`) under `src/`, 8 projects under `tests/` (6 runnable test projects + 2 shared non-test libraries), and 4 sample applications under `samples/`.
 
-| Project / Package ID | Target Framework(s) | Path | Description |
-|----------------------|---------------------|------|-------------|
-| `Blazejewicz.A2Ui.Core` | `net10.0` | `src/A2Ui.Core/` | Core protocol models, version adapters, surface state, data model, 26 built-in functions, validation, and RPC handler |
-| `Blazejewicz.AgUi.Protocol` | `net10.0` | `src/AgUi.Protocol/` | AG-UI SSE stream parser and tool-call delta accumulator built on `AGUI.Abstractions` |
-| `Blazejewicz.A2Ui.Avalonia` | `net10.0` | `src/A2Ui.Avalonia/` | Native Avalonia `12.1.5` renderer, 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`), and event bridge |
-| `Blazejewicz.A2Ui.Avalonia.Gallery` | `net10.0` | `samples/A2Ui.Avalonia.Gallery/` | Offline desktop gallery with 79 specification examples across `v0.9`, `v0.9.1`, and `v1.0` |
-| `Blazejewicz.A2Ui.Avalonia.Shell` | `net10.0` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
-| `Blazejewicz.A2Ui.Core.Tests` | `net10.0` | `tests/A2Ui.Core.Tests/` | Unit and integration tests for core protocol, adapters, data model, and RPC |
-| `Blazejewicz.AgUi.Protocol.Tests` | `net10.0` | `tests/AgUi.Protocol.Tests/` | Unit tests for AG-UI event parsing and accumulator logic |
-| `Blazejewicz.A2Ui.Avalonia.Tests` | `net10.0` | `tests/A2Ui.Avalonia.Tests/` | Headless renderer tests, component tests, and specification example verifications |
-| `Blazejewicz.A2Ui.TestHelpers` | `net10.0` | `tests/A2Ui.TestHelpers/` | Shared testing utilities, test logger provider, and activity listener |
+| Project / Package ID | Group | Path | Notes |
+|----------------------|-------|------|-------|
+| `Blazejewicz.AgUi.Protocol` | `src/` | `src/AgUi.Protocol/` | AG-UI SSE parser & tool-call delta accumulator over `AGUI.Abstractions` (`<IsAotCompatible>true</IsAotCompatible>`) |
+| `Blazejewicz.A2Ui.Core` | `src/` | `src/A2Ui.Core/` | Core protocol DTOs, version adapters, `SurfaceManager`, `DataModel`, functions, validation, RPC, and `Core.Rendering` (`<IsAotCompatible>true</IsAotCompatible>`) |
+| `Blazejewicz.A2Ui.AgUi` | `src/` | `src/A2Ui.AgUi/` | Framework-agnostic `AgentEventBridge` over `IUiDispatcher` (`<IsAotCompatible>true</IsAotCompatible>`) |
+| `Blazejewicz.A2Ui.Avalonia` | `src/` | `src/A2Ui.Avalonia/` | Native Avalonia `12.1.5` renderer with 18 Basic Catalog controls (no `AgUi.Protocol` dependency) |
+| `Blazejewicz.A2Ui.Blazor` | `src/` | `src/A2Ui.Blazor/` | Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`) with 18 Basic Catalog `v1` controls, CSP-safe interop (`<IsAotCompatible>true</IsAotCompatible>`, no `AgUi.Protocol` dependency) |
+| `A2Ui.Core.Tests` | `tests/` | `tests/A2Ui.Core.Tests/` | Unit and telemetry scenario tests for core protocol, adapters, data model, and RPC |
+| `AgUi.Protocol.Tests` | `tests/` | `tests/AgUi.Protocol.Tests/` | Unit tests for AG-UI event parsing and accumulator logic |
+| `A2Ui.AgUi.Tests` | `tests/` | `tests/A2Ui.AgUi.Tests/` | Unit, lifecycle, and telemetry tests for `AgentEventBridge` using a deterministic fake `IUiDispatcher` |
+| `A2Ui.Avalonia.Tests` | `tests/` | `tests/A2Ui.Avalonia.Tests/` | Headless Avalonia UI tests, telemetry scenarios, and specification suites |
+| `A2Ui.Blazor.Tests` | `tests/` | `tests/A2Ui.Blazor.Tests/` | bUnit component, security, DI, reactivity, telemetry, and shared contract tests |
+| `A2Ui.Blazor.E2E.Tests` | `tests/` | `tests/A2Ui.Blazor.E2E.Tests/` | Tier 2 real-browser Playwright + AxeCore E2E tests (`[Trait("Category", "E2E")]`) |
+| `A2Ui.Renderer.ContractTests` | `tests/` | `tests/A2Ui.Renderer.ContractTests/` | Shared non-test library (`IsTestProject=false`) containing cross-renderer contract and upstream E2E scenarios |
+| `A2Ui.TestHelpers` | `tests/` | `tests/A2Ui.TestHelpers/` | Shared non-test library (`IsTestProject=false`) providing `TestLoggerProvider` and `TestActivityListener` |
+| `A2Ui.Avalonia.Gallery` | `samples/` | `samples/A2Ui.Avalonia.Gallery/` | Offline desktop gallery with 79 specification examples across `v0.9`, `v0.9.1`, and `v1.0` |
+| `A2Ui.Avalonia.Shell` | `samples/` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
+| `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`) with strict CSP headers |
+| `A2Ui.Blazor.Gallery.Client` | `samples/` | `samples/A2Ui.Blazor.Gallery.Client/` | Blazor WebAssembly client project for `A2Ui.Blazor.Gallery` |
 
 ## Build, test, pack, and run
 
 ```bash
+# Verify formatting and build all 17 projects
 dotnet format A2Ui.slnx --verify-no-changes
 dotnet build A2Ui.slnx --configuration Release
-dotnet test A2Ui.slnx --configuration Release --no-build
+
+# Tier 0 + Tier 1 tests (browser-free)
+dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+
+# Tier 2 tests (real-browser Playwright E2E; install Chromium once)
+pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+dotnet test tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
+
+# Lockstep NuGet packaging (all 5 src/ packages in lock-step:a2ui)
 bash tools/pack.sh
 bash tools/pack.sh --local
+
+# Sample applications
 dotnet run --project samples/A2Ui.Avalonia.Gallery/A2Ui.Avalonia.Gallery.csproj --configuration Release
 dotnet run --project samples/A2Ui.Avalonia.Shell/A2Ui.Avalonia.Shell.csproj --configuration Release
+dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --configuration Release
 ```
 
 ## Documentation
@@ -117,6 +150,7 @@ dotnet run --project samples/A2Ui.Avalonia.Shell/A2Ui.Avalonia.Shell.csproj --co
 * [`TELEMETRY.md`](TELEMETRY.md)
 * [`samples/A2Ui.Avalonia.Gallery/README.md`](samples/A2Ui.Avalonia.Gallery/README.md)
 * [`samples/A2Ui.Avalonia.Shell/README.md`](samples/A2Ui.Avalonia.Shell/README.md)
+* [`samples/A2Ui.Blazor.Gallery/README.md`](samples/A2Ui.Blazor.Gallery/README.md)
 * [`specification/v0_9_1/docs/a2ui_protocol.md`](specification/v0_9_1/docs/a2ui_protocol.md) and [`specification/v1_0/docs/a2ui_protocol.md`](specification/v1_0/docs/a2ui_protocol.md)
 
 ## License
