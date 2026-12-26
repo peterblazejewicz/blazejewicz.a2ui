@@ -15,6 +15,7 @@ using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Tabs;
+using Blazejewicz.A2Ui.Core.Versioning;
 using Blazejewicz.AgUi.Protocol.Transport;
 using Xunit;
 
@@ -76,10 +77,14 @@ public sealed class V10AvaloniaPhaseTests
     {
         var catalog = new CatalogRegistry();
 
-        var surface = new Surface("s1", A2UiProtocol.BasicCatalogIdV10)
+        var manager = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.Lenient });
+        manager.Process(new A2UiOperation.CreateSurface
         {
+            SurfaceId = "s1",
+            CatalogId = A2UiProtocol.BasicCatalogIdV10,
             SupportedCatalogIds = [A2UiProtocol.BasicCatalogIdV10],
-        };
+        });
+        var surface = manager.GetSurface("s1")!;
 
         var comp = new TextComponent { Id = "txt1", CatalogId = "https://unauthorized.org/catalog.json" };
 

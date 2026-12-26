@@ -6,19 +6,15 @@ namespace Blazejewicz.A2Ui.Core.Surfaces;
 public static class SurfaceVersionExtensions
 {
     /// <summary>
-    /// Resolves the typed protocol version of the surface using <see cref="Surface.ProtocolVersion"/>,
-    /// theme presence, and <see cref="Surface.CatalogId"/> heuristics.
+    /// Resolves the typed protocol version of the surface using <see cref="Surface.Version"/>.
     /// </summary>
-    public static A2UiProtocolVersion GetVersion(this Surface surface)
-    {
-        if (
-            !string.IsNullOrEmpty(surface.ProtocolVersion)
-            && A2UiProtocolVersionExtensions.TryParse(surface.ProtocolVersion, out A2UiProtocolVersion parsed)
-        )
-        {
-            return parsed;
-        }
+    public static A2UiProtocolVersion GetVersion(this Surface surface) => surface.Version;
 
+    /// <summary>
+    /// Infers the protocol version of a surface from theme presence and <see cref="Surface.CatalogId"/> heuristics.
+    /// </summary>
+    internal static A2UiProtocolVersion InferVersion(Surface surface)
+    {
         if (surface.Theme is not null)
         {
             return A2UiProtocolVersion.V091;

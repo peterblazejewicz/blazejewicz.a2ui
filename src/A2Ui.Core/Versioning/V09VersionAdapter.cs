@@ -89,17 +89,4 @@ public sealed class V09VersionAdapter : IVersionAdapter
 
         throw new A2UiMessageValidationException("No valid operation found in A2UiMessage.");
     }
-
-    /// <inheritdoc />
-    public InternalOperation AdaptAgentToRenderer(string json) => this.Adapt(json).ToLegacyOperation();
-
-    /// <inheritdoc />
-    public InternalOperation AdaptAgentToRenderer(JsonElement root) => this.Adapt(root).ToLegacyOperation();
-
-    /// <summary>
-    /// Adapts an incoming <see cref="A2UiMessage"/> instance into an internal operation.
-    /// </summary>
-    /// <param name="message">The v0.9/v0.9.1 message to adapt.</param>
-    /// <returns>The adapted internal operation.</returns>
-    public InternalOperation AdaptAgentToRenderer(A2UiMessage message) => this.Adapt(message).ToLegacyOperation();
 }

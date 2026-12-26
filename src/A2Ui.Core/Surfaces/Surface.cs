@@ -12,7 +12,7 @@ namespace Blazejewicz.A2Ui.Core.Surfaces;
 /// <see cref="Surface"/> is not thread-safe. In UI hosts, all component and <see cref="DataModel"/> mutations
 /// and reads must be serialized onto the owning host/UI thread (for example, Avalonia <c>Dispatcher.UIThread</c>
 /// or Blazor <c>InvokeAsync</c>), while off-thread parsing and validation can use
-/// <see cref="SurfaceManager.ParseAndAdapt(string)"/>.
+/// <see cref="SurfaceManager.Parse(string)"/>.
 /// </remarks>
 /// <param name="surfaceId">Unique identifier for this surface.</param>
 /// <param name="catalogId">Optional catalog identifier defining the default component set.</param>
@@ -24,17 +24,41 @@ public sealed class Surface(string surfaceId, string? catalogId = null)
     /// <summary>Catalog identifier defining the default allowed component set for this surface.</summary>
     public string? CatalogId { get; } = catalogId;
 
-    /// <summary>Protocol specification version of this surface ("1.0", "v0.9.1", etc.).</summary>
-    public string? ProtocolVersion { get; set; }
+    private A2UiProtocolVersion? _version;
+
+    /// <summary>Protocol specification version of this surface.</summary>
+    public A2UiProtocolVersion Version
+    {
+        get => this._version ?? SurfaceVersionExtensions.InferVersion(this);
+        internal set => this._version = value;
+    }
+
+    /// <summary>
+    /// Transitional wire-string protocol version ("1.0", "v0.9.1", etc.).
+    /// Removed in <c>P2-T13d</c>; prefer <see cref="Version"/>.
+    /// </summary>
+    public string? ProtocolVersion
+    {
+        get => this._version?.ToWireString();
+        set => this._version = value is not null && A2UiProtocolVersionExtensions.TryParse(value, out var parsed)
+            ? parsed
+            : null;
+    }
 
     /// <summary>Default catalog ID for this surface (alias for <see cref="CatalogId"/>).</summary>
     public string? DefaultCatalogId => this.CatalogId;
 
     /// <summary>Optional list of all catalog IDs supported on this surface for multi-catalog resolution.</summary>
-    public IReadOnlyList<string>? SupportedCatalogIds { get; set; }
+    public IReadOnlyList<string>? SupportedCatalogIds { get; internal set; }
 
     /// <summary>Optional component composition constraints defined by the catalog.</summary>
-    public IReadOnlyDictionary<string, CatalogComponentConstraint>? ComponentConstraints { get; set; }
+    public IReadOnlyDictionary<string, CatalogComponentConstraint>? ComponentConstraints { get; internal set; }
+
+    /// <summary>Raised when components or the data model mutate on this surface via <see cref="SurfaceManager"/>.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>Raises <see cref="Changed"/> after state mutations.</summary>
+    internal void NotifyChanged() => this.Changed?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Optional surface-level metadata.</summary>
     public SurfaceMetadata? Metadata { get; internal set; }

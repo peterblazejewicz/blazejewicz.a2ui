@@ -250,7 +250,7 @@ public sealed class V10ComponentConverterAndValidationTests
             }
             """;
 
-        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(EnvelopeJson));
+        var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.Adapt(EnvelopeJson));
         Assert.Contains("metadata", ex.Message);
         Assert.Contains(A2UiErrorCodes.ValidationFailed, ex.Message);
     }

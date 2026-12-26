@@ -22,72 +22,6 @@ public abstract record A2UiOperation
     /// <summary>Protocol version of the wire message that produced this operation.</summary>
     public A2UiProtocolVersion Version { get; init; } = A2UiProtocolVersion.V10;
 
-    /// <summary>Transitional conversion to legacy <see cref="InternalOperation"/> (removed in <c>P2-T13</c>).</summary>
-    internal abstract InternalOperation ToLegacyOperation();
-
-    /// <summary>Transitional conversion from legacy <see cref="InternalOperation"/> (removed in <c>P2-T13</c>).</summary>
-    internal static A2UiOperation FromLegacyOperation(InternalOperation operation) =>
-        operation switch
-        {
-            CreateSurfaceOp cs => new CreateSurface
-            {
-                SurfaceId = cs.SurfaceId,
-                CatalogId = cs.CatalogId,
-                Components = cs.Components,
-                DataModel = cs.DataModel,
-                Theme = cs.Theme,
-                SendDataModel = cs.SendDataModel,
-                Metadata = cs.Metadata,
-                SupportedCatalogIds = cs.SupportedCatalogIds,
-                EnforceUniqueness = cs.EnforceUniqueness,
-                Version = A2UiProtocolVersionExtensions.TryParse(cs.ProtocolVersion, out A2UiProtocolVersion v)
-                    ? v
-                    : A2UiProtocolVersion.V10,
-            },
-            UpdateComponentsOp uc => new UpdateComponents
-            {
-                SurfaceId = uc.SurfaceId,
-                Components = uc.Components,
-                Version = A2UiProtocolVersionExtensions.TryParse(uc.ProtocolVersion, out A2UiProtocolVersion v)
-                    ? v
-                    : A2UiProtocolVersion.V10,
-            },
-            UpdateDataModelOp ud => new UpdateDataModel
-            {
-                SurfaceId = ud.SurfaceId,
-                Path = ud.Path,
-                Value = ud.Value,
-                DeleteOnNull = ud.DeleteOnNull,
-                Version = A2UiProtocolVersionExtensions.TryParse(ud.ProtocolVersion, out A2UiProtocolVersion v)
-                    ? v
-                    : A2UiProtocolVersion.V10,
-            },
-            DeleteSurfaceOp ds => new DeleteSurface
-            {
-                SurfaceId = ds.SurfaceId,
-                Version = A2UiProtocolVersionExtensions.TryParse(ds.ProtocolVersion, out A2UiProtocolVersion v)
-                    ? v
-                    : A2UiProtocolVersion.V10,
-            },
-            CallRendererFunctionOp crf => new CallRendererFunction
-            {
-                SurfaceId = crf.SurfaceId,
-                FunctionCallId = crf.FunctionCallId,
-                CallFunction = crf.CallFunction,
-            },
-            AgentFunctionResponseOp afr => new AgentFunctionResponse
-            {
-                FunctionCallId = afr.FunctionCallId,
-                Value = afr.Value,
-                Error = afr.Error,
-            },
-            _ => throw new ArgumentOutOfRangeException(
-                nameof(operation),
-                operation.GetType().Name,
-                "Unsupported legacy InternalOperation subtype."
-            ),
-        };
-
     /// <summary>Operation representing a surface creation request.</summary>
     public sealed record CreateSurface : A2UiOperation
     {
@@ -123,21 +57,6 @@ public abstract record A2UiOperation
 
         /// <summary>Whether duplicate creation of an active surface ID must fail even in lenient mode (v1.0).</summary>
         public bool EnforceUniqueness { get; init; }
-
-        internal override InternalOperation ToLegacyOperation() =>
-            new CreateSurfaceOp
-            {
-                SurfaceId = this.SurfaceId,
-                CatalogId = this.CatalogId,
-                Components = this.Components,
-                DataModel = this.DataModel,
-                Theme = this.Theme,
-                SendDataModel = this.SendDataModel,
-                Metadata = this.Metadata,
-                SupportedCatalogIds = this.SupportedCatalogIds,
-                EnforceUniqueness = this.EnforceUniqueness,
-                ProtocolVersion = this.Version.ToWireString(),
-            };
     }
 
     /// <summary>Operation representing a component tree update.</summary>
@@ -154,14 +73,6 @@ public abstract record A2UiOperation
 
         /// <summary>Components to add or replace.</summary>
         public required IReadOnlyList<A2UiComponent> Components { get; init; }
-
-        internal override InternalOperation ToLegacyOperation() =>
-            new UpdateComponentsOp
-            {
-                SurfaceId = this.SurfaceId,
-                Components = this.Components,
-                ProtocolVersion = this.Version.ToWireString(),
-            };
     }
 
     /// <summary>Operation representing a data model update.</summary>
@@ -184,16 +95,6 @@ public abstract record A2UiOperation
 
         /// <summary>When <see langword="true"/>, <c>null</c> values delete the target path.</summary>
         public bool DeleteOnNull { get; init; }
-
-        internal override InternalOperation ToLegacyOperation() =>
-            new UpdateDataModelOp
-            {
-                SurfaceId = this.SurfaceId,
-                Path = this.Path,
-                Value = this.Value,
-                DeleteOnNull = this.DeleteOnNull,
-                ProtocolVersion = this.Version.ToWireString(),
-            };
     }
 
     /// <summary>Operation representing a surface deletion request.</summary>
@@ -207,13 +108,6 @@ public abstract record A2UiOperation
 
         /// <summary>Identifier of the surface to delete.</summary>
         public required string SurfaceId { get; init; }
-
-        internal override InternalOperation ToLegacyOperation() =>
-            new DeleteSurfaceOp
-            {
-                SurfaceId = this.SurfaceId,
-                ProtocolVersion = this.Version.ToWireString(),
-            };
     }
 
     /// <summary>Operation representing a renderer-executed function call request.</summary>
@@ -233,14 +127,6 @@ public abstract record A2UiOperation
 
         /// <summary>Function call payload to execute.</summary>
         public required FunctionCallValue CallFunction { get; init; }
-
-        internal override InternalOperation ToLegacyOperation() =>
-            new CallRendererFunctionOp
-            {
-                SurfaceId = this.SurfaceId,
-                FunctionCallId = this.FunctionCallId,
-                CallFunction = this.CallFunction,
-            };
     }
 
     /// <summary>Operation representing an agent's response to a renderer function call.</summary>
@@ -260,13 +146,5 @@ public abstract record A2UiOperation
 
         /// <summary>Error details when the agent-side function failed.</summary>
         public FunctionError? Error { get; init; }
-
-        internal override InternalOperation ToLegacyOperation() =>
-            new AgentFunctionResponseOp
-            {
-                FunctionCallId = this.FunctionCallId,
-                Value = this.Value,
-                Error = this.Error,
-            };
     }
 }

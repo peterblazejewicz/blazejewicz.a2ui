@@ -631,7 +631,7 @@ public sealed class ConformanceRpcAndRoutingTests
         if (expect.TryGetProperty("error", out JsonElement expectErr))
         {
             var adapter = new V10VersionAdapter();
-            Exception ex = Assert.ThrowsAny<Exception>(() => adapter.AdaptAgentToRenderer(messageEl));
+            Exception ex = Assert.ThrowsAny<Exception>(() => adapter.Adapt(messageEl));
             if (expectErr.TryGetProperty("message", out JsonElement msgEl))
             {
                 Assert.Contains(msgEl.GetString()!, ex.Message, StringComparison.OrdinalIgnoreCase);

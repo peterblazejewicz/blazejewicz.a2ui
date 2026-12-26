@@ -15,14 +15,14 @@ namespace Blazejewicz.A2Ui.Core.Surfaces;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="ParseAndAdapt(string)"/>, <see cref="ParseAndAdapt(JsonElement)"/>, and
-/// <see cref="ParseAndAdapt(ReadOnlySpan{byte})"/> are stateless and thread-safe for concurrent execution on
+/// <see cref="Parse(string)"/>, <see cref="Parse(JsonElement)"/>, and
+/// <see cref="Parse(ReadOnlySpan{byte})"/> are stateless and thread-safe for concurrent execution on
 /// background or worker threads.
 /// </para>
 /// <para>
 /// Although <see cref="SurfaceManager"/> synchronizes its internal surface registry and fires lifecycle events
 /// outside the lock, <see cref="Surface"/> and <see cref="DataModel"/> instances are not thread-safe. In UI hosts,
-/// <see cref="Process(InternalOperation)"/> (and its convenience overloads) as well as all <see cref="Surface"/>
+/// <see cref="Process(A2UiOperation)"/> (and its convenience overloads) as well as all <see cref="Surface"/>
 /// and <see cref="DataModel"/> mutations and reads must be serialized onto the owning host/UI thread
 /// (for example, Avalonia <c>Dispatcher.UIThread</c> or Blazor <c>InvokeAsync</c>).
 /// </para>
@@ -62,10 +62,10 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     public event EventHandler<DataModelUpdatedEventArgs>? DataModelUpdated;
 
     /// <summary>Raised when an inbound callRendererFunction message is received.</summary>
-    public event EventHandler<CallRendererFunctionOp>? CallRendererFunctionReceived;
+    public event EventHandler<A2UiOperation.CallRendererFunction>? CallRendererFunctionReceived;
 
     /// <summary>Raised when an inbound agentFunctionResponse message is received.</summary>
-    public event EventHandler<AgentFunctionResponseOp>? AgentFunctionResponseReceived;
+    public event EventHandler<A2UiOperation.AgentFunctionResponse>? AgentFunctionResponseReceived;
 
     /// <summary>Raised when a protocol or operational error occurs during message processing.</summary>
     public event EventHandler<RendererToAgentMessage>? ErrorReported;
@@ -163,30 +163,6 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             return false;
         }
     }
-
-    /// <summary>
-    /// Statelessly parses, validates, and adapts a raw JSON envelope string into a version-neutral
-    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
-    /// </summary>
-    /// <param name="json">The raw JSON envelope string.</param>
-    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
-    public static InternalOperation ParseAndAdapt(string json) => Parse(json).ToLegacyOperation();
-
-    /// <summary>
-    /// Statelessly validates and adapts a JSON element envelope into a version-neutral
-    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
-    /// </summary>
-    /// <param name="element">The root JSON element of the envelope.</param>
-    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
-    public static InternalOperation ParseAndAdapt(JsonElement element) => Parse(element).ToLegacyOperation();
-
-    /// <summary>
-    /// Statelessly parses, validates, and adapts a UTF-8 JSON envelope span into a version-neutral
-    /// <see cref="InternalOperation"/>. Safe to call concurrently from background worker threads.
-    /// </summary>
-    /// <param name="utf8Json">The UTF-8 encoded JSON envelope bytes.</param>
-    /// <returns>The validated, version-neutral <see cref="InternalOperation"/>.</returns>
-    public static InternalOperation ParseAndAdapt(ReadOnlySpan<byte> utf8Json) => Parse(utf8Json).ToLegacyOperation();
 
     /// <summary>
     /// Attempts to parse and process a raw JSON envelope string without throwing protocol or JSON exceptions.
@@ -311,12 +287,6 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         ArgumentNullException.ThrowIfNull(operation);
         this.DispatchOperation(operation, suppressThrow: false);
     }
-
-    /// <summary>
-    /// Processes an internal operation, updating internal state and raising events.
-    /// </summary>
-    public void Process(InternalOperation operation) =>
-        this.Process(A2UiOperation.FromLegacyOperation(operation));
 
     private A2UiProcessResult DispatchOperation(A2UiOperation operation, bool suppressThrow)
     {
@@ -579,6 +549,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                 componentsRootType
             );
             this.ComponentsUpdated?.Invoke(this, componentsArgs);
+            componentsArgs.Surface.NotifyChanged();
         }
         if (dataModelArgs is not null)
         {
@@ -589,14 +560,15 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                 dataModelTopLevelKeys
             );
             this.DataModelUpdated?.Invoke(this, dataModelArgs);
+            dataModelArgs.Surface.NotifyChanged();
         }
         if (operation is A2UiOperation.CallRendererFunction crfOp)
         {
-            this.CallRendererFunctionReceived?.Invoke(this, (CallRendererFunctionOp)crfOp.ToLegacyOperation());
+            this.CallRendererFunctionReceived?.Invoke(this, crfOp);
         }
         if (operation is A2UiOperation.AgentFunctionResponse afrOp)
         {
-            this.AgentFunctionResponseReceived?.Invoke(this, (AgentFunctionResponseOp)afrOp.ToLegacyOperation());
+            this.AgentFunctionResponseReceived?.Invoke(this, afrOp);
         }
 
         return diagnostic is null ? A2UiProcessResult.Ok : A2UiProcessResult.Fail(diagnostic);

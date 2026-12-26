@@ -21,9 +21,6 @@ public sealed class V10VersionAdapter : IVersionAdapter
         return this.Adapt(doc.RootElement);
     }
 
-    /// <inheritdoc />
-    public InternalOperation AdaptAgentToRenderer(string json) => this.Adapt(json).ToLegacyOperation();
-
     /// <summary>
     /// Adapts an in-memory <see cref="AgentToRendererMessage"/> instance into an <see cref="A2UiOperation"/>
     /// without re-serializing through JSON (preserving explicit <c>null</c> values on <c>updateDataModel</c>).
@@ -65,16 +62,6 @@ public sealed class V10VersionAdapter : IVersionAdapter
 
         throw new A2UiMessageValidationException("No valid operation found in AgentToRendererMessage.");
     }
-
-    /// <summary>
-    /// Adapts an in-memory <see cref="AgentToRendererMessage"/> instance into an internal operation
-    /// without re-serializing through JSON (preserving explicit <c>null</c> values on <c>updateDataModel</c>).
-    /// </summary>
-    public InternalOperation AdaptAgentToRenderer(AgentToRendererMessage message) =>
-        this.Adapt(message).ToLegacyOperation();
-
-    /// <inheritdoc />
-    public InternalOperation AdaptAgentToRenderer(JsonElement root) => this.Adapt(root).ToLegacyOperation();
 
     /// <inheritdoc />
     public A2UiOperation Adapt(JsonElement root)
