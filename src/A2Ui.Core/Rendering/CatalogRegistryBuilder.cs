@@ -59,27 +59,33 @@ public sealed class CatalogRegistryBuilder<TEntry>(ILogger? logger = null)
         return this;
     }
 
-    /// <summary>Builds a <see cref="CatalogRegistry{TEntry}"/> with an immediately frozen entry snapshot.</summary>
-    /// <returns>The constructed and frozen catalog registry.</returns>
-    public CatalogRegistry<TEntry> Build()
+    /// <summary>Populates and freezes an existing <see cref="CatalogRegistry{TEntry}"/> instance with the configured entries and sub-catalogs.</summary>
+    /// <param name="target">The registry instance to populate and freeze.</param>
+    public void Populate(CatalogRegistry<TEntry> target)
     {
-        CatalogRegistry<TEntry> registry = new(this._logger)
-        {
-            CatalogId = this.CatalogId,
-            ProtocolVersion = this.ProtocolVersion,
-        };
+        ArgumentNullException.ThrowIfNull(target);
+        target.CatalogId = this.CatalogId;
+        target.ProtocolVersion = this.ProtocolVersion;
 
         foreach (TEntry entry in this._entries.Values)
         {
-            registry.Register(entry);
+            target.Register(entry);
         }
 
         foreach ((string catalogId, CatalogRegistry<TEntry> subCatalog) in this._catalogs)
         {
-            registry.RegisterCatalog(catalogId, subCatalog, this._catalogVersions[catalogId]);
+            target.RegisterCatalog(catalogId, subCatalog, this._catalogVersions[catalogId]);
         }
 
-        registry.Freeze();
+        target.Freeze();
+    }
+
+    /// <summary>Builds a <see cref="CatalogRegistry{TEntry}"/> with an immediately frozen entry snapshot.</summary>
+    /// <returns>The constructed and frozen catalog registry.</returns>
+    public CatalogRegistry<TEntry> Build()
+    {
+        CatalogRegistry<TEntry> registry = new(this._logger);
+        this.Populate(registry);
         return registry;
     }
 }

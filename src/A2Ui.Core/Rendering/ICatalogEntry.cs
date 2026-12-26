@@ -11,11 +11,3 @@ public interface ICatalogEntry
     /// </summary>
     string ComponentType { get; }
 }
-
-/// <summary>
-/// Generic renderer-specific catalog entry contract parameterized by the UI node type.
-/// </summary>
-/// <typeparam name="TNode">The UI node type produced by the renderer (for example, a control or render fragment).</typeparam>
-public interface ICatalogEntry<TNode> : ICatalogEntry
-{
-}

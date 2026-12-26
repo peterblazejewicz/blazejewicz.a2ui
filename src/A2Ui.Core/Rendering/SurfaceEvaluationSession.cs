@@ -186,6 +186,16 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
             {
                 EvaluationLog.FailedToUpdateDataModel(this._state.Logger, path, ex);
             }
+
+            this.ReportRendererError(
+                new RendererError
+                {
+                    Code = A2UiErrorCodes.DataError,
+                    SurfaceId = this.Surface.SurfaceId,
+                    Path = path,
+                    Message = ex.Message,
+                }
+            );
         }
     }
 
@@ -1360,11 +1370,23 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 this.DispatchRpcCallback(() => this._state.OnRpcSettled(this.Surface));
             }
         }
-        catch
+        catch (OperationCanceledException)
         {
             if (cacheKey is not null)
             {
                 this._state.RpcCache?.RemoveInFlight(cacheKey);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (cacheKey is not null)
+            {
+                this._state.RpcCache?.RemoveInFlight(cacheKey);
+            }
+
+            if (this._state.Logger is not null)
+            {
+                EvaluationLog.RpcObservationFailed(this._state.Logger, ex);
             }
         }
     }
@@ -1707,5 +1729,12 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
             Message = "Failed to update data model at path '{Path}'"
         )]
         public static partial void FailedToUpdateDataModel(ILogger logger, string path, Exception exception);
+
+        [LoggerMessage(
+            EventId = 10,
+            Level = LogLevel.Warning,
+            Message = "Unhandled exception while observing async RPC task"
+        )]
+        public static partial void RpcObservationFailed(ILogger logger, Exception exception);
     }
 }

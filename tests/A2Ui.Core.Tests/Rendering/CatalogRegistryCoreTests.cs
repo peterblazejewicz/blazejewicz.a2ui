@@ -305,6 +305,29 @@ public sealed class CatalogRegistryCoreTests
     }
 
     [Fact]
+    public void Builder_Populate_ValidatesTargetAndPopulatesFrozenRegistry()
+    {
+        CatalogRegistryBuilder<TestCatalogEntry> builder = new()
+        {
+            CatalogId = CustomCatalogId,
+            ProtocolVersion = A2UiProtocol.Version091,
+        };
+        TestCatalogEntry entry = new("Widget", "populated");
+        builder.Register(entry);
+
+        Assert.Throws<ArgumentNullException>(() => builder.Populate(null!));
+
+        CatalogRegistry<TestCatalogEntry> target = new();
+        builder.Populate(target);
+
+        Assert.Equal(CustomCatalogId, target.CatalogId);
+        Assert.Equal(A2UiProtocol.Version091, target.ProtocolVersion);
+        Assert.True(target.TryGetEntry("Widget", out TestCatalogEntry? resolved));
+        Assert.Same(entry, resolved);
+        Assert.True(Assert.IsAssignableFrom<ICollection<string>>(target.RegisteredTypes).IsReadOnly);
+    }
+
+    [Fact]
     public void Register_WithCatalogId_CreatesSubCatalogAndResolvesEntry()
     {
         CatalogRegistry<TestCatalogEntry> root = new();

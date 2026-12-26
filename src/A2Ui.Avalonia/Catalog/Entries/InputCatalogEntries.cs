@@ -9,6 +9,7 @@ using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
@@ -927,10 +928,7 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
         s.IsNotifying = true;
         try
         {
-            JsonElement jsonArray = JsonSerializer.SerializeToElement(
-                selected,
-                A2UiJsonSerializerContext.Default.StringArray
-            );
+            JsonElement jsonArray = InputValueCodec.EncodeStringArray(selected);
             string serialized = JsonSerializer.Serialize(
                 selected,
                 A2UiJsonSerializerContext.Default.StringArray
@@ -1256,10 +1254,7 @@ public sealed class CheckBoxCatalogEntry : ICatalogEntry
                 try
                 {
                     bool checkedVal = box.IsChecked == true;
-                    JsonElement jsonBool = JsonSerializer.SerializeToElement(
-                        checkedVal,
-                        A2UiJsonSerializerContext.Default.Boolean
-                    );
+                    JsonElement jsonBool = InputValueCodec.EncodeBoolean(checkedVal);
                     InputHelper.NotifyValueChanged(
                         s.Context,
                         s.BindingPath,
@@ -1371,10 +1366,7 @@ public sealed class SliderCatalogEntry : ICatalogEntry
                     s.IsNotifying = true;
                     try
                     {
-                        JsonElement jsonNum = JsonSerializer.SerializeToElement(
-                            slider.Value,
-                            A2UiJsonSerializerContext.Default.Double
-                        );
+                        JsonElement jsonNum = InputValueCodec.EncodeNumber(slider.Value);
                         InputHelper.NotifyValueChanged(
                             s.Context,
                             s.BindingPath,

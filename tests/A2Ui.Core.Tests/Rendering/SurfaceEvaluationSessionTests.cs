@@ -404,6 +404,161 @@ public sealed class SurfaceEvaluationSessionTests
         Assert.Equal(surface.SurfaceId, error.SurfaceId);
     }
 
+    [Fact]
+    public void UpdateDataModel_OnInvalidPointer_LogsWarningAndReportsDataError()
+    {
+        using TestLoggerProvider logProvider = new();
+        using ILoggerFactory loggerFactory = logProvider.CreateFactory();
+        Surface surface = CreateV10Surface("{}");
+        List<RendererError> errors = [];
+        int changedCount = 0;
+
+        SurfaceEvaluationSession session = new(
+            surface,
+            FunctionRegistry.CreateDefault(),
+            logger: loggerFactory.CreateLogger<SurfaceEvaluationSession>(),
+            onDataModelChanged: (_, _) => changedCount++,
+            onRendererError: errors.Add
+        );
+
+        session.UpdateDataModel("/__proto__/polluted", "value");
+
+        Assert.Equal(0, changedCount);
+        RendererError error = Assert.Single(errors);
+        error.Validate();
+        Assert.Equal(A2UiErrorCodes.DataError, error.Code);
+        Assert.Equal(surface.SurfaceId, error.SurfaceId);
+        Assert.Equal("/__proto__/polluted", error.Path);
+        Assert.False(string.IsNullOrEmpty(error.Message));
+        Assert.Contains(logProvider.Entries, e => e.EventId.Id == 9 && e.Level == LogLevel.Warning);
+    }
+
+    [Fact]
+    public async Task ObserveRpcTaskAsync_LogsWarningOnFaultAndClearsInFlightSilentlyOnCancelAsync()
+    {
+        using TestLoggerProvider logProvider = new();
+        using ILoggerFactory loggerFactory = logProvider.CreateFactory();
+        ILogger logger = loggerFactory.CreateLogger<SurfaceEvaluationSession>();
+
+        // Case 1: Unexpected exception during async RPC observation logs EventId 10 Warning.
+        using (RpcHandler rpcHandler = new())
+        {
+            List<CallAgentFunction> calls = [];
+            rpcHandler.MessageOutbound += msg =>
+            {
+                if (msg.CallAgentFunction is { } call)
+                {
+                    calls.Add(call);
+                }
+            };
+
+            TaskCompletionSource loggedTcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            Surface surface = CreateV10Surface("{}");
+            SurfaceRpcCache cache = new();
+            SurfaceEvaluationSession session = new(
+                surface,
+                FunctionRegistry.CreateDefault(),
+                rpcHandler: rpcHandler,
+                rpcCache: cache,
+                logger: new CallbackLogger(logger, entry =>
+                {
+                    if (entry.EventId == 10)
+                    {
+                        loggedTcs.TrySetResult();
+                    }
+                }),
+                onRpcSettled: _ => throw new InvalidOperationException("settlement exploded")
+            )
+            {
+                UiDispatcher = new RecordingDispatcher(),
+            };
+
+            DynamicValue callDv = DynamicValue.FromFunctionCall(
+                new FunctionCallValue { Call = "remoteEcho", CatalogId = A2UiProtocol.BasicCatalogIdV10 }
+            );
+            Assert.Null(session.Resolve(callDv));
+            CallAgentFunction call = Assert.Single(calls);
+
+            rpcHandler.HandleAgentFunctionResponse(new FunctionResponse
+            {
+                FunctionCallId = call.FunctionCallId,
+                Value = ParseElement("\"ok\""),
+            });
+
+            await loggedTcs.Task
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+                .ConfigureAwait(true);
+            Assert.Contains(logProvider.Entries, e => e.EventId.Id == 10 && e.Level == LogLevel.Warning);
+        }
+
+        // Case 2: Cancellation clears in-flight key without logging EventId 10.
+        int warningCountBeforeCancel = logProvider.Entries.Count;
+        using CancellationTokenSource cancelCts = new();
+        using RpcHandler cancelHandler = new();
+        List<CallAgentFunction> cancelCalls = [];
+        cancelHandler.MessageOutbound += msg =>
+        {
+            if (msg.CallAgentFunction is { } call)
+            {
+                cancelCalls.Add(call);
+            }
+        };
+
+        Surface cancelSurface = CreateV10Surface("{}");
+        SurfaceRpcCache cancelCache = new();
+        SurfaceEvaluationSession cancelSession = new(
+            cancelSurface,
+            FunctionRegistry.CreateDefault(),
+            rpcHandler: cancelHandler,
+            rpcCache: cancelCache,
+            logger: logger,
+            surfaceCancellation: cancelCts.Token
+        );
+
+        DynamicValue cancelCallDv = DynamicValue.FromFunctionCall(
+            new FunctionCallValue { Call = "remoteCancel", CatalogId = A2UiProtocol.BasicCatalogIdV10 }
+        );
+        Assert.Null(cancelSession.Resolve(cancelCallDv));
+        Assert.Single(cancelCalls);
+
+        // Cancelling surfaceCancellation triggers OperationCanceledException inside ObserveRpcTaskAsync;
+        // verify zero new EventId 10 warnings and that a retry dispatches a fresh RPC call.
+        await cancelCts.CancelAsync().ConfigureAwait(true);
+        await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+        Assert.Equal(warningCountBeforeCancel, logProvider.Entries.Count);
+
+        SurfaceEvaluationSession retrySession = new(
+            cancelSurface,
+            FunctionRegistry.CreateDefault(),
+            rpcHandler: cancelHandler,
+            rpcCache: cancelCache,
+            logger: logger
+        );
+        Assert.Null(retrySession.Resolve(cancelCallDv));
+        Assert.Equal(2, cancelCalls.Count);
+    }
+
+    private sealed class CallbackLogger(ILogger inner, Action<(EventId EventId, LogLevel Level)> onLog) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => inner.BeginScope(state);
+
+        public bool IsEnabled(LogLevel logLevel) => inner.IsEnabled(logLevel);
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
+        {
+            inner.Log(logLevel, eventId, state, exception, formatter);
+            onLog((eventId, logLevel));
+        }
+    }
+
     private static Surface CreateV10Surface(string json)
     {
         Surface surface = new("surface-1", A2UiProtocol.BasicCatalogIdV10)

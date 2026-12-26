@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
-using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.Logging;
@@ -114,22 +113,27 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
 /// </summary>
 public sealed class CatalogRegistryBuilder(ILogger<CatalogRegistry>? logger = null)
 {
-    private readonly Dictionary<string, ICatalogEntry> _entries = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, CatalogRegistry> _catalogs = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> _catalogVersions = new(StringComparer.Ordinal);
+    private readonly Core.Rendering.CatalogRegistryBuilder<ICatalogEntry> _inner = new(logger);
     private readonly ILogger<CatalogRegistry>? _logger = logger;
 
     /// <summary>Identifier for the resulting catalog (default: Basic Catalog v1.0).</summary>
-    public string CatalogId { get; set; } = A2UiProtocol.BasicCatalogIdV10;
+    public string CatalogId
+    {
+        get => this._inner.CatalogId;
+        set => this._inner.CatalogId = value;
+    }
 
     /// <summary>Protocol specification version for the resulting catalog (default: "1.0").</summary>
-    public string ProtocolVersion { get; set; } = A2UiProtocol.Version10;
+    public string ProtocolVersion
+    {
+        get => this._inner.ProtocolVersion;
+        set => this._inner.ProtocolVersion = value;
+    }
 
     /// <summary>Register a catalog entry. Throws if already registered.</summary>
     public CatalogRegistryBuilder Register(ICatalogEntry entry)
     {
-        ArgumentNullException.ThrowIfNull(entry);
-        this._entries.Add(entry.ComponentType, entry);
+        this._inner.Register(entry);
         return this;
     }
 
@@ -159,32 +163,15 @@ public sealed class CatalogRegistryBuilder(ILogger<CatalogRegistry>? logger = nu
         string? protocolVersion = null
     )
     {
-        ArgumentNullException.ThrowIfNull(catalog);
-        this._catalogs[catalogId] = catalog;
-        this._catalogVersions[catalogId] = protocolVersion ?? catalog.ProtocolVersion;
+        this._inner.RegisterCatalog(catalogId, catalog, protocolVersion);
         return this;
     }
 
     /// <summary>Builds a <see cref="CatalogRegistry"/> with an immediately frozen entry snapshot.</summary>
     public CatalogRegistry Build()
     {
-        var registry = new CatalogRegistry(this._logger)
-        {
-            CatalogId = this.CatalogId,
-            ProtocolVersion = this.ProtocolVersion,
-        };
-
-        foreach (var entry in this._entries.Values)
-        {
-            registry.Register(entry);
-        }
-
-        foreach (var (catalogId, subCatalog) in this._catalogs)
-        {
-            registry.RegisterCatalog(catalogId, subCatalog, this._catalogVersions[catalogId]);
-        }
-
-        registry.Freeze();
+        var registry = new CatalogRegistry(this._logger);
+        this._inner.Populate(registry);
         return registry;
     }
 }
