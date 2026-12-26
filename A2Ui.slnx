@@ -24,5 +24,7 @@
   <Folder Name="/samples/">
     <Project Path="samples/A2Ui.Avalonia.Gallery/A2Ui.Avalonia.Gallery.csproj" />
     <Project Path="samples/A2Ui.Avalonia.Shell/A2Ui.Avalonia.Shell.csproj" />
+    <Project Path="samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj" />
+    <Project Path="samples/A2Ui.Blazor.Gallery.Client/A2Ui.Blazor.Gallery.Client.csproj" />
   </Folder>
 </Solution>

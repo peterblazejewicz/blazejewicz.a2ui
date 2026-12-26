@@ -1,0 +1,218 @@
+@implements IDisposable
+@inject IGalleryExampleSource ExampleSource
+@inject SurfaceManager SurfaceManager
+@inject PersistentComponentState ApplicationState
+
+<div class="gallery-shell">
+    <header class="gallery-header">
+        <h1>A2UI Blazor Gallery</h1>
+        <nav aria-label="Render modes" class="gallery-nav">
+            <a href="/server">Server</a>
+            <a href="/wasm">WebAssembly</a>
+            <a href="/auto">Auto</a>
+        </nav>
+        <span class="gallery-mode-badge" data-a2ui-render-mode="@RendererInfo.Name">
+            @ModeLabel (@RendererInfo.Name@(RendererInfo.IsInteractive ? " · interactive" : " · prerender"))
+        </span>
+    </header>
+
+    <div class="gallery-layout">
+        <aside class="gallery-sidebar" aria-label="Example selector">
+            <div class="gallery-filters">
+                <label for="gallery-version-filter">Version</label>
+                <select id="gallery-version-filter" @bind="_versionFilter">
+                    <option value="all">All (@_examples.Count)</option>
+                    <option value="v1.0">v1.0</option>
+                    <option value="v0.9.1">v0.9 / v0.9.1</option>
+                </select>
+                <input type="search" placeholder="Filter examples..." @bind="_searchText" @bind:event="oninput" aria-label="Filter examples" />
+            </div>
+
+            <ul class="gallery-example-list">
+                @foreach (GalleryExampleItem item in FilteredExamples)
+                {
+                    bool isSelected = item.Id == _selectedId && item.ProtocolVersion == _selectedVersion;
+                    <li @key="@($"{item.ProtocolVersion}:{item.Filename}")">
+                        <button type="button"
+                                class="@(isSelected ? "selected" : null)"
+                                aria-current="@(isSelected ? "true" : null)"
+                                @onclick="() => SelectExample(item)">
+                            <span class="example-title">@item.Title</span>
+                            <span class="example-version">@item.ProtocolVersion</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </aside>
+
+        <main class="gallery-main">
+            @if (_activeExample is not null && _activeSurfaceId is not null)
+            {
+                <section class="gallery-preview-header">
+                    <h2>@_activeExample.Title</h2>
+                    <p>@_activeExample.Description</p>
+                </section>
+
+                <section class="gallery-surface-frame">
+                    <A2UiSurface @key="_activeSurfaceId"
+                                 SurfaceId="@_activeSurfaceId"
+                                 OnUserAction="HandleUserAction"
+                                 OnErrorReported="HandleErrorReported"
+                                 OnDataModelChanged="HandleDataModelChanged" />
+                </section>
+            }
+            else if (_loadError is not null)
+            {
+                <p role="alert">Failed to load gallery examples: @_loadError</p>
+            }
+            else
+            {
+                <p>No examples loaded.</p>
+            }
+
+            <section class="gallery-log" aria-label="Event log">
+                <h3>Event Log (@_eventLog.Count)</h3>
+                <ul>
+                    @foreach (string entry in _eventLog)
+                    {
+                        <li><code>@entry</code></li>
+                    }
+                </ul>
+            </section>
+        </main>
+    </div>
+</div>
+
+@code {
+    private const string PersistedExamplesKey = "a2ui-gallery-examples";
+    private const string PersistedSelectedIdKey = "a2ui-gallery-selected-id";
+    private const string PersistedSelectedVersionKey = "a2ui-gallery-selected-version";
+
+    private IReadOnlyList<GalleryExampleItem> _examples = [];
+    private GalleryExampleItem? _activeExample;
+    private string? _activeSurfaceId;
+    private string? _selectedId;
+    private string? _selectedVersion;
+    private string _versionFilter = "all";
+    private string _searchText = string.Empty;
+    private string? _loadError;
+    private readonly List<string> _eventLog = [];
+    private PersistingComponentStateSubscription _persistingSubscription;
+
+    /// <summary>Gets or sets the human-readable render mode label shown in the header badge.</summary>
+    [Parameter]
+    public string ModeLabel { get; set; } = "Blazor";
+
+    private IEnumerable<GalleryExampleItem> FilteredExamples =>
+        this._examples.Where(e =>
+            (this._versionFilter == "all" || e.ProtocolVersion == this._versionFilter)
+            && (
+                string.IsNullOrWhiteSpace(this._searchText)
+                || e.Title.Contains(this._searchText, StringComparison.OrdinalIgnoreCase)
+                || e.Filename.Contains(this._searchText, StringComparison.OrdinalIgnoreCase)
+            )
+        );
+
+    /// <inheritdoc />
+    protected override async Task OnInitializedAsync()
+    {
+        this._persistingSubscription = this.ApplicationState.RegisterOnPersisting(this.PersistState);
+
+        try
+        {
+            if (this.ApplicationState.TryTakeFromJson<GalleryExampleItem[]>(PersistedExamplesKey, out GalleryExampleItem[]? restored) && restored is not null)
+            {
+                this._examples = restored;
+            }
+            else
+            {
+                this._examples = await this.ExampleSource.LoadAsync().ConfigureAwait(false);
+            }
+
+            this.ApplicationState.TryTakeFromJson<string>(PersistedSelectedIdKey, out this._selectedId);
+            this.ApplicationState.TryTakeFromJson<string>(PersistedSelectedVersionKey, out this._selectedVersion);
+
+            GalleryExampleItem? initial = this._examples.FirstOrDefault(e =>
+                e.Id == this._selectedId && e.ProtocolVersion == this._selectedVersion
+            ) ?? this._examples.FirstOrDefault();
+
+            if (initial is not null)
+            {
+                this.SelectExample(initial);
+            }
+        }
+        catch (Exception ex)
+        {
+            this._loadError = ex.Message;
+        }
+    }
+
+    private Task PersistState()
+    {
+        this.ApplicationState.PersistAsJson(PersistedExamplesKey, this._examples);
+        this.ApplicationState.PersistAsJson(PersistedSelectedIdKey, this._selectedId);
+        this.ApplicationState.PersistAsJson(PersistedSelectedVersionKey, this._selectedVersion);
+        return Task.CompletedTask;
+    }
+
+    private void SelectExample(GalleryExampleItem item)
+    {
+        this._activeExample = item;
+        this._selectedId = item.Id;
+        this._selectedVersion = item.ProtocolVersion;
+        this._eventLog.Clear();
+
+        this.SurfaceManager.Clear();
+        string? lastSurfaceId = null;
+        foreach (string rawMessage in item.RawJsonMessages)
+        {
+            A2UiProcessResult result = this.SurfaceManager.TryProcess(rawMessage);
+            if (!result.Succeeded)
+            {
+                foreach (A2UiDiagnostic diagnostic in result.Diagnostics)
+                {
+                    this._eventLog.Add($"DIAGNOSTIC [{diagnostic.Code}]: {diagnostic.Message}");
+                }
+            }
+            else
+            {
+                lastSurfaceId ??= this.SurfaceManager.GetSurfaces().FirstOrDefault()?.SurfaceId;
+            }
+        }
+
+        this._activeSurfaceId = lastSurfaceId ?? item.Id;
+    }
+
+    private void HandleUserAction(UserActionEventArgs args)
+    {
+        Surface? surface = this.SurfaceManager.GetSurface(args.SurfaceId);
+        string payload = surface is not null
+            ? A2UiActionSerializer.Serialize(args, surface)
+            : $"{args.ActionName} ({args.ComponentId})";
+        this._eventLog.Insert(0, $"ACTION: {payload}");
+        this.TrimLog();
+    }
+
+    private void HandleErrorReported(RendererToAgentMessage error)
+    {
+        this._eventLog.Insert(0, $"ERROR [{error.Error?.Code}]: {error.Error?.Message}");
+        this.TrimLog();
+    }
+
+    private void HandleDataModelChanged(string path)
+    {
+        this._eventLog.Insert(0, $"DATA: {path}");
+        this.TrimLog();
+    }
+
+    private void TrimLog()
+    {
+        if (this._eventLog.Count > 50)
+        {
+            this._eventLog.RemoveRange(50, this._eventLog.Count - 50);
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => this._persistingSubscription.Dispose();
+}

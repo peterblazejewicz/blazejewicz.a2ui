@@ -35,6 +35,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
   * `AgUi.Protocol/` (`Blazejewicz.AgUi.Protocol`): Streaming SSE parser (`SseEventParser`) and tool-call accumulator (`ToolCallArgsAccumulator`) built on `AGUI.Abstractions` (`1.0.1`) (`net10.0`).
   * `A2Ui.AgUi/` (`Blazejewicz.A2Ui.AgUi`): Framework-agnostic AG-UI event bridge (`AgentEventBridge`, `AgentEventBridgeOptions`, `AddA2UiAgUi`) parameterized by `IUiDispatcher` (`net10.0`).
   * `A2Ui.Avalonia/` (`Blazejewicz.A2Ui.Avalonia`): Native Avalonia `12.1.5` renderer over `A2Ui.Core.Rendering` with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`, `AvaloniaUiDispatcher`), render-time version scoping, media URL security filtering, and `AutomationId` node markers (`net10.0`; no `AgUi.Protocol` dependency).
+  * `A2Ui.Blazor/` (`Blazejewicz.A2Ui.Blazor`): ASP.NET Core Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`, `net10.0`, `<IsAotCompatible>true</IsAotCompatible>`) over `A2Ui.Core.Rendering` with 18 Basic Catalog v1 controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), 19-line ES module (`wwwroot/js/a2ui-interop.js`), opt-in `@layer a2ui` stylesheet, and scoped `AddA2UiBlazor()` DI (no `AgUi.Protocol` dependency).
 * `tests/`: Automated test projects and shared test utilities.
   * `A2Ui.Core.Tests/`: Unit tests and telemetry scenario tests for core functionality (`net10.0`).
   * `AgUi.Protocol.Tests/`: Unit tests for AG-UI streaming and accumulator logic (`net10.0`).
@@ -44,6 +45,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 * `samples/`: Avalonia desktop applications (`net10.0`).
   * `A2Ui.Avalonia.Gallery/`: Offline specification replay gallery with 79 examples across `v0.9`, `v0.9.1`, and `v1.0`.
   * `A2Ui.Avalonia.Shell/`: Connected desktop client communicating with A2A agents over JSON-RPC via `A2A.V0_3` (`1.0.0-preview4`).
+  * `A2Ui.Blazor.Gallery/` & `A2Ui.Blazor.Gallery.Client/`: Blazor Web App gallery sample supporting `/server` (`InteractiveServer`), `/wasm` (`InteractiveWebAssembly`), and `/auto` (`InteractiveAuto`) over the 79 golden examples with strict CSP headers.
 * `tools/pack.sh`: Lockstep NuGet packaging script supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
 * `README.md`, `TELEMETRY.md`: Architecture overview and observability reference.
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
@@ -56,7 +58,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 All projects in this repository build on the .NET 11 SDK (`11.0.101` via `global.json`) and target .NET 10 LTS exclusively:
 
 * Solution format: Microsoft Solution File (`A2Ui.slnx`).
-* Target frameworks: All 11 projects target .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs).
+* Target frameworks: All 14 projects target .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs).
 * Central Package Management (CPM): Dependencies and package versions are managed centrally in `Directory.Packages.props`. Do not declare package versions in individual `.csproj` files.
 * Build and packaging settings: Shared build configuration in `Directory.Build.props` enforces `Nullable` reference types, `TreatWarningsAsErrors=true`, `EnforceCodeStyleInBuild=true`, and lockstep `0.x` versioning (`VersionPrefix` + `VersionSuffix`). `Directory.Build.targets` pins intra-repository `<ProjectReference>` dependencies to exact `[version]` ranges in generated `.nuspec` files.
 * Testing platform: Tests run on the Microsoft Testing Platform (MTP) with xUnit v3.
