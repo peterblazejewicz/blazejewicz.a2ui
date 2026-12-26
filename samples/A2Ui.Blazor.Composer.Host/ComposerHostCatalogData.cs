@@ -83,7 +83,7 @@ internal static class ComposerHostCatalogData
     private static ComposerDemo BuildInteractiveButtonDemo()
     {
         string createJson = $$"""{"version":"1.0","createSurface":{"surfaceId":"interactive-btn","catalogId":"{{BasicCatalogId}}"} }""";
-        string componentsJson = """
+        const string ComponentsJson = """
             {
               "version": "1.0",
               "updateComponents": {
@@ -102,15 +102,15 @@ internal static class ComposerHostCatalogData
             "interactive-button",
             "Interactive Button",
             "Simple card with a clickable action button.",
-            [ParseElement(createJson), ParseElement(componentsJson)]
+            [ParseElement(createJson), ParseElement(ComponentsJson)]
         );
     }
 
     private static ComposerDemo BuildProfileFormDemo()
     {
         string createJson = $$"""{"version":"1.0","createSurface":{"surfaceId":"profile-form","catalogId":"{{BasicCatalogId}}"} }""";
-        string dataJson = """{"version":"1.0","updateDataModel":{"surfaceId":"profile-form","path":"/","value":{"name":"Ada Lovelace","newsletter":true}}}""";
-        string componentsJson = """
+        const string DataJson = """{"version":"1.0","updateDataModel":{"surfaceId":"profile-form","path":"/","value":{"name":"Ada Lovelace","newsletter":true}}}""";
+        const string ComponentsJson = """
             {
               "version": "1.0",
               "updateComponents": {
@@ -129,7 +129,7 @@ internal static class ComposerHostCatalogData
             "profile-form",
             "Profile Form",
             "Two-way bound form with action context.",
-            [ParseElement(createJson), ParseElement(dataJson), ParseElement(componentsJson)]
+            [ParseElement(createJson), ParseElement(DataJson), ParseElement(ComponentsJson)]
         );
     }
 

@@ -48,7 +48,7 @@ internal static class Program
             },
             configureAvalonia: avaloniaOptions =>
             {
-                if (baseUri is not null && baseUri.Scheme is "http" or "https")
+                if (baseUri?.Scheme is "http" or "https")
                 {
                     avaloniaOptions.ImageBaseUri = baseUri;
                 }
@@ -114,7 +114,7 @@ internal static class Program
     private static ComposerDemo BuildInteractiveButtonDemo()
     {
         string createJson = $$"""{"version":"1.0","createSurface":{"surfaceId":"interactive-btn","catalogId":"{{A2UiProtocol.BasicCatalogIdV10}}"} }""";
-        string componentsJson = """
+        const string ComponentsJson = """
             {
               "version": "1.0",
               "updateComponents": {
@@ -130,7 +130,7 @@ internal static class Program
             }
             """;
         using var createDoc = JsonDocument.Parse(createJson);
-        using var componentsDoc = JsonDocument.Parse(componentsJson);
+        using var componentsDoc = JsonDocument.Parse(ComponentsJson);
         return new ComposerDemo(
             "interactive-button",
             "Interactive Button",

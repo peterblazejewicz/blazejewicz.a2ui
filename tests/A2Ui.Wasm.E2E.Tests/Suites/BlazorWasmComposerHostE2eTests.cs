@@ -232,11 +232,20 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
     private static async Task<JsonElement> WaitForMessageTypeAsync(IPage page, string type, TimeSpan timeout)
     {
         const string Js = "(msgType) => window.__composerMessages.some(m => m && m.type === msgType)";
-        await page.WaitForFunctionAsync(
-            Js,
-            type,
-            new PageWaitForFunctionOptions { Timeout = (float)timeout.TotalMilliseconds }
-        ).ConfigureAwait(false);
+        try
+        {
+            await page.WaitForFunctionAsync(
+                Js,
+                type,
+                new PageWaitForFunctionOptions { Timeout = (float)timeout.TotalMilliseconds }
+            ).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            string received = await page.EvaluateAsync<string>("() => JSON.stringify(window.__composerMessages)").ConfigureAwait(false);
+            throw new TimeoutException($"Timed out waiting for Composer message '{type}'. Received: {received}", ex);
+        }
+
         return await GetLastMessageByTypeAsync(page, type).ConfigureAwait(false);
     }
 
@@ -283,7 +292,7 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
           "renderId": "__RENDER_ID__",
           "payload": [
             {"version":"1.0","createSurface":{"surfaceId":"all18","catalogId":"__CATALOG_ID__"}},
-            {"version":"1.0","updateDataModel":{"surfaceId":"all18","path":"/","value":{"text":"Hello","checked":true,"choice":"a","date":"2026-12-26","slider":50}}},
+            {"version":"1.0","updateDataModel":{"surfaceId":"all18","path":"/","value":{"text":"Hello","checked":true,"choice":["a"],"date":"2026-12-26","slider":50}}},
             {"version":"1.0","updateComponents":{"surfaceId":"all18","components":[
               {"id":"root","component":"Column","children":["card1","row1","list1","tabs1","modal1","div1","tf1","cb1","cp1","dt1","sl1","btn1"]},
               {"id":"card1","component":"Card","child":"cardText"},
@@ -295,7 +304,7 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
               {"id":"aud1","component":"AudioPlayer","url":"https://example.com/a.mp3"},
               {"id":"list1","component":"List","children":["li1"]},
               {"id":"li1","component":"Text","text":"List item"},
-              {"id":"tabs1","component":"Tabs","tabItems":[{"title":"Tab 1","child":"tabBody1"}]},
+              {"id":"tabs1","component":"Tabs","tabs":[{"title":"Tab 1","child":"tabBody1"}]},
               {"id":"tabBody1","component":"Text","text":"Tab body"},
               {"id":"modal1","component":"Modal","trigger":"modalTrigger","content":"modalContent"},
               {"id":"modalTrigger","component":"Button","child":"modalTrigLabel","action":{"event":{"name":"noop"}}},
