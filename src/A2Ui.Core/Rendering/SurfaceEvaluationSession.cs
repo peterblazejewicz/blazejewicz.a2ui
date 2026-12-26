@@ -280,7 +280,6 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         int depth,
         bool throwOnDepthExceeded,
         Func<FunctionCallValue, string?, int, string?> resolveFunction,
-        Action<string>? onPathRead = null,
         ILogger? logger = null
     )
     {
@@ -297,11 +296,6 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         if (value is DynamicValue.FunctionValue { Call: var fc })
         {
             return resolveFunction(fc, enclosingCatalogId, depth);
-        }
-
-        if (value is DynamicValue.PathValue { DataPath: var dataPath } && onPathRead is not null)
-        {
-            onPathRead(NormalizePointer(dataPath, basePath));
         }
 
         return dataModel.Resolve(value, basePath);
@@ -1144,15 +1138,22 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
     private bool IsCatalogKnown(string catalogId) =>
         this._state.IsKnownCatalog?.Invoke(catalogId) ?? IsBuiltInCatalog(catalogId);
 
-    private static bool IsBuiltInCatalog(string catalogId) =>
-        catalogId is "basic"
+    internal static bool IsBuiltInCatalog(string? catalogId)
+    {
+        if (string.IsNullOrEmpty(catalogId))
+        {
+            return true;
+        }
+
+        return catalogId is "basic"
             or "minimal"
             or A2UiProtocol.BasicCatalogIdV10
             or A2UiProtocol.BasicCatalogIdV091
             or A2UiProtocol.BasicCatalogIdV09
-        || catalogId.Contains("specification/v1_0/", StringComparison.Ordinal)
-        || catalogId.Contains("specification/v0_9/", StringComparison.Ordinal)
-        || catalogId.Contains("specification/v0_9_1/", StringComparison.Ordinal);
+            || catalogId.Contains("specification/v1_0/", StringComparison.Ordinal)
+            || catalogId.Contains("specification/v0_9/", StringComparison.Ordinal)
+            || catalogId.Contains("specification/v0_9_1/", StringComparison.Ordinal);
+    }
 
     private static bool IsRpcFunctionRegisteredForCatalog(
         RpcHandler? handler,

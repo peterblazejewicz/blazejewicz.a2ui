@@ -130,7 +130,7 @@ public class CatalogRegistry<TEntry>(ILogger? logger = null)
         }
 
         return this._catalogs.ContainsKey(catalogId)
-            || IsBuiltInCatalog(catalogId)
+            || SurfaceEvaluationSession.IsBuiltInCatalog(catalogId)
             || catalogId == this.CatalogId;
     }
 
@@ -162,7 +162,7 @@ public class CatalogRegistry<TEntry>(ILogger? logger = null)
                 return true;
             }
 
-            if (IsBuiltInCatalog(catId) || catId == this.CatalogId)
+            if (SurfaceEvaluationSession.IsBuiltInCatalog(catId) || catId == this.CatalogId)
             {
                 return this.TryGetEntry(componentType, out entry);
             }
@@ -233,7 +233,7 @@ public class CatalogRegistry<TEntry>(ILogger? logger = null)
                 return (null, $"Component type '{component.Component}' was not found in catalog '{catId}'.");
             }
 
-            if (IsBuiltInCatalog(catId) || catId == this.CatalogId)
+            if (SurfaceEvaluationSession.IsBuiltInCatalog(catId) || catId == this.CatalogId)
             {
                 if (this.TryGetEntry(component.Component, out TEntry? entry))
                 {
@@ -296,23 +296,6 @@ public class CatalogRegistry<TEntry>(ILogger? logger = null)
         }
 
         throw new A2UiCatalogException(errorMessage ?? $"Component type '{component.Component}' could not be resolved.");
-    }
-
-    private static bool IsBuiltInCatalog(string? catalogId)
-    {
-        if (string.IsNullOrEmpty(catalogId))
-        {
-            return true;
-        }
-
-        return catalogId is "basic"
-            or "minimal"
-            or A2UiProtocol.BasicCatalogIdV10
-            or A2UiProtocol.BasicCatalogIdV091
-            or A2UiProtocol.BasicCatalogIdV09
-            || catalogId.Contains("specification/v1_0/", StringComparison.Ordinal)
-            || catalogId.Contains("specification/v0_9/", StringComparison.Ordinal)
-            || catalogId.Contains("specification/v0_9_1/", StringComparison.Ordinal);
     }
 }
 

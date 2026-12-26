@@ -65,7 +65,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 | `CatalogRegistryLog` | `Blazejewicz.A2Ui.Core.Rendering.CatalogRegistry<TEntry>` | `1`–`2` | Control registration (`Debug`) and unknown component lookup misses (`Warning`). |
 | `CheckEvaluator` | Evaluation context `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.CheckEvaluator`) | `1` | Check condition evaluation failure warnings (`Warning`). |
 | `ActionDispatcherLog` | Evaluation context `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.ActionDispatcher`) | `15` | Component action evaluation failure warnings (`Warning`). |
-| `EvaluationLog` | Evaluation session `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.SurfaceEvaluationSession`) | `2`–`10` | Recursion depth, expression/function resolution, `formatString`, and data-model write-back warnings (`Warning`). |
+| `EvaluationLog` | Evaluation session `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.SurfaceEvaluationSession`) | `1`–`9` | Recursion depth, expression/function resolution, `formatString`, and data-model write-back warnings (`Warning`). |
 | `MediaLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.Entries.ImageCatalogEntry` | `1`–`2` | Oversized image skips and image download/decode failures (`Warning`). |
 | `RendererLog` | `Blazejewicz.A2Ui.Avalonia.A2UiRenderer` | `1`, `11`–`14` | Component rendering and template expansion (`Debug`); parent detach, unknown component, and cycle detection (`Warning`). |
 | `BridgeLog` | `Blazejewicz.A2Ui.AgUi.AgentEventBridge` | `1`–`10` | Processing loop start/completion (`Information`), event and tool-call dispatch (`Debug`), malformed/invalid message skips and missing tool-call IDs (`Warning`), and subscriber, UI dispatch, or stream failures (`Error`). |
