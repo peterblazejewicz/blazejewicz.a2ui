@@ -466,4 +466,109 @@ public sealed class V10ComponentUpdatesTests
         Assert.Contains("ValidationInfo", infoTb.Classes);
         Assert.Equal("Format: YYYY-MM-DD", infoTb.Text);
     }
+
+    [AvaloniaFact]
+    public void Renderer_StampsAutomationId_OnStaticAndUpdatedComponents()
+    {
+        var (manager, surface) = CreateSurface(
+            "aid-static",
+            A2UiProtocol.BasicCatalogIdV10,
+            A2UiProtocolVersion.V10
+        );
+        surface.DataModel.SetSnapshot(
+            System.Text.Json.JsonDocument.Parse("""{"msg":"First"}""").RootElement
+        );
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
+                    {
+                        Id = "root_col",
+                        Children = ChildList.FromIds("greeting_txt"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "greeting_txt",
+                        Text = DynamicValue.FromPath("/msg"),
+                    },
+                ],
+            }
+        );
+
+        using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
+        var root = Assert.IsType<StackPanel>(renderer.Render(surface));
+        var child = Assert.IsType<TextBlock>(root.Children[0]);
+
+        Assert.Equal("root_col", AutomationProperties.GetAutomationId(root));
+        Assert.Equal("greeting_txt", AutomationProperties.GetAutomationId(child));
+        Assert.Equal("First", child.Text);
+
+        // Re-render in place and verify AutomationId is preserved
+        surface.DataModel.Apply("/msg", System.Text.Json.JsonSerializer.SerializeToElement("Second"));
+        var updatedRoot = Assert.IsType<StackPanel>(renderer.Render(surface));
+        Assert.Same(root, updatedRoot);
+        Assert.Equal("root_col", AutomationProperties.GetAutomationId(updatedRoot));
+        Assert.Equal("greeting_txt", AutomationProperties.GetAutomationId(child));
+        Assert.Equal("Second", child.Text);
+    }
+
+    [AvaloniaFact]
+    public void Renderer_StampsScopedAutomationId_OnTemplateItemsAndNestedChildren()
+    {
+        var (manager, surface) = CreateSurface(
+            "aid-template",
+            A2UiProtocol.BasicCatalogIdV10,
+            A2UiProtocolVersion.V10
+        );
+        surface.DataModel.SetSnapshot(
+            System.Text.Json.JsonDocument.Parse("""{"items":[{"label":"Alpha"},{"label":"Beta"}]}""").RootElement
+        );
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ListComponent
+                    {
+                        Id = "item_list",
+                        Children = ChildList.FromTemplate("item_row", "/items"),
+                    },
+                    new RowComponent
+                    {
+                        Id = "item_row",
+                        Children = ChildList.FromIds("item_label"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "item_label",
+                        Text = DynamicValue.FromPath("label"),
+                    },
+                ],
+            }
+        );
+
+        using var renderer = new A2UiRenderer(CatalogRegistry.CreateDefault());
+        var viewer = Assert.IsType<ScrollViewer>(renderer.Render(surface));
+        var panel = Assert.IsType<StackPanel>(viewer.Content);
+
+        Assert.Equal("item_list", AutomationProperties.GetAutomationId(viewer));
+        Assert.Equal(2, panel.Children.Count);
+
+        var row0 = Assert.IsType<StackPanel>(panel.Children[0]);
+        var label0 = Assert.IsType<TextBlock>(row0.Children[0]);
+        var row1 = Assert.IsType<StackPanel>(panel.Children[1]);
+        var label1 = Assert.IsType<TextBlock>(row1.Children[0]);
+
+        Assert.Equal("item_row[0]", AutomationProperties.GetAutomationId(row0));
+        Assert.Equal("item_label[0]", AutomationProperties.GetAutomationId(label0));
+        Assert.Equal("Alpha", label0.Text);
+
+        Assert.Equal("item_row[1]", AutomationProperties.GetAutomationId(row1));
+        Assert.Equal("item_label[1]", AutomationProperties.GetAutomationId(label1));
+        Assert.Equal("Beta", label1.Text);
+    }
 }

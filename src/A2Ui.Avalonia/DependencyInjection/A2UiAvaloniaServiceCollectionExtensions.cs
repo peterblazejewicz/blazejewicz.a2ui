@@ -1,6 +1,7 @@
 using Blazejewicz.A2Ui.Avalonia;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Core.Functions;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -14,9 +15,10 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class A2UiAvaloniaServiceCollectionExtensions
 {
     /// <summary>
-    /// Register the default catalog (<see cref="CatalogRegistry.CreateDefault(ILoggerFactory?, A2UiAvaloniaOptions?, HttpClient?)"/>)
-    /// and function registry (<see cref="FunctionRegistry.CreateDefault(ILoggerFactory?)"/>) as
-    /// singletons. Both resolve an optional <see cref="ILoggerFactory"/> from the container so
+    /// Register the default catalog (<see cref="CatalogRegistry.CreateDefault(ILoggerFactory?, A2UiAvaloniaOptions?, HttpClient?)"/>),
+    /// function registry (<see cref="FunctionRegistry.CreateDefault(ILoggerFactory?)"/>), and
+    /// <see cref="IUiDispatcher"/> (<see cref="AvaloniaUiDispatcher.Instance"/>) as
+    /// singletons. Catalog and function registries resolve an optional <see cref="ILoggerFactory"/> from the container so
     /// catalog entries and function evaluation participate in the app's logging pipeline.
     /// </summary>
     /// <param name="services">The DI service collection to register into.</param>
@@ -53,6 +55,7 @@ public static class A2UiAvaloniaServiceCollectionExtensions
         services.TryAddSingleton<IFunctionRegistry>(sp =>
             FunctionRegistry.CreateDefault(sp.GetService<ILoggerFactory>())
         );
+        services.TryAddSingleton<IUiDispatcher>(AvaloniaUiDispatcher.Instance);
 
         return services;
     }

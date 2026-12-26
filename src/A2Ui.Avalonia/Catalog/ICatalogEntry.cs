@@ -8,14 +8,8 @@ namespace Blazejewicz.A2Ui.Avalonia.Catalog;
 /// Factory contract for a single A2UI component type.
 /// Implement this for each type you add to the catalog.
 /// </summary>
-public interface ICatalogEntry
+public interface ICatalogEntry : Core.Rendering.ICatalogEntry<Control>
 {
-    /// <summary>
-    /// A2UI component type string, e.g. "Text", "Button", "Column".
-    /// Must exactly match the value in A2UiComponent.Component.
-    /// </summary>
-    string ComponentType { get; }
-
     /// <summary>
     /// Create an Avalonia control for this component.
     /// Called on the UI thread (Dispatcher).

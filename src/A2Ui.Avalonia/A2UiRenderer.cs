@@ -12,6 +12,7 @@ using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.Logging;
@@ -28,7 +29,6 @@ public sealed class A2UiRenderer(
     IFunctionRegistry? functionRegistry = null,
     ILoggerFactory? loggerFactory = null,
     RpcHandler? rpcHandler = null,
-    A2UiAvaloniaOptions? options = null,
     IUrlLauncher? urlLauncher = null
 ) : IDisposable
 {
@@ -39,7 +39,6 @@ public sealed class A2UiRenderer(
     private readonly Dictionary<string, Dictionary<string, Control>> _surfaceCaches = [];
     private readonly Dictionary<string, SurfaceRpcCache> _rpcCaches = [];
     private readonly Dictionary<string, CancellationTokenSource> _surfaceCts = [];
-    private readonly A2UiAvaloniaOptions? _options = options;
     private readonly IUrlLauncher? _urlLauncher = urlLauncher;
     private bool _disposed;
 
@@ -99,10 +98,48 @@ public sealed class A2UiRenderer(
                 this._surfaceCts[surface.SurfaceId] = cts;
             }
 
+            var evaluationSession = new SurfaceEvaluationSession(
+                surface,
+                this._functionRegistry,
+                rpcHandler: this.RpcHandler,
+                rpcCache: rpcCache,
+                urlLauncher: this._urlLauncher,
+                logger: this._logger,
+                onUserAction: e => this.UserAction?.Invoke(this, e),
+                onDataModelChanged: (_, _) => this.DataModelChanged?.Invoke(this, new(surface.SurfaceId)),
+                onRendererError: error =>
+                    this.ErrorReported?.Invoke(
+                        this,
+                        new RendererToAgentMessage
+                        {
+                            Version = surface.Version.ToWireString(),
+                            Error = error,
+                        }
+                    ),
+                onRpcSettled: s =>
+                {
+                    if (
+                        !this._disposed
+                        && this._surfaceInstances.TryGetValue(s.SurfaceId, out var currentRef)
+                        && currentRef.TryGetTarget(out var currentSurface)
+                        && ReferenceEquals(currentSurface, s)
+                    )
+                    {
+                        _ = this.Render(s);
+                        this.DataModelChanged?.Invoke(this, new(s.SurfaceId));
+                    }
+                },
+                surfaceCancellation: cts.Token
+            )
+            {
+                IsKnownCatalog = this._catalog.IsKnownCatalog,
+                UiDispatcher = AvaloniaUiDispatcher.Instance,
+            };
+
             var session = new RenderSession(
                 surface,
                 this._catalog,
-                this._functionRegistry,
+                evaluationSession,
                 (surfaceId, eventName, payload, componentId, userMessage) =>
                 {
                     if (this.UserAction is { } userActionHandler)
@@ -120,37 +157,9 @@ public sealed class A2UiRenderer(
                         );
                     }
                 },
-                surfaceId => this.DataModelChanged?.Invoke(this, new(surfaceId)),
-                Logger: this._logger,
-                SurfaceCancellation: cts.Token,
-                RpcHandler: this.RpcHandler,
-                Options: this._options,
-                UrlLauncher: this._urlLauncher,
-                RpcCache: rpcCache,
-                OnRpcSettled: s =>
-                {
-                    if (
-                        !this._disposed
-                        && this._surfaceInstances.TryGetValue(s.SurfaceId, out var currentRef)
-                        && currentRef.TryGetTarget(out var currentSurface)
-                        && ReferenceEquals(currentSurface, s)
-                    )
-                    {
-                        _ = this.Render(s);
-                        this.DataModelChanged?.Invoke(this, new(s.SurfaceId));
-                    }
-                },
-                OnRendererError: error =>
-                    this.ErrorReported?.Invoke(
-                        this,
-                        new RendererToAgentMessage
-                        {
-                            Version = surface.Version.ToWireString(),
-                            Error = error,
-                        }
-                    )
+                Logger: this._logger
             );
-            var context = new RenderContext(session, cache);
+            var context = new RenderContext(session, evaluationSession, cache);
 
             var roots = surface.GetRootComponents().ToList();
 
@@ -295,33 +304,30 @@ public sealed class A2UiRenderer(
     private static readonly AttachedProperty<bool> s_isExplicitlyHiddenProperty =
         AvaloniaProperty.RegisterAttached<A2UiRenderer, Control, bool>("IsExplicitlyHidden");
 
+    internal static void ApplyAutomationId(Control control, string componentId, string? scopePrefix)
+    {
+        string automationId = string.IsNullOrEmpty(scopePrefix)
+            ? componentId
+            : $"{componentId}[{scopePrefix}]";
+        AutomationProperties.SetAutomationId(control, automationId);
+    }
+
     internal static void ApplyAccessibility(Control control, A2UiComponent component, IRenderContext context)
     {
-        var acc = component.Accessibility;
+        string? scopePrefix = (context as RenderContext)?.ScopePrefix;
+        ApplyAutomationId(control, component.Id, scopePrefix);
 
-        string? label = acc?.Label is not null ? context.Resolve(acc.Label) : null;
-        if (string.IsNullOrEmpty(label) && component is ImageComponent img && img.Description is not null)
+        if (context is not IA2UiEvaluationContext evalContext)
         {
-            label = context.Resolve(img.Description);
-        }
-
-        AutomationProperties.SetName(control, string.IsNullOrEmpty(label) ? null : label);
-
-        string? description = acc?.Description is not null ? context.Resolve(acc.Description) : null;
-        AutomationProperties.SetHelpText(control, string.IsNullOrEmpty(description) ? null : description);
-
-        bool supportsV10Accessibility =
-            context is not RenderContext rc || rc.Surface.Version == A2UiProtocolVersion.V10;
-
-        if (!supportsV10Accessibility)
-        {
-            AutomationProperties.SetLiveSetting(control, AutomationLiveSetting.Off);
-            control.SetValue(s_isExplicitlyHiddenProperty, false);
-            PropagateSubtreeAccessibilityView(control, HasExplicitlyHiddenAncestor(control));
             return;
         }
 
-        var setting = acc?.Live switch
+        AccessibilityProjectionResult projected = AccessibilityProjection.Project(component, evalContext);
+
+        AutomationProperties.SetName(control, projected.Label);
+        AutomationProperties.SetHelpText(control, projected.Description);
+
+        var setting = projected.Live switch
         {
             "polite" => AutomationLiveSetting.Polite,
             "assertive" => AutomationLiveSetting.Assertive,
@@ -329,15 +335,8 @@ public sealed class A2UiRenderer(
         };
         AutomationProperties.SetLiveSetting(control, setting);
 
-        bool isHidden = false;
-        if (acc?.Hidden is not null)
-        {
-            string? hiddenStr = context.Resolve(acc.Hidden);
-            isHidden = BuiltInFunctions.CoerceDynamicBoolean(hiddenStr);
-        }
-
-        control.SetValue(s_isExplicitlyHiddenProperty, isHidden);
-        bool effectiveHidden = isHidden || HasExplicitlyHiddenAncestor(control);
+        control.SetValue(s_isExplicitlyHiddenProperty, projected.IsHidden);
+        bool effectiveHidden = projected.IsHidden || HasExplicitlyHiddenAncestor(control);
         PropagateSubtreeAccessibilityView(control, effectiveHidden);
     }
 
@@ -441,17 +440,17 @@ public sealed class A2UiRenderer(
             case float f32:
                 return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
                 {
-                    ["value"] = DataModel.SerializeNumberToElement(f32),
+                    ["value"] = InputValueCodec.SerializeNumber(f32),
                 };
             case double f64:
                 return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
                 {
-                    ["value"] = DataModel.SerializeNumberToElement(f64),
+                    ["value"] = InputValueCodec.SerializeNumber(f64),
                 };
             case decimal dec:
                 return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
                 {
-                    ["value"] = DataModel.SerializeNumberToElement((double)dec),
+                    ["value"] = InputValueCodec.SerializeNumber((double)dec),
                 };
             default:
                 throw new ArgumentException(

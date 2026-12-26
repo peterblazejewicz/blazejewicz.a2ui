@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Functions;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Functions;
@@ -448,10 +449,10 @@ public sealed class FunctionRegistryTests
     {
         public string? LastLaunchedUrl { get; private set; }
 
-        public bool TryLaunchUrl(string url)
+        public ValueTask OpenAsync(Uri url, bool hasUserActivation, CancellationToken cancellationToken = default)
         {
-            this.LastLaunchedUrl = url;
-            return true;
+            this.LastLaunchedUrl = url.AbsoluteUri;
+            return ValueTask.CompletedTask;
         }
     }
 

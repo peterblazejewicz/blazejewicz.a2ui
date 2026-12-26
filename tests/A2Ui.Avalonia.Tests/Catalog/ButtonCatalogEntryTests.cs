@@ -88,7 +88,7 @@ public sealed class ButtonCatalogEntryTests
         btn.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
         Assert.Single(ctx.FiredEvents);
-        var payload = Assert.IsAssignableFrom<Dictionary<string, JsonElement>>(ctx.FiredEvents[0].Payload);
+        var payload = Assert.IsAssignableFrom<IReadOnlyDictionary<string, JsonElement>>(ctx.FiredEvents[0].Payload);
         Assert.Equal("peter", payload["user"].GetString());
         Assert.Equal("hello", payload["greeting"].GetString());
         Assert.Equal(10, payload["limit"].GetInt32());
@@ -117,7 +117,7 @@ public sealed class ButtonCatalogEntryTests
         btn.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
 
         Assert.Single(ctx.FiredEvents);
-        var payload = Assert.IsAssignableFrom<Dictionary<string, JsonElement>>(ctx.FiredEvents[0].Payload);
+        var payload = Assert.IsAssignableFrom<IReadOnlyDictionary<string, JsonElement>>(ctx.FiredEvents[0].Payload);
         Assert.Empty(payload);
     }
 

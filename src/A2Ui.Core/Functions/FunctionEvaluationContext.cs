@@ -21,19 +21,6 @@ public enum FunctionCallerRole
 }
 
 /// <summary>
-/// Abstraction for launching validated URLs on behalf of the <c>openUrl</c> function.
-/// </summary>
-public interface IUrlLauncher
-{
-    /// <summary>
-    /// Attempts to open the specified validated absolute URL.
-    /// </summary>
-    /// <param name="url">The validated absolute URL string (scheme is guaranteed to be http, https, mailto, or tel).</param>
-    /// <returns><see langword="true"/> if the URL was handled; otherwise <see langword="false"/>.</returns>
-    bool TryLaunchUrl(string url);
-}
-
-/// <summary>
 /// Contextual state and host services supplied during function evaluation.
 /// </summary>
 public sealed record FunctionEvaluationContext
@@ -47,14 +34,8 @@ public sealed record FunctionEvaluationContext
     /// <summary>Whether the invocation originated from an active user gesture.</summary>
     public bool IsUserActivated => this.CallerRole == FunctionCallerRole.RendererAction;
 
-    /// <summary>Optional URL launcher for <c>openUrl</c> invocations.</summary>
-    public IUrlLauncher? UrlLauncher { get; init; }
-
-    /// <summary>
-    /// Optional asynchronous URL launcher for <c>openUrl</c> invocations.
-    /// Supersedes <see cref="UrlLauncher"/> and takes precedence when both are configured.
-    /// </summary>
-    public Rendering.IUrlLauncher? AsyncUrlLauncher { get; init; }
+    /// <summary>Optional asynchronous URL launcher for <c>openUrl</c> invocations.</summary>
+    public Rendering.IUrlLauncher? UrlLauncher { get; init; }
 
     /// <summary>Optional culture used for locale-sensitive formatting.</summary>
     public CultureInfo? Culture { get; init; }

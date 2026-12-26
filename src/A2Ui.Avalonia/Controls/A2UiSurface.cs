@@ -7,6 +7,7 @@ using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.DependencyInjection;
@@ -248,7 +249,7 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         IUrlLauncher? urlLauncher = services.GetService<IUrlLauncher>();
         RpcHandler? rpcHandler = this._renderer.RpcHandler ?? services.GetService<RpcHandler>();
 
-        this.RebuildRenderer(catalog, functionRegistry, loggerFactory, options, urlLauncher, rpcHandler);
+        this.RebuildRenderer(catalog, functionRegistry, loggerFactory, urlLauncher, rpcHandler);
 
         if (this.Surface is not null)
         {
@@ -260,7 +261,6 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         CatalogRegistry catalog,
         IFunctionRegistry? functionRegistry,
         ILoggerFactory? loggerFactory,
-        A2UiAvaloniaOptions? options,
         IUrlLauncher? urlLauncher,
         RpcHandler? rpcHandler = null
     )
@@ -274,7 +274,6 @@ public sealed class A2UiSurface : ContentControl, IDisposable
             functionRegistry,
             loggerFactory,
             existingRpc,
-            options,
             urlLauncher
         );
         this.AttachRendererEvents(this._renderer);

@@ -1,10 +1,9 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
@@ -19,8 +18,8 @@ public sealed class IconCatalogEntry : ICatalogEntry
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (IconComponent)component;
-        string? svgPath = TryGetSvgPath(typed.Name, context);
-        if (svgPath is not null)
+        string? resolved = context.Resolve(typed.Name);
+        if (IconResolver.TryExtractSvgPath(typed.Name, resolved, out string? svgPath))
         {
             return new PathIcon
             {
@@ -32,10 +31,9 @@ public sealed class IconCatalogEntry : ICatalogEntry
             };
         }
 
-        string? name = context.Resolve(typed.Name);
         return new TextBlock
         {
-            Text = MapIconName(name),
+            Text = IconResolver.ResolveGlyph(resolved),
             FontSize = 20,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
@@ -45,8 +43,8 @@ public sealed class IconCatalogEntry : ICatalogEntry
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (IconComponent)component;
-        string? svgPath = TryGetSvgPath(typed.Name, context);
-        if (svgPath is not null)
+        string? resolved = context.Resolve(typed.Name);
+        if (IconResolver.TryExtractSvgPath(typed.Name, resolved, out string? svgPath))
         {
             if (existing is not PathIcon pathIcon)
             {
@@ -62,46 +60,8 @@ public sealed class IconCatalogEntry : ICatalogEntry
             return false;
         }
 
-        tb.Text = MapIconName(context.Resolve(typed.Name));
+        tb.Text = IconResolver.ResolveGlyph(resolved);
         return true;
-    }
-
-    private static string? TryGetSvgPath(DynamicValue? nameValue, IRenderContext context)
-    {
-        if (nameValue is DynamicValue.ObjectValue obj && obj.Value.TryGetValue("svgPath", out var svgObj))
-        {
-            if (svgObj is string s)
-            {
-                return s;
-            }
-            if (svgObj is JsonElement { ValueKind: JsonValueKind.String } el)
-            {
-                return el.GetString();
-            }
-        }
-
-        string? resolved = context.Resolve(nameValue);
-        if (!string.IsNullOrEmpty(resolved) && resolved.TrimStart().StartsWith('{'))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(resolved);
-                if (
-                    doc.RootElement.ValueKind == JsonValueKind.Object
-                    && doc.RootElement.TryGetProperty("svgPath", out var prop)
-                    && prop.ValueKind == JsonValueKind.String
-                )
-                {
-                    return prop.GetString();
-                }
-            }
-            catch
-            {
-                // Not valid JSON object with svgPath, fallback to icon name
-            }
-        }
-
-        return null;
     }
 
     private static StreamGeometry? ParseGeometry(string svgPath)
@@ -115,41 +75,6 @@ public sealed class IconCatalogEntry : ICatalogEntry
             return null;
         }
     }
-
-    private static string MapIconName(string? name) =>
-        name switch
-        {
-            "add" => "\u2795",
-            "check" => "\u2714",
-            "close" => "\u2716",
-            "delete" => "\uD83D\uDDD1",
-            "edit" => "\u270F",
-            "error" => "\u26A0",
-            "favorite" => "\u2764",
-            "home" => "\uD83C\uDFE0",
-            "info" => "\u2139",
-            "mail" => "\u2709",
-            "menu" => "\u2630",
-            "pause" => "\u23F8",
-            "play" => "\u25B6",
-            "search" => "\uD83D\uDD0D",
-            "send" => "\u27A4",
-            "settings" => "\u2699",
-            "star" => "\u2B50",
-            "warning" => "\u26A0",
-            "arrowBack" => "\u2190",
-            "arrowForward" => "\u2192",
-            "refresh" => "\u21BB",
-            "download" => "\u2B07",
-            "upload" => "\u2B06",
-            "visibility" => "\uD83D\uDC41",
-            "visibilityOff" => "\uD83D\uDE48",
-            "lock" => "\uD83D\uDD12",
-            "lockOpen" => "\uD83D\uDD13",
-            "person" => "\uD83D\uDC64",
-            "notifications" => "\uD83D\uDD14",
-            _ => "\u25A0", // default filled square
-        };
 }
 
 /// <summary>A2UI "Divider" → Separator.</summary>

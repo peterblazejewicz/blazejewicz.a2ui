@@ -40,7 +40,7 @@ public interface IRenderContext
 
         return value.Match<JsonElement?>(
             onString: s => JsonSerializer.SerializeToElement(s.Value, Core.A2UiJsonSerializerContext.Default.String),
-            onNumber: n => Core.Surfaces.DataModel.SerializeNumberToElement(n.Value),
+            onNumber: n => Core.Rendering.InputValueCodec.SerializeNumber(n.Value),
             onBool: b => JsonSerializer.SerializeToElement(b.Value, Core.A2UiJsonSerializerContext.Default.Boolean),
             onArray: a => a.Value.Clone(),
             onPath: _ =>

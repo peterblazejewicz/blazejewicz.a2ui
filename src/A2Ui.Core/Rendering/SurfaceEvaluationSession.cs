@@ -114,16 +114,6 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
     }
 
     /// <summary>
-    /// Gets or initializes an optional legacy synchronous URL launcher fallback passed through to
-    /// <see cref="FunctionEvaluationContext.UrlLauncher"/> during transition.
-    /// </summary>
-    public Functions.IUrlLauncher? LegacyUrlLauncher
-    {
-        get => this._state.LegacyUrlLauncher;
-        init => this._state.LegacyUrlLauncher = value;
-    }
-
-    /// <summary>
     /// Gets or initializes an optional UI dispatcher used to marshal asynchronous RPC settlement callbacks.
     /// When <see langword="null"/>, settlement callbacks run directly after the cancellation check.
     /// </summary>
@@ -1021,8 +1011,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         new()
         {
             CallerRole = callerRole,
-            AsyncUrlLauncher = this._state.UrlLauncher,
-            UrlLauncher = this._state.LegacyUrlLauncher,
+            UrlLauncher = this._state.UrlLauncher,
             CollectionIndex = this.CollectionIndex,
             ProtocolVersion = this.Surface.Version.ToWireString(),
         };
@@ -1596,7 +1585,6 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         public Action<Surface>? OnRpcSettled { get; } = onRpcSettled;
         public CancellationToken SurfaceCancellation { get; } = surfaceCancellation;
         public Func<string, bool>? IsKnownCatalog { get; set; }
-        public Functions.IUrlLauncher? LegacyUrlLauncher { get; set; }
         public IUiDispatcher? UiDispatcher { get; set; }
 
         public ReadTrackingScope BeginReadTracking(Action<string> onPathRead)

@@ -359,7 +359,7 @@ public sealed class SurfaceEvaluationSessionTests
             .Register("probeRole", (_, ctx) =>
             {
                 observedRoles.Add(ctx!.CallerRole);
-                return ctx.AsyncUrlLauncher is not null ? "has-launcher" : "no-launcher";
+                return ctx.UrlLauncher is not null ? "has-launcher" : "no-launcher";
             })
             .Build();
 
@@ -436,7 +436,7 @@ public sealed class SurfaceEvaluationSessionTests
         public Task InvokeAsync(Func<Task> action) => action();
     }
 
-    private sealed class RecordingUrlLauncher : Core.Rendering.IUrlLauncher
+    private sealed class RecordingUrlLauncher : IUrlLauncher
     {
         public ValueTask OpenAsync(Uri url, bool hasUserActivation, CancellationToken cancellationToken = default) =>
             ValueTask.CompletedTask;

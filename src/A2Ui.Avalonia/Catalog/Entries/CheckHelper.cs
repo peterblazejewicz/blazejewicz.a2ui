@@ -1,6 +1,12 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using Blazejewicz.A2Ui.Core.Actions;
+using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
+using Blazejewicz.A2Ui.Core.Functions;
+using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
+using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
 using Microsoft.Extensions.Logging;
 
@@ -101,35 +107,26 @@ internal static class CheckHelper
     /// </summary>
     private static void AddErrorTextBlocks(StackPanel panel, A2UiComponent c, IRenderContext ctx)
     {
-        if (c.Checks is not { Length: > 0 })
+        if (CheckEvaluator.FirstFailingCheck(c, AsEvaluationContext(ctx)) is not { } failure)
         {
             return;
         }
 
-        foreach (CheckRule check in c.Checks)
+        string styleClass = failure.Severity.ToLowerInvariant() switch
         {
-            string? raw = EvaluateCondition(check, ctx);
-            var (isValid, message, severity) = ParseCheckResult(raw, check);
-            if (!isValid)
-            {
-                string styleClass = severity.ToLowerInvariant() switch
-                {
-                    "warning" => "ValidationWarning",
-                    "info" => "ValidationInfo",
-                    _ => "ValidationError",
-                };
+            "warning" => "ValidationWarning",
+            "info" => "ValidationInfo",
+            _ => "ValidationError",
+        };
 
-                panel.Children.Add(
-                    new TextBlock
-                    {
-                        Text = message ?? string.Empty,
-                        Classes = { styleClass },
-                        FontSize = 12,
-                    }
-                );
-                break; // Only show the first failing message
+        panel.Children.Add(
+            new TextBlock
+            {
+                Text = failure.Message ?? string.Empty,
+                Classes = { styleClass },
+                FontSize = 12,
             }
-        }
+        );
     }
 
     /// <summary>
@@ -137,111 +134,48 @@ internal static class CheckHelper
     /// passes or has non-error severity ("warning", "info"), or when no checks are defined.
     /// Only "error" severity checks block validity.
     /// </summary>
-    public static bool AllChecksPassing(A2UiComponent c, IRenderContext ctx)
-    {
-        if (c.Checks is not { Length: > 0 })
-        {
-            return true;
-        }
-
-        foreach (CheckRule check in c.Checks)
-        {
-            string? raw = EvaluateCondition(check, ctx);
-            var (isValid, _, severity) = ParseCheckResult(raw, check);
-            if (!isValid && string.Equals(severity, "error", StringComparison.OrdinalIgnoreCase))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    public static bool AllChecksPassing(A2UiComponent c, IRenderContext ctx) =>
+        CheckEvaluator.AllChecksPassing(c, AsEvaluationContext(ctx));
 
     /// <summary>
     /// Return the message of the first failing check, or <c>null</c> if all pass.
     /// </summary>
-    public static string? FirstFailingMessage(A2UiComponent c, IRenderContext ctx)
+    public static string? FirstFailingMessage(A2UiComponent c, IRenderContext ctx) =>
+        CheckEvaluator.FirstFailingMessage(c, AsEvaluationContext(ctx));
+
+    internal static IA2UiEvaluationContext AsEvaluationContext(IRenderContext ctx) =>
+        ctx as IA2UiEvaluationContext ?? new RenderContextCheckAdapter(ctx);
+
+    private sealed class RenderContextCheckAdapter(IRenderContext inner) : IA2UiEvaluationContext
     {
-        if (c.Checks is not { Length: > 0 })
-        {
-            return null;
-        }
+        private static readonly Surface s_fallbackSurface = new(string.Empty);
 
-        foreach (CheckRule check in c.Checks)
-        {
-            string? raw = EvaluateCondition(check, ctx);
-            var (isValid, message, _) = ParseCheckResult(raw, check);
-            if (!isValid)
-            {
-                return message;
-            }
-        }
+        public Surface Surface => inner is RenderContext rc ? rc.Surface : s_fallbackSurface;
 
-        return null;
+        public int? CollectionIndex => inner.CollectionIndex;
+
+        public ILogger? Logger => inner.Logger;
+
+        public string? Resolve(DynamicValue? value) => inner.Resolve(value);
+
+        public string? ResolveCheck(DynamicValue? value) =>
+            inner is RenderContext rc ? rc.ResolveCheck(value) : inner.Resolve(value);
+
+        public JsonElement? ResolveJsonElement(
+            DynamicValue? value,
+            FunctionCallerRole callerRole = FunctionCallerRole.RendererPropertyBinding
+        ) => inner.ResolveJsonElement(value, callerRole);
+
+        public void InvokeActionFunction(FunctionCallValue functionCall) =>
+            inner.InvokeActionFunction(functionCall);
+
+        public void FireUserAction(UserActionEventArgs action) =>
+            inner.FireUserAction(action.ActionName, action.Context, action.ComponentId, action.UserMessage);
+
+        public void UpdateDataModel(string path, JsonElement? value) => inner.UpdateDataModel(path, value);
+
+        public void ReportRendererError(RendererError error) => inner.ReportRendererError(error);
+
+        public IA2UiEvaluationContext WithIndex(int index) => new RenderContextCheckAdapter(inner.WithIndex(index));
     }
-
-    private static (bool IsValid, string? Message, string Severity) ParseCheckResult(string? raw, CheckRule check)
-    {
-        if (string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase))
-        {
-            return (true, null, "error");
-        }
-
-        if (raw?.Length > 2 && raw[0] == '{' && raw[^1] == '}')
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(raw);
-                var root = doc.RootElement;
-                if (
-                    root.TryGetProperty("valid", out var validEl)
-                    && (validEl.ValueKind == JsonValueKind.True || validEl.ValueKind == JsonValueKind.False)
-                )
-                {
-                    bool valid = validEl.GetBoolean();
-                    string? resultMsg = root.TryGetProperty("message", out var mEl) ? mEl.GetString() : null;
-                    (string? primary, string? fallback) = check.Condition.IsPath
-                        ? (resultMsg, check.Message)
-                        : (check.Message, resultMsg);
-                    string? msg = string.IsNullOrEmpty(primary) ? fallback : primary;
-
-                    string sev = root.TryGetProperty("severity", out var sEl) ? (sEl.GetString() ?? "error") : "error";
-                    return (valid, msg, sev);
-                }
-            }
-            catch
-            {
-                // Fall back to default failure handling if not valid JSON
-            }
-        }
-
-        return (false, check.Message, "error");
-    }
-
-    /// <summary>
-    /// Safely evaluate a check condition, catching any resolution exceptions.
-    /// Returns <c>null</c> (treated as failed) when evaluation throws.
-    /// </summary>
-    private static string? EvaluateCondition(CheckRule check, IRenderContext ctx)
-    {
-        try
-        {
-            return ctx is RenderContext rc ? rc.ResolveCheck(check.Condition) : ctx.Resolve(check.Condition);
-        }
-        catch (Exception ex)
-        {
-            if (ctx.Logger is not null)
-            {
-                CheckLog.ConditionFailed(ctx.Logger, ex);
-            }
-
-            return null;
-        }
-    }
-}
-
-internal static partial class CheckLog
-{
-    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Failed to evaluate check condition")]
-    public static partial void ConditionFailed(ILogger logger, Exception exception);
 }

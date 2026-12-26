@@ -12,7 +12,6 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="A2Ui.Core.Tests" />
-    <InternalsVisibleTo Include="Blazejewicz.A2Ui.Avalonia" />
   </ItemGroup>
 
   <ItemGroup>

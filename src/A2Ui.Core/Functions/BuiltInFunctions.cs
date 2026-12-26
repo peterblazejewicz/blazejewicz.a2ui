@@ -437,14 +437,9 @@ public static partial class BuiltInFunctions
             throw new A2UiEvaluationException($"Unsupported URL scheme '{scheme}' in openUrl.");
         }
 
-        if (context is null)
+        if (context?.UrlLauncher is { } urlLauncher)
         {
-            return null;
-        }
-
-        if (context.AsyncUrlLauncher is { } asyncLauncher)
-        {
-            ValueTask launchTask = asyncLauncher.OpenAsync(uri, context.IsUserActivated);
+            ValueTask launchTask = urlLauncher.OpenAsync(uri, context.IsUserActivated);
             if (launchTask.IsCompletedSuccessfully)
             {
                 launchTask.GetAwaiter().GetResult();
@@ -453,10 +448,6 @@ public static partial class BuiltInFunctions
             {
                 ObserveOpenUrlFaults(launchTask);
             }
-        }
-        else
-        {
-            context.UrlLauncher?.TryLaunchUrl(uri.AbsoluteUri);
         }
 
         return null;

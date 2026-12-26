@@ -20,6 +20,7 @@ using Blazejewicz.A2Ui.TestHelpers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Xunit;
+using IUrlLauncher = Blazejewicz.A2Ui.Core.Rendering.IUrlLauncher;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Controls;
 
@@ -747,10 +748,10 @@ public sealed class A2UiSurfaceTests
     {
         public List<string> LaunchedUrls { get; } = [];
 
-        public bool TryLaunchUrl(string url)
+        public ValueTask OpenAsync(Uri url, bool hasUserActivation, CancellationToken cancellationToken = default)
         {
-            this.LaunchedUrls.Add(url);
-            return true;
+            this.LaunchedUrls.Add(url.AbsoluteUri);
+            return ValueTask.CompletedTask;
         }
     }
 

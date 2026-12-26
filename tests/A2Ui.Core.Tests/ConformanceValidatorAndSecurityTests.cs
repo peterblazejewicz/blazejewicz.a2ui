@@ -7,6 +7,7 @@ using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using YamlDotNet.Core;
@@ -655,10 +656,14 @@ public sealed class ConformanceValidatorAndSecurityTests
     {
         public List<string> LaunchedUrls { get; } = [];
 
-        public bool TryLaunchUrl(string url)
+        public System.Threading.Tasks.ValueTask OpenAsync(
+            Uri url,
+            bool hasUserActivation,
+            System.Threading.CancellationToken cancellationToken = default
+        )
         {
-            this.LaunchedUrls.Add(url);
-            return true;
+            this.LaunchedUrls.Add(url.AbsoluteUri);
+            return System.Threading.Tasks.ValueTask.CompletedTask;
         }
     }
 }
