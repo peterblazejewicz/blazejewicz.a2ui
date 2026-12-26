@@ -1,12 +1,11 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Microsoft.Extensions.Logging;
@@ -28,8 +27,7 @@ public sealed partial class RpcHandler(
 ) : IDisposable, IAsyncDisposable
 {
     private const int MaxStructuralDepth = 50;
-    private const int MaxExpressionDepth = 100;
-    private const string IndexOutOfScopeMessage = "@index function can only be evaluated inside a collection template iteration scope.";
+    private const int MaxExpressionDepth = SurfaceEvaluationSession.MaxResolveDepth;
     private static readonly ExpressionParser s_expressionParser = new();
     private static readonly JsonElement s_nullElement = CreateNullElement();
     private readonly ILogger _logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<RpcHandler>();
@@ -636,28 +634,16 @@ public sealed partial class RpcHandler(
         DataModel dataModel,
         string? enclosingCatalogId = null,
         int depth = 0
-    )
-    {
-        if (depth > MaxExpressionDepth)
-        {
-            throw new A2UiEvaluationException($"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.")
-            {
-                ErrorCode = A2UiErrorCodes.RecursionLimitExceeded,
-            };
-        }
-
-        if (dv is null)
-        {
-            return null;
-        }
-
-        if (dv is DynamicValue.FunctionValue fv)
-        {
-            return this.ResolveArgFunctionCall(fv.Call, dataModel, enclosingCatalogId, depth);
-        }
-
-        return dataModel.Resolve(dv);
-    }
+    ) =>
+        SurfaceEvaluationSession.ResolveDynamicValueString(
+            dv,
+            dataModel,
+            basePath: null,
+            enclosingCatalogId,
+            depth,
+            throwOnDepthExceeded: true,
+            (fc, cat, d) => this.ResolveArgFunctionCall(fc, dataModel, cat, d)
+        );
 
     private string? ResolveArgFunctionCall(
         FunctionCallValue fc,
@@ -666,57 +652,26 @@ public sealed partial class RpcHandler(
         int depth = 0
     )
     {
-        if (depth > MaxExpressionDepth)
-        {
-            throw new A2UiEvaluationException($"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.")
-            {
-                ErrorCode = A2UiErrorCodes.RecursionLimitExceeded,
-            };
-        }
+        SurfaceEvaluationSession.CheckResolveDepth(depth, throwOnDepthExceeded: true, logger: null);
 
         if (fc.Call == "@index")
         {
-            throw new A2UiEvaluationException(IndexOutOfScopeMessage);
+            throw new A2UiEvaluationException(SurfaceEvaluationSession.IndexOutOfScopeMessage);
         }
 
         string? effectiveCatalogId = !string.IsNullOrEmpty(fc.CatalogId) ? fc.CatalogId : enclosingCatalogId;
 
         if (fc.Call == "formatString")
         {
-            string? template = null;
-            if (fc.Args is not null && fc.Args.TryGetValue("value", out JsonElement valEl))
-            {
-                if (valEl.ValueKind == JsonValueKind.String)
-                {
-                    template = valEl.GetString();
-                }
-                else
-                {
-                    DynamicValue? valDv = JsonSerializer.Deserialize(
-                        valEl,
-                        A2UiJsonUtilities.V10Context.DynamicValue
-                    );
-                    template = this.ResolveArgDynamicValue(valDv, dataModel, effectiveCatalogId, depth + 1);
-                }
-            }
-
-            if (string.IsNullOrEmpty(template))
-            {
-                return string.Empty;
-            }
-
-            IReadOnlyList<ExpressionToken> tokens = s_expressionParser.Parse(template, catalogId: effectiveCatalogId);
-            var sb = new StringBuilder();
-            foreach (ExpressionToken token in tokens)
-            {
-                string? part = this.EvaluateExpressionToken(token, dataModel, effectiveCatalogId, depth + 1);
-                if (part is not null)
-                {
-                    sb.Append(part);
-                }
-            }
-
-            return sb.ToString();
+            return SurfaceEvaluationSession.ResolveFormatStringTemplate(
+                fc,
+                A2UiJsonUtilities.V10Context,
+                effectiveCatalogId,
+                depth,
+                catchErrors: false,
+                (valDv, cat, d) => this.ResolveArgDynamicValue(valDv, dataModel, cat, d),
+                (token, cat, d) => this.EvaluateExpressionToken(token, dataModel, cat, d)
+            );
         }
 
         var nestedArgs = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -753,63 +708,54 @@ public sealed partial class RpcHandler(
         DataModel dataModel,
         string? enclosingCatalogId,
         int depth
+    ) =>
+        SurfaceEvaluationSession.EvaluateExpressionTokenCore(
+            token,
+            enclosingCatalogId,
+            depth,
+            throwOnDepthExceeded: true,
+            (path, _) => path == "@index"
+                ? throw new A2UiEvaluationException(SurfaceEvaluationSession.IndexOutOfScopeMessage)
+                : dataModel.Resolve(DynamicValue.FromPath(path)),
+            (fct, cat, d) => this.EvaluateExpressionFunctionToken(fct, dataModel, cat, d)
+        );
+
+    private string? EvaluateExpressionFunctionToken(
+        FunctionCallToken fct,
+        DataModel dataModel,
+        string? enclosingCatalogId,
+        int depth
     )
     {
-        if (depth > MaxExpressionDepth)
+        if (fct.Name == "@index")
         {
-            throw new A2UiEvaluationException($"Maximum expression nesting depth ({MaxExpressionDepth}) exceeded.")
+            throw new A2UiEvaluationException(SurfaceEvaluationSession.IndexOutOfScopeMessage);
+        }
+
+        string? effectiveCatalogId = !string.IsNullOrEmpty(fct.CatalogId) ? fct.CatalogId : enclosingCatalogId;
+        var nestedArgs = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var (k, v) in fct.Args)
+        {
+            nestedArgs[k] = this.EvaluateExpressionToken(v, dataModel, effectiveCatalogId, depth + 1);
+        }
+
+        if (this.TryResolveFunction(fct.Name, fct.CatalogId, enclosingCatalogId, out FunctionDefinition? def)
+            && def.Implementation is not null)
+        {
+            if (def.AllowedCallers == AllowedCallers.RendererOnly)
             {
-                ErrorCode = A2UiErrorCodes.RecursionLimitExceeded,
-            };
+                throw new A2UiEvaluationException(
+                    $"Function '{fct.Name}' cannot be called by agent (allowedCallers is rendererOnly)."
+                )
+                {
+                    ErrorCode = A2UiErrorCodes.InvalidFunctionCall,
+                };
+            }
+
+            return def.Implementation(nestedArgs);
         }
 
-        switch (token)
-        {
-            case LiteralToken lit:
-                return lit.Value;
-            case PathToken pt:
-                return pt.Path == "@index"
-                    ? throw new A2UiEvaluationException(IndexOutOfScopeMessage)
-                    : dataModel.Resolve(DynamicValue.FromPath(pt.Path));
-            case NumberToken nlt:
-                return nlt.Value.ToString("G", CultureInfo.InvariantCulture);
-            case BoolToken blt:
-                return blt.Value ? "true" : "false";
-            case NullToken:
-                return null;
-            case FunctionCallToken fct:
-                if (fct.Name == "@index")
-                {
-                    throw new A2UiEvaluationException(IndexOutOfScopeMessage);
-                }
-
-                string? effectiveCatalogId = !string.IsNullOrEmpty(fct.CatalogId) ? fct.CatalogId : enclosingCatalogId;
-                var nestedArgs = new Dictionary<string, string?>(StringComparer.Ordinal);
-                foreach (var (k, v) in fct.Args)
-                {
-                    nestedArgs[k] = this.EvaluateExpressionToken(v, dataModel, effectiveCatalogId, depth + 1);
-                }
-
-                if (this.TryResolveFunction(fct.Name, fct.CatalogId, enclosingCatalogId, out FunctionDefinition? def)
-                    && def.Implementation is not null)
-                {
-                    if (def.AllowedCallers == AllowedCallers.RendererOnly)
-                    {
-                        throw new A2UiEvaluationException(
-                            $"Function '{fct.Name}' cannot be called by agent (allowedCallers is rendererOnly)."
-                        )
-                        {
-                            ErrorCode = A2UiErrorCodes.InvalidFunctionCall,
-                        };
-                    }
-
-                    return def.Implementation(nestedArgs);
-                }
-
-                return this._functionRegistry.Evaluate(fct.Name, nestedArgs);
-            default:
-                return null;
-        }
+        return this._functionRegistry.Evaluate(fct.Name, nestedArgs);
     }
 
     private static JsonElement CreateNullElement()
@@ -1292,7 +1238,7 @@ public sealed partial class RpcHandler(
         return true;
     }
 
-    private bool TryResolveFunction(
+    internal bool TryResolveFunction(
         string name,
         string? explicitCatalogId,
         string? enclosingCatalogId,
