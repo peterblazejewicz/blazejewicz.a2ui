@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Blazejewicz.A2Ui.Composer.Blazor</AssemblyName>
+    <RootNamespace>Blazejewicz.A2Ui.Composer.Blazor</RootNamespace>
+    <PackageId>Blazejewicz.A2Ui.Composer.Blazor</PackageId>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix>preview.1</VersionSuffix>
+    <Description>Blazor host transport and A2UiComposerHost component for A2UI Composer (preview; tested against a2ui-project/composer commit 00a78e471b002deb2c9fa6a4e3e8fdc3db7deeee)</Description>
+    <PackageTags>$(PackageTags);composer;preview</PackageTags>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="A2Ui.Composer.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\A2Ui.Composer\Js\a2ui-composer-bridge.js" Link="wwwroot\js\a2ui-composer-bridge.js" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../A2Ui.Composer/A2Ui.Composer.csproj" />
+    <ProjectReference Include="../A2Ui.Blazor/A2Ui.Blazor.csproj" />
+  </ItemGroup>
+</Project>

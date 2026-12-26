@@ -5,6 +5,7 @@
     <AssemblyName>Blazejewicz.AgUi.Protocol</AssemblyName>
     <RootNamespace>Blazejewicz.AgUi.Protocol</RootNamespace>
     <PackageId>Blazejewicz.AgUi.Protocol</PackageId>
+    <LockStepTrain>a2ui</LockStepTrain>
     <Description>AG-UI event types and transport for .NET</Description>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsAotCompatible>true</IsAotCompatible>

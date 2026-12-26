@@ -36,6 +36,11 @@ PLANNED_PROJECTS=(
     "src/A2Ui.Avalonia/A2Ui.Avalonia.csproj"
     "src/A2Ui.Blazor/A2Ui.Blazor.csproj"
 )
+NON_TRAIN_PROJECTS=(
+    "src/A2Ui.Composer/A2Ui.Composer.csproj"
+    "src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj"
+    "src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj"
+)
 TRAIN="a2ui"
 
 property_of() {
@@ -124,7 +129,7 @@ for proj in "${PLANNED_PROJECTS[@]}"; do
     fi
 done
 
-# Verify no packable project under src/ is missing from PLANNED_PROJECTS.
+# Verify no packable project under src/ is missing from PLANNED_PROJECTS or NON_TRAIN_PROJECTS.
 for csproj in "$HERE"/src/*/*.csproj; do
     [ -f "$csproj" ] || continue
     rel="${csproj#"$HERE"/}"
@@ -132,12 +137,25 @@ for csproj in "$HERE"/src/*/*.csproj; do
     for planned in "${PLANNED_PROJECTS[@]}"; do
         if [ "$planned" = "$rel" ]; then listed=1; break; fi
     done
-    if [ "$listed" -eq 0 ]; then
-        is_packable="$(property_of "$rel" IsPackable | tr '[:upper:]' '[:lower:]')"
-        if [ "$is_packable" != "false" ]; then
-            echo "==> 2: $rel is packable and is not in PLANNED_PROJECTS. NOTHING was packed."
+    if [ "$listed" -eq 1 ]; then
+        continue
+    fi
+    non_train=0
+    for preview in "${NON_TRAIN_PROJECTS[@]}"; do
+        if [ "$preview" = "$rel" ]; then non_train=1; break; fi
+    done
+    if [ "$non_train" -eq 1 ]; then
+        proj_train="$(property_of "$rel" LockStepTrain)"
+        if [ -n "$proj_train" ]; then
+            echo "==> 2: non-train project $rel must not declare LockStepTrain (found '$proj_train'). NOTHING was packed."
             exit 2
         fi
+        continue
+    fi
+    is_packable="$(property_of "$rel" IsPackable | tr '[:upper:]' '[:lower:]')"
+    if [ "$is_packable" != "false" ]; then
+        echo "==> 2: $rel is packable and is not in PLANNED_PROJECTS or NON_TRAIN_PROJECTS. NOTHING was packed."
+        exit 2
     fi
 done
 

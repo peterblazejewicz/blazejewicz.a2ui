@@ -5,6 +5,7 @@
     <AssemblyName>Blazejewicz.A2Ui.Blazor</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.Blazor</RootNamespace>
     <PackageId>Blazejewicz.A2Ui.Blazor</PackageId>
+    <LockStepTrain>a2ui</LockStepTrain>
     <Description>A2UI renderer for ASP.NET Core Blazor (Server, WebAssembly, Auto, and Static SSR)</Description>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsAotCompatible>true</IsAotCompatible>

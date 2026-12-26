@@ -14,6 +14,9 @@
     <Project Path="src/A2Ui.AgUi/A2Ui.AgUi.csproj" />
     <Project Path="src/A2Ui.Avalonia/A2Ui.Avalonia.csproj" />
     <Project Path="src/A2Ui.Blazor/A2Ui.Blazor.csproj" />
+    <Project Path="src/A2Ui.Composer/A2Ui.Composer.csproj" />
+    <Project Path="src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj" />
+    <Project Path="src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/A2Ui.Core.Tests/A2Ui.Core.Tests.csproj" />
@@ -21,6 +24,7 @@
     <Project Path="tests/A2Ui.AgUi.Tests/A2Ui.AgUi.Tests.csproj" />
     <Project Path="tests/A2Ui.Avalonia.Tests/A2Ui.Avalonia.Tests.csproj" />
     <Project Path="tests/A2Ui.Blazor.Tests/A2Ui.Blazor.Tests.csproj" />
+    <Project Path="tests/A2Ui.Composer.Tests/A2Ui.Composer.Tests.csproj" />
     <Project Path="tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj" />
     <Project Path="tests/A2Ui.Renderer.ContractTests/A2Ui.Renderer.ContractTests.csproj" />
     <Project Path="tests/A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />

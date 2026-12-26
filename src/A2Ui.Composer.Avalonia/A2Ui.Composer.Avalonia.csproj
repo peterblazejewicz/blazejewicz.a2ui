@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>Blazejewicz.A2Ui.Composer.Avalonia</AssemblyName>
+    <RootNamespace>Blazejewicz.A2Ui.Composer.Avalonia</RootNamespace>
+    <PackageId>Blazejewicz.A2Ui.Composer.Avalonia</PackageId>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix>preview.1</VersionSuffix>
+    <Description>Avalonia WASM [JSImport] transport and A2UiComposerHost view for A2UI Composer (preview; tested against a2ui-project/composer commit 00a78e471b002deb2c9fa6a4e3e8fdc3db7deeee)</Description>
+    <PackageTags>$(PackageTags);composer;preview</PackageTags>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="A2Ui.Composer.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../A2Ui.Composer/A2Ui.Composer.csproj" />
+    <ProjectReference Include="../A2Ui.Avalonia/A2Ui.Avalonia.csproj" />
+  </ItemGroup>
+</Project>

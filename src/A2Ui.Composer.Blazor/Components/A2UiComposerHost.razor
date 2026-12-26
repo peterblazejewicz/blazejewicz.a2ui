@@ -1,0 +1,15 @@
+@namespace Blazejewicz.A2Ui.Composer.Blazor
+@using Blazejewicz.A2Ui.Blazor.Components
+@using Blazejewicz.A2Ui.Core.Surfaces
+@implements IAsyncDisposable
+@inject ComposerBridgeSession Session
+
+<div class="a2ui-composer-host" data-a2ui-theme="@Session.CurrentTheme">
+    @foreach (Surface surface in Session.GetActiveSurfaces())
+    {
+        <A2UiSurface @key="surface.SurfaceId"
+                     Surface="surface"
+                     OnUserAction="HandleUserActionAsync"
+                     OnDataModelChanged="HandleDataModelChangedAsync" />
+    }
+</div>

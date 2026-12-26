@@ -3,6 +3,7 @@
     <AssemblyName>Blazejewicz.A2Ui.Avalonia</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.Avalonia</RootNamespace>
     <PackageId>Blazejewicz.A2Ui.Avalonia</PackageId>
+    <LockStepTrain>a2ui</LockStepTrain>
     <Description>A2UI renderer for Avalonia UI</Description>
     <!-- Required for Avalonia control library -->
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

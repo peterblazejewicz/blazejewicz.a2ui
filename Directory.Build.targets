@@ -7,9 +7,13 @@
     train, a consumer that attempts to restore mixed versions gets NU1608 or NU1107 at restore
     time rather than a runtime failure.
   -->
+  <PropertyGroup Condition="'$(LockStepTrain)' != ''">
+    <PackageTags>$(PackageTags);lock-step:$(LockStepTrain)</PackageTags>
+  </PropertyGroup>
+
   <Target Name="PinRepositoryDependenciesExactly"
           AfterTargets="_GetProjectReferenceVersions"
-          Condition="'@(_ProjectReferencesWithVersions)' != ''">
+          Condition="'$(LockStepTrain)' != '' and '@(_ProjectReferencesWithVersions)' != ''">
     <ItemGroup>
       <_ProjectReferencesWithVersions Condition="!$([System.String]::Copy('%(ProjectVersion)').StartsWith('['))">
         <ProjectVersion>[%(ProjectVersion)]</ProjectVersion>

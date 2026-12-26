@@ -5,6 +5,7 @@
     <AssemblyName>Blazejewicz.A2Ui.Core</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.Core</RootNamespace>
     <PackageId>Blazejewicz.A2Ui.Core</PackageId>
+    <LockStepTrain>a2ui</LockStepTrain>
     <Description>A2UI (Agent-to-UI) message model and catalog for .NET</Description>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsAotCompatible>true</IsAotCompatible>
