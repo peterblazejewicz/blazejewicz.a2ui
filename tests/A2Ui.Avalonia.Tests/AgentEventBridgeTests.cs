@@ -442,7 +442,7 @@ public sealed class AgentEventBridgeTests
     }
 
     [AvaloniaFact]
-    public async Task ProcessLoop_ToolCallEndWithNullOrEmptyToolCallId_LogsWarningAndContinuesAsync()
+    public async Task ProcessLoop_ToolCallEventsWithNullOrEmptyToolCallId_LogsWarningAndContinuesAsync()
     {
         var sm = new SurfaceManager();
         using var logProvider = new TestLoggerProvider();
@@ -452,6 +452,18 @@ public sealed class AgentEventBridgeTests
 
         bridge.Start();
 
+        await bridge
+            .WriteEventAsync(new ToolCallStartEvent { ToolCallId = null!, ToolCallName = "render_ui" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(new ToolCallStartEvent { ToolCallId = string.Empty, ToolCallName = "render_ui" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(new ToolCallArgsEvent { ToolCallId = null!, Delta = "{}" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(new ToolCallArgsEvent { ToolCallId = string.Empty, Delta = "{}" })
+            .ConfigureAwait(true);
         await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = null! }).ConfigureAwait(true);
         await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = string.Empty }).ConfigureAwait(true);
 
@@ -475,6 +487,6 @@ public sealed class AgentEventBridgeTests
 
         Assert.True(bridge.Completion.IsCompletedSuccessfully);
         Assert.NotNull(sm.GetSurface("after-missing-id"));
-        Assert.Equal(2, logProvider.Entries.Count(e => e.Level == LogLevel.Warning && e.EventId.Id == 10));
+        Assert.Equal(6, logProvider.Entries.Count(e => e.Level == LogLevel.Warning && e.EventId.Id == 10));
     }
 }

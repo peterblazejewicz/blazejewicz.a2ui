@@ -246,8 +246,9 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         IFunctionRegistry functionRegistry = services.GetService<IFunctionRegistry>()
             ?? FunctionRegistry.CreateDefault(loggerFactory);
         IUrlLauncher? urlLauncher = services.GetService<IUrlLauncher>();
+        RpcHandler? rpcHandler = this._renderer.RpcHandler ?? services.GetService<RpcHandler>();
 
-        this.RebuildRenderer(catalog, functionRegistry, loggerFactory, options, urlLauncher);
+        this.RebuildRenderer(catalog, functionRegistry, loggerFactory, options, urlLauncher, rpcHandler);
 
         if (this.Surface is not null)
         {
@@ -260,10 +261,11 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         IFunctionRegistry? functionRegistry,
         ILoggerFactory? loggerFactory,
         A2UiAvaloniaOptions? options,
-        IUrlLauncher? urlLauncher
+        IUrlLauncher? urlLauncher,
+        RpcHandler? rpcHandler = null
     )
     {
-        RpcHandler? existingRpc = this._renderer.RpcHandler;
+        RpcHandler? existingRpc = rpcHandler ?? this._renderer.RpcHandler;
         this.DetachRendererEvents(this._renderer);
         this._renderer.Dispose();
 
@@ -415,7 +417,11 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         this.RaiseEvent(new UserActionRoutedEventArgs(UserActionEvent, e, this));
     }
 
-    private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) => this.DataModelChanged?.Invoke(this, e);
+    private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e)
+    {
+        this.DataModelChanged?.Invoke(this, e);
+        this.Refresh();
+    }
 
     private void OnErrorReported(object? sender, RendererToAgentMessage e) => this.ErrorReported?.Invoke(this, e);
 }

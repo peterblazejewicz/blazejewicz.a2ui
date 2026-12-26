@@ -215,11 +215,7 @@ public sealed class GalleryParityTests
                 surfaceHost.Surface = vm.ActiveSurface;
             }
         };
-        surfaceHost.DataModelChanged += (_, _) =>
-        {
-            vm.RefreshDataModelJson();
-            surfaceHost.Refresh();
-        };
+        surfaceHost.DataModelChanged += (_, _) => vm.RefreshDataModelJson();
 
         var window = new Window { Content = surfaceHost };
         window.Show();
@@ -348,7 +344,6 @@ public sealed class GalleryParityTests
         ]);
 
         var surfaceHost = new A2UiSurface { Surface = surface };
-        surfaceHost.DataModelChanged += (_, _) => surfaceHost.Refresh();
 
         var window = new Window { Content = surfaceHost };
         window.Show();

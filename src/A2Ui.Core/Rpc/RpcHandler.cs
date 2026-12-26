@@ -924,6 +924,7 @@ public sealed partial class RpcHandler(
                 await transport.SendAsync(msg, cancellationToken).ConfigureAwait(false);
             }
 
+            this.MessageOutbound?.Invoke(msg);
             if (this.MessageOutboundAsync is { } asyncHandlers)
             {
                 Delegate[] invocationList = asyncHandlers.GetInvocationList();
@@ -941,10 +942,6 @@ public sealed partial class RpcHandler(
 
                     await Task.WhenAll(tasks).ConfigureAwait(false);
                 }
-            }
-            else if (this.MessageOutbound is { } syncHandler)
-            {
-                syncHandler.Invoke(msg);
             }
 
             if (timeout.HasValue)

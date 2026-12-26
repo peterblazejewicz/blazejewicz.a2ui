@@ -78,14 +78,8 @@ public partial class GalleryWindow : Window
 
     private void OnUserAction(object? sender, CoreUserActionEventArgs args) => this._vm?.LogAction(args);
 
-    private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e)
-    {
+    private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) =>
         this._vm?.RefreshDataModelJson();
-        // Re-render the surface so that check validations, data-bound text,
-        // and button enabled state update after client-side two-way binding changes
-        // (RenderContext.UpdateDataModel does not raise Surface.Changed).
-        this._surfaceHost?.Refresh();
-    }
 
     private void UnwireViewModel()
     {

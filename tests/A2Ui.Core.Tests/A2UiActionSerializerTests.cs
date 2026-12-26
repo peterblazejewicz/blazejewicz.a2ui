@@ -330,6 +330,98 @@ public sealed class A2UiActionSerializerTests
     }
 
     [Fact]
+    public void BuildDataModelMetadata_MultipleSurfaces_EmptyOrAllSendDataModelFalse_ReturnsEmptyDictionary()
+    {
+        Assert.Empty(A2UiActionSerializer.BuildDataModelMetadata([]));
+
+        Surface s1 = CreateSurface("s1", A2UiProtocolVersion.V09, catalogId: null, sendDataModel: false);
+        Surface s2 = CreateSurface("s2", A2UiProtocolVersion.V10, A2UiProtocol.BasicCatalogIdV10, sendDataModel: false);
+        using (var doc = JsonDocument.Parse("""{"name":"Ada"}"""))
+        {
+            s1.DataModel.SetSnapshot(doc.RootElement);
+            s2.DataModel.SetSnapshot(doc.RootElement);
+        }
+
+        Assert.Empty(A2UiActionSerializer.BuildDataModelMetadata([s1, s2]));
+    }
+
+    [Fact]
+    public void BuildDataModelMetadata_MultipleSurfaces_MixedVersions_GroupsByProtocolFamilyAndSkipsDisabled()
+    {
+        Surface v10 = CreateSurface("s10", A2UiProtocolVersion.V10, A2UiProtocol.BasicCatalogIdV10, sendDataModel: true);
+        Surface v091 = CreateSurface("s091", A2UiProtocolVersion.V091, A2UiProtocol.BasicCatalogIdV091, sendDataModel: true);
+        Surface v09 = CreateSurface("s09", A2UiProtocolVersion.V09, A2UiProtocol.BasicCatalogIdV09, sendDataModel: true);
+        Surface skipped = CreateSurface("s-skip", A2UiProtocolVersion.V10, A2UiProtocol.BasicCatalogIdV10, sendDataModel: false);
+
+        using (var doc10 = JsonDocument.Parse("""{"step":1}"""))
+        using (var doc091 = JsonDocument.Parse("""{"step":2}"""))
+        using (var doc09 = JsonDocument.Parse("""{"step":3}"""))
+        using (var docSkip = JsonDocument.Parse("""{"secret":true}"""))
+        {
+            v10.DataModel.SetSnapshot(doc10.RootElement);
+            v091.DataModel.SetSnapshot(doc091.RootElement);
+            v09.DataModel.SetSnapshot(doc09.RootElement);
+            skipped.DataModel.SetSnapshot(docSkip.RootElement);
+        }
+
+        Dictionary<string, JsonElement> metadata = A2UiActionSerializer.BuildDataModelMetadata([v10, v091, v09, skipped]);
+
+        Assert.Equal(2, metadata.Count);
+        Assert.True(metadata.TryGetValue(A2UiActionSerializer.RendererDataModelMetadataKey, out JsonElement v10Payload));
+        Assert.True(metadata.TryGetValue(A2UiActionSerializer.ClientDataModelMetadataKey, out JsonElement v09Payload));
+
+        RendererDataModel? rendererModel = JsonSerializer.Deserialize(
+            v10Payload,
+            A2UiJsonUtilities.V10Context.RendererDataModel
+        );
+        Assert.NotNull(rendererModel);
+        Assert.Equal(A2UiProtocol.Version10, rendererModel.Version);
+        Assert.Single(rendererModel.Surfaces);
+        Assert.Equal(1, rendererModel.Surfaces["s10"].GetProperty("step").GetInt32());
+        Assert.False(rendererModel.Surfaces.ContainsKey("s-skip"));
+
+        ClientDataModel? clientModel = JsonSerializer.Deserialize(
+            v09Payload,
+            A2UiJsonUtilities.V09Context.ClientDataModel
+        );
+        Assert.NotNull(clientModel);
+        Assert.Equal(A2UiProtocol.Version091, clientModel.Version);
+        Assert.Equal(2, clientModel.Surfaces.Count);
+        Assert.Equal(2, clientModel.Surfaces["s091"].GetProperty("step").GetInt32());
+        Assert.Equal(3, clientModel.Surfaces["s09"].GetProperty("step").GetInt32());
+    }
+
+    [Fact]
+    public void BuildDataModelMetadata_MultipleSurfaces_AllV09_UsesVersion09()
+    {
+        Surface s1 = CreateSurface("s09-a", A2UiProtocolVersion.V09, A2UiProtocol.BasicCatalogIdV09, sendDataModel: true);
+        Surface s2 = CreateSurface("s09-b", A2UiProtocolVersion.V09, A2UiProtocol.BasicCatalogIdV09, sendDataModel: true);
+
+        using (var doc1 = JsonDocument.Parse("""{"a":1}"""))
+        using (var doc2 = JsonDocument.Parse("""{"b":2}"""))
+        {
+            s1.DataModel.SetSnapshot(doc1.RootElement);
+            s2.DataModel.SetSnapshot(doc2.RootElement);
+        }
+
+        Dictionary<string, JsonElement> metadata = A2UiActionSerializer.BuildDataModelMetadata([s1, s2]);
+
+        Assert.Single(metadata);
+        Assert.True(metadata.TryGetValue(A2UiActionSerializer.ClientDataModelMetadataKey, out JsonElement payload));
+        Assert.False(metadata.TryGetValue(A2UiActionSerializer.RendererDataModelMetadataKey, out _));
+
+        ClientDataModel? clientModel = JsonSerializer.Deserialize(
+            payload,
+            A2UiJsonUtilities.V09Context.ClientDataModel
+        );
+        Assert.NotNull(clientModel);
+        Assert.Equal(A2UiProtocol.Version09, clientModel.Version);
+        Assert.Equal(2, clientModel.Surfaces.Count);
+        Assert.Equal(1, clientModel.Surfaces["s09-a"].GetProperty("a").GetInt32());
+        Assert.Equal(2, clientModel.Surfaces["s09-b"].GetProperty("b").GetInt32());
+    }
+
+    [Fact]
     public void Methods_NullArguments_ThrowArgumentNullException()
     {
         Surface surface = CreateSurface("s10", A2UiProtocolVersion.V10, A2UiProtocol.BasicCatalogIdV10);
@@ -348,7 +440,8 @@ public sealed class A2UiActionSerializerTests
         Assert.Throws<ArgumentNullException>(() => A2UiActionSerializer.BuildV09Message(args, null!));
         Assert.Throws<ArgumentNullException>(() => A2UiActionSerializer.Serialize(null!, surface));
         Assert.Throws<ArgumentNullException>(() => A2UiActionSerializer.Serialize(args, null!));
-        Assert.Throws<ArgumentNullException>(() => A2UiActionSerializer.BuildDataModelMetadata(null!));
+        Assert.Throws<ArgumentNullException>(() => A2UiActionSerializer.BuildDataModelMetadata((Surface)null!));
+        Assert.Throws<ArgumentNullException>(() => A2UiActionSerializer.BuildDataModelMetadata((IEnumerable<Surface>)null!));
     }
 
     private static Surface CreateSurface(

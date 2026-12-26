@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
@@ -445,6 +446,301 @@ public sealed class A2UiSurfaceTests
         );
 
         Assert.Equal("Before", Assert.IsType<TextBlock>(host.Content).Text);
+    }
+
+    [AvaloniaFact]
+    public void TwoWayBinding_AutoRefreshesDerivedTextWithoutManualRefresh()
+    {
+        (SurfaceManager manager, Surface surface) = CreateV10Surface("two_way_auto_refresh");
+        surface.DataModel.SetSnapshot(JsonDocument.Parse("""{"name":"Alice"}""").RootElement);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
+                    {
+                        Id = "root",
+                        Children = ChildList.FromIds(["tf", "txt"]),
+                    },
+                    new TextFieldComponent
+                    {
+                        Id = "tf",
+                        Value = DynamicValue.FromPath("/name"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "txt",
+                        Text = DynamicValue.FromPath("/name"),
+                    },
+                ],
+            }
+        );
+
+        using var host = new A2UiSurface { Surface = surface };
+        var window = new Window { Content = host };
+        window.Show();
+        try
+        {
+            StackPanel column = Assert.IsType<StackPanel>(host.Content);
+            TextBox textBox = Assert.IsType<TextBox>(column.Children[0]);
+            TextBlock textBlock = Assert.IsType<TextBlock>(column.Children[1]);
+
+            Assert.Equal("Alice", textBox.Text);
+            Assert.Equal("Alice", textBlock.Text);
+
+            textBox.Text = "Bob";
+
+            Assert.Equal("Bob", textBlock.Text);
+            Assert.Equal("Bob", surface.DataModel.Resolve(DynamicValue.FromPath("/name")));
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void NonMutatingUiInteractions_FocusAndKeyPresses_DoNotTriggerSpuriousRefreshes()
+    {
+        var countingTextField = new CountingCatalogEntry(new TextFieldCatalogEntry());
+        var countingText = new CountingCatalogEntry(new TextCatalogEntry());
+        CatalogRegistry customCatalog = new CatalogRegistryBuilder()
+            .Register(new ColumnCatalogEntry())
+            .Register(new ButtonCatalogEntry())
+            .Register(countingTextField)
+            .Register(countingText)
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddSingleton(customCatalog);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider();
+
+        (SurfaceManager manager, Surface surface) = CreateV10Surface("non_mutating_ui");
+        surface.DataModel.SetSnapshot(JsonDocument.Parse("""{"name":"Alice"}""").RootElement);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
+                    {
+                        Id = "root",
+                        Children = ChildList.FromIds(["tf", "txt", "btn"]),
+                    },
+                    new TextFieldComponent
+                    {
+                        Id = "tf",
+                        Value = DynamicValue.FromPath("/name"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "txt",
+                        Text = DynamicValue.FromPath("/name"),
+                    },
+                    new ButtonComponent
+                    {
+                        Id = "btn",
+                        Text = DynamicValue.FromString("Other"),
+                    },
+                ],
+            }
+        );
+
+        using var host = new A2UiSurface { Surface = surface };
+        var window = new Window();
+        A2UiSurface.SetHostServices(window, serviceProvider);
+        window.Content = host;
+        window.Show();
+        try
+        {
+            StackPanel column = Assert.IsType<StackPanel>(host.Content);
+            TextBox textBox = Assert.IsType<TextBox>(column.Children[0]);
+            Button button = Assert.IsType<Button>(column.Children[2]);
+
+            int initialTextFieldRenders = countingTextField.RenderCount;
+            int initialTextRenders = countingText.RenderCount;
+            Assert.True(initialTextFieldRenders > 0);
+            Assert.True(initialTextRenders > 0);
+
+            textBox.Focus();
+            Assert.Same(textBox, window.FocusManager?.GetFocusedElement());
+
+            button.Focus();
+            Assert.Same(button, window.FocusManager?.GetFocusedElement());
+
+            textBox.Focus();
+            Assert.Same(textBox, window.FocusManager?.GetFocusedElement());
+
+            textBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Left });
+            textBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.Left });
+            textBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.LeftShift });
+            textBox.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.LeftShift });
+
+            Assert.Equal(initialTextFieldRenders, countingTextField.RenderCount);
+            Assert.Equal(initialTextRenders, countingText.RenderCount);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ReentrantRefresh_DuringRenderAndDataModelChanged_CoalescesWithoutInfiniteCycle()
+    {
+        A2UiSurface? host = null;
+        bool triggerRefreshDuringRender = true;
+        var countingText = new CountingCatalogEntry(
+            new TextCatalogEntry(),
+            () =>
+            {
+                if (triggerRefreshDuringRender)
+                {
+                    triggerRefreshDuringRender = false;
+                    host?.Refresh();
+                }
+            }
+        );
+        CatalogRegistry customCatalog = new CatalogRegistryBuilder()
+            .Register(new ColumnCatalogEntry())
+            .Register(new TextFieldCatalogEntry())
+            .Register(countingText)
+            .Build();
+
+        var services = new ServiceCollection();
+        services.AddSingleton(customCatalog);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider();
+
+        (SurfaceManager manager, Surface surface) = CreateV10Surface("reentrant_refresh");
+        surface.DataModel.SetSnapshot(JsonDocument.Parse("""{"name":"Initial"}""").RootElement);
+        manager.Process(
+            new A2UiOperation.UpdateComponents
+            {
+                SurfaceId = surface.SurfaceId,
+                Components =
+                [
+                    new ColumnComponent
+                    {
+                        Id = "root",
+                        Children = ChildList.FromIds(["tf", "txt"]),
+                    },
+                    new TextFieldComponent
+                    {
+                        Id = "tf",
+                        Value = DynamicValue.FromPath("/name"),
+                    },
+                    new TextComponent
+                    {
+                        Id = "txt",
+                        Text = DynamicValue.FromPath("/name"),
+                    },
+                ],
+            }
+        );
+
+        using var surfaceHost = new A2UiSurface { Surface = surface };
+        host = surfaceHost;
+        var window = new Window();
+        A2UiSurface.SetHostServices(window, serviceProvider);
+        window.Content = surfaceHost;
+        window.Show();
+        try
+        {
+            // Initial render triggered one re-entrant Refresh() inside RenderAndRestoreFocus, coalesced to 2 passes.
+            Assert.Equal(2, countingText.RenderCount);
+
+            StackPanel column = Assert.IsType<StackPanel>(surfaceHost.Content);
+            TextBox textBox = Assert.IsType<TextBox>(column.Children[0]);
+            TextBlock textBlock = Assert.IsType<TextBlock>(column.Children[1]);
+
+            textBox.Focus();
+            Assert.Same(textBox, window.FocusManager?.GetFocusedElement());
+
+            triggerRefreshDuringRender = true;
+            surfaceHost.DataModelChanged += (_, _) => surfaceHost.Refresh();
+
+            textBox.Text = "Updated";
+
+            Assert.Equal("Updated", textBlock.Text);
+            Assert.Equal("Updated", surface.DataModel.Resolve(DynamicValue.FromPath("/name")));
+            Assert.Equal(5, countingText.RenderCount);
+            Assert.Same(textBox, window.FocusManager?.GetFocusedElement());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void HostServices_ResolvesOptionalRpcHandler_AndPreservesExplicitRpcHandler()
+    {
+        using var diRpcHandler = new RpcHandler();
+        using var explicitRpcHandler = new RpcHandler();
+
+        var services = new ServiceCollection();
+        services.AddSingleton(diRpcHandler);
+        using ServiceProvider serviceProvider = services.BuildServiceProvider();
+
+        (_, Surface surface) = CreateV10Surface("rpc_di_surface");
+
+        using var hostFromDi = new A2UiSurface { Surface = surface };
+        Assert.Null(hostFromDi.RpcHandler);
+        var window1 = new Window();
+        A2UiSurface.SetHostServices(window1, serviceProvider);
+        window1.Content = hostFromDi;
+        window1.Show();
+        try
+        {
+            Assert.Same(diRpcHandler, hostFromDi.RpcHandler);
+        }
+        finally
+        {
+            window1.Close();
+        }
+
+        using var hostExplicit = new A2UiSurface
+        {
+            RpcHandler = explicitRpcHandler,
+            Surface = surface,
+        };
+        var window2 = new Window();
+        A2UiSurface.SetHostServices(window2, serviceProvider);
+        window2.Content = hostExplicit;
+        window2.Show();
+        try
+        {
+            Assert.Same(explicitRpcHandler, hostExplicit.RpcHandler);
+            Assert.NotSame(diRpcHandler, hostExplicit.RpcHandler);
+        }
+        finally
+        {
+            window2.Close();
+        }
+    }
+
+    private sealed class CountingCatalogEntry(ICatalogEntry inner, Action? onRender = null) : ICatalogEntry
+    {
+        public int RenderCount { get; private set; }
+
+        public string ComponentType => inner.ComponentType;
+
+        public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
+        {
+            this.RenderCount++;
+            onRender?.Invoke();
+            return inner.Create(component, dataModel, context);
+        }
+
+        public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
+        {
+            this.RenderCount++;
+            onRender?.Invoke();
+            return inner.Update(existing, component, dataModel, context);
+        }
     }
 
     private sealed class RecordingUrlLauncher : IUrlLauncher

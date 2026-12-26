@@ -77,21 +77,17 @@ public sealed record ChildList
     /// <summary>
     /// Assert the spec's one-of constraint: a child list MUST have either
     /// <see cref="Ids"/> or <see cref="Template"/> set, but not both.
+    /// Mutual exclusion (both non-null) is enforced by the <c>init</c> setters.
     /// </summary>
     /// <exception cref="A2UiMessageValidationException">
-    /// Thrown when both are null, or when both are non-null.
+    /// Thrown when neither <see cref="Ids"/> nor <see cref="Template"/> is set.
     /// </exception>
     public void Validate()
     {
-        bool hasIds = this.Ids is not null;
-        bool hasTemplate = this.Template is not null;
-
-        if (hasIds == hasTemplate)
+        if (this.Ids is null && this.Template is null)
         {
             throw new A2UiMessageValidationException(
-                hasIds
-                    ? "ChildList has both 'Ids' and 'Template' set — spec requires exactly one."
-                    : "ChildList has neither 'Ids' nor 'Template' set — spec requires exactly one."
+                "ChildList has neither 'Ids' nor 'Template' set — spec requires exactly one."
             );
         }
     }

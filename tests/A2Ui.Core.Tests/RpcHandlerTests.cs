@@ -1291,6 +1291,48 @@ public sealed class RpcHandlerTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceledTask);
     }
 
+    [Fact]
+    public async Task InvokeAgentFunctionAsync_AllOutboundListenersAttached_DispatchesCallAgentFunctionToAllThreeAsync()
+    {
+        var transport = new RecordingTransport();
+        using var handler = new RpcHandler(transport: transport);
+        var syncMessages = new List<RendererToAgentMessage>();
+        var asyncMessages = new List<RendererToAgentMessage>();
+
+        handler.MessageOutbound += syncMessages.Add;
+        handler.MessageOutboundAsync += msg =>
+        {
+            asyncMessages.Add(msg);
+            return Task.CompletedTask;
+        };
+
+        Task<FunctionResponse> callTask = handler.InvokeAgentFunctionAsync(
+            "surface-all",
+            new FunctionCallValue { Call = "remoteOp", CatalogId = "basic" },
+            TestContext.Current.CancellationToken
+        );
+
+        RendererToAgentMessage transportMsg = Assert.Single(transport.Sent);
+        RendererToAgentMessage syncMsg = Assert.Single(syncMessages);
+        RendererToAgentMessage asyncMsg = Assert.Single(asyncMessages);
+
+        Assert.Equal(A2UiProtocol.Version10, transportMsg.Version);
+        Assert.NotNull(transportMsg.CallAgentFunction);
+        Assert.Equal("surface-all", transportMsg.CallAgentFunction.SurfaceId);
+        Assert.Same(transportMsg, syncMsg);
+        Assert.Same(transportMsg, asyncMsg);
+
+        string callId = transportMsg.CallAgentFunction.FunctionCallId;
+        using JsonDocument valDoc = JsonDocument.Parse("\"ok\"");
+        bool handled = handler.HandleAgentFunctionResponse(
+            new FunctionResponse { FunctionCallId = callId, Value = valDoc.RootElement.Clone() }
+        );
+
+        Assert.True(handled);
+        FunctionResponse result = await callTask.ConfigureAwait(true);
+        Assert.Equal("ok", result.Value?.GetString());
+    }
+
     private sealed class RecordingTransport : IRendererMessageTransport
     {
         public List<RendererToAgentMessage> Sent { get; } = [];

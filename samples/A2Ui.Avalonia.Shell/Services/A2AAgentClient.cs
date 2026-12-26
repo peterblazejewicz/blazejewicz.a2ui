@@ -5,6 +5,7 @@ using System.Text.Json;
 using A2A.V0_3;
 using Blazejewicz.A2Ui.Avalonia.Shell.Models;
 using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.Logging;
@@ -355,40 +356,9 @@ public sealed class A2AAgentClient(
 
         if (this._surfaceManager is not null)
         {
-            var v10Surfaces = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            var v09Surfaces = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-            foreach (Surface surface in this._surfaceManager.GetSurfaces())
+            foreach (var (key, value) in A2UiActionSerializer.BuildDataModelMetadata(this._surfaceManager.GetSurfaces()))
             {
-                if (!surface.SendDataModel)
-                {
-                    continue;
-                }
-
-                using var doc = JsonDocument.Parse(surface.DataModel.ToJson());
-                if (surface.Version == A2UiProtocolVersion.V10)
-                {
-                    v10Surfaces[surface.SurfaceId] = doc.RootElement.Clone();
-                }
-                else
-                {
-                    v09Surfaces[surface.SurfaceId] = doc.RootElement.Clone();
-                }
-            }
-
-            if (v10Surfaces.Count > 0)
-            {
-                metadata["a2uiRendererDataModel"] = JsonSerializer.SerializeToElement(
-                    new { version = A2UiProtocol.Version10, surfaces = v10Surfaces },
-                    s_camelCase
-                );
-            }
-
-            if (v09Surfaces.Count > 0)
-            {
-                metadata["a2uiClientDataModel"] = JsonSerializer.SerializeToElement(
-                    new { version = A2UiProtocol.Version091, surfaces = v09Surfaces },
-                    s_camelCase
-                );
+                metadata[key] = value;
             }
         }
 

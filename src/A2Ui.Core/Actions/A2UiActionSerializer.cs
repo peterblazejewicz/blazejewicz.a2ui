@@ -163,44 +163,80 @@ public static class A2UiActionSerializer
     public static Dictionary<string, JsonElement> BuildDataModelMetadata(Surface surface)
     {
         ArgumentNullException.ThrowIfNull(surface);
+        return BuildDataModelMetadata([surface]);
+    }
 
-        if (!surface.SendDataModel)
-        {
-            return new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        }
+    /// <summary>
+    /// Builds A2A message metadata carrying current data model snapshots for all surfaces whose
+    /// <see cref="Surface.SendDataModel"/> is <see langword="true"/>, grouped by protocol version family.
+    /// </summary>
+    /// <param name="surfaces">The surfaces whose data model metadata should be constructed.</param>
+    /// <returns>
+    /// A dictionary containing <see cref="RendererDataModelMetadataKey"/> (v1.0) and/or
+    /// <see cref="ClientDataModelMetadataKey"/> (v0.9 / v0.9.1) when at least one matching surface has
+    /// <see cref="Surface.SendDataModel"/> set to <see langword="true"/>; otherwise, an empty dictionary.
+    /// </returns>
+    public static Dictionary<string, JsonElement> BuildDataModelMetadata(IEnumerable<Surface> surfaces)
+    {
+        ArgumentNullException.ThrowIfNull(surfaces);
 
-        using JsonDocument dataModelDoc = JsonDocument.Parse(surface.DataModel.ToJson());
-        var surfaces = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-        {
-            [surface.SurfaceId] = dataModelDoc.RootElement.Clone(),
-        };
+        Dictionary<string, JsonElement>? v10Surfaces = null;
+        Dictionary<string, JsonElement>? v09Surfaces = null;
+        bool allV09 = true;
 
-        if (surface.Version == A2UiProtocolVersion.V10)
+        foreach (Surface surface in surfaces)
         {
-            return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+            if (!surface.SendDataModel)
             {
-                [RendererDataModelMetadataKey] = JsonSerializer.SerializeToElement(
-                    new RendererDataModel
-                    {
-                        Version = A2UiProtocol.Version10,
-                        Surfaces = surfaces,
-                    },
-                    A2UiJsonUtilities.V10Context.RendererDataModel
-                ),
-            };
+                continue;
+            }
+
+            using JsonDocument dataModelDoc = JsonDocument.Parse(surface.DataModel.ToJson());
+            JsonElement snapshot = dataModelDoc.RootElement.Clone();
+
+            if (surface.Version == A2UiProtocolVersion.V10)
+            {
+                v10Surfaces ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                v10Surfaces[surface.SurfaceId] = snapshot;
+            }
+            else
+            {
+                v09Surfaces ??= new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                v09Surfaces[surface.SurfaceId] = snapshot;
+                if (surface.Version != A2UiProtocolVersion.V09)
+                {
+                    allV09 = false;
+                }
+            }
         }
 
-        return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        var metadata = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+
+        if (v10Surfaces is not null)
         {
-            [ClientDataModelMetadataKey] = JsonSerializer.SerializeToElement(
+            metadata[RendererDataModelMetadataKey] = JsonSerializer.SerializeToElement(
+                new RendererDataModel
+                {
+                    Version = A2UiProtocol.Version10,
+                    Surfaces = v10Surfaces,
+                },
+                A2UiJsonUtilities.V10Context.RendererDataModel
+            );
+        }
+
+        if (v09Surfaces is not null)
+        {
+            metadata[ClientDataModelMetadataKey] = JsonSerializer.SerializeToElement(
                 new ClientDataModel
                 {
-                    Version = surface.Version.ToWireString(),
-                    Surfaces = surfaces,
+                    Version = allV09 ? A2UiProtocol.Version09 : A2UiProtocol.Version091,
+                    Surfaces = v09Surfaces,
                 },
                 A2UiJsonUtilities.V09Context.ClientDataModel
-            ),
-        };
+            );
+        }
+
+        return metadata;
     }
 
     private static string FormatTimestamp(DateTimeOffset? timestamp) =>

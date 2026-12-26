@@ -250,10 +250,22 @@ public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
                         break;
 
                     case ToolCallStartEvent start:
-                        this._toolNames[start.ToolCallId ?? string.Empty] = start.ToolCallName ?? string.Empty;
+                        if (string.IsNullOrEmpty(start.ToolCallId))
+                        {
+                            BridgeLog.MissingToolCallId(this._logger, eventType);
+                            break;
+                        }
+
+                        this._toolNames[start.ToolCallId] = start.ToolCallName ?? string.Empty;
                         break;
 
                     case ToolCallArgsEvent args:
+                        if (string.IsNullOrEmpty(args.ToolCallId))
+                        {
+                            BridgeLog.MissingToolCallId(this._logger, eventType);
+                            break;
+                        }
+
                         this._accumulator.OnArgs(args);
                         break;
 

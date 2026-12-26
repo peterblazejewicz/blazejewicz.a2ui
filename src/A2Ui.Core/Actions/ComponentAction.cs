@@ -65,21 +65,17 @@ public sealed record ComponentAction
     /// Assert the spec's one-of constraint: an action MUST have exactly one of
     /// <see cref="Event"/> or <see cref="FunctionCall"/> set
     /// (<c>specification/v0_9/json/common_types.json §Action</c>).
+    /// Mutual exclusion (both non-null) is enforced by the <c>init</c> setters.
     /// </summary>
     /// <exception cref="A2UiMessageValidationException">
-    /// Thrown when both are null, or when both are non-null.
+    /// Thrown when neither <see cref="Event"/> nor <see cref="FunctionCall"/> is set.
     /// </exception>
     public void Validate()
     {
-        bool hasEvent = this.Event is not null;
-        bool hasCall = this.FunctionCall is not null;
-
-        if (hasEvent == hasCall)
+        if (this.Event is null && this.FunctionCall is null)
         {
             throw new A2UiMessageValidationException(
-                hasEvent
-                    ? "ComponentAction has both 'event' and 'functionCall' set — spec requires exactly one."
-                    : "ComponentAction has neither 'event' nor 'functionCall' set — spec requires exactly one."
+                "ComponentAction has neither 'event' nor 'functionCall' set — spec requires exactly one."
             );
         }
     }
