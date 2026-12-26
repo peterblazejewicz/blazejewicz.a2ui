@@ -9,8 +9,18 @@ namespace Blazejewicz.A2Ui.Core.Tests;
 
 public sealed class SurfaceManagerStrictModeTests
 {
-    private static readonly SurfaceManagerOptions s_strict = new() { StrictMode = true };
-    private static readonly SurfaceManagerOptions s_lenient = new() { StrictMode = false };
+    private static readonly SurfaceManagerOptions s_strict = new()
+    {
+        ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError,
+    };
+    private static readonly SurfaceManagerOptions s_lenient = new()
+    {
+        ErrorHandlingMode = A2UiErrorHandlingMode.Lenient,
+    };
+    private static readonly SurfaceManagerOptions s_reportOnly = new()
+    {
+        ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly,
+    };
 
     private static A2UiMessage CreateMsg(string surfaceId) =>
         new()
@@ -44,11 +54,12 @@ public sealed class SurfaceManagerStrictModeTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void Process_DeleteUnknownSurface_IsSilentNoOp(bool strictMode)
+    [InlineData(A2UiErrorHandlingMode.ThrowOnError)]
+    [InlineData(A2UiErrorHandlingMode.Lenient)]
+    [InlineData(A2UiErrorHandlingMode.ReportOnly)]
+    public void Process_DeleteUnknownSurface_IsSilentNoOp(A2UiErrorHandlingMode mode)
     {
-        var sm = new SurfaceManager(options: new SurfaceManagerOptions { StrictMode = strictMode });
+        var sm = new SurfaceManager(options: new SurfaceManagerOptions { ErrorHandlingMode = mode });
         var reported = new List<RendererToAgentMessage>();
         bool deletedFired = false;
         sm.ErrorReported += (_, err) => reported.Add(err);
@@ -231,5 +242,92 @@ public sealed class SurfaceManagerStrictModeTests
         );
 
         Assert.Equal("Alice", sm.GetSurface("main")!.DataModel.Resolve(DynamicValue.FromPath("/user")));
+    }
+
+    [Fact]
+    public void Process_DuplicateCreate_ReportOnlyMode_EmitsErrorWithoutThrowing()
+    {
+        var sm = new SurfaceManager(options: s_reportOnly);
+        var reported = new List<RendererToAgentMessage>();
+        sm.ErrorReported += (_, err) => reported.Add(err);
+        sm.Process(CreateMsg("main"));
+
+        sm.Process(CreateMsg("main"));
+
+        RendererToAgentMessage err = Assert.Single(reported);
+        Assert.NotNull(err.Error);
+        Assert.Equal(A2UiErrorCodes.IntegrityError, err.Error!.Code);
+        Assert.Equal("main", err.Error.SurfaceId);
+    }
+
+    [Fact]
+    public void A2UiDiagnostic_ToWireError_EnforcesSurfaceIdAndFunctionCallIdMutualExclusivity()
+    {
+        var surfaceDiag = new A2UiDiagnostic
+        {
+            Code = A2UiErrorCodes.ValidationFailed,
+            Message = "bad field",
+            Version = A2UiProtocolVersion.V10,
+            SurfaceId = "s1",
+            Path = "/components/0/text",
+        };
+        RendererToAgentMessage surfaceWire = surfaceDiag.ToWireError();
+        Assert.Equal(A2UiProtocol.Version10, surfaceWire.Version);
+        Assert.Equal("s1", surfaceWire.Error?.SurfaceId);
+        Assert.Null(surfaceWire.Error?.FunctionCallId);
+        Assert.Equal("/components/0/text", surfaceWire.Error?.Path);
+
+        var callDiag = new A2UiDiagnostic
+        {
+            Code = A2UiErrorCodes.InvalidFunctionCall,
+            Message = "bad call",
+            Version = A2UiProtocolVersion.V091,
+            SurfaceId = "ignored-when-call-id-set",
+            FunctionCallId = "call-1",
+        };
+        RendererToAgentMessage callWire = callDiag.ToWireError(A2UiProtocolVersion.V10);
+        Assert.Equal(A2UiProtocol.Version10, callWire.Version);
+        Assert.Null(callWire.Error?.SurfaceId);
+        Assert.Equal("call-1", callWire.Error?.FunctionCallId);
+    }
+
+    [Fact]
+    public void A2UiProcessResult_OkAndFail_ReportExpectedState()
+    {
+        Assert.True(A2UiProcessResult.Ok.Succeeded);
+        Assert.Empty(A2UiProcessResult.Ok.Diagnostics);
+        Assert.Null(A2UiProcessResult.Ok.ToWireError());
+        Assert.Same(A2UiProcessResult.Ok, A2UiProcessResult.Fail([]));
+
+        var diag = new A2UiDiagnostic
+        {
+            Code = A2UiErrorCodes.DataError,
+            Message = "bad path",
+            SurfaceId = "s1",
+        };
+        A2UiProcessResult fail = A2UiProcessResult.Fail(diag);
+        Assert.False(fail.Succeeded);
+        Assert.Single(fail.Diagnostics);
+        Assert.Equal(A2UiErrorCodes.DataError, fail.ToWireError()?.Error?.Code);
+    }
+
+    [Fact]
+    public void SurfaceManagerOptions_TransitionalBooleans_MapToErrorHandlingMode()
+    {
+        var opts = new SurfaceManagerOptions();
+        Assert.Equal(A2UiErrorHandlingMode.ThrowOnError, opts.ErrorHandlingMode);
+
+        opts.StrictMode = false;
+        Assert.Equal(A2UiErrorHandlingMode.Lenient, opts.ErrorHandlingMode);
+
+        opts.ReportErrorsOnly = true;
+        Assert.Equal(A2UiErrorHandlingMode.ReportOnly, opts.ErrorHandlingMode);
+
+        opts.ReportErrorsOnly = false;
+        Assert.Equal(A2UiErrorHandlingMode.Lenient, opts.ErrorHandlingMode);
+
+        opts.ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError;
+        Assert.True(opts.StrictMode);
+        Assert.False(opts.ReportErrorsOnly);
     }
 }
