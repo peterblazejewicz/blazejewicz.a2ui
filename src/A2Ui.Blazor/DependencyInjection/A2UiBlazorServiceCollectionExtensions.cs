@@ -6,7 +6,6 @@ using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
-using Microsoft.JSInterop;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -46,8 +45,9 @@ public static class A2UiBlazorServiceCollectionExtensions
                 loggerFactory: sp.GetService<ILoggerFactory>()
             )
         );
+        services.TryAddScoped<A2UiJsInterop>();
         services.TryAddScoped<IUrlLauncher>(sp =>
-            new BlazorUrlLauncher(sp.GetRequiredService<IJSRuntime>())
+            new BlazorUrlLauncher(sp.GetRequiredService<A2UiJsInterop>())
         );
 
         return services;

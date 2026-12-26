@@ -1,8 +1,6 @@
 @using Blazejewicz.A2Ui.Blazor.Services
-@using Microsoft.JSInterop
 @implements IA2UiComponent
-@implements IAsyncDisposable
-@inject IJSRuntime JS
+@inject A2UiJsInterop JsInterop
 
 @if (Context.Component is ModalComponent typed)
 {
@@ -32,11 +30,7 @@
 }
 
 @code {
-    private const string ShowModalMethod = "showModal";
-    private const string CloseModalMethod = "closeModal";
-
     private ElementReference _dialogRef;
-    private IJSObjectReference? _module;
     private bool _isOpen;
     private bool _pendingSync;
 
@@ -54,26 +48,6 @@
         }
 
         await this.SyncDialogStateAsync().ConfigureAwait(false);
-    }
-
-    /// <inheritdoc />
-    public async ValueTask DisposeAsync()
-    {
-        IJSObjectReference? module = this._module;
-        this._module = null;
-        if (module is null)
-        {
-            return;
-        }
-
-        try
-        {
-            await module.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException)
-        {
-            // Circuit already disconnected or runtime unavailable during disposal.
-        }
     }
 
     private void OpenModal()
@@ -107,25 +81,13 @@
         this._pendingSync = false;
     }
 
-    private async Task SyncDialogStateAsync()
+    private Task SyncDialogStateAsync()
     {
         bool shouldOpen = this._isOpen;
         this._pendingSync = false;
-
-        try
-        {
-            IJSObjectReference module = await this.GetModuleAsync().ConfigureAwait(false);
-            string method = shouldOpen ? ShowModalMethod : CloseModalMethod;
-            await module.InvokeVoidAsync(method, this._dialogRef).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException)
-        {
-            // Safe no-op during Static SSR prerendering or after Blazor Server circuit disconnect.
-        }
+        ValueTask task = shouldOpen
+            ? this.JsInterop.ShowModalAsync(this._dialogRef)
+            : this.JsInterop.CloseModalAsync(this._dialogRef);
+        return task.AsTask();
     }
-
-    private async ValueTask<IJSObjectReference> GetModuleAsync() =>
-        this._module ??= await this.JS
-            .InvokeAsync<IJSObjectReference>("import", BlazorUrlLauncher.ModulePath)
-            .ConfigureAwait(false);
 }

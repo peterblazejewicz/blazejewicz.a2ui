@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Blazor.Catalog;
 using Blazejewicz.A2Ui.Core.Actions;
@@ -163,6 +164,69 @@ public sealed class A2UiComponentContext
             IsInteractive = this.IsInteractive,
             ActiveAncestors = nextAncestors,
         };
+    }
+
+    /// <summary>
+    /// Expands child components for the current container using explicit <see cref="Core.Children.ChildList.Ids"/>,
+    /// <see cref="Core.Children.ChildList.Template"/> array iteration, or <see cref="A2UiComponent.Parent"/> fallback.
+    /// </summary>
+    /// <returns>The ordered list of scoped child rendering contexts.</returns>
+    public IReadOnlyList<A2UiComponentContext> ExpandChildren()
+    {
+        List<A2UiComponentContext> result = [];
+        A2UiComponent comp = this.Component;
+
+        if (comp.Children is { } children)
+        {
+            if (children.Ids is { } ids)
+            {
+                foreach (string id in ids)
+                {
+                    if (this.TryGetComponent(id, out A2UiComponent? child) && child is not null)
+                    {
+                        result.Add(this.WithChild(child));
+                    }
+                }
+            }
+            else if (children.Template is { } tmpl)
+            {
+                string arrayPath = tmpl.Path.StartsWith('/') || string.IsNullOrEmpty(this.ScopePath)
+                    ? tmpl.Path
+                    : $"{this.ScopePath.TrimEnd('/')}/{tmpl.Path}";
+
+                int count = this.Surface.DataModel.GetArrayLength(arrayPath);
+                if (count > 0
+                    && this.TryGetComponent(tmpl.ComponentId, out A2UiComponent? templateComp)
+                    && templateComp is not null)
+                {
+                    string trimmedPath = arrayPath.Trim('/');
+                    for (int i = 0; i < count; i++)
+                    {
+                        string indexText = i.ToString(CultureInfo.InvariantCulture);
+                        string itemBasePath = trimmedPath.Length == 0
+                            ? $"/{indexText}"
+                            : $"/{trimmedPath}/{indexText}";
+                        string itemScopePrefix = string.IsNullOrEmpty(this.ScopePrefix)
+                            ? indexText
+                            : $"{this.ScopePrefix}.{indexText}";
+
+                        result.Add(this.WithChild(templateComp, itemBasePath, i, itemScopePrefix));
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        foreach (A2UiComponent child in this.Surface.Components.Values)
+        {
+            if (string.Equals(child.Parent, comp.Id, StringComparison.Ordinal))
+            {
+                result.Add(this.WithChild(child));
+            }
+        }
+
+        return result;
     }
 
     private string ResolveWritePath(string path)

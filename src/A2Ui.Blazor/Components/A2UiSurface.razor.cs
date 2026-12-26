@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using Blazejewicz.A2Ui.Blazor.Services;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Components;
@@ -9,7 +8,6 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.JSInterop;
 
 namespace Blazejewicz.A2Ui.Blazor.Components;
 
@@ -27,7 +25,6 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
     private CancellationTokenSource? _surfaceCts;
     private ILogger? _logger;
     private ElementReference _surfaceElement;
-    private IJSObjectReference? _interopModule;
     private bool _weightObserverAttached;
     private bool _disposed;
 
@@ -102,26 +99,9 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
             return;
         }
 
-        try
-        {
-            IJSObjectReference module = await this.JS
-                .InvokeAsync<IJSObjectReference>("import", BlazorUrlLauncher.ModulePath)
-                .ConfigureAwait(false);
-
-            if (this._disposed)
-            {
-                await module.DisposeAsync().ConfigureAwait(false);
-                return;
-            }
-
-            this._interopModule = module;
-            await module.InvokeVoidAsync("observeWeights", this._surfaceElement).ConfigureAwait(false);
-            this._weightObserverAttached = true;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or TaskCanceledException)
-        {
-            // Safe no-op during Static SSR prerendering or Blazor Server circuit disconnect.
-        }
+        this._weightObserverAttached = await this.JsInterop
+            .ObserveWeightsAsync(this._surfaceElement)
+            .ConfigureAwait(false);
     }
 
     private bool HasWeightedComponents() =>
@@ -306,28 +286,11 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
         this._disposed = true;
         this.CleanupSurfaceResources();
 
-        IJSObjectReference? module = this._interopModule;
-        this._interopModule = null;
         bool wasAttached = this._weightObserverAttached;
         this._weightObserverAttached = false;
-
-        if (module is null)
+        if (wasAttached)
         {
-            return;
-        }
-
-        try
-        {
-            if (wasAttached)
-            {
-                await module.InvokeVoidAsync("unobserveWeights", this._surfaceElement).ConfigureAwait(false);
-            }
-
-            await module.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or TaskCanceledException)
-        {
-            // Safe no-op when the circuit disconnected or runtime is already torn down.
+            await this.JsInterop.UnobserveWeightsAsync(this._surfaceElement).ConfigureAwait(false);
         }
     }
 }

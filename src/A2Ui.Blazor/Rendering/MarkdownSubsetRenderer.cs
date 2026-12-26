@@ -26,7 +26,8 @@ public static class MarkdownSubsetRenderer
 
     /// <summary>
     /// Parses <paramref name="markdown"/> and emits corresponding <see cref="RenderTreeBuilder"/> frames
-    /// directly onto <paramref name="builder"/>. Raw HTML, images, and links are emitted as plain text.
+    /// directly onto <paramref name="builder"/>. Raw HTML is emitted literally as plain text; Markdown links
+    /// and images emit only their label or alt text without <c>&lt;a&gt;</c> or <c>&lt;img&gt;</c> elements.
     /// </summary>
     /// <param name="builder">The target Blazor render tree builder.</param>
     /// <param name="markdown">The input Markdown text, or <see langword="null"/>.</param>
