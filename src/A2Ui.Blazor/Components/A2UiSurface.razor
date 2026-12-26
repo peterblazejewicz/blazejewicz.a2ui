@@ -6,8 +6,10 @@
 @inject IUrlLauncher? UrlLauncher
 @inject ILoggerFactory? LoggerFactory
 @inject A2UiBlazorOptions? Options
+@inject Microsoft.JSInterop.IJSRuntime JS
 
 <div class="a2ui-surface"
+     @ref="_surfaceElement"
      data-a2ui-surface-id="@EffectiveSurfaceId"
      data-a2ui-interactive="@(RendererInfo.IsInteractive ? "true" : null)">
     @if (_activeSurface is not null && _evaluationSession is not null)

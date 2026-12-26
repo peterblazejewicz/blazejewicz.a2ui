@@ -138,6 +138,18 @@
     min-width: 0;
   }
 
+  .a2ui-flex-item[data-a2ui-weight="1"] {
+    flex-grow: 1;
+  }
+
+  .a2ui-flex-item[data-a2ui-weight="1.5"] {
+    flex-grow: 1.5;
+  }
+
+  .a2ui-flex-item[data-a2ui-weight="2"] {
+    flex-grow: 2;
+  }
+
   .a2ui-unknown {
     display: inline-block;
     padding: var(--a2ui-gap-xs) var(--a2ui-gap-sm);

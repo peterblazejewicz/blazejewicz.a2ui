@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Blazejewicz.A2Ui.Blazor.Services;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Components;
@@ -8,6 +9,7 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.JSInterop;
 
 namespace Blazejewicz.A2Ui.Blazor.Components;
 
@@ -24,6 +26,9 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
     private BlazorUiDispatcher? _dispatcher;
     private CancellationTokenSource? _surfaceCts;
     private ILogger? _logger;
+    private ElementReference _surfaceElement;
+    private IJSObjectReference? _interopModule;
+    private bool _weightObserverAttached;
     private bool _disposed;
 
     /// <summary>Gets or sets the identifier of a surface managed by the scoped <see cref="SurfaceManager"/>.</summary>
@@ -88,6 +93,39 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
 
         this._stateTracker?.BeginRenderPass();
     }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (this._disposed || !this.RendererInfo.IsInteractive || this._weightObserverAttached || !this.HasWeightedComponents())
+        {
+            return;
+        }
+
+        try
+        {
+            IJSObjectReference module = await this.JS
+                .InvokeAsync<IJSObjectReference>("import", BlazorUrlLauncher.ModulePath)
+                .ConfigureAwait(false);
+
+            if (this._disposed)
+            {
+                await module.DisposeAsync().ConfigureAwait(false);
+                return;
+            }
+
+            this._interopModule = module;
+            await module.InvokeVoidAsync("observeWeights", this._surfaceElement).ConfigureAwait(false);
+            this._weightObserverAttached = true;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Safe no-op during Static SSR prerendering or Blazor Server circuit disconnect.
+        }
+    }
+
+    private bool HasWeightedComponents() =>
+        this._activeSurface?.Components.Values.Any(c => c.Weight is > 0) == true;
 
     private void ResetSurfaceState(Surface? nextSurface)
     {
@@ -258,15 +296,38 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (this._disposed)
         {
-            return ValueTask.CompletedTask;
+            return;
         }
 
         this._disposed = true;
         this.CleanupSurfaceResources();
-        return ValueTask.CompletedTask;
+
+        IJSObjectReference? module = this._interopModule;
+        this._interopModule = null;
+        bool wasAttached = this._weightObserverAttached;
+        this._weightObserverAttached = false;
+
+        if (module is null)
+        {
+            return;
+        }
+
+        try
+        {
+            if (wasAttached)
+            {
+                await module.InvokeVoidAsync("unobserveWeights", this._surfaceElement).ConfigureAwait(false);
+            }
+
+            await module.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Safe no-op when the circuit disconnected or runtime is already torn down.
+        }
     }
 }

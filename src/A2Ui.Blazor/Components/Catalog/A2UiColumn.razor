@@ -18,7 +18,7 @@
         {
             <div class="a2ui-flex-item"
                  @key="childCtx.ScopedComponentId"
-                 style="flex-grow: @weight.ToString(CultureInfo.InvariantCulture);">
+                 data-a2ui-weight="@weight.ToString(CultureInfo.InvariantCulture)">
                 <A2UiNode Context="childCtx" />
             </div>
         }

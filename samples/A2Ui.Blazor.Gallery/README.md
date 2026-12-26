@@ -30,4 +30,4 @@ The host sets a strict CSP header with zero inline scripts and no `unsafe-eval`:
 default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' https: data:; media-src 'self' https: data:; connect-src 'self' ws: wss:
 ```
 
-`Blazejewicz.A2Ui.Blazor` renders Markdown via pure-C# `RenderTreeBuilder` (zero `MarkupString`) and loads its 19-line ES module (`_content/Blazejewicz.A2Ui.Blazor/js/a2ui-interop.js`) exclusively for native `<dialog>` and `openUrl`.
+`Blazejewicz.A2Ui.Blazor` renders Markdown via pure-C# `RenderTreeBuilder` (zero `MarkupString`) and loads its standalone CSP-safe ES module (`_content/Blazejewicz.A2Ui.Blazor/js/a2ui-interop.js`) exclusively for native `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight` processing (zero inline scripts or inline styles).
