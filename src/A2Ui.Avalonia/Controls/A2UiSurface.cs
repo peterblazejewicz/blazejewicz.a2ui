@@ -1,31 +1,56 @@
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Blazejewicz.A2Ui.Avalonia.Controls;
 
 /// <summary>
 /// Avalonia host control for an A2UI surface.
-/// Set <see cref="Surface"/> to render initially, then call <see cref="Refresh"/>
-/// when the surface's components are updated (same reference, mutated in place).
+/// Automatically subscribes to <see cref="Surface.Changed"/> to re-render when the surface mutates in place,
+/// and optionally inherits host DI services via the <see cref="HostServicesProperty"/> attached property.
 /// </summary>
-public sealed class A2UiSurface : ContentControl
+public sealed class A2UiSurface : ContentControl, IDisposable
 {
     /// <summary>Identifies the <see cref="Surface"/> styled property.</summary>
     public static readonly StyledProperty<Surface?> SurfaceProperty = AvaloniaProperty.Register<A2UiSurface, Surface?>(
         nameof(Surface)
     );
 
+    /// <summary>Identifies the inheriting <c>HostServices</c> attached property.</summary>
+    public static readonly AttachedProperty<IServiceProvider?> HostServicesProperty =
+        AvaloniaProperty.RegisterAttached<A2UiSurface, Control, IServiceProvider?>(
+            "HostServices",
+            inherits: true
+        );
+
+    /// <summary>Identifies the <see cref="UserActionCommand"/> styled property.</summary>
+    public static readonly StyledProperty<ICommand?> UserActionCommandProperty =
+        AvaloniaProperty.Register<A2UiSurface, ICommand?>(nameof(UserActionCommand));
+
+    /// <summary>Identifies the bubbling <see cref="UserAction"/> routed event.</summary>
+    public static readonly RoutedEvent<UserActionRoutedEventArgs> UserActionEvent =
+        RoutedEvent.Register<A2UiSurface, UserActionRoutedEventArgs>(
+            nameof(UserAction),
+            RoutingStrategies.Bubble
+        );
+
     private A2UiRenderer _renderer;
+    private IServiceProvider? _appliedServiceProvider;
+    private Surface? _subscribedSurface;
     private bool _isRendering;
     private bool _renderPending;
+    private bool _disposed;
 
     /// <summary>Initializes a new instance with default catalog and function registries.</summary>
     public A2UiSurface()
@@ -44,9 +69,7 @@ public sealed class A2UiSurface : ContentControl
     )
     {
         this._renderer = new A2UiRenderer(catalog, functionRegistry, loggerFactory);
-        this._renderer.UserActionFired += this.OnUserActionFired;
-        this._renderer.DataModelChanged += this.OnDataModelChanged;
-        this._renderer.ErrorReported += this.OnErrorReported;
+        this.AttachRendererEvents(this._renderer);
 
         // Load default component styles (typography, card, button variants).
         // Consuming apps override these via Application-level styles.
@@ -58,11 +81,36 @@ public sealed class A2UiSurface : ContentControl
         );
     }
 
+    /// <summary>Gets the <see cref="IServiceProvider"/> attached to or inherited by <paramref name="element"/>.</summary>
+    /// <param name="element">The control from which to read the attached service provider.</param>
+    /// <returns>The attached or inherited service provider, or <see langword="null"/>.</returns>
+    public static IServiceProvider? GetHostServices(Control element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return element.GetValue(HostServicesProperty);
+    }
+
+    /// <summary>Sets the <see cref="IServiceProvider"/> attached to <paramref name="element"/> for descendant <see cref="A2UiSurface"/> controls to inherit.</summary>
+    /// <param name="element">The control on which to attach the service provider.</param>
+    /// <param name="value">The service provider to attach, or <see langword="null"/> to clear it.</param>
+    public static void SetHostServices(Control element, IServiceProvider? value)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        element.SetValue(HostServicesProperty, value);
+    }
+
     /// <summary>Gets or sets the A2UI surface to render.</summary>
     public Surface? Surface
     {
         get => this.GetValue(SurfaceProperty);
         set => this.SetValue(SurfaceProperty, value);
+    }
+
+    /// <summary>Gets or sets an optional command executed when a rendered component emits a user action.</summary>
+    public ICommand? UserActionCommand
+    {
+        get => this.GetValue(UserActionCommandProperty);
+        set => this.SetValue(UserActionCommandProperty, value);
     }
 
     /// <summary>Gets or sets the optional RPC handler for bidirectional function invocation.</summary>
@@ -71,6 +119,9 @@ public sealed class A2UiSurface : ContentControl
         get => this._renderer.RpcHandler;
         set => this._renderer.RpcHandler = value;
     }
+
+    /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
+    public event EventHandler<Core.Actions.UserActionEventArgs>? UserAction;
 
     /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
     public event EventHandler<UserActionEventArgs>? UserActionFired;
@@ -88,31 +139,31 @@ public sealed class A2UiSurface : ContentControl
     /// </summary>
     public void SetLoggerFactory(ILoggerFactory loggerFactory)
     {
-        RpcHandler? existingRpc = this._renderer.RpcHandler;
-        this._renderer.UserActionFired -= this.OnUserActionFired;
-        this._renderer.DataModelChanged -= this.OnDataModelChanged;
-        this._renderer.ErrorReported -= this.OnErrorReported;
-        this._renderer.Dispose();
-        this._renderer = new A2UiRenderer(
+        if (this._disposed)
+        {
+            return;
+        }
+
+        this.RebuildRenderer(
             CatalogRegistry.CreateDefault(loggerFactory),
             FunctionRegistry.CreateDefault(loggerFactory),
             loggerFactory,
-            existingRpc
+            options: null,
+            urlLauncher: null
         );
-        this._renderer.UserActionFired += this.OnUserActionFired;
-        this._renderer.DataModelChanged += this.OnDataModelChanged;
-        this._renderer.ErrorReported += this.OnErrorReported;
     }
 
     /// <summary>
-    /// Re-render the current surface. Call this after SurfaceManager fires
-    /// ComponentsUpdated or DataModelUpdated — the Surface reference doesn't
-    /// change (it's mutated in place), so Avalonia property change won't fire.
-    /// Do NOT call this on the initial Surface assignment — OnPropertyChanged handles that.
+    /// Re-render the current surface. Coalesces concurrent or off-thread requests onto <see cref="Dispatcher.UIThread"/>.
     /// </summary>
     public void Refresh()
     {
-        var surface = this.Surface;
+        if (this._disposed)
+        {
+            return;
+        }
+
+        Surface? surface = this.Surface;
         if (surface is null)
         {
             return;
@@ -129,10 +180,188 @@ public sealed class A2UiSurface : ContentControl
     }
 
     /// <summary>
+    /// Unsubscribes from surface and renderer events and disposes the internal renderer.
+    /// Safe to call multiple times.
+    /// </summary>
+    public void Dispose()
+    {
+        if (this._disposed)
+        {
+            return;
+        }
+
+        this._disposed = true;
+        this.UnsubscribeSurface();
+        this.DetachRendererEvents(this._renderer);
+        this._renderer.Dispose();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        if (this._disposed)
+        {
+            return;
+        }
+
+        this.SubscribeSurface(this.Surface);
+        this.ApplyHostServices(GetHostServices(this));
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        this.UnsubscribeSurface();
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+
+        if (this._disposed)
+        {
+            return;
+        }
+
+        if (change.Property == SurfaceProperty)
+        {
+            // Clear the renderer's control cache for the old surface so that
+            // stale controls (with closures over the old Surface/DataModel)
+            // are not reused when a new surface is created with the same ID.
+            Surface? oldSurface = change.GetOldValue<Surface?>();
+            if (oldSurface is not null)
+            {
+                this._renderer.ClearSurface(oldSurface.SurfaceId);
+            }
+
+            Surface? surface = change.GetNewValue<Surface?>();
+            this.SubscribeSurface(surface);
+            if (Dispatcher.UIThread.CheckAccess())
+            {
+                this.ApplyRenderedSurface(surface);
+            }
+            else
+            {
+                Dispatcher.UIThread.Post(() => this.ApplyRenderedSurface(surface));
+            }
+        }
+        else if (change.Property == HostServicesProperty)
+        {
+            this.ApplyHostServices(change.GetNewValue<IServiceProvider?>());
+        }
+    }
+
+    private void ApplyHostServices(IServiceProvider? services)
+    {
+        if (this._disposed || services is null || ReferenceEquals(this._appliedServiceProvider, services))
+        {
+            return;
+        }
+
+        this._appliedServiceProvider = services;
+
+        ILoggerFactory? loggerFactory = services.GetService<ILoggerFactory>();
+        A2UiAvaloniaOptions? options = services.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value;
+        CatalogRegistry catalog = services.GetService<CatalogRegistry>()
+            ?? CatalogRegistry.CreateDefault(loggerFactory, options);
+        IFunctionRegistry functionRegistry = services.GetService<IFunctionRegistry>()
+            ?? FunctionRegistry.CreateDefault(loggerFactory);
+        IUrlLauncher? urlLauncher = services.GetService<IUrlLauncher>();
+
+        this.RebuildRenderer(catalog, functionRegistry, loggerFactory, options, urlLauncher);
+
+        if (this.Surface is not null)
+        {
+            this.Refresh();
+        }
+    }
+
+    private void RebuildRenderer(
+        CatalogRegistry catalog,
+        IFunctionRegistry? functionRegistry,
+        ILoggerFactory? loggerFactory,
+        A2UiAvaloniaOptions? options,
+        IUrlLauncher? urlLauncher
+    )
+    {
+        RpcHandler? existingRpc = this._renderer.RpcHandler;
+        this.DetachRendererEvents(this._renderer);
+        this._renderer.Dispose();
+
+        this._renderer = new A2UiRenderer(
+            catalog,
+            functionRegistry,
+            loggerFactory,
+            existingRpc,
+            options,
+            urlLauncher
+        );
+        this.AttachRendererEvents(this._renderer);
+    }
+
+    private void AttachRendererEvents(A2UiRenderer renderer)
+    {
+        renderer.UserAction += this.OnUserAction;
+        renderer.UserActionFired += this.OnUserActionFired;
+        renderer.DataModelChanged += this.OnDataModelChanged;
+        renderer.ErrorReported += this.OnErrorReported;
+    }
+
+    private void DetachRendererEvents(A2UiRenderer renderer)
+    {
+        renderer.UserAction -= this.OnUserAction;
+        renderer.UserActionFired -= this.OnUserActionFired;
+        renderer.DataModelChanged -= this.OnDataModelChanged;
+        renderer.ErrorReported -= this.OnErrorReported;
+    }
+
+    private void SubscribeSurface(Surface? surface)
+    {
+        if (this._disposed || ReferenceEquals(this._subscribedSurface, surface))
+        {
+            return;
+        }
+
+        this.UnsubscribeSurface();
+        if (surface is not null)
+        {
+            surface.Changed += this.OnSurfaceChanged;
+            this._subscribedSurface = surface;
+        }
+    }
+
+    private void UnsubscribeSurface()
+    {
+        if (this._subscribedSurface is not null)
+        {
+            this._subscribedSurface.Changed -= this.OnSurfaceChanged;
+            this._subscribedSurface = null;
+        }
+    }
+
+    private void OnSurfaceChanged(object? sender, EventArgs e)
+    {
+        if (this._disposed)
+        {
+            return;
+        }
+
+        this.Refresh();
+    }
+
+    /// <summary>
     /// Re-renders the surface while preserving keyboard focus and preventing re-entrant render passes.
     /// </summary>
     private void RenderAndRestoreFocus(Surface surface)
     {
+        if (this._disposed)
+        {
+            return;
+        }
+
         if (this._isRendering)
         {
             this._renderPending = true;
@@ -143,7 +372,7 @@ public sealed class A2UiSurface : ContentControl
         try
         {
             // Save the currently focused element (may be a TextBox inside the surface)
-            var topLevel = TopLevel.GetTopLevel(this);
+            TopLevel? topLevel = TopLevel.GetTopLevel(this);
             IInputElement? focused = topLevel?.FocusManager?.GetFocusedElement();
 
             Control? rendered = this._renderer.Render(surface);
@@ -181,36 +410,13 @@ public sealed class A2UiSurface : ContentControl
         }
     }
 
-    /// <inheritdoc />
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-
-        if (change.Property == SurfaceProperty)
-        {
-            // Clear the renderer's control cache for the old surface so that
-            // stale controls (with closures over the old Surface/DataModel)
-            // are not reused when a new surface is created with the same ID.
-            var oldSurface = change.GetOldValue<Surface?>();
-            if (oldSurface is not null)
-            {
-                this._renderer.ClearSurface(oldSurface.SurfaceId);
-            }
-
-            var surface = change.GetNewValue<Surface?>();
-            if (Dispatcher.UIThread.CheckAccess())
-            {
-                this.ApplyRenderedSurface(surface);
-            }
-            else
-            {
-                Dispatcher.UIThread.Post(() => this.ApplyRenderedSurface(surface));
-            }
-        }
-    }
-
     private void ApplyRenderedSurface(Surface? surface)
     {
+        if (this._disposed)
+        {
+            return;
+        }
+
         Control? rendered = surface is null ? null : this._renderer.Render(surface);
         if (!ReferenceEquals(this.Content, rendered))
         {
@@ -223,9 +429,21 @@ public sealed class A2UiSurface : ContentControl
         }
     }
 
-    private void OnUserActionFired(object? sender, UserActionEventArgs e) => UserActionFired?.Invoke(this, e);
+    private void OnUserAction(object? sender, Core.Actions.UserActionEventArgs e)
+    {
+        this.UserAction?.Invoke(this, e);
 
-    private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) => DataModelChanged?.Invoke(this, e);
+        if (this.UserActionCommand is { } command && command.CanExecute(e))
+        {
+            command.Execute(e);
+        }
 
-    private void OnErrorReported(object? sender, RendererToAgentMessage e) => ErrorReported?.Invoke(this, e);
+        this.RaiseEvent(new UserActionRoutedEventArgs(UserActionEvent, e, this));
+    }
+
+    private void OnUserActionFired(object? sender, UserActionEventArgs e) => this.UserActionFired?.Invoke(this, e);
+
+    private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) => this.DataModelChanged?.Invoke(this, e);
+
+    private void OnErrorReported(object? sender, RendererToAgentMessage e) => this.ErrorReported?.Invoke(this, e);
 }

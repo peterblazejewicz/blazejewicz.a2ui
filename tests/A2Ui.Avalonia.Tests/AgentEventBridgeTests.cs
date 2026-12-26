@@ -4,7 +4,11 @@ using Avalonia.Threading;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
+using Blazejewicz.AgUi.Protocol;
+using Microsoft.Extensions.Logging;
 using Xunit;
+using CoreUserActionEventArgs = Blazejewicz.A2Ui.Core.Actions.UserActionEventArgs;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests;
 
@@ -26,15 +30,20 @@ public sealed class AgentEventBridgeTests
         var sm = new SurfaceManager();
         using var bridge = new AgentEventBridge(sm);
 
-        UserActionEventArgs? received = null;
+        CoreUserActionEventArgs? received = null;
         bridge.UserActionReceived += (_, e) => received = e;
 
-        var args = new UserActionEventArgs("surface-1", "click", "payload", "btn-1");
+        var args = new CoreUserActionEventArgs
+        {
+            SurfaceId = "surface-1",
+            ActionName = "click",
+            ComponentId = "btn-1",
+        };
         bridge.OnUserAction(this, args);
 
         Assert.NotNull(received);
         Assert.Equal("surface-1", received.SurfaceId);
-        Assert.Equal("click", received.EventName);
+        Assert.Equal("click", received.ActionName);
         Assert.Equal("btn-1", received.ComponentId);
     }
 
@@ -46,7 +55,12 @@ public sealed class AgentEventBridgeTests
 
         bridge.UserActionReceived += (_, _) => throw new InvalidOperationException("boom");
 
-        var args = new UserActionEventArgs("surface-1", "click", null);
+        var args = new CoreUserActionEventArgs
+        {
+            SurfaceId = "surface-1",
+            ActionName = "click",
+            ComponentId = "btn-1",
+        };
 
         // Should not throw despite subscriber throwing
         bridge.OnUserAction(this, args);
@@ -306,5 +320,161 @@ public sealed class AgentEventBridgeTests
         bridge.Dispose();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => bridge.FlushAsync()).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public void AgentEventBridgeOptions_DefaultsAndValidation()
+    {
+        var options = new AgentEventBridgeOptions();
+
+        Assert.Equal(1024, options.ChannelCapacity);
+        Assert.Equal(StringComparer.Ordinal, options.A2UiToolNames.Comparer);
+        Assert.True(options.A2UiToolNames.SetEquals(["render_ui", "update_surface"]));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => options.ChannelCapacity = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => options.ChannelCapacity = -1);
+
+        options.ChannelCapacity = 64;
+        Assert.Equal(64, options.ChannelCapacity);
+    }
+
+    [AvaloniaFact]
+    public async Task DisposeAsync_CancelsAndAwaitsLoopCompletionAsync()
+    {
+        var sm = new SurfaceManager();
+        var bridge = new AgentEventBridge(sm);
+        await using var bridgeScope = bridge.ConfigureAwait(true);
+
+        Assert.True(bridge.Completion.IsCompletedSuccessfully);
+
+        bridge.Start();
+        Task completion = bridge.Completion;
+
+        await bridge
+            .WriteEventAsync(new RunStartedEvent { ThreadId = "t-1", RunId = "r-1" })
+            .ConfigureAwait(true);
+        await DrainAndPumpAsync(bridge).ConfigureAwait(true);
+
+        await bridge.DisposeAsync().ConfigureAwait(true);
+
+        Assert.True(completion.IsCompletedSuccessfully);
+        Assert.True(bridge.Completion.IsCompletedSuccessfully);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bridge.FlushAsync()).ConfigureAwait(true);
+
+        // Second dispose should be a safe no-op.
+        await bridge.DisposeAsync().ConfigureAwait(true);
+    }
+
+    [AvaloniaFact]
+    public async Task Completion_BeforeStartIsCompleted_AndSurfacesLoopFaultAsync()
+    {
+        var sm = new SurfaceManager();
+        using var bridge = new AgentEventBridge(sm);
+
+        Assert.True(bridge.Completion.IsCompletedSuccessfully);
+
+        bridge.Start();
+        await bridge
+            .WriteEventAsync(
+                new ToolCallArgsEvent
+                {
+                    ToolCallId = "tc-overflow",
+                    Delta = new string('a', ToolCallArgsAccumulator.DefaultMaxBufferBytes + 1),
+                }
+            )
+            .ConfigureAwait(true);
+
+        InvalidOperationException ex = await Assert
+            .ThrowsAsync<InvalidOperationException>(() => bridge.Completion.WaitAsync(TimeSpan.FromSeconds(5)))
+            .ConfigureAwait(true);
+        Assert.Contains("maximum buffer size", ex.Message, StringComparison.Ordinal);
+        Assert.True(bridge.Completion.IsFaulted);
+    }
+
+    [AvaloniaFact]
+    public async Task ProcessLoop_CustomA2UiToolNames_RecognizesCustomAndIgnoresRemovedDefaultAsync()
+    {
+        var options = new AgentEventBridgeOptions();
+        options.A2UiToolNames.Remove("render_ui");
+        options.A2UiToolNames.Add("custom_render");
+
+        var sm = new SurfaceManager();
+        var bridge = new AgentEventBridge(sm, options: options);
+        await using var bridgeScope = bridge.ConfigureAwait(true);
+
+        bridge.Start();
+
+        await bridge
+            .WriteEventAsync(new ToolCallStartEvent { ToolCallId = "tc-default", ToolCallName = "render_ui" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(
+                new ToolCallArgsEvent
+                {
+                    ToolCallId = "tc-default",
+                    Delta =
+                        """{"version":"v0.9","createSurface":{"surfaceId":"ignored-default","catalogId":"basic"}}""",
+                }
+            )
+            .ConfigureAwait(true);
+        await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = "tc-default" }).ConfigureAwait(true);
+
+        await bridge
+            .WriteEventAsync(new ToolCallStartEvent { ToolCallId = "tc-custom", ToolCallName = "custom_render" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(
+                new ToolCallArgsEvent
+                {
+                    ToolCallId = "tc-custom",
+                    Delta =
+                        """{"version":"v0.9","createSurface":{"surfaceId":"custom-created","catalogId":"basic"}}""",
+                }
+            )
+            .ConfigureAwait(true);
+        await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = "tc-custom" }).ConfigureAwait(true);
+
+        await DrainAndPumpAsync(bridge).ConfigureAwait(true);
+        await bridge.DisposeAsync().ConfigureAwait(true);
+
+        Assert.Null(sm.GetSurface("ignored-default"));
+        Assert.NotNull(sm.GetSurface("custom-created"));
+    }
+
+    [AvaloniaFact]
+    public async Task ProcessLoop_ToolCallEndWithNullOrEmptyToolCallId_LogsWarningAndContinuesAsync()
+    {
+        var sm = new SurfaceManager();
+        using var logProvider = new TestLoggerProvider();
+        using var loggerFactory = logProvider.CreateFactory();
+        var bridge = new AgentEventBridge(sm, logger: loggerFactory.CreateLogger<AgentEventBridge>());
+        await using var bridgeScope = bridge.ConfigureAwait(true);
+
+        bridge.Start();
+
+        await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = null! }).ConfigureAwait(true);
+        await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = string.Empty }).ConfigureAwait(true);
+
+        await bridge
+            .WriteEventAsync(new ToolCallStartEvent { ToolCallId = "tc-after", ToolCallName = "render_ui" })
+            .ConfigureAwait(true);
+        await bridge
+            .WriteEventAsync(
+                new ToolCallArgsEvent
+                {
+                    ToolCallId = "tc-after",
+                    Delta =
+                        """{"version":"v0.9","createSurface":{"surfaceId":"after-missing-id","catalogId":"basic"}}""",
+                }
+            )
+            .ConfigureAwait(true);
+        await bridge.WriteEventAsync(new ToolCallEndEvent { ToolCallId = "tc-after" }).ConfigureAwait(true);
+
+        await DrainAndPumpAsync(bridge).ConfigureAwait(true);
+        await bridge.DisposeAsync().ConfigureAwait(true);
+
+        Assert.True(bridge.Completion.IsCompletedSuccessfully);
+        Assert.NotNull(sm.GetSurface("after-missing-id"));
+        Assert.Equal(2, logProvider.Entries.Count(e => e.Level == LogLevel.Warning && e.EventId.Id == 10));
     }
 }

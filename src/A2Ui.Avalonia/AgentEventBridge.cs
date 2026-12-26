@@ -1,4 +1,3 @@
-using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Threading.Channels;
@@ -8,6 +7,7 @@ using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Blazejewicz.AgUi.Protocol;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -16,41 +16,60 @@ namespace Blazejewicz.A2Ui.Avalonia;
 /// <summary>
 /// In-process bridge between an AG-UI agent and the A2UI SurfaceManager.
 /// Uses System.Threading.Channels for zero-serialization event passing.
-/// Only processes tool calls named "render_ui" or "update_surface" as A2UI messages.
+/// Only processes tool calls named in <see cref="AgentEventBridgeOptions.A2UiToolNames"/> as A2UI messages.
 /// </summary>
-public sealed class AgentEventBridge : IDisposable
+public sealed class AgentEventBridge : IDisposable, IAsyncDisposable
 {
-    private static readonly FrozenSet<string> s_a2uiToolNames = FrozenSet.ToFrozenSet(
-        [
-            "render_ui",
-            "update_surface",
-        ],
-        StringComparer.OrdinalIgnoreCase
-    );
-
     private readonly Channel<BaseEvent> _channel;
     private readonly SurfaceManager _surfaceManager;
     private readonly ILogger<AgentEventBridge> _logger;
+    private readonly AgentEventBridgeOptions _options;
     private readonly ToolCallArgsAccumulator _accumulator = new();
     private readonly Dictionary<string, string> _toolNames = [];
-    private readonly int _capacity;
     private CancellationTokenSource? _cts;
+    private Task? _loopTask;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentEventBridge"/> class.
     /// </summary>
     /// <param name="surfaceManager">Surface manager to dispatch A2UI messages to.</param>
-    /// <param name="loggerFactory">Optional logger factory for diagnostics.</param>
-    /// <param name="capacity">Bounded channel capacity for event buffering.</param>
-    public AgentEventBridge(SurfaceManager surfaceManager, ILoggerFactory? loggerFactory = null, int capacity = 1024)
+    /// <param name="logger">Optional logger for diagnostics.</param>
+    /// <param name="options">Optional bridge configuration options.</param>
+    [ActivatorUtilitiesConstructor]
+    public AgentEventBridge(
+        SurfaceManager surfaceManager,
+        ILogger<AgentEventBridge>? logger = null,
+        AgentEventBridgeOptions? options = null
+    )
     {
+        ArgumentNullException.ThrowIfNull(surfaceManager);
         this._surfaceManager = surfaceManager;
-        this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<AgentEventBridge>();
-        this._capacity = capacity;
+        this._logger = logger ?? NullLogger<AgentEventBridge>.Instance;
+        this._options = options ?? new AgentEventBridgeOptions();
         this._channel = Channel.CreateBounded<BaseEvent>(
-            new BoundedChannelOptions(capacity) { FullMode = BoundedChannelFullMode.Wait }
+            new BoundedChannelOptions(this._options.ChannelCapacity) { FullMode = BoundedChannelFullMode.Wait }
         );
     }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AgentEventBridge"/> class using an <see cref="ILoggerFactory"/>.
+    /// </summary>
+    /// <param name="surfaceManager">Surface manager to dispatch A2UI messages to.</param>
+    /// <param name="loggerFactory">Optional logger factory for diagnostics.</param>
+    /// <param name="capacity">Bounded channel capacity for event buffering.</param>
+    public AgentEventBridge(SurfaceManager surfaceManager, ILoggerFactory? loggerFactory, int capacity = 1024)
+        : this(
+            surfaceManager,
+            loggerFactory?.CreateLogger<AgentEventBridge>(),
+            new AgentEventBridgeOptions { ChannelCapacity = capacity }
+        )
+    { }
+
+    /// <summary>
+    /// Gets the task representing the background processing loop,
+    /// or <see cref="Task.CompletedTask"/> if the bridge has not been started.
+    /// </summary>
+    public Task Completion => this._loopTask ?? Task.CompletedTask;
 
     /// <summary>Write an event from the agent (call from agent thread).</summary>
     public ValueTask WriteEventAsync(BaseEvent evt, CancellationToken ct = default) =>
@@ -59,11 +78,12 @@ public sealed class AgentEventBridge : IDisposable
     /// <summary>Start processing events on a background task.</summary>
     public void Start()
     {
-        this._cts?.Cancel();
-        this._cts?.Dispose();
-        this._cts = new CancellationTokenSource();
-        var token = this._cts.Token;
-        _ = Task.Run(() => this.ProcessLoopAsync(token));
+        var nextCts = new CancellationTokenSource();
+        CancellationTokenSource? previous = Interlocked.Exchange(ref this._cts, nextCts);
+        previous?.Cancel();
+        previous?.Dispose();
+        CancellationToken token = nextCts.Token;
+        this._loopTask = Task.Run(() => this.ProcessLoopAsync(token));
     }
 
     /// <summary>Stops the background processing loop by cancelling its token.</summary>
@@ -72,9 +92,51 @@ public sealed class AgentEventBridge : IDisposable
     /// <summary>Stops the bridge by cancelling the processing loop and disposing its token source.</summary>
     public void Dispose()
     {
-        this.Stop();
-        this._cts?.Dispose();
-        this._cts = null;
+        CancellationTokenSource? cts = Interlocked.Exchange(ref this._cts, null);
+        try
+        {
+            cts?.Cancel();
+            this._channel.Writer.TryComplete();
+        }
+        finally
+        {
+            cts?.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Stops the bridge by cancelling the processing loop, completing the channel writer,
+    /// awaiting loop shutdown, and disposing its token source.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        CancellationTokenSource? cts = Interlocked.Exchange(ref this._cts, null);
+        try
+        {
+            if (cts is not null)
+            {
+                await cts.CancelAsync().ConfigureAwait(false);
+            }
+
+            this._channel.Writer.TryComplete();
+
+            Task? loopTask = this._loopTask;
+            if (loopTask is not null)
+            {
+                try
+                {
+                    await loopTask.ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    // Normal shutdown cancellation.
+                }
+            }
+        }
+        finally
+        {
+            cts?.Dispose();
+        }
     }
 
     /// <summary>
@@ -119,19 +181,15 @@ public sealed class AgentEventBridge : IDisposable
     /// <summary>
     /// Fired when the user interacts with a rendered A2UI component (e.g., button click).
     /// The app must subscribe to this and serialize the action as a
-    /// <see cref="ClientToServerMessage"/> to send back to the agent.
-    /// <para>
-    /// Wire this by connecting A2UiSurface.UserActionFired to <see cref="OnUserAction"/>:
-    /// <code>surface.UserActionFired += bridge.OnUserAction;</code>
-    /// </para>
+    /// <see cref="ClientToServerMessage"/> or <see cref="RendererToAgentMessage"/> to send back to the agent.
     /// </summary>
-    public event EventHandler<UserActionEventArgs>? UserActionReceived;
+    public event EventHandler<Core.Actions.UserActionEventArgs>? UserActionReceived;
 
     /// <summary>
-    /// Event handler to connect to <see cref="Controls.A2UiSurface.UserActionFired"/>.
-    /// Forwards the action to <see cref="UserActionReceived"/> subscribers.
+    /// Event handler for forwarding a <see cref="Core.Actions.UserActionEventArgs"/>
+    /// to <see cref="UserActionReceived"/> subscribers.
     /// </summary>
-    public void OnUserAction(object? sender, UserActionEventArgs e)
+    public void OnUserAction(object? sender, Core.Actions.UserActionEventArgs e)
     {
         _ = sender;
         try
@@ -146,7 +204,7 @@ public sealed class AgentEventBridge : IDisposable
 
     private async Task ProcessLoopAsync(CancellationToken ct)
     {
-        BridgeLog.ProcessLoopStarted(this._logger, this._capacity);
+        BridgeLog.ProcessLoopStarted(this._logger, this._options.ChannelCapacity);
         var stopwatch = Stopwatch.StartNew();
         int eventCount = 0;
 
@@ -200,11 +258,17 @@ public sealed class AgentEventBridge : IDisposable
                         break;
 
                     case ToolCallEndEvent end:
-                        string endId = end.ToolCallId ?? string.Empty;
+                        if (string.IsNullOrEmpty(end.ToolCallId))
+                        {
+                            BridgeLog.MissingToolCallId(this._logger, eventType);
+                            break;
+                        }
+
+                        string endId = end.ToolCallId;
                         string json = this._accumulator.Complete(endId);
                         bool isA2Ui =
                             this._toolNames.TryGetValue(endId, out var toolName)
-                            && s_a2uiToolNames.Contains(toolName);
+                            && this._options.A2UiToolNames.Contains(toolName);
                         this._toolNames.Remove(endId);
                         if (isA2Ui && !string.IsNullOrWhiteSpace(json))
                         {
@@ -337,4 +401,11 @@ internal static partial class BridgeLog
         Message = "A2UI message received from tool call: toolCallId={ToolCallId}, messageCount={MessageCount}"
     )]
     public static partial void A2UiMessageReceived(ILogger logger, string toolCallId, int messageCount);
+
+    [LoggerMessage(
+        EventId = 10,
+        Level = LogLevel.Warning,
+        Message = "Skipping {EventType} with null or empty ToolCallId"
+    )]
+    public static partial void MissingToolCallId(ILogger logger, string eventType);
 }

@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
+using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
@@ -65,7 +66,7 @@ public sealed class DefaultStylesTests
     [AvaloniaFact]
     public void A2UiSurface_Constructor_LoadsDefaultStyles()
     {
-        var surface = new Controls.A2UiSurface();
+        var surface = new A2UiSurface();
 
         Assert.NotEmpty(surface.Styles);
     }
