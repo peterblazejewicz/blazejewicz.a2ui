@@ -18,14 +18,6 @@ internal static class AvaloniaMarkdownHelper
     /// </summary>
     public static void ApplyText(TextBlock tb, string text)
     {
-        if (!MayContainMarkdown(text))
-        {
-            tb.Inlines?.Clear();
-            tb.Text = text;
-            tb.Tag = null;
-            return;
-        }
-
         var tags = new HashSet<string>(StringComparer.Ordinal);
         var inlines = new InlineCollection();
         bool changedSyntax = false;
@@ -88,21 +80,6 @@ internal static class AvaloniaMarkdownHelper
         tb.Text = null;
         tb.Inlines = inlines;
         tb.Tag = tags.Count > 0 ? string.Join(' ', tags) : null;
-    }
-
-    private static bool MayContainMarkdown(string text)
-    {
-        if (text.Contains('*') || text.Contains('`') || text.Contains('\n') || text.Contains('\r'))
-        {
-            return true;
-        }
-
-        if (text.StartsWith('#') || text.StartsWith("- ", StringComparison.Ordinal))
-        {
-            return true;
-        }
-
-        return text.Contains("](", StringComparison.Ordinal);
     }
 
     private static void AppendInlines(

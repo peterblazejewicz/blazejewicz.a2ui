@@ -278,11 +278,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
             }
 
             datePicker.PlaceholderText = context.Resolve(component.Label) ?? "Select date";
-            string? compositeLabel = context.Resolve(typed.Label);
-            if (!string.IsNullOrEmpty(compositeLabel))
-            {
-                AutomationProperties.SetName(existing, compositeLabel);
-            }
+            ApplyLabelName(existing, typed, context);
 
             if (existing is StackPanel compositeWrapper && !ReferenceEquals(compositeWrapper, panel))
             {
@@ -342,11 +338,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 CheckHelper.UpdateChecks(tpWrapper, component, context);
             }
 
-            string? timeLabel = context.Resolve(typed.Label);
-            if (!string.IsNullOrEmpty(timeLabel))
-            {
-                AutomationProperties.SetName(existing, timeLabel);
-            }
+            ApplyLabelName(existing, typed, context);
 
             return true;
         }
@@ -395,11 +387,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         }
 
         picker.PlaceholderText = context.Resolve(component.Label) ?? "Select date";
-        string? dateLabel = context.Resolve(typed.Label);
-        if (!string.IsNullOrEmpty(dateLabel))
-        {
-            AutomationProperties.SetName(existing, dateLabel);
-        }
+        ApplyLabelName(existing, typed, context);
 
         if (existing is StackPanel wrapper)
         {
@@ -407,6 +395,20 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         }
 
         return true;
+    }
+
+    private static void ApplyLabelName(Control control, DateTimeInputComponent typed, IRenderContext context)
+    {
+        string? explicitLabel = typed.Accessibility?.Label is not null
+            ? context.Resolve(typed.Accessibility.Label)
+            : null;
+        if (!string.IsNullOrEmpty(explicitLabel))
+        {
+            return;
+        }
+
+        string? label = context.Resolve(typed.Label);
+        AutomationProperties.SetName(control, string.IsNullOrEmpty(label) ? null : label);
     }
 
     private static CalendarDatePicker CreateDatePicker(
