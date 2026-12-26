@@ -19,6 +19,11 @@ public sealed class A2UiBlazorOptions
     /// </summary>
     public MediaUrlPolicy MediaUrlPolicy { get; set; } = MediaUrlPolicy.Default;
 
+    /// <summary>
+    /// Gets or sets an optional custom <see cref="IIconPathProvider"/> checked before built-in Basic Catalog SVG paths.
+    /// </summary>
+    public IIconPathProvider? IconPathProvider { get; set; }
+
     /// <summary>Registers a Blazor component type for the specified A2UI component type name.</summary>
     /// <typeparam name="TComponent">The Razor component type implementing <see cref="IA2UiComponent"/>.</typeparam>
     /// <param name="componentType">The A2UI component type name (for example <c>"MyWidget"</c>).</param>

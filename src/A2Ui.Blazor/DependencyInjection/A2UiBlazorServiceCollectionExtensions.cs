@@ -6,6 +6,7 @@ using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -17,8 +18,9 @@ public static class A2UiBlazorServiceCollectionExtensions
 {
     /// <summary>
     /// Registers A2UI Core services with <see cref="ServiceLifetime.Scoped"/> <see cref="Blazejewicz.A2Ui.Core.Surfaces.SurfaceManager"/>,
-    /// scoped <see cref="RpcHandler"/> and <see cref="IUrlLauncher"/> (<see cref="BlazorUrlLauncher"/>),
-    /// and the frozen 18-control Basic Catalog v1 <see cref="CatalogRegistry{TEntry}"/>.
+    /// scoped <see cref="IUiDispatcher"/> (<see cref="BlazorUiDispatcher"/>), scoped <see cref="RpcHandler"/>
+    /// (wired to an optional <see cref="IRendererMessageTransport"/>), scoped <see cref="IUrlLauncher"/>
+    /// (<see cref="BlazorUrlLauncher"/>), and the frozen 18-control Basic Catalog v1 <see cref="CatalogRegistry{TEntry}"/>.
     /// Scoped lifetimes ensure strict per-circuit state isolation in Blazor Server.
     /// </summary>
     /// <param name="services">The DI service collection to register into.</param>
@@ -31,19 +33,32 @@ public static class A2UiBlazorServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        A2UiBlazorOptions options = new();
-        configure?.Invoke(options);
+        if (configure is not null)
+        {
+            services.Configure(configure);
+        }
+        else
+        {
+            services.AddOptions<A2UiBlazorOptions>();
+        }
 
         services.AddA2UiCore(ServiceLifetime.Scoped);
-        services.TryAddSingleton(options);
+        services.TryAddSingleton(sp => sp.GetRequiredService<IOptions<A2UiBlazorOptions>>().Value);
         services.TryAddSingleton(sp =>
-            A2UiBlazorCatalog.CreateDefault(sp.GetService<ILoggerFactory>(), options)
+            A2UiBlazorCatalog.CreateDefault(
+                sp.GetService<ILoggerFactory>(),
+                sp.GetRequiredService<IOptions<A2UiBlazorOptions>>().Value
+            )
         );
         services.TryAddScoped(sp =>
             new RpcHandler(
                 sp.GetService<IFunctionRegistry>(),
+                transport: sp.GetService<IRendererMessageTransport>(),
                 loggerFactory: sp.GetService<ILoggerFactory>()
             )
+        );
+        services.TryAddScoped<IUiDispatcher>(sp =>
+            new BlazorUiDispatcher(sp.GetService<ILoggerFactory>()?.CreateLogger<BlazorUiDispatcher>())
         );
         services.TryAddScoped<A2UiJsInterop>();
         services.TryAddScoped<IUrlLauncher>(sp =>

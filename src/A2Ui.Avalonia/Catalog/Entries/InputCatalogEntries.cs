@@ -22,12 +22,6 @@ internal static class DynamicValueExtensions
         value is DynamicValue.PathValue p ? p.DataPath : null;
 }
 
-/// <summary>Standard event name for input value changes.</summary>
-internal static class InputEvents
-{
-    public const string ValueChanged = "valueChanged";
-}
-
 /// <summary>A2UI "TextField" → TextBox with two-way data model binding.</summary>
 public sealed class TextFieldCatalogEntry : ICatalogEntry
 {
@@ -504,7 +498,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 s.IsNotifying = true;
                 try
                 {
-                    InputHelper.NotifyValueChanged(s.Context, s.BindingPath, null, s.ComponentId);
+                    InputHelper.NotifyValueChanged(s.Context, s.BindingPath, (string?)null, s.ComponentId);
                 }
                 finally
                 {
@@ -1000,11 +994,7 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
         try
         {
             JsonElement jsonArray = InputValueCodec.EncodeStringArray(selected);
-            string serialized = JsonSerializer.Serialize(
-                selected,
-                A2UiJsonSerializerContext.Default.StringArray
-            );
-            InputHelper.NotifyValueChanged(s.Context, s.BindingPath, jsonArray, serialized, s.ComponentId);
+            InputHelper.NotifyValueChanged(s.Context, s.BindingPath, jsonArray, s.ComponentId);
         }
         finally
         {
@@ -1330,7 +1320,6 @@ public sealed class CheckBoxCatalogEntry : ICatalogEntry
                         s.Context,
                         s.BindingPath,
                         jsonBool,
-                        checkedVal ? "true" : "false",
                         s.ComponentId
                     );
                 }
@@ -1442,7 +1431,6 @@ public sealed class SliderCatalogEntry : ICatalogEntry
                             s.Context,
                             s.BindingPath,
                             jsonNum,
-                            slider.Value.ToString("G", CultureInfo.InvariantCulture),
                             s.ComponentId
                         );
                     }

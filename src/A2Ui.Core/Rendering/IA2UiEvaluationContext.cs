@@ -59,6 +59,16 @@ public interface IA2UiEvaluationContext
     /// <param name="value">The new value, or <see langword="null"/> to delete the path.</param>
     void UpdateDataModel(string path, JsonElement? value);
 
+    /// <summary>
+    /// Updates the surface data model at the specified RFC 6901 JSON Pointer path, attributing the mutation
+    /// to <paramref name="componentId"/> when available.
+    /// </summary>
+    /// <param name="path">The target JSON Pointer path.</param>
+    /// <param name="value">The new value, or <see langword="null"/> to delete the path.</param>
+    /// <param name="componentId">Optional identifier of the component that originated the update.</param>
+    void UpdateDataModel(string path, JsonElement? value, string? componentId) =>
+        this.UpdateDataModel(path, value);
+
     /// <summary>Reports a renderer-side error to the host or agent.</summary>
     /// <param name="error">The error payload to report.</param>
     void ReportRendererError(RendererError error);

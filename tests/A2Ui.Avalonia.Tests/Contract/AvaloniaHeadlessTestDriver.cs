@@ -648,15 +648,8 @@ public sealed class AvaloniaHeadlessTestDriver : IA2UiRendererTestDriver
             }
         }
 
-        private void OnUserAction(object? sender, UserActionEventArgs e)
-        {
-            if (string.Equals(e.ActionName, "valueChanged", StringComparison.Ordinal))
-            {
-                return;
-            }
-
+        private void OnUserAction(object? sender, UserActionEventArgs e) =>
             this._actions.Add(e);
-        }
 
         private void OnErrorReported(object? sender, RendererToAgentMessage e) => this._errors.Add(e);
 

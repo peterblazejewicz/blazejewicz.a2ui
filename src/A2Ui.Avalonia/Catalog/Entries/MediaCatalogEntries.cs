@@ -1,40 +1,46 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Data;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Blazejewicz.A2Ui.Core.Components;
-using Blazejewicz.A2Ui.Core.Components.Extensions;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 
-/// <summary>A2UI "Image" → Avalonia Image. Loads from URL asynchronously.</summary>
-/// <remarks>
-/// Initializes a new instance of the <see cref="ImageCatalogEntry"/> class.
-/// </remarks>
-/// <param name="logger">Optional logger for image download diagnostics.</param>
-/// <param name="httpClient">Optional HTTP client used for downloading remote images.</param>
-/// <param name="options">Optional Avalonia renderer options controlling allowed schemes and size limits.</param>
-public sealed class ImageCatalogEntry(
-    ILogger<ImageCatalogEntry>? logger = null,
-    HttpClient? httpClient = null,
-    A2UiAvaloniaOptions? options = null
-) : ICatalogEntry
+/// <summary>A2UI "Image" → Avalonia Image. Loads from validated URLs asynchronously.</summary>
+public sealed class ImageCatalogEntry : ICatalogEntry
 {
-    private static readonly HttpClient s_defaultHttp = new(
-        new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) }
+    private readonly ILogger<ImageCatalogEntry> _logger;
+    private readonly IA2UiImageLoader _imageLoader;
+    private readonly A2UiAvaloniaOptions? _options;
+    private readonly MediaUrlPolicy _mediaUrlPolicy;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImageCatalogEntry"/> class.
+    /// </summary>
+    /// <param name="logger">Optional logger for image download diagnostics.</param>
+    /// <param name="imageLoader">Optional image loader. When <see langword="null"/>, uses a lazy platform-aware <see cref="HttpA2UiImageLoader"/>.</param>
+    /// <param name="options">Optional Avalonia renderer options controlling allowed schemes and size limits.</param>
+    public ImageCatalogEntry(
+        ILogger<ImageCatalogEntry>? logger = null,
+        IA2UiImageLoader? imageLoader = null,
+        A2UiAvaloniaOptions? options = null
     )
     {
-        Timeout = TimeSpan.FromSeconds(30),
-    };
-
-    private readonly ILogger<ImageCatalogEntry> _logger = logger ?? NullLogger<ImageCatalogEntry>.Instance;
-    private readonly HttpClient _http = httpClient ?? s_defaultHttp;
-    private readonly A2UiAvaloniaOptions? _options = options;
+        this._logger = logger ?? NullLogger<ImageCatalogEntry>.Instance;
+        this._options = options;
+        this._mediaUrlPolicy = options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default;
+        this._imageLoader = imageLoader
+            ?? new HttpA2UiImageLoader(
+                mediaUrlPolicy: this._mediaUrlPolicy,
+                logger: this._logger,
+                baseUri: options?.ImageBaseUri
+            );
+    }
 
     /// <inheritdoc />
     public string ComponentType => "Image";
@@ -54,10 +60,10 @@ public sealed class ImageCatalogEntry(
         var img = new Image { Stretch = stretch };
         ApplyDescription(img, typed, context);
         string? url = context.Resolve(typed.Url);
-        if (url is not null && MediaSecurityHelper.IsSafeMediaUrl(url, this._options?.AllowedMediaSchemes))
+        if (url is not null && this._mediaUrlPolicy.IsAllowed(url, out Uri? safeUri))
         {
             img.Tag = url;
-            _ = this.LoadImageAsync(img, url, context.SurfaceCancellation);
+            _ = this.LoadImageAsync(img, url, safeUri, context.SurfaceCancellation);
         }
         return img;
     }
@@ -89,7 +95,7 @@ public sealed class ImageCatalogEntry(
             return true;
         }
 
-        if (!MediaSecurityHelper.IsSafeMediaUrl(url, this._options?.AllowedMediaSchemes))
+        if (!this._mediaUrlPolicy.IsAllowed(url, out Uri? safeUri))
         {
             img.Source = null;
             img.Tag = null;
@@ -104,7 +110,7 @@ public sealed class ImageCatalogEntry(
 
         // URL changed or source not yet loaded — reload.
         img.Tag = url;
-        _ = this.LoadImageAsync(img, url, context.SurfaceCancellation);
+        _ = this.LoadImageAsync(img, url, safeUri, context.SurfaceCancellation);
         return true;
     }
 
@@ -122,60 +128,29 @@ public sealed class ImageCatalogEntry(
         AutomationProperties.SetName(img, string.IsNullOrEmpty(description) ? null : description);
     }
 
-    /// <summary>Maximum default image download size (10 MB) to avoid unbounded memory allocation.</summary>
-    private const int DefaultMaxImageBytes = A2UiAvaloniaOptions.DefaultMaxImageBytes;
+    internal Task LoadImageAsync(Image img, string url, CancellationToken ct)
+    {
+        if (!this._mediaUrlPolicy.IsAllowed(url, out Uri? safeUri))
+        {
+            return Task.CompletedTask;
+        }
 
-    internal async Task LoadImageAsync(Image img, string url, CancellationToken ct)
+        return this.LoadImageAsync(img, url, safeUri, ct);
+    }
+
+    private async Task LoadImageAsync(Image img, string url, Uri safeUri, CancellationToken ct)
     {
         try
         {
             int maxBytes = this._options?.MaxImageBytes is > 0
                 ? this._options.MaxImageBytes
-                : DefaultMaxImageBytes;
-            int maxMb = Math.Max(1, maxBytes / (1024 * 1024));
+                : A2UiAvaloniaOptions.DefaultMaxImageBytes;
 
-            using var response = await this._http
-                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct)
-                .ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-
-            if (response.Content.Headers.ContentLength is long contentLength && contentLength > maxBytes)
+            Bitmap? bitmap = await this._imageLoader.LoadAsync(safeUri, maxBytes, ct).ConfigureAwait(false);
+            if (bitmap is null)
             {
-                MediaLog.ImageExceedsSizeLimit(
-                    this._logger,
-                    url,
-                    maxMb,
-                    (int)Math.Min(contentLength, int.MaxValue)
-                );
                 return;
             }
-
-            using var contentStream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var ms = new MemoryStream(
-                response.Content.Headers.ContentLength is long cl and > 0 and <= int.MaxValue ? (int)cl : 0
-            );
-            byte[] buffer = new byte[81920];
-            int totalRead = 0;
-            while (true)
-            {
-                int read = await contentStream.ReadAsync(buffer, ct).ConfigureAwait(false);
-                if (read == 0)
-                {
-                    break;
-                }
-
-                totalRead += read;
-                if (totalRead > maxBytes)
-                {
-                    MediaLog.ImageExceedsSizeLimit(this._logger, url, maxMb, totalRead);
-                    return;
-                }
-
-                ms.Write(buffer, 0, read);
-            }
-
-            ms.Position = 0;
-            var bitmap = new Bitmap(ms);
 
             // Dispatcher.UIThread.InvokeAsync returns DispatcherOperation, not Task —
             // ConfigureAwait is not applicable.
@@ -202,67 +177,13 @@ public sealed class ImageCatalogEntry(
         }
         catch (Exception ex)
         {
-            MediaLog.FailedToLoadImage(this._logger, url, ex);
+            MediaLog.FailedToLoadImage(this._logger, HttpA2UiImageLoader.SanitizeUrlForLog(safeUri), ex);
         }
-    }
-}
-
-/// <summary>A2UI "Table" → Avalonia DataGrid (custom catalog extension).</summary>
-public sealed class TableCatalogEntry : ICatalogEntry
-{
-    /// <inheritdoc />
-    public string ComponentType => "Table";
-
-    /// <inheritdoc />
-    public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
-    {
-        var typed = (TableComponent)component;
-        var grid = new DataGrid { CanUserReorderColumns = true, IsReadOnly = true };
-        if (typed.Columns is { } cols)
-        {
-            foreach (var col in cols)
-            {
-                grid.Columns.Add(new DataGridTextColumn { Header = col.Header, Binding = new Binding(col.Field) });
-            }
-        }
-        return grid;
-    }
-
-    /// <inheritdoc />
-    public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
-    {
-        var typed = (TableComponent)component;
-        if (existing is not DataGrid grid)
-        {
-            return false;
-        }
-
-        if (typed.Columns is not { } cols || cols.Length != grid.Columns.Count)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < cols.Length; i++)
-        {
-            if (grid.Columns[i] is DataGridTextColumn col)
-            {
-                col.Header = cols[i].Header;
-            }
-        }
-
-        return true;
     }
 }
 
 internal static partial class MediaLog
 {
-    [LoggerMessage(
-        EventId = 1,
-        Level = LogLevel.Warning,
-        Message = "Image at '{Url}' exceeds {MaxMb} MB limit ({ActualBytes} bytes), skipping"
-    )]
-    public static partial void ImageExceedsSizeLimit(ILogger logger, string url, int maxMb, int actualBytes);
-
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Failed to load image from '{Url}'")]
     public static partial void FailedToLoadImage(ILogger logger, string url, Exception exception);
 }

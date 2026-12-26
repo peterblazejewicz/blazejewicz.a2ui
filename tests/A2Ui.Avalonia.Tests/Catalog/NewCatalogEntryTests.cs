@@ -29,8 +29,8 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<TextBlock>(control);
-        Assert.Equal("\u27A4", ((TextBlock)control).Text);
+        var pathIcon = Assert.IsType<PathIcon>(control);
+        Assert.NotNull(pathIcon.Data);
     }
 
     [AvaloniaFact]
@@ -209,7 +209,7 @@ public sealed class NewCatalogEntryTests
     }
 
     [AvaloniaFact]
-    public void CheckBoxCatalogEntry_Toggle_WritesDataModelAndFiresActionWithComponentId()
+    public void CheckBoxCatalogEntry_Toggle_WritesDataModelWithoutFiringUserAction()
     {
         // Arrange
         var entry = new CheckBoxCatalogEntry();
@@ -227,10 +227,9 @@ public sealed class NewCatalogEntryTests
         var cb = (CheckBox)control;
         cb.IsChecked = true;
 
-        // Assert — both the local data model and the upstream action must reflect the toggle.
+        // Assert — data model updated, zero synthetic valueChanged user actions emitted.
         Assert.Equal("true", dm.Resolve(DynamicValue.FromPath("/agree")));
-        Assert.Single(ctx.FiredActions, a => a.ComponentId == "cb_bound");
-        Assert.Equal("true", ctx.FiredActions[0].Payload);
+        Assert.Empty(ctx.FiredActions);
     }
 
     // ── Slider with min/max ───────────────────────────────────────────────

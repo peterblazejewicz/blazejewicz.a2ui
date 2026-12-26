@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Blazejewicz.A2Ui.Core.Rendering;
 
 namespace Blazejewicz.A2Ui.Core.Functions;
 
@@ -16,19 +17,26 @@ public static partial class BuiltInFunctions
     private static readonly NumberFormatInfo s_enUsNumberFormat = CreateEnUsNumberFormat();
 
     /// <summary>
-    /// Create en-US number format, falling back to InvariantCulture in
-    /// globalization-invariant mode (Docker containers, trimmed apps).
+    /// Create an explicit en-US-compatible number format cloned from <see cref="CultureInfo.InvariantCulture"/>
+    /// so formatting never depends on ICU data or throws under globalization-invariant mode
+    /// (for example <c>-$5.00</c> instead of <c>($5.00)</c> or <c>(¤5.00)</c>).
     /// </summary>
     private static NumberFormatInfo CreateEnUsNumberFormat()
     {
-        try
-        {
-            return CultureInfo.GetCultureInfo("en-US").NumberFormat;
-        }
-        catch (CultureNotFoundException)
-        {
-            return CultureInfo.InvariantCulture.NumberFormat;
-        }
+        var nfi = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
+        nfi.CurrencySymbol = "$";
+        nfi.CurrencyDecimalDigits = 2;
+        nfi.CurrencyDecimalSeparator = ".";
+        nfi.CurrencyGroupSeparator = ",";
+        nfi.CurrencyGroupSizes = [3];
+        nfi.CurrencyPositivePattern = 0; // $n
+        nfi.CurrencyNegativePattern = 1; // -$n
+        nfi.NumberDecimalDigits = 2;
+        nfi.NumberDecimalSeparator = ".";
+        nfi.NumberGroupSeparator = ",";
+        nfi.NumberGroupSizes = [3];
+        nfi.NumberNegativePattern = 1; // -n
+        return NumberFormatInfo.ReadOnly(nfi);
     }
 
     // ── Formatting ──────────────────────────────────────────────────────
@@ -426,7 +434,14 @@ public static partial class BuiltInFunctions
             return null;
         }
 
-        if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out Uri? uri))
+        if (MediaUrlPolicy.ContainsControlCharacters(url))
+        {
+            throw new A2UiEvaluationException($"Invalid URL specified for openUrl: '{url}'");
+        }
+
+        string trimmed = url.Trim();
+
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out Uri? uri))
         {
             throw new A2UiEvaluationException($"Invalid URL specified for openUrl: '{url}'");
         }
@@ -435,6 +450,11 @@ public static partial class BuiltInFunctions
         if (scheme is not ("https" or "http" or "mailto" or "tel"))
         {
             throw new A2UiEvaluationException($"Unsupported URL scheme '{scheme}' in openUrl.");
+        }
+
+        if (scheme is "http" or "https" && MediaUrlPolicy.HasUserInfo(uri))
+        {
+            throw new A2UiEvaluationException("URLs with embedded user credentials are not permitted in openUrl.");
         }
 
         if (context?.UrlLauncher is { } urlLauncher)

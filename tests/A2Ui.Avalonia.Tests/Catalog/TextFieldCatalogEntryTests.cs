@@ -80,7 +80,7 @@ public sealed class TextFieldCatalogEntryTests
     }
 
     [AvaloniaFact]
-    public void TextFieldCatalogEntry_Create_FiresValueChangedWithComponentId()
+    public void TextFieldCatalogEntry_Create_UpdatesDataModelWithoutFiringUserAction()
     {
         var entry = new TextFieldCatalogEntry();
         var dm = new DataModel();
@@ -97,8 +97,8 @@ public sealed class TextFieldCatalogEntryTests
         var tb = (TextBox)control;
         tb.Text = "test@example.com";
 
-        Assert.Single(ctx.FiredActions, a => a.ComponentId == "tf3");
-        Assert.Equal("test@example.com", ctx.FiredActions[0].Payload);
+        Assert.Equal("test@example.com", dm.Resolve(DynamicValue.FromPath("/email")));
+        Assert.Empty(ctx.FiredActions);
     }
 
     [AvaloniaFact]

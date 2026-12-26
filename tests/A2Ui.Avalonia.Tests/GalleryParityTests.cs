@@ -583,18 +583,22 @@ public sealed class GalleryParityTests
 
             using JsonDocument doc = JsonDocument.Parse(jsonPart);
             JsonElement root = doc.RootElement;
-            Assert.Equal("addToCart", root.GetProperty("name").GetString());
-            Assert.Equal("gallery-product-card", root.GetProperty("surfaceId").GetString());
-            Assert.Equal("add_cart_btn", root.GetProperty("sourceComponentId").GetString());
+            Assert.Equal("1.0", root.GetProperty("version").GetString());
+            JsonElement actionEl = root.GetProperty("action");
+            Assert.Equal("addToCart", actionEl.GetProperty("name").GetString());
+            Assert.Equal("gallery-product-card", actionEl.GetProperty("surfaceId").GetString());
+            Assert.Equal("add_cart_btn", actionEl.GetProperty("sourceComponentId").GetString());
 
-            JsonElement contextEl = root.GetProperty("context");
+            JsonElement contextEl = actionEl.GetProperty("context");
             Assert.Equal(JsonValueKind.Object, contextEl.ValueKind);
             Assert.Empty(contextEl.EnumerateObject());
 
             JsonElement dmEl = root.GetProperty("a2uiRendererDataModel");
             Assert.Equal(JsonValueKind.Object, dmEl.ValueKind);
-            Assert.Equal("Wireless Headphones Pro", dmEl.GetProperty("name").GetString());
-            Assert.Equal(199.99, dmEl.GetProperty("price").GetDouble());
+            Assert.Equal("1.0", dmEl.GetProperty("version").GetString());
+            JsonElement surfaceDm = dmEl.GetProperty("surfaces").GetProperty("gallery-product-card");
+            Assert.Equal("Wireless Headphones Pro", surfaceDm.GetProperty("name").GetString());
+            Assert.Equal(199.99, surfaceDm.GetProperty("price").GetDouble());
         }
         finally
         {

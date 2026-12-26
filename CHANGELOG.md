@@ -4,6 +4,39 @@ All notable changes to `Blazejewicz.A2Ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While in pre-`1.0` (`0.x`), minor version bumps may contain intentional breaking API changes.
 
+## [Unreleased]
+
+### Added
+- **Unified `DataModelChangedEventArgs`:** Added `Blazejewicz.A2Ui.Core.Rendering.DataModelChangedEventArgs : EventArgs` (`SurfaceId`, `Path`, `Value`, optional `ComponentId`), adopted by both Avalonia and Blazor `A2UiSurface` controls and `SurfaceEvaluationSession`.
+- **Built-in Basic Catalog `v1` SVG icons:** Added `IIconPathProvider` and 59 validated 24×24 SVG icon paths in `IconResolver` (`BuiltInIconNames`, `TryResolveBuiltInSvgPath`, `TryResolveSvgPath`, `HasExplicitSvgPath`), shared across Avalonia (`PathIcon`) and Blazor (`<svg>`).
+- **Platform-safe Avalonia image loading:** Added `IA2UiImageLoader` and `HttpA2UiImageLoader` (lazy `HttpClient`, `HttpClientHandler` on browser WASM, `SocketsHttpHandler` with `AllowAutoRedirect = false` and manual HTTP(S)-only redirect validation on desktop, `ImageBaseUri` support for relative URLs, inline `data:image/*` decoding, async `MemoryStream` buffering for .NET 10 WASM streaming, and sanitized diagnostic log URLs).
+- **Cross-platform Avalonia URL launcher & DI parity:** Added `AvaloniaUrlLauncher` (`TopLevel.Launcher`), `A2UiAvaloniaOptions` fluent catalog registration / `MediaUrlPolicy` / `ImageBaseUri` / `MonospaceFontFamily` / `IconPathProvider` / `MaxImageBytes` validation, `A2UiSurface.SurfaceId` binding with lazy renderer initialization, and `A2UiAvaloniaTelemetry.ActivitySourceName` alias.
+- **Core & Blazor DI composability:** Added `FunctionRegistryBuilder.CreateDefault()`, `RegisterBasicCatalog()`, `RegisterOrReplace()`, `AddA2UiFunctions()`, `IFunctionRegistry.RegisteredFunctions`, `CatalogRegistry<TEntry>.RegisteredCatalogIds`, scoped bindable `BlazorUiDispatcher` (with automatic per-surface binding and unbinding so `AddA2UiBlazor()` and `AddA2UiAgUi()` compose cleanly), `IOptions<A2UiBlazorOptions>` integration, and `IRendererMessageTransport` forwarding to `RpcHandler`.
+- **Browser platform analyzer & AOT compatibility:** Enabled `<SupportedPlatform Include="browser" />` across all 5 `src/` packages and `<IsAotCompatible>true</IsAotCompatible>` on `Blazejewicz.A2Ui.Avalonia`.
+- **Explicit Blazor theme override:** `a2ui-default.css` now honors `data-a2ui-theme="light|dark"` on `:root` in addition to `prefers-color-scheme: dark`.
+
+### Changed (Breaking Pre-`1.0` Changes & Migration)
+- **Removed synthetic `"valueChanged"` user action in Avalonia:** Input controls (`TextField`, `DateTimeInput`, `ChoicePicker`, `CheckBox`, `Slider`) now update the data model and raise `DataModelChanged` only, matching `A2Ui.Blazor` and the A2UI protocol.
+- **Unified `DataModelChanged` payload:** Replaced Avalonia's `Blazejewicz.A2Ui.Avalonia.DataModelChangedEventArgs(string SurfaceId)` record and Blazor's `EventCallback<string>` with `Blazejewicz.A2Ui.Core.Rendering.DataModelChangedEventArgs`, and replaced `SurfaceEvaluationSession`'s two-parameter `Action<string, JsonElement?>?` `onDataModelChanged` callback with `Action<DataModelChangedEventArgs>?`. Avalonia no longer raises `DataModelChanged` on async RPC settlement.
+- **Removed `TableCatalogEntry` and `Avalonia.Controls.DataGrid`:** Removed the deprecated, reflection-heavy `Avalonia.Controls.DataGrid` dependency and removed `TableCatalogEntry` from `Blazejewicz.A2Ui.Avalonia`. (`TableComponent`/`TableColumn` DTOs remain in `Blazejewicz.A2Ui.Core`.)
+- **Compiled Avalonia default styles:** Replaced URI-based `StyleInclude` in `A2UiSurface` with `new A2UiDefaultStyles()`.
+- **DI and policy signatures:** `AddA2UiAvalonia()` now calls `AddA2UiCore()` automatically and no longer resolves bare DI `HttpClient` for image loading. `CatalogRegistry.CreateDefault` and `ImageCatalogEntry` now accept `IA2UiImageLoader?` instead of `HttpClient?` (wrap custom clients in `HttpA2UiImageLoader`). `MediaUrlPolicy` gained an optional third constructor parameter `maxDataUrlLength`.
+
+### Fixed
+- **Cross-platform root-relative media URLs:** Fixed `MediaUrlPolicy` rejecting `/images/logo.png` on Linux, macOS, and WASM due to implicit `file://` parsing.
+- **ICU-free currency formatting:** `BuiltInFunctions.FormatCurrency` now uses an explicit invariant-cloned number format (`CurrencySymbol = "$"`, `CurrencyNegativePattern = 1`), producing consistent `-$5.00` output across both ICU and `InvariantGlobalization=true` modes (previously `($5.00)` under ICU).
+- **Avalonia dark-theme modal:** Replaced hardcoded `Colors.White` modal card background and local size/padding assignments with the overridable `Border.ModalCard` style in `A2UiDefaultStyles.axaml`.
+- **`A2UiSurface` late `HostServices` subscription:** Subscribes to an already-existing surface's change notifications when `HostServices` is attached after visual-tree attachment.
+- **Blazor nullability annotation:** Added `[NotNullWhen(true)]` to `A2UiComponentContext.TryGetComponent`.
+- **`SurfaceManager.Process(A2UiMessage)`:** Collapsed duplicate validation/adapt blocks so adapter failures respect `A2UiErrorHandlingMode.ReportOnly`.
+- **Galleries & contract tests:** Migrated `A2Ui.Avalonia.Gallery` action logging to `A2UiActionSerializer.Serialize` and removed the `"valueChanged"` filter workaround from `AvaloniaHeadlessTestDriver`.
+
+### Security
+- Hardened `MediaUrlPolicy` against WHATWG backslash bypasses (`/\evil.com`, backslashes in relative URLs), added `MaxDataUrlLength` (default 2,097,152 characters), and replaced wildcard `audio/*`/`video/*` `data:` checks with an explicit safe subtype allowlist (blocking `audio/svg+xml` and `video/svg+xml`).
+- Blocked non-HTTP(S) redirects (including `data:`) and `HTTPS -> HTTP` downgrades in `HttpA2UiImageLoader`, and stripped userinfo, query strings, and fragments from logged image URLs.
+- Added control-character and `http`/`https` userinfo checks (including empty-userinfo `https://@host`) to `BuiltInFunctions.OpenUrl`, `AvaloniaUrlLauncher`, and `a2ui-interop.js`, with startup ES module preloading in `A2UiSurface`.
+- Isolated `AddA2UiAvalonia()` from bare DI `HttpClient` resolution to prevent leaking host authentication headers to third-party image URLs.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

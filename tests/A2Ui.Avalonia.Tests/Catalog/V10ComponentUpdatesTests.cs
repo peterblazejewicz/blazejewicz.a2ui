@@ -151,10 +151,16 @@ public sealed class V10ComponentUpdatesTests
         Assert.True(updated);
         Assert.NotNull(pathIcon.Data);
 
-        // Name as text icon creates TextBlock
+        // Built-in Basic Catalog icon names render as trim-safe PathIcon SVG geometry.
         var textComp = new IconComponent { Id = "ico2", Name = DynamicValue.FromString("home") };
-        var textControl = entry.Create(textComp, dm, ctx);
-        Assert.IsType<TextBlock>(textControl);
+        var homeControl = entry.Create(textComp, dm, ctx);
+        var homeIcon = Assert.IsType<PathIcon>(homeControl);
+        Assert.NotNull(homeIcon.Data);
+
+        // Unknown icon names fall back to TextBlock with Unicode glyph.
+        var unknownComp = new IconComponent { Id = "ico3", Name = DynamicValue.FromString("customUnknownIcon") };
+        var unknownControl = entry.Create(unknownComp, dm, ctx);
+        Assert.IsType<TextBlock>(unknownControl);
     }
 
     private static (SurfaceManager Manager, Surface Surface) CreateSurface(

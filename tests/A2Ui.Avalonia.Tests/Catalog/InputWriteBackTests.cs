@@ -40,7 +40,7 @@ public sealed class InputWriteBackTests
     }
 
     [AvaloniaFact]
-    public void TextField_ValueChange_FiresActionWithComponentId()
+    public void TextField_ValueChange_WritesDataModelWithoutFiringUserAction()
     {
         var (dm, ctx) = Setup();
         var entry = new TextFieldCatalogEntry();
@@ -57,9 +57,8 @@ public sealed class InputWriteBackTests
 
         tb.Text = "alice@example.com";
 
-        Assert.Single(ctx.FiredActions, a => a.ComponentId == "tf2");
-        Assert.Equal("valueChanged", ctx.FiredActions[0].EventName);
-        Assert.Equal("alice@example.com", ctx.FiredActions[0].Payload);
+        Assert.Equal("alice@example.com", dm.Resolve(DynamicValue.FromPath("/email")));
+        Assert.Empty(ctx.FiredActions);
     }
 
     // ── Slider write-back ─────────────────────────────────────────────────

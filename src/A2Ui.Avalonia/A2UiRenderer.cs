@@ -106,7 +106,7 @@ public sealed class A2UiRenderer(
                 urlLauncher: this._urlLauncher,
                 logger: this._logger,
                 onUserAction: e => this.UserAction?.Invoke(this, e),
-                onDataModelChanged: (_, _) => this.DataModelChanged?.Invoke(this, new(surface.SurfaceId)),
+                onDataModelChanged: e => this.DataModelChanged?.Invoke(this, e),
                 onRendererError: error =>
                     this.ErrorReported?.Invoke(
                         this,
@@ -126,7 +126,7 @@ public sealed class A2UiRenderer(
                     )
                     {
                         _ = this.Render(s);
-                        this.DataModelChanged?.Invoke(this, new(s.SurfaceId));
+                        this.RpcSettled?.Invoke(s);
                     }
                 },
                 surfaceCancellation: cts.Token
@@ -191,6 +191,9 @@ public sealed class A2UiRenderer(
 
     /// <summary>Raised when the data model is mutated via two-way binding (e.g., text input).</summary>
     public event EventHandler<DataModelChangedEventArgs>? DataModelChanged;
+
+    /// <summary>Internal notification raised when an asynchronous RPC call settles and the surface re-rendered.</summary>
+    internal event Action<Surface>? RpcSettled;
 
     /// <summary>Raised when a renderer error occurs during action dispatch, expression evaluation, or RPC routing.</summary>
     public event EventHandler<RendererToAgentMessage>? ErrorReported;
@@ -463,7 +466,3 @@ public sealed class A2UiRenderer(
         }
     }
 }
-
-/// <summary>Event arguments when the data model is mutated via two-way binding.</summary>
-/// <param name="SurfaceId">Identifier of the surface whose data model changed.</param>
-public sealed record DataModelChangedEventArgs(string SurfaceId);

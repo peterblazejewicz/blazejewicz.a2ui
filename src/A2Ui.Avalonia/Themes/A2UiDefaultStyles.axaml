@@ -1,5 +1,10 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Blazejewicz.A2Ui.Avalonia.Themes.A2UiDefaultStyles">
+
+  <Styles.Resources>
+    <FontFamily x:Key="A2UiMonospaceFontFamily">Consolas, Menlo, monospace</FontFamily>
+  </Styles.Resources>
 
   <!-- Typography: Heading1-5, Body, Caption -->
   <Style Selector="TextBlock.Heading1">
@@ -54,6 +59,17 @@
   <Style Selector="TextBlock.ValidationInfo">
     <Setter Property="Foreground" Value="#42A5F5" />
     <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- Modal card (theme-aware background, border, and default sizing) -->
+  <Style Selector="Border.ModalCard">
+    <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Padding" Value="16" />
+    <Setter Property="MinWidth" Value="300" />
+    <Setter Property="MaxWidth" Value="600" />
   </Style>
 
   <!-- Modal close button (×) -->

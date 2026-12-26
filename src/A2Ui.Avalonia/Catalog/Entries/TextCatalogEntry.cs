@@ -10,8 +10,10 @@ namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 /// A2UI "Text" → Avalonia TextBlock.
 /// Variants: h1, h2, h3, h4, h5, body (default), caption.
 /// </summary>
-public sealed class TextCatalogEntry : ICatalogEntry
+public sealed class TextCatalogEntry(A2UiAvaloniaOptions? options = null) : ICatalogEntry
 {
+    private readonly FontFamily? _monoFont = options?.MonospaceFontFamily;
+
     /// <inheritdoc />
     public string ComponentType => "Text";
 
@@ -24,7 +26,7 @@ public sealed class TextCatalogEntry : ICatalogEntry
             TextWrapping = TextWrapping.Wrap,
         };
 
-        AvaloniaMarkdownHelper.ApplyText(tb, context.Resolve(component.Text) ?? string.Empty);
+        AvaloniaMarkdownHelper.ApplyText(tb, context.Resolve(component.Text) ?? string.Empty, this._monoFont);
         ApplyVariant(tb, typed.Variant, AllowsLegacyHeadings(context));
         return tb;
     }
@@ -38,7 +40,7 @@ public sealed class TextCatalogEntry : ICatalogEntry
             return false;
         }
 
-        AvaloniaMarkdownHelper.ApplyText(tb, context.Resolve(component.Text) ?? string.Empty);
+        AvaloniaMarkdownHelper.ApplyText(tb, context.Resolve(component.Text) ?? string.Empty, this._monoFont);
         ApplyVariant(tb, typed.Variant, AllowsLegacyHeadings(context));
         return true;
     }

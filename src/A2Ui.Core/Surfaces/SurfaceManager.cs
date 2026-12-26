@@ -610,11 +610,13 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             new Dictionary<string, object> { ["SurfaceId"] = surfaceId, ["MessageType"] = messageType }
         );
 
+        var adapter = (V09VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.LatestV09);
+        A2UiOperation op;
         try
         {
-            message.Validate();
+            op = adapter.Adapt(message);
         }
-        catch (A2UiMessageValidationException ex)
+        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
         {
             SurfaceManagerLog.ValidationFailed(this._logger, messageType, ex.Message);
             string errorSurfaceId =
@@ -632,18 +634,6 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                 throw;
             }
             return;
-        }
-
-        var adapter = (V09VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.LatestV09);
-        A2UiOperation op;
-        try
-        {
-            op = adapter.Adapt(message);
-        }
-        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
-        {
-            RecordActivityError(activity ?? Activity.Current, ex.Message, ex);
-            throw;
         }
 
         this.ExecuteOperationCore(op, activity: activity);

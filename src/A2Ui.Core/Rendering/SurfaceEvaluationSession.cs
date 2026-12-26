@@ -37,7 +37,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
     /// <param name="urlLauncher">Optional asynchronous URL launcher for <c>openUrl</c> invocations.</param>
     /// <param name="logger">Optional logger for structured evaluation warnings.</param>
     /// <param name="onUserAction">Optional callback invoked when a user action event is emitted.</param>
-    /// <param name="onDataModelChanged">Optional callback invoked after <see cref="UpdateDataModel(string, JsonElement?)"/> applies an update.</param>
+    /// <param name="onDataModelChanged">Optional callback invoked after <see cref="UpdateDataModel(string, JsonElement?, string?)"/> applies an update.</param>
     /// <param name="onRendererError">Optional callback invoked when a renderer error is reported.</param>
     /// <param name="onRpcSettled">Optional callback invoked when an asynchronous RPC call settles and the surface should re-evaluate.</param>
     /// <param name="surfaceCancellation">Cancellation token tied to the surface lifetime.</param>
@@ -49,7 +49,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         IUrlLauncher? urlLauncher = null,
         ILogger? logger = null,
         Action<UserActionEventArgs>? onUserAction = null,
-        Action<string, JsonElement?>? onDataModelChanged = null,
+        Action<DataModelChangedEventArgs>? onDataModelChanged = null,
         Action<RendererError>? onRendererError = null,
         Action<Surface>? onRpcSettled = null,
         CancellationToken surfaceCancellation = default
@@ -158,16 +158,30 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
     /// </summary>
     /// <param name="path">The target RFC 6901 JSON Pointer path.</param>
     /// <param name="value">The new string value, or <see langword="null"/> to delete the path.</param>
-    public void UpdateDataModel(string path, string? value)
+    public void UpdateDataModel(string path, string? value) =>
+        this.UpdateDataModel(path, value, componentId: null);
+
+    /// <summary>
+    /// Updates the surface data model at <paramref name="path"/> with a string value (or deletes it when <see langword="null"/>),
+    /// attributing the mutation to <paramref name="componentId"/> when available.
+    /// </summary>
+    /// <param name="path">The target RFC 6901 JSON Pointer path.</param>
+    /// <param name="value">The new string value, or <see langword="null"/> to delete the path.</param>
+    /// <param name="componentId">Optional identifier of the component that originated the update.</param>
+    public void UpdateDataModel(string path, string? value, string? componentId)
     {
         JsonElement? element = value is not null
             ? JsonSerializer.SerializeToElement(value, A2UiJsonSerializerContext.Default.String)
             : null;
-        this.UpdateDataModel(path, element);
+        this.UpdateDataModel(path, element, componentId);
     }
 
     /// <inheritdoc />
-    public void UpdateDataModel(string path, JsonElement? value)
+    public void UpdateDataModel(string path, JsonElement? value) =>
+        this.UpdateDataModel(path, value, componentId: null);
+
+    /// <inheritdoc />
+    public void UpdateDataModel(string path, JsonElement? value, string? componentId)
     {
         try
         {
@@ -178,7 +192,18 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 Value = value,
             };
             this.Surface.DataModel.Apply(update);
-            this._state.OnDataModelChanged?.Invoke(path, value);
+            if (this._state.OnDataModelChanged is { } handler)
+            {
+                handler(
+                    new DataModelChangedEventArgs
+                    {
+                        SurfaceId = this.Surface.SurfaceId,
+                        Path = path,
+                        Value = value,
+                        ComponentId = componentId,
+                    }
+                );
+            }
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or ArgumentException)
         {
@@ -1586,7 +1611,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         IUrlLauncher? urlLauncher,
         ILogger? logger,
         Action<UserActionEventArgs>? onUserAction,
-        Action<string, JsonElement?>? onDataModelChanged,
+        Action<DataModelChangedEventArgs>? onDataModelChanged,
         Action<RendererError>? onRendererError,
         Action<Surface>? onRpcSettled,
         CancellationToken surfaceCancellation
@@ -1603,7 +1628,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         public IUrlLauncher? UrlLauncher { get; } = urlLauncher;
         public ILogger? Logger { get; } = logger;
         public Action<UserActionEventArgs>? OnUserAction { get; } = onUserAction;
-        public Action<string, JsonElement?>? OnDataModelChanged { get; } = onDataModelChanged;
+        public Action<DataModelChangedEventArgs>? OnDataModelChanged { get; } = onDataModelChanged;
         public Action<RendererError>? OnRendererError { get; } = onRendererError;
         public Action<Surface>? OnRpcSettled { get; } = onRpcSettled;
         public CancellationToken SurfaceCancellation { get; } = surfaceCancellation;

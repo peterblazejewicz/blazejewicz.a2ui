@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text.Json;
 using Blazejewicz.A2Ui.Blazor.Services;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Actions;
@@ -13,6 +12,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Blazejewicz.A2Ui.Blazor.Components;
 
@@ -30,6 +30,7 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
     private ILoggerFactory? _loggerFactory;
     private A2UiBlazorOptions? _options;
     private A2UiJsInterop? _jsInterop;
+    private BlazorUiDispatcher? _boundScopedDispatcher;
     private bool _servicesResolved;
 
     private Surface? _activeSurface;
@@ -61,7 +62,7 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
 
     /// <summary>Gets or sets the callback raised when a two-way bound control updates the surface data model.</summary>
     [Parameter]
-    public EventCallback<string> OnDataModelChanged { get; set; }
+    public EventCallback<DataModelChangedEventArgs> OnDataModelChanged { get; set; }
 
     private string? EffectiveSurfaceId => this._activeSurface?.SurfaceId ?? this.SurfaceId;
 
@@ -91,13 +92,18 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (
-            this._disposed
-            || !this.RendererInfo.IsInteractive
-            || this._weightObserverAttached
-            || this._jsInterop is null
-            || !this.HasWeightedComponents()
-        )
+        if (this._disposed || !this.RendererInfo.IsInteractive || this._jsInterop is null)
+        {
+            return;
+        }
+
+        // Preload interop module once on first interactive render so openUrl preserves transient user activation.
+        if (firstRender)
+        {
+            await this._jsInterop.EnsureLoadedAsync();
+        }
+
+        if (this._disposed || this._weightObserverAttached || !this.HasWeightedComponents())
         {
             return;
         }
@@ -154,8 +160,15 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
         this._rpcHandler = this.Services.GetService<RpcHandler>();
         this._urlLauncher = this.Services.GetService<IUrlLauncher>();
         this._loggerFactory = this.Services.GetService<ILoggerFactory>();
-        this._options = this.Services.GetService<A2UiBlazorOptions>();
+        this._options = this.Services.GetService<IOptions<A2UiBlazorOptions>>()?.Value
+            ?? this.Services.GetService<A2UiBlazorOptions>();
         this._jsInterop = this.Services.GetService<A2UiJsInterop>();
+
+        if (this.RendererInfo.IsInteractive && this.Services.GetService<IUiDispatcher>() is BlazorUiDispatcher scopedDispatcher)
+        {
+            this._boundScopedDispatcher = scopedDispatcher;
+            scopedDispatcher.Bind(this, this.InvokeAsync, this.InvokeAsync);
+        }
     }
 
     private void UpdateSurfaceCreatedSubscription()
@@ -265,6 +278,7 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
             Catalog = this.Catalog,
             StateTracker = this._stateTracker,
             MediaUrlPolicy = this._options?.MediaUrlPolicy ?? MediaUrlPolicy.Default,
+            IconPathProvider = this._options?.IconPathProvider,
             IsInteractive = this.RendererInfo.IsInteractive,
         };
 
@@ -297,15 +311,14 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
         _ = this.InvokeSafeAsync(() => this.InvokeAsync(() => this.OnUserAction.InvokeAsync(args)));
     }
 
-    private void HandleDataModelChanged(string path, JsonElement? value)
+    private void HandleDataModelChanged(DataModelChangedEventArgs args)
     {
         if (this._disposed || !this.OnDataModelChanged.HasDelegate)
         {
             return;
         }
 
-        _ = value;
-        _ = this.InvokeSafeAsync(() => this.InvokeAsync(() => this.OnDataModelChanged.InvokeAsync(path)));
+        _ = this.InvokeSafeAsync(() => this.InvokeAsync(() => this.OnDataModelChanged.InvokeAsync(args)));
     }
 
     private void HandleRendererError(Surface surface, RendererError error)
@@ -385,6 +398,8 @@ public sealed partial class A2UiSurface : ComponentBase, IAsyncDisposable
         }
 
         this._disposed = true;
+        this._boundScopedDispatcher?.Unbind(this);
+        this._boundScopedDispatcher = null;
         if (this._subscribedManager is not null)
         {
             this._subscribedManager.SurfaceCreated -= this.OnSurfaceCreated;

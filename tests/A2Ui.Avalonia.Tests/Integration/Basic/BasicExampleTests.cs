@@ -274,8 +274,9 @@ public sealed class BasicExampleTests
         List<TextBlock> texts = GalleryTestHelper.FindAll<TextBlock>(result.RootControl);
         Assert.Contains(texts, tb => tb.Text == "Enable notification");
         Assert.Contains(texts, tb => tb.Text == "Get alerts for order status changes");
-        // Icon check → ✔
-        Assert.Contains(texts, tb => tb.Text == "\u2714");
+        // Icon "check" renders as trim-safe PathIcon SVG geometry.
+        List<PathIcon> icons = GalleryTestHelper.FindAll<PathIcon>(result.RootControl);
+        Assert.Contains(icons, ic => ic.Data is not null);
 
         // Buttons: Yes and No
         List<Button> buttons = GalleryTestHelper.FindAll<Button>(result.RootControl);

@@ -70,23 +70,24 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
     }
 
     /// <summary>
-    /// Builds the default catalog with all 18 Basic Catalog component types.
+    /// Builds the default catalog with all 18 Basic Catalog component types, applying any custom
+    /// registrations or overrides configured on <paramref name="options"/>.
     /// </summary>
     /// <param name="loggerFactory">Optional logger factory for catalog and entry diagnostics.</param>
     /// <param name="options">Optional Avalonia renderer options.</param>
-    /// <param name="httpClient">Optional HTTP client used by media catalog entries.</param>
+    /// <param name="imageLoader">Optional image loader for <c>Image</c> catalog entries.</param>
     /// <returns>A frozen default <see cref="CatalogRegistry"/> instance.</returns>
     public static CatalogRegistry CreateDefault(
         ILoggerFactory? loggerFactory = null,
         A2UiAvaloniaOptions? options = null,
-        HttpClient? httpClient = null
+        IA2UiImageLoader? imageLoader = null
     )
     {
-        return new CatalogRegistryBuilder(loggerFactory?.CreateLogger<CatalogRegistry>())
+        var builder = new CatalogRegistryBuilder(loggerFactory?.CreateLogger<CatalogRegistry>())
             // Display
-            .Register(new TextCatalogEntry())
-            .Register(new ImageCatalogEntry(loggerFactory?.CreateLogger<ImageCatalogEntry>(), httpClient, options))
-            .Register(new IconCatalogEntry())
+            .Register(new TextCatalogEntry(options))
+            .Register(new ImageCatalogEntry(loggerFactory?.CreateLogger<ImageCatalogEntry>(), imageLoader, options))
+            .Register(new IconCatalogEntry(options))
             .Register(new VideoCatalogEntry(options))
             .Register(new AudioPlayerCatalogEntry(options))
             .Register(new DividerCatalogEntry())
@@ -103,8 +104,10 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
             .Register(new CheckBoxCatalogEntry())
             .Register(new ChoicePickerCatalogEntry())
             .Register(new DateTimeInputCatalogEntry())
-            .Register(new SliderCatalogEntry())
-            .Build();
+            .Register(new SliderCatalogEntry());
+
+        options?.ApplyTo(builder);
+        return builder.Build();
     }
 }
 
@@ -134,6 +137,13 @@ public sealed class CatalogRegistryBuilder(ILogger<CatalogRegistry>? logger = nu
     public CatalogRegistryBuilder Register(ICatalogEntry entry)
     {
         this._inner.Register(entry);
+        return this;
+    }
+
+    /// <summary>Register a catalog entry, overwriting any existing entry with the same component type.</summary>
+    public CatalogRegistryBuilder RegisterOrReplace(ICatalogEntry entry)
+    {
+        this._inner.RegisterOrReplace(entry);
         return this;
     }
 

@@ -5,6 +5,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
+using Blazejewicz.A2Ui.Avalonia.Themes;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rendering;
@@ -28,6 +29,11 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         nameof(Surface)
     );
 
+    /// <summary>Identifies the <see cref="SurfaceId"/> styled property.</summary>
+    public static readonly StyledProperty<string?> SurfaceIdProperty = AvaloniaProperty.Register<A2UiSurface, string?>(
+        nameof(SurfaceId)
+    );
+
     /// <summary>Identifies the inheriting <c>HostServices</c> attached property.</summary>
     public static readonly AttachedProperty<IServiceProvider?> HostServicesProperty =
         AvaloniaProperty.RegisterAttached<A2UiSurface, Control, IServiceProvider?>(
@@ -46,16 +52,24 @@ public sealed class A2UiSurface : ContentControl, IDisposable
             RoutingStrategies.Bubble
         );
 
-    private A2UiRenderer _renderer;
+    private A2UiRenderer? _renderer;
+    private RpcHandler? _pendingRpcHandler;
     private IServiceProvider? _appliedServiceProvider;
+    private SurfaceManager? _subscribedManager;
     private Surface? _subscribedSurface;
     private bool _isRendering;
     private bool _renderPending;
+    private bool _detached;
     private bool _disposed;
 
-    /// <summary>Initializes a new instance with default catalog and function registries.</summary>
+    /// <summary>
+    /// Initializes a new instance with lazily created default catalog and function registries
+    /// (avoiding wasted allocations when <see cref="HostServicesProperty"/> is inherited on visual tree attach).
+    /// </summary>
     public A2UiSurface()
-        : this(CatalogRegistry.CreateDefault(), FunctionRegistry.CreateDefault()) { }
+    {
+        this.Styles.Add(new A2UiDefaultStyles());
+    }
 
     /// <summary>
     /// Initializes a new instance with the specified catalog and function registries.
@@ -69,17 +83,10 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         ILoggerFactory? loggerFactory = null
     )
     {
+        ArgumentNullException.ThrowIfNull(catalog);
         this._renderer = new A2UiRenderer(catalog, functionRegistry, loggerFactory);
         this.AttachRendererEvents(this._renderer);
-
-        // Load default component styles (typography, card, button variants).
-        // Consuming apps override these via Application-level styles.
-        this.Styles.Add(
-            new global::Avalonia.Markup.Xaml.Styling.StyleInclude(new Uri("avares://Blazejewicz.A2Ui.Avalonia"))
-            {
-                Source = new Uri("avares://Blazejewicz.A2Ui.Avalonia/Themes/A2UiDefaultStyles.axaml"),
-            }
-        );
+        this.Styles.Add(new A2UiDefaultStyles());
     }
 
     /// <summary>Gets the <see cref="IServiceProvider"/> attached to or inherited by <paramref name="element"/>.</summary>
@@ -107,6 +114,16 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         set => this.SetValue(SurfaceProperty, value);
     }
 
+    /// <summary>
+    /// Gets or sets the identifier of a surface managed by the <see cref="SurfaceManager"/>
+    /// resolved from <see cref="HostServicesProperty"/>. Ignored when <see cref="Surface"/> is set directly.
+    /// </summary>
+    public string? SurfaceId
+    {
+        get => this.GetValue(SurfaceIdProperty);
+        set => this.SetValue(SurfaceIdProperty, value);
+    }
+
     /// <summary>Gets or sets an optional command executed when a rendered component emits a user action.</summary>
     public ICommand? UserActionCommand
     {
@@ -117,8 +134,15 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     /// <summary>Gets or sets the optional RPC handler for bidirectional function invocation.</summary>
     public RpcHandler? RpcHandler
     {
-        get => this._renderer.RpcHandler;
-        set => this._renderer.RpcHandler = value;
+        get => this._renderer?.RpcHandler ?? this._pendingRpcHandler;
+        set
+        {
+            this._pendingRpcHandler = value;
+            if (this._renderer is not null)
+            {
+                this._renderer.RpcHandler = value;
+            }
+        }
     }
 
     /// <summary>Raised when a user interacts with a rendered component (e.g., button click).</summary>
@@ -130,6 +154,8 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     /// <summary>Raised when a renderer error occurs (e.g. invalid action or action failure).</summary>
     public event EventHandler<RendererToAgentMessage>? ErrorReported;
 
+    private Surface? EffectiveSurface => this.Surface ?? this.ResolveSurfaceById();
+
     /// <summary>
     /// Re-render the current surface. Coalesces concurrent or off-thread requests onto <see cref="Dispatcher.UIThread"/>.
     /// </summary>
@@ -140,20 +166,19 @@ public sealed class A2UiSurface : ContentControl, IDisposable
             return;
         }
 
-        Surface? surface = this.Surface;
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(this.Refresh);
+            return;
+        }
+
+        Surface? surface = this.EffectiveSurface;
         if (surface is null)
         {
             return;
         }
 
-        if (Dispatcher.UIThread.CheckAccess())
-        {
-            this.RenderAndRestoreFocus(surface);
-        }
-        else
-        {
-            Dispatcher.UIThread.Post(() => this.RenderAndRestoreFocus(surface));
-        }
+        this.RenderAndRestoreFocus(surface);
     }
 
     /// <summary>
@@ -168,9 +193,14 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         }
 
         this._disposed = true;
+        this.UnsubscribeSurfaceManager();
         this.UnsubscribeSurface();
-        this.DetachRendererEvents(this._renderer);
-        this._renderer.Dispose();
+        if (this._renderer is not null)
+        {
+            this.DetachRendererEvents(this._renderer);
+            this._renderer.Dispose();
+            this._renderer = null;
+        }
     }
 
     /// <inheritdoc />
@@ -182,13 +212,32 @@ public sealed class A2UiSurface : ContentControl, IDisposable
             return;
         }
 
-        this.SubscribeSurface(this.Surface);
-        this.ApplyHostServices(GetHostServices(this));
+        bool wasDetached = this._detached;
+        this._detached = false;
+        bool servicesApplied = this.ApplyHostServices(GetHostServices(this));
+        this.UpdateSurfaceManagerSubscription();
+        Surface? effective = this.EffectiveSurface;
+        this.SubscribeSurface(effective);
+        if (!servicesApplied && effective is not null && (this.Content is null || wasDetached))
+        {
+            this.Refresh();
+        }
+        else if (wasDetached && effective is null && this.Content is not null)
+        {
+            if (!string.IsNullOrEmpty(this.SurfaceId))
+            {
+                this._renderer?.ClearSurface(this.SurfaceId);
+            }
+
+            this.Content = null;
+        }
     }
 
     /// <inheritdoc />
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        this._detached = true;
+        this.UnsubscribeSurfaceManager();
         this.UnsubscribeSurface();
         base.OnDetachedFromVisualTree(e);
     }
@@ -205,16 +254,16 @@ public sealed class A2UiSurface : ContentControl, IDisposable
 
         if (change.Property == SurfaceProperty)
         {
-            // Clear the renderer's control cache for the old surface so that
-            // stale controls (with closures over the old Surface/DataModel)
-            // are not reused when a new surface is created with the same ID.
-            Surface? oldSurface = change.GetOldValue<Surface?>();
-            if (oldSurface is not null)
+            // Clear the renderer's control cache and in-flight CTS when switching away from a
+            // different surface instance (including a previously subscribed SurfaceId-managed surface).
+            Surface? previous = change.GetOldValue<Surface?>() ?? this._subscribedSurface;
+            this.UpdateSurfaceManagerSubscription();
+            Surface? surface = this.EffectiveSurface;
+            if (previous is not null && !ReferenceEquals(previous, surface))
             {
-                this._renderer.ClearSurface(oldSurface.SurfaceId);
+                this._renderer?.ClearSurface(previous.SurfaceId);
             }
 
-            Surface? surface = change.GetNewValue<Surface?>();
             this.SubscribeSurface(surface);
             if (Dispatcher.UIThread.CheckAccess())
             {
@@ -225,36 +274,81 @@ public sealed class A2UiSurface : ContentControl, IDisposable
                 Dispatcher.UIThread.Post(() => this.ApplyRenderedSurface(surface));
             }
         }
+        else if (change.Property == SurfaceIdProperty)
+        {
+            this.UpdateSurfaceManagerSubscription();
+            if (this.Surface is null)
+            {
+                Surface? surface = this.ResolveSurfaceById();
+                if (this._subscribedSurface is not null && !ReferenceEquals(this._subscribedSurface, surface))
+                {
+                    this._renderer?.ClearSurface(this._subscribedSurface.SurfaceId);
+                }
+
+                this.SubscribeSurface(surface);
+                if (Dispatcher.UIThread.CheckAccess())
+                {
+                    this.ApplyRenderedSurface(surface);
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => this.ApplyRenderedSurface(surface));
+                }
+            }
+        }
         else if (change.Property == HostServicesProperty)
         {
             this.ApplyHostServices(change.GetNewValue<IServiceProvider?>());
+            this.UpdateSurfaceManagerSubscription();
+            this.SubscribeSurface(this.EffectiveSurface);
         }
     }
 
-    private void ApplyHostServices(IServiceProvider? services)
+    private A2UiRenderer EnsureRenderer()
+    {
+        if (this._renderer is not null)
+        {
+            return this._renderer;
+        }
+
+        A2UiRenderer renderer = new(
+            CatalogRegistry.CreateDefault(),
+            FunctionRegistry.CreateDefault(),
+            rpcHandler: this._pendingRpcHandler,
+            urlLauncher: AvaloniaUrlLauncher.Instance
+        );
+        this.AttachRendererEvents(renderer);
+        this._renderer = renderer;
+        return renderer;
+    }
+
+    private bool ApplyHostServices(IServiceProvider? services)
     {
         if (this._disposed || services is null || ReferenceEquals(this._appliedServiceProvider, services))
         {
-            return;
+            return false;
         }
 
         this._appliedServiceProvider = services;
 
         ILoggerFactory? loggerFactory = services.GetService<ILoggerFactory>();
         A2UiAvaloniaOptions? options = services.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value;
+        IA2UiImageLoader? imageLoader = services.GetService<IA2UiImageLoader>();
         CatalogRegistry catalog = services.GetService<CatalogRegistry>()
-            ?? CatalogRegistry.CreateDefault(loggerFactory, options);
+            ?? CatalogRegistry.CreateDefault(loggerFactory, options, imageLoader);
         IFunctionRegistry functionRegistry = services.GetService<IFunctionRegistry>()
             ?? FunctionRegistry.CreateDefault(loggerFactory);
-        IUrlLauncher? urlLauncher = services.GetService<IUrlLauncher>();
-        RpcHandler? rpcHandler = this._renderer.RpcHandler ?? services.GetService<RpcHandler>();
+        IUrlLauncher urlLauncher = services.GetService<IUrlLauncher>() ?? AvaloniaUrlLauncher.Instance;
+        RpcHandler? rpcHandler = this._pendingRpcHandler ?? this._renderer?.RpcHandler ?? services.GetService<RpcHandler>();
 
         this.RebuildRenderer(catalog, functionRegistry, loggerFactory, urlLauncher, rpcHandler);
 
-        if (this.Surface is not null)
+        if (this.EffectiveSurface is not null)
         {
             this.Refresh();
         }
+
+        return true;
     }
 
     private void RebuildRenderer(
@@ -265,9 +359,12 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         RpcHandler? rpcHandler = null
     )
     {
-        RpcHandler? existingRpc = rpcHandler ?? this._renderer.RpcHandler;
-        this.DetachRendererEvents(this._renderer);
-        this._renderer.Dispose();
+        RpcHandler? existingRpc = rpcHandler ?? this._renderer?.RpcHandler ?? this._pendingRpcHandler;
+        if (this._renderer is not null)
+        {
+            this.DetachRendererEvents(this._renderer);
+            this._renderer.Dispose();
+        }
 
         this._renderer = new A2UiRenderer(
             catalog,
@@ -284,6 +381,7 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         renderer.UserAction += this.OnUserAction;
         renderer.DataModelChanged += this.OnDataModelChanged;
         renderer.ErrorReported += this.OnErrorReported;
+        renderer.RpcSettled += this.OnRpcSettled;
     }
 
     private void DetachRendererEvents(A2UiRenderer renderer)
@@ -291,6 +389,100 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         renderer.UserAction -= this.OnUserAction;
         renderer.DataModelChanged -= this.OnDataModelChanged;
         renderer.ErrorReported -= this.OnErrorReported;
+        renderer.RpcSettled -= this.OnRpcSettled;
+    }
+
+    private Surface? ResolveSurfaceById()
+    {
+        if (string.IsNullOrEmpty(this.SurfaceId))
+        {
+            return null;
+        }
+
+        SurfaceManager? manager = this._appliedServiceProvider?.GetService<SurfaceManager>()
+            ?? GetHostServices(this)?.GetService<SurfaceManager>();
+        return manager?.GetSurface(this.SurfaceId);
+    }
+
+    private void UpdateSurfaceManagerSubscription()
+    {
+        SurfaceManager? target = this.Surface is null && !string.IsNullOrEmpty(this.SurfaceId)
+            ? (this._appliedServiceProvider?.GetService<SurfaceManager>() ?? GetHostServices(this)?.GetService<SurfaceManager>())
+            : null;
+
+        if (ReferenceEquals(this._subscribedManager, target))
+        {
+            return;
+        }
+
+        this.UnsubscribeSurfaceManager();
+        if (target is not null)
+        {
+            target.SurfaceCreated += this.OnManagedSurfaceCreated;
+            target.SurfaceDeleted += this.OnManagedSurfaceDeleted;
+            this._subscribedManager = target;
+        }
+    }
+
+    private void UnsubscribeSurfaceManager()
+    {
+        if (this._subscribedManager is not null)
+        {
+            this._subscribedManager.SurfaceCreated -= this.OnManagedSurfaceCreated;
+            this._subscribedManager.SurfaceDeleted -= this.OnManagedSurfaceDeleted;
+            this._subscribedManager = null;
+        }
+    }
+
+    private void OnManagedSurfaceCreated(object? sender, SurfaceCreatedEventArgs e)
+    {
+        if (this._disposed)
+        {
+            return;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => this.OnManagedSurfaceCreated(sender, e));
+            return;
+        }
+
+        if (
+            this.Surface is not null
+            || !string.Equals(e.Surface.SurfaceId, this.SurfaceId, StringComparison.Ordinal)
+        )
+        {
+            return;
+        }
+
+        this.SubscribeSurface(e.Surface);
+        this.Refresh();
+    }
+
+    private void OnManagedSurfaceDeleted(object? sender, SurfaceDeletedEventArgs e)
+    {
+        if (this._disposed)
+        {
+            return;
+        }
+
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => this.OnManagedSurfaceDeleted(sender, e));
+            return;
+        }
+
+        if (
+            this.Surface is not null
+            || !string.Equals(e.Surface.SurfaceId, this.SurfaceId, StringComparison.Ordinal)
+        )
+        {
+            return;
+        }
+
+        this._renderer?.ClearSurface(e.Surface.SurfaceId);
+        this.UnsubscribeSurface();
+        this.Content = null;
     }
 
     private void SubscribeSurface(Surface? surface)
@@ -327,6 +519,16 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         this.Refresh();
     }
 
+    private void OnRpcSettled(Surface surface)
+    {
+        if (this._disposed)
+        {
+            return;
+        }
+
+        this.Refresh();
+    }
+
     /// <summary>
     /// Re-renders the surface while preserving keyboard focus and preventing re-entrant render passes.
     /// </summary>
@@ -350,7 +552,7 @@ public sealed class A2UiSurface : ContentControl, IDisposable
             TopLevel? topLevel = TopLevel.GetTopLevel(this);
             IInputElement? focused = topLevel?.FocusManager?.GetFocusedElement();
 
-            Control? rendered = this._renderer.Render(surface);
+            Control? rendered = this.EnsureRenderer().Render(surface);
             if (!ReferenceEquals(this.Content, rendered))
             {
                 if (rendered is not null)
@@ -392,7 +594,7 @@ public sealed class A2UiSurface : ContentControl, IDisposable
             return;
         }
 
-        Control? rendered = surface is null ? null : this._renderer.Render(surface);
+        Control? rendered = surface is null ? null : this.EnsureRenderer().Render(surface);
         if (!ReferenceEquals(this.Content, rendered))
         {
             if (rendered is not null)

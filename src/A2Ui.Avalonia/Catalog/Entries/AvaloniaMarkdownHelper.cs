@@ -11,13 +11,11 @@ namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 /// </summary>
 internal static class AvaloniaMarkdownHelper
 {
-    private static readonly FontFamily s_monoFont = new("Consolas, Menlo, monospace");
-
     /// <summary>
     /// Applies plain text or restricted Markdown subset formatting onto <paramref name="tb"/>.
     /// Stores semantic element tags (space-delimited) in <see cref="Control.Tag"/> when Markdown is parsed.
     /// </summary>
-    public static void ApplyText(TextBlock tb, string text)
+    public static void ApplyText(TextBlock tb, string text, FontFamily? monospaceFont = null)
     {
         MarkdownDocument document = MarkdownSubsetParser.Parse(text);
         if (!document.HasFormatting)
@@ -28,6 +26,7 @@ internal static class AvaloniaMarkdownHelper
             return;
         }
 
+        FontFamily effectiveMono = ResolveMonospaceFont(tb, monospaceFont);
         var tags = new HashSet<string>(StringComparer.Ordinal);
         var inlines = new InlineCollection();
         bool firstBlock = true;
@@ -40,7 +39,7 @@ internal static class AvaloniaMarkdownHelper
                     AppendSeparator(inlines, ref firstBlock);
                     tags.Add($"h{heading.Level}");
                     tags.Add("heading");
-                    AppendInlines(inlines, heading.Inlines, tags, FontWeight.Bold, FontStyle.Normal);
+                    AppendInlines(inlines, heading.Inlines, tags, FontWeight.Bold, FontStyle.Normal, effectiveMono);
                     break;
 
                 case MarkdownBlock.List list:
@@ -49,14 +48,14 @@ internal static class AvaloniaMarkdownHelper
                     foreach (IReadOnlyList<MarkdownInline> item in list.Items)
                     {
                         AppendSeparator(inlines, ref firstBlock);
-                        AppendInlines(inlines, item, tags, FontWeight.Normal, FontStyle.Normal);
+                        AppendInlines(inlines, item, tags, FontWeight.Normal, FontStyle.Normal, effectiveMono);
                     }
 
                     break;
 
                 case MarkdownBlock.Paragraph paragraph:
                     AppendSeparator(inlines, ref firstBlock);
-                    AppendInlines(inlines, paragraph.Inlines, tags, FontWeight.Normal, FontStyle.Normal);
+                    AppendInlines(inlines, paragraph.Inlines, tags, FontWeight.Normal, FontStyle.Normal, effectiveMono);
                     break;
             }
         }
@@ -64,6 +63,21 @@ internal static class AvaloniaMarkdownHelper
         tb.Text = null;
         tb.Inlines = inlines;
         tb.Tag = tags.Count > 0 ? string.Join(' ', tags) : null;
+    }
+
+    private static FontFamily ResolveMonospaceFont(TextBlock tb, FontFamily? configured)
+    {
+        if (configured is not null)
+        {
+            return configured;
+        }
+
+        if (tb.TryFindResource("A2UiMonospaceFontFamily", out object? resource) && resource is FontFamily font)
+        {
+            return font;
+        }
+
+        return A2UiAvaloniaOptions.DefaultMonospaceFontFamily;
     }
 
     private static void AppendSeparator(InlineCollection inlines, ref bool firstBlock)
@@ -81,7 +95,8 @@ internal static class AvaloniaMarkdownHelper
         IReadOnlyList<MarkdownInline> nodes,
         HashSet<string> tags,
         FontWeight weight,
-        FontStyle style
+        FontStyle style,
+        FontFamily monoFont
     )
     {
         foreach (MarkdownInline node in nodes)
@@ -97,7 +112,7 @@ internal static class AvaloniaMarkdownHelper
                     inlines.Add(
                         new Run(code.Value)
                         {
-                            FontFamily = s_monoFont,
+                            FontFamily = monoFont,
                             FontWeight = weight,
                             FontStyle = style,
                         }
@@ -106,13 +121,13 @@ internal static class AvaloniaMarkdownHelper
 
                 case MarkdownInline.Strong strong:
                     tags.Add("strong");
-                    AppendInlines(inlines, strong.Children, tags, FontWeight.Bold, style);
+                    AppendInlines(inlines, strong.Children, tags, FontWeight.Bold, style, monoFont);
                     break;
 
                 case MarkdownInline.Emphasis emphasis:
                     tags.Add("em");
                     tags.Add("emphasis");
-                    AppendInlines(inlines, emphasis.Children, tags, weight, FontStyle.Italic);
+                    AppendInlines(inlines, emphasis.Children, tags, weight, FontStyle.Italic, monoFont);
                     break;
             }
         }

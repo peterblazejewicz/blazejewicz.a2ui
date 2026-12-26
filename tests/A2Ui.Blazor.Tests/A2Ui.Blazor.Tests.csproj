@@ -24,6 +24,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/A2Ui.AgUi/A2Ui.AgUi.csproj" />
     <ProjectReference Include="../../src/A2Ui.Blazor/A2Ui.Blazor.csproj" />
     <ProjectReference Include="../A2Ui.Renderer.ContractTests/A2Ui.Renderer.ContractTests.csproj" />
     <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />

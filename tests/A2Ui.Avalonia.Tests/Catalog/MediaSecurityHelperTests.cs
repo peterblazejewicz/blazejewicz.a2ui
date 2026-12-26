@@ -245,7 +245,13 @@ public sealed class MediaSecurityHelperTests
         );
 
         var opts = new A2UiAvaloniaOptions { MaxImageBytes = 1024 };
-        var entry = new ImageCatalogEntry(loggerFactory.CreateLogger<ImageCatalogEntry>(), http, opts);
+        var imageLoader = new HttpA2UiImageLoader(
+            () => http,
+            opts.GetEffectiveMediaUrlPolicy(),
+            loggerFactory.CreateLogger<HttpA2UiImageLoader>(),
+            opts.ImageBaseUri
+        );
+        var entry = new ImageCatalogEntry(loggerFactory.CreateLogger<ImageCatalogEntry>(), imageLoader, opts);
         var img = new Image { Tag = "https://example.com/huge.png" };
 
         await entry.LoadImageAsync(img, "https://example.com/huge.png", CancellationToken.None).ConfigureAwait(true);
@@ -278,7 +284,13 @@ public sealed class MediaSecurityHelperTests
         );
 
         var opts = new A2UiAvaloniaOptions { MaxImageBytes = 4096 };
-        var entry = new ImageCatalogEntry(loggerFactory.CreateLogger<ImageCatalogEntry>(), http, opts);
+        var imageLoader = new HttpA2UiImageLoader(
+            () => http,
+            opts.GetEffectiveMediaUrlPolicy(),
+            loggerFactory.CreateLogger<HttpA2UiImageLoader>(),
+            opts.ImageBaseUri
+        );
+        var entry = new ImageCatalogEntry(loggerFactory.CreateLogger<ImageCatalogEntry>(), imageLoader, opts);
         var img = new Image { Tag = "https://example.com/chunked.png" };
 
         await entry.LoadImageAsync(img, "https://example.com/chunked.png", CancellationToken.None).ConfigureAwait(true);

@@ -70,7 +70,7 @@
   }
 
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-a2ui-theme="light"]) {
       --a2ui-surface-bg: #111827;
       --a2ui-surface-muted: #1f2937;
       --a2ui-surface-elevated: #1f2937;
@@ -102,6 +102,39 @@
       --a2ui-shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.35);
       --a2ui-backdrop: rgb(0 0 0 / 0.72);
     }
+  }
+
+  :root[data-a2ui-theme="dark"] {
+    --a2ui-surface-bg: #111827;
+    --a2ui-surface-muted: #1f2937;
+    --a2ui-surface-elevated: #1f2937;
+    --a2ui-fg: #f9fafb;
+    --a2ui-fg-muted: #d1d5db;
+    --a2ui-border: #9ca3af;
+    --a2ui-border-subtle: #374151;
+
+    --a2ui-accent: #93c5fd;
+    --a2ui-accent-hover: #bfdbfe;
+    --a2ui-accent-fg: #0f172a;
+
+    --a2ui-danger: #fca5a5;
+    --a2ui-danger-hover: #fecaca;
+    --a2ui-danger-fg: #450a0a;
+    --a2ui-danger-bg: #3b1114;
+    --a2ui-danger-text: #fecaca;
+
+    --a2ui-warning: #fcd34d;
+    --a2ui-warning-bg: #362205;
+    --a2ui-warning-text: #fde68a;
+
+    --a2ui-info: #93c5fd;
+    --a2ui-info-bg: #172554;
+    --a2ui-info-text: #bfdbfe;
+
+    --a2ui-focus-ring: 2px solid #93c5fd;
+    --a2ui-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+    --a2ui-shadow-lg: 0 20px 25px -5px rgb(0 0 0 / 0.5), 0 8px 10px -6px rgb(0 0 0 / 0.35);
+    --a2ui-backdrop: rgb(0 0 0 / 0.72);
   }
 
   /* ----------------------------------------------------------------------
