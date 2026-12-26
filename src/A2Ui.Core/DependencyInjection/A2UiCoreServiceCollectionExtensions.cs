@@ -19,7 +19,7 @@ public static class A2UiCoreServiceCollectionExtensions
     /// <param name="services">The DI service collection to register into.</param>
     /// <param name="configure">
     /// Optional policy configurator. Typical use:
-    /// <c>services.AddA2UiCore(opts => opts.StrictMode = true)</c>.
+    /// <c>services.AddA2UiCore(opts => opts.ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError)</c>.
     /// When <see langword="null"/>, default options are used.
     /// </param>
     /// <returns>The same <paramref name="services"/> for chaining.</returns>

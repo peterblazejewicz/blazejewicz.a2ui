@@ -6,58 +6,11 @@ namespace Blazejewicz.A2Ui.Core.Surfaces;
 /// </summary>
 public sealed class SurfaceManagerOptions
 {
-    private bool _strictMode = true;
-    private bool _reportErrorsOnly;
-
     /// <summary>
     /// Controls how <see cref="SurfaceManager"/> handles validation and operational errors.
     /// Defaults to <see cref="A2UiErrorHandlingMode.ThrowOnError"/>.
     /// </summary>
-    public A2UiErrorHandlingMode ErrorHandlingMode
-    {
-        get;
-        set
-        {
-            field = value;
-            this._reportErrorsOnly = value == A2UiErrorHandlingMode.ReportOnly;
-            this._strictMode = value == A2UiErrorHandlingMode.ThrowOnError;
-        }
-    } = A2UiErrorHandlingMode.ThrowOnError;
-
-    /// <summary>
-    /// Transitional shim mapped to <see cref="ErrorHandlingMode"/>.
-    /// Will be removed in <c>P2-T10d</c>; prefer <see cref="ErrorHandlingMode"/>.
-    /// </summary>
-    public bool StrictMode
-    {
-        get => this._strictMode;
-        set
-        {
-            this._strictMode = value;
-            if (!this._reportErrorsOnly)
-            {
-                this.ErrorHandlingMode = value
-                    ? A2UiErrorHandlingMode.ThrowOnError
-                    : A2UiErrorHandlingMode.Lenient;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Transitional shim mapped to <see cref="ErrorHandlingMode"/>.
-    /// Will be removed in <c>P2-T10d</c>; prefer <see cref="ErrorHandlingMode"/>.
-    /// </summary>
-    public bool ReportErrorsOnly
-    {
-        get => this._reportErrorsOnly;
-        set
-        {
-            this._reportErrorsOnly = value;
-            this.ErrorHandlingMode = value
-                ? A2UiErrorHandlingMode.ReportOnly
-                : (this._strictMode ? A2UiErrorHandlingMode.ThrowOnError : A2UiErrorHandlingMode.Lenient);
-        }
-    }
+    public A2UiErrorHandlingMode ErrorHandlingMode { get; set; } = A2UiErrorHandlingMode.ThrowOnError;
 
     /// <summary>
     /// Optional set of registered catalog identifiers. When non-null, <c>createSurface</c>

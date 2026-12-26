@@ -310,24 +310,4 @@ public sealed class SurfaceManagerStrictModeTests
         Assert.Single(fail.Diagnostics);
         Assert.Equal(A2UiErrorCodes.DataError, fail.ToWireError()?.Error?.Code);
     }
-
-    [Fact]
-    public void SurfaceManagerOptions_TransitionalBooleans_MapToErrorHandlingMode()
-    {
-        var opts = new SurfaceManagerOptions();
-        Assert.Equal(A2UiErrorHandlingMode.ThrowOnError, opts.ErrorHandlingMode);
-
-        opts.StrictMode = false;
-        Assert.Equal(A2UiErrorHandlingMode.Lenient, opts.ErrorHandlingMode);
-
-        opts.ReportErrorsOnly = true;
-        Assert.Equal(A2UiErrorHandlingMode.ReportOnly, opts.ErrorHandlingMode);
-
-        opts.ReportErrorsOnly = false;
-        Assert.Equal(A2UiErrorHandlingMode.Lenient, opts.ErrorHandlingMode);
-
-        opts.ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError;
-        Assert.True(opts.StrictMode);
-        Assert.False(opts.ReportErrorsOnly);
-    }
 }
