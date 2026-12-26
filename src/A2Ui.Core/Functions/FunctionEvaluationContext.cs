@@ -50,6 +50,12 @@ public sealed record FunctionEvaluationContext
     /// <summary>Optional URL launcher for <c>openUrl</c> invocations.</summary>
     public IUrlLauncher? UrlLauncher { get; init; }
 
+    /// <summary>
+    /// Optional asynchronous URL launcher for <c>openUrl</c> invocations.
+    /// Supersedes <see cref="UrlLauncher"/> and takes precedence when both are configured.
+    /// </summary>
+    public Rendering.IUrlLauncher? AsyncUrlLauncher { get; init; }
+
     /// <summary>Optional culture used for locale-sensitive formatting.</summary>
     public CultureInfo? Culture { get; init; }
 

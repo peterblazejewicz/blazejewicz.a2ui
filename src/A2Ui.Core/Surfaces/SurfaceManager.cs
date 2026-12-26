@@ -495,7 +495,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
                         }
                         break;
                     }
-                    dataModelArgs = new(s);
+                    dataModelArgs = new(s, ud.Path is null or "" or "/" ? null : ud.Path);
                     dataModelTopLevelKeys = string.Join(",", s.DataModel.TopLevelKeys);
                     break;
 

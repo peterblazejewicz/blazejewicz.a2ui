@@ -415,7 +415,7 @@ public static partial class BuiltInFunctions
     /// <summary>Validates and launches a URL when invoked from an allowed context.</summary>
     public static string? OpenUrl(IReadOnlyDictionary<string, string?> args, FunctionEvaluationContext? context)
     {
-        if (context is not null && context.CallerRole != FunctionCallerRole.RendererAction)
+        if (context?.IsUserActivated == false)
         {
             throw new A2UiEvaluationException("openUrl requires user activation and cannot be called in a non-action context.");
         }
@@ -437,8 +437,39 @@ public static partial class BuiltInFunctions
             throw new A2UiEvaluationException($"Unsupported URL scheme '{scheme}' in openUrl.");
         }
 
-        context?.UrlLauncher?.TryLaunchUrl(uri.AbsoluteUri);
+        if (context is null)
+        {
+            return null;
+        }
+
+        if (context.AsyncUrlLauncher is { } asyncLauncher)
+        {
+            ValueTask launchTask = asyncLauncher.OpenAsync(uri, context.IsUserActivated);
+            if (launchTask.IsCompletedSuccessfully)
+            {
+                launchTask.GetAwaiter().GetResult();
+            }
+            else
+            {
+                ObserveOpenUrlFaults(launchTask);
+            }
+        }
+        else
+        {
+            context.UrlLauncher?.TryLaunchUrl(uri.AbsoluteUri);
+        }
+
         return null;
+    }
+
+    private static void ObserveOpenUrlFaults(ValueTask launchTask)
+    {
+        _ = launchTask.AsTask().ContinueWith(
+            static task => _ = task.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default
+        );
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────

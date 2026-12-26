@@ -1125,4 +1125,96 @@ public sealed class SurfaceManagerTests
         Assert.Equal(A2UiErrorCodes.IntegrityError, wireError.Error.Code);
         Assert.Equal("s_missing_root", wireError.Error.SurfaceId);
     }
+
+    [Fact]
+    public void Process_UpdateDataModel_RootWithOmittedPath_SetsEventArgsPathToNull()
+    {
+        var sm = new SurfaceManager();
+        DataModelUpdatedEventArgs? receivedArgs = null;
+        sm.DataModelUpdated += (_, e) => receivedArgs = e;
+
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                CreateSurface = new CreateSurface { SurfaceId = "s1", CatalogId = "c" },
+            }
+        );
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                UpdateDataModel = new UpdateDataModel
+                {
+                    SurfaceId = "s1",
+                    Value = JsonSerializer.SerializeToElement(new { name = "Alice" }),
+                },
+            }
+        );
+
+        Assert.NotNull(receivedArgs);
+        Assert.Null(receivedArgs!.Path);
+    }
+
+    [Fact]
+    public void Process_UpdateDataModel_RootWithSlashPath_SetsEventArgsPathToNull()
+    {
+        var sm = new SurfaceManager();
+        DataModelUpdatedEventArgs? receivedArgs = null;
+        sm.DataModelUpdated += (_, e) => receivedArgs = e;
+
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                CreateSurface = new CreateSurface { SurfaceId = "s1", CatalogId = "c" },
+            }
+        );
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                UpdateDataModel = new UpdateDataModel
+                {
+                    SurfaceId = "s1",
+                    Path = "/",
+                    Value = JsonSerializer.SerializeToElement(new { name = "Alice" }),
+                },
+            }
+        );
+
+        Assert.NotNull(receivedArgs);
+        Assert.Null(receivedArgs!.Path);
+    }
+
+    [Fact]
+    public void Process_UpdateDataModel_NestedPointerPath_SetsEventArgsPath()
+    {
+        var sm = new SurfaceManager();
+        DataModelUpdatedEventArgs? receivedArgs = null;
+        sm.DataModelUpdated += (_, e) => receivedArgs = e;
+
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                CreateSurface = new CreateSurface { SurfaceId = "s1", CatalogId = "c" },
+            }
+        );
+        sm.Process(
+            new A2UiMessage
+            {
+                Version = "v0.9",
+                UpdateDataModel = new UpdateDataModel
+                {
+                    SurfaceId = "s1",
+                    Path = "/user/name",
+                    Value = JsonSerializer.SerializeToElement("Alice"),
+                },
+            }
+        );
+
+        Assert.NotNull(receivedArgs);
+        Assert.Equal("/user/name", receivedArgs!.Path);
+    }
 }
