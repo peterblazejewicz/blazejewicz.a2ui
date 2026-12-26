@@ -78,6 +78,28 @@ public static class A2UiJsonUtilities
     public static string? GetProtocolVersion(JsonSerializerOptions? options) =>
         options is not null && s_optionsToVersion.TryGetValue(options, out string? version) ? version : null;
 
+    /// <summary>
+    /// Resolves a source-generated <see cref="JsonTypeInfo{T}"/> from <paramref name="options"/>,
+    /// falling back to <see cref="A2UiJsonSerializerContext.Default"/>.
+    /// </summary>
+    /// <typeparam name="T">The type to resolve metadata for.</typeparam>
+    /// <param name="options">The serializer options to query first.</param>
+    /// <returns>The resolved <see cref="JsonTypeInfo{T}"/>.</returns>
+    internal static JsonTypeInfo<T> GetTypeInfo<T>(JsonSerializerOptions options)
+    {
+        if (options.TryGetTypeInfo(typeof(T), out JsonTypeInfo? info) && info is JsonTypeInfo<T> typedInfo)
+        {
+            return typedInfo;
+        }
+
+        if (A2UiJsonSerializerContext.Default.GetTypeInfo(typeof(T)) is JsonTypeInfo<T> defaultInfo)
+        {
+            return defaultInfo;
+        }
+
+        throw new InvalidOperationException($"No source-generated JsonTypeInfo registered for '{typeof(T).FullName}'.");
+    }
+
     private static A2UiJsonSerializerContext CreateContext(string protocolVersion)
     {
         ArgumentException.ThrowIfNullOrEmpty(protocolVersion);

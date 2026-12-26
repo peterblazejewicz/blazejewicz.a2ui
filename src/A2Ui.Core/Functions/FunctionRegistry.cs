@@ -51,9 +51,61 @@ public sealed class FunctionRegistry : IFunctionRegistry
             return null;
         }
 
+        return this.InvokeCore(functionName, fn, resolvedArgs, context, out string? value) ? value : null;
+    }
+
+    /// <inheritdoc />
+    public bool TryEvaluate(
+        string functionName,
+        IReadOnlyDictionary<string, JsonElement> resolvedArgs,
+        FunctionEvaluationContext? context,
+        out JsonElement? result
+    )
+    {
+        ArgumentNullException.ThrowIfNull(functionName);
+        ArgumentNullException.ThrowIfNull(resolvedArgs);
+
+        if (!this._functions.TryGetValue(functionName, out var fn))
+        {
+            FunctionLog.UnknownFunction(this._logger, functionName);
+            result = null;
+            return false;
+        }
+
+        var stringArgs = new Dictionary<string, string?>(resolvedArgs.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in resolvedArgs)
+        {
+            stringArgs[key] = JsonElementToString(value);
+        }
+
+        if (!this.InvokeCore(functionName, fn, stringArgs, context, out string? raw))
+        {
+            result = null;
+            return false;
+        }
+
+        if (raw is null)
+        {
+            result = null;
+            return true;
+        }
+
+        result = JsonSerializer.SerializeToElement(raw, A2UiJsonSerializerContext.Default.String);
+        return true;
+    }
+
+    private bool InvokeCore(
+        string functionName,
+        Func<IReadOnlyDictionary<string, string?>, FunctionEvaluationContext?, string?> fn,
+        IReadOnlyDictionary<string, string?> resolvedArgs,
+        FunctionEvaluationContext? context,
+        out string? value
+    )
+    {
         try
         {
-            return fn(resolvedArgs, context);
+            value = fn(resolvedArgs, context);
+            return true;
         }
         catch (Exception ex)
             when (ex
@@ -67,9 +119,20 @@ public sealed class FunctionRegistry : IFunctionRegistry
             )
         {
             FunctionLog.ErrorEvaluatingFunction(this._logger, functionName, ex);
-            return null;
+            value = null;
+            return false;
         }
     }
+
+    private static string? JsonElementToString(JsonElement element) =>
+        element.ValueKind switch
+        {
+            JsonValueKind.Null or JsonValueKind.Undefined => null,
+            JsonValueKind.String => element.GetString(),
+            JsonValueKind.True => "true",
+            JsonValueKind.False => "false",
+            _ => element.GetRawText(),
+        };
 
     /// <summary>
     /// Create a registry pre-loaded with the 13 A2UI Basic Catalog v1 functions

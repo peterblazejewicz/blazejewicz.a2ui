@@ -126,37 +126,37 @@ internal sealed class AgentToRendererMessageConverter : JsonConverter<AgentToRen
         CreateSurface? cs = null;
         if (root.TryGetProperty("createSurface", out var csEl))
         {
-            cs = csEl.Deserialize<CreateSurface>(options);
+            cs = csEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<CreateSurface>(options));
         }
 
         UpdateComponents? uc = null;
         if (root.TryGetProperty("updateComponents", out var ucEl))
         {
-            uc = ucEl.Deserialize<UpdateComponents>(options);
+            uc = ucEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<UpdateComponents>(options));
         }
 
         UpdateDataModel? ud = null;
         if (root.TryGetProperty("updateDataModel", out var udEl))
         {
-            ud = udEl.Deserialize<UpdateDataModel>(options);
+            ud = udEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<UpdateDataModel>(options));
         }
 
         DeleteSurface? ds = null;
         if (root.TryGetProperty("deleteSurface", out var dsEl))
         {
-            ds = dsEl.Deserialize<DeleteSurface>(options);
+            ds = dsEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<DeleteSurface>(options));
         }
 
         CallRendererFunction? crf = null;
         if (root.TryGetProperty("callRendererFunction", out var crfEl))
         {
-            crf = crfEl.Deserialize<CallRendererFunction>(options);
+            crf = crfEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<CallRendererFunction>(options));
         }
 
         FunctionResponse? afr = null;
         if (root.TryGetProperty("agentFunctionResponse", out var afrEl))
         {
-            afr = afrEl.Deserialize<FunctionResponse>(options);
+            afr = afrEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<FunctionResponse>(options));
         }
 
         return new AgentToRendererMessage
@@ -182,32 +182,32 @@ internal sealed class AgentToRendererMessageConverter : JsonConverter<AgentToRen
         if (value.CreateSurface is not null)
         {
             writer.WritePropertyName("createSurface");
-            JsonSerializer.Serialize(writer, value.CreateSurface, options);
+            JsonSerializer.Serialize(writer, value.CreateSurface, A2UiJsonUtilities.GetTypeInfo<CreateSurface>(options));
         }
         if (value.UpdateComponents is not null)
         {
             writer.WritePropertyName("updateComponents");
-            JsonSerializer.Serialize(writer, value.UpdateComponents, options);
+            JsonSerializer.Serialize(writer, value.UpdateComponents, A2UiJsonUtilities.GetTypeInfo<UpdateComponents>(options));
         }
         if (value.UpdateDataModel is not null)
         {
             writer.WritePropertyName("updateDataModel");
-            JsonSerializer.Serialize(writer, value.UpdateDataModel, options);
+            JsonSerializer.Serialize(writer, value.UpdateDataModel, A2UiJsonUtilities.GetTypeInfo<UpdateDataModel>(options));
         }
         if (value.DeleteSurface is not null)
         {
             writer.WritePropertyName("deleteSurface");
-            JsonSerializer.Serialize(writer, value.DeleteSurface, options);
+            JsonSerializer.Serialize(writer, value.DeleteSurface, A2UiJsonUtilities.GetTypeInfo<DeleteSurface>(options));
         }
         if (value.CallRendererFunction is not null)
         {
             writer.WritePropertyName("callRendererFunction");
-            JsonSerializer.Serialize(writer, value.CallRendererFunction, options);
+            JsonSerializer.Serialize(writer, value.CallRendererFunction, A2UiJsonUtilities.GetTypeInfo<CallRendererFunction>(options));
         }
         if (value.AgentFunctionResponse is not null)
         {
             writer.WritePropertyName("agentFunctionResponse");
-            JsonSerializer.Serialize(writer, value.AgentFunctionResponse, options);
+            JsonSerializer.Serialize(writer, value.AgentFunctionResponse, A2UiJsonUtilities.GetTypeInfo<FunctionResponse>(options));
         }
         writer.WriteEndObject();
     }

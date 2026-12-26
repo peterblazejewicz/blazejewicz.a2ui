@@ -82,37 +82,37 @@ public sealed partial class A2UiComponentConverter
         AccessibilityAttributes? accessibility = null;
         if (TryGetMixinProperty(root, "@accessibility", "accessibility", id, isV10, out var accProp, out _))
         {
-            accessibility = accProp.Deserialize<AccessibilityAttributes>(options);
+            accessibility = accProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<AccessibilityAttributes>(options));
         }
 
         ComponentMetadata? metadata = null;
         if (TryGetMixinProperty(root, "@metadata", "metadata", id, isV10, out var metaProp, out _))
         {
-            metadata = metaProp.Deserialize<ComponentMetadata>(options);
+            metadata = metaProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<ComponentMetadata>(options));
         }
 
         ChildList? children = null;
         if (root.TryGetProperty("children", out var childrenProp))
         {
-            children = childrenProp.Deserialize<ChildList>(options);
+            children = childrenProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<ChildList>(options));
         }
 
         CheckRule[]? checks = null;
         if (TryGetMixinProperty(root, "@checks", "checks", id, isV10, out var checksProp, out _))
         {
-            checks = checksProp.Deserialize<CheckRule[]>(options);
+            checks = checksProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<CheckRule[]>(options));
         }
 
         DynamicValue? text = null;
         if (root.TryGetProperty("text", out var textProp))
         {
-            text = textProp.Deserialize<DynamicValue>(options);
+            text = textProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
         }
 
         DynamicValue? label = null;
         if (root.TryGetProperty("label", out var labelProp))
         {
-            label = labelProp.Deserialize<DynamicValue>(options);
+            label = labelProp.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
         }
 
         if (isV10)
@@ -200,7 +200,7 @@ public sealed partial class A2UiComponentConverter
                     Label = label,
                     Variant = GetOptionalString(root, "variant", id),
                     Description = root.TryGetProperty("description", out var td)
-                        ? td.Deserialize<DynamicValue>(options)
+                        ? td.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                 };
 
@@ -220,7 +220,7 @@ public sealed partial class A2UiComponentConverter
                     Label = label,
                     Variant = GetOptionalString(root, "variant", id),
                     Action = root.TryGetProperty("action", out var ba)
-                        ? ba.Deserialize<ComponentAction>(options)
+                        ? ba.Deserialize(A2UiJsonUtilities.GetTypeInfo<ComponentAction>(options))
                         : null,
                 };
 
@@ -292,7 +292,7 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Name = root.TryGetProperty("name", out var iname) ? iname.Deserialize<DynamicValue>(options) : null,
+                    Name = root.TryGetProperty("name", out var iname) ? iname.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                 };
 
             case "Divider":
@@ -326,9 +326,9 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Url = root.TryGetProperty("url", out var iu) ? iu.Deserialize<DynamicValue>(options) : null,
+                    Url = root.TryGetProperty("url", out var iu) ? iu.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                     Description = root.TryGetProperty("description", out var idesc)
-                        ? idesc.Deserialize<DynamicValue>(options)
+                        ? idesc.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                     Fit = GetOptionalString(root, "fit", id),
                     Variant = GetOptionalString(root, "variant", id),
@@ -348,9 +348,9 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Url = root.TryGetProperty("url", out var vu) ? vu.Deserialize<DynamicValue>(options) : null,
+                    Url = root.TryGetProperty("url", out var vu) ? vu.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                     PosterUrl = root.TryGetProperty("posterUrl", out var vpu)
-                        ? vpu.Deserialize<DynamicValue>(options)
+                        ? vpu.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                 };
 
@@ -368,9 +368,9 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Url = root.TryGetProperty("url", out var au) ? au.Deserialize<DynamicValue>(options) : null,
+                    Url = root.TryGetProperty("url", out var au) ? au.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                     Description = root.TryGetProperty("description", out var adesc)
-                        ? adesc.Deserialize<DynamicValue>(options)
+                        ? adesc.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                 };
 
@@ -407,7 +407,7 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Tabs = root.TryGetProperty("tabs", out var tt) ? tt.Deserialize<TabDefinition[]>(options) : null,
+                    Tabs = root.TryGetProperty("tabs", out var tt) ? tt.Deserialize(A2UiJsonUtilities.GetTypeInfo<TabDefinition[]>(options)) : null,
                 };
 
             case "Modal":
@@ -443,10 +443,10 @@ public sealed partial class A2UiComponentConverter
                     Text = text,
                     Label = label,
                     Value = root.TryGetProperty("value", out var tvVal)
-                        ? tvVal.Deserialize<DynamicValue>(options)
+                        ? tvVal.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                     Placeholder = root.TryGetProperty("placeholder", out var tfp)
-                        ? tfp.Deserialize<DynamicValue>(options)
+                        ? tfp.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                     ValidationRegexp = GetOptionalString(root, "validationRegexp", id),
                     Variant = GetOptionalString(root, "variant", id),
@@ -466,11 +466,11 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Value = root.TryGetProperty("value", out var dtv) ? dtv.Deserialize<DynamicValue>(options) : null,
+                    Value = root.TryGetProperty("value", out var dtv) ? dtv.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                     EnableDate = GetOptionalBoolean(root, "enableDate", id),
                     EnableTime = GetOptionalBoolean(root, "enableTime", id),
-                    Min = root.TryGetProperty("min", out var dtmin) ? dtmin.Deserialize<DynamicValue>(options) : null,
-                    Max = root.TryGetProperty("max", out var dtmax) ? dtmax.Deserialize<DynamicValue>(options) : null,
+                    Min = root.TryGetProperty("min", out var dtmin) ? dtmin.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
+                    Max = root.TryGetProperty("max", out var dtmax) ? dtmax.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                 };
 
             case "ChoicePicker":
@@ -487,9 +487,9 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Value = root.TryGetProperty("value", out var cpv) ? cpv.Deserialize<DynamicValue>(options) : null,
+                    Value = root.TryGetProperty("value", out var cpv) ? cpv.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                     Options = root.TryGetProperty("options", out var cpo)
-                        ? cpo.Deserialize<ChoiceOption[]>(options)
+                        ? cpo.Deserialize(A2UiJsonUtilities.GetTypeInfo<ChoiceOption[]>(options))
                         : null,
                     DisplayStyle = GetOptionalString(root, "displayStyle", id),
                     Filterable = GetOptionalBoolean(root, "filterable", id),
@@ -510,7 +510,7 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Value = root.TryGetProperty("value", out var cbv) ? cbv.Deserialize<DynamicValue>(options) : null,
+                    Value = root.TryGetProperty("value", out var cbv) ? cbv.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                 };
 
             case "Slider":
@@ -527,10 +527,10 @@ public sealed partial class A2UiComponentConverter
                     Checks = checks,
                     Text = text,
                     Label = label,
-                    Value = root.TryGetProperty("value", out var sv) ? sv.Deserialize<DynamicValue>(options) : null,
-                    Min = root.TryGetProperty("min", out var smin) ? smin.Deserialize<DynamicValue>(options) : null,
-                    Max = root.TryGetProperty("max", out var smax) ? smax.Deserialize<DynamicValue>(options) : null,
-                    Steps = root.TryGetProperty("steps", out var sst) ? sst.Deserialize<DynamicValue>(options) : null,
+                    Value = root.TryGetProperty("value", out var sv) ? sv.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
+                    Min = root.TryGetProperty("min", out var smin) ? smin.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
+                    Max = root.TryGetProperty("max", out var smax) ? smax.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
+                    Steps = root.TryGetProperty("steps", out var sst) ? sst.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options)) : null,
                 };
 
             case "Table":
@@ -548,10 +548,10 @@ public sealed partial class A2UiComponentConverter
                     Text = text,
                     Label = label,
                     Columns = root.TryGetProperty("columns", out var tcCols)
-                        ? tcCols.Deserialize<TableColumn[]>(options)
+                        ? tcCols.Deserialize(A2UiJsonUtilities.GetTypeInfo<TableColumn[]>(options))
                         : null,
                     Rows = root.TryGetProperty("rows", out var tcRows)
-                        ? tcRows.Deserialize<DynamicValue>(options)
+                        ? tcRows.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options))
                         : null,
                 };
 
@@ -565,7 +565,7 @@ public sealed partial class A2UiComponentConverter
 
                         if (prop.Value.ValueKind != JsonValueKind.Null)
                         {
-                            _ = prop.Value.Deserialize<DynamicValue>(options);
+                            _ = prop.Value.Deserialize(A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                         }
                     }
 

@@ -112,7 +112,7 @@ internal sealed class ChildListConverter : JsonConverter<ChildList>
     {
         if (value.Template is not null)
         {
-            JsonSerializer.Serialize(writer, value.Template, options);
+            JsonSerializer.Serialize(writer, value.Template, A2UiJsonUtilities.GetTypeInfo<ChildTemplate>(options));
         }
         else if (value.Ids is not null)
         {

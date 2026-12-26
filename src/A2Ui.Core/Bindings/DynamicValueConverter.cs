@@ -40,7 +40,7 @@ public sealed class DynamicValueConverter(string? fixedProtocolVersion) : JsonCo
         : this(null) { }
 
     /// <summary>Enters a scoped protocol version context for the duration of the returned disposable.</summary>
-    public static IDisposable EnterVersionScope(string version) => new VersionScope(version);
+    internal static IDisposable EnterVersionScope(string version) => new VersionScope(version);
 
     internal static string? ResolveProtocolVersion(string? fixedProtocolVersion, JsonSerializerOptions? options) =>
         fixedProtocolVersion ?? A2UiJsonUtilities.GetProtocolVersion(options) ?? CurrentProtocolVersion.Value;
@@ -86,7 +86,7 @@ public sealed class DynamicValueConverter(string? fixedProtocolVersion) : JsonCo
                     this._fixedProtocolVersion is not null && A2UiJsonUtilities.GetProtocolVersion(options) is null
                         ? EnterVersionScope(this._fixedProtocolVersion)
                         : null;
-                JsonSerializer.Serialize(writer, f.Call, options);
+                JsonSerializer.Serialize(writer, f.Call, A2UiJsonUtilities.GetTypeInfo<FunctionCallValue>(options));
             },
             onObject: o => this.WriteObjectValue(writer, o.Value, options, isV10)
         );
@@ -127,7 +127,7 @@ public sealed class DynamicValueConverter(string? fixedProtocolVersion) : JsonCo
                 this._fixedProtocolVersion is not null && A2UiJsonUtilities.GetProtocolVersion(options) is null
                     ? EnterVersionScope(this._fixedProtocolVersion)
                     : null;
-            var fc = root.Deserialize<FunctionCallValue>(options);
+            var fc = root.Deserialize(A2UiJsonUtilities.GetTypeInfo<FunctionCallValue>(options));
             return new DynamicValue.FunctionValue(fc!);
         }
 

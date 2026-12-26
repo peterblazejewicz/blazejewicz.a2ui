@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Functions;
 using Xunit;
@@ -499,5 +500,149 @@ public sealed class FunctionRegistryTests
             .Build();
 
         Assert.Equal("got:test", registry.Evaluate("myFunc", new Dictionary<string, string?> { ["x"] = "test" }));
+    }
+
+    // ── TryEvaluate ─────────────────────────────────────────────────
+
+    [Fact]
+    public void TryEvaluate_UnknownFunction_ReturnsFalseWithNullResult()
+    {
+        bool ok = this._registry.TryEvaluate(
+            "nonExistentFunction",
+            new Dictionary<string, JsonElement> { ["x"] = ParseElement("\"y\"") },
+            null,
+            out JsonElement? result
+        );
+
+        Assert.False(ok);
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public void TryEvaluate_EvaluationError_ReturnsFalseWithNullResult()
+    {
+        var registry = new FunctionRegistryBuilder()
+            .Register("boom", _ => throw new InvalidOperationException("failure"))
+            .Build();
+
+        bool ok = registry.TryEvaluate("boom", new Dictionary<string, JsonElement>(), null, out JsonElement? result);
+
+        Assert.False(ok);
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public void TryEvaluate_LegitimateNullReturn_ReturnsTrueWithNullResult()
+    {
+        bool openUrlOk = this._registry.TryEvaluate(
+            "openUrl",
+            new Dictionary<string, JsonElement> { ["url"] = ParseElement("\"https://example.com\"") },
+            null,
+            out JsonElement? openUrlResult
+        );
+
+        var registry = new FunctionRegistryBuilder()
+            .Register("returnsNull", _ => null)
+            .Build();
+
+        bool customOk = registry.TryEvaluate(
+            "returnsNull",
+            new Dictionary<string, JsonElement>(),
+            null,
+            out JsonElement? customResult
+        );
+
+        Assert.True(openUrlOk);
+        Assert.Null(openUrlResult);
+        Assert.True(customOk);
+        Assert.Null(customResult);
+    }
+
+    [Fact]
+    public void TryEvaluate_NormalReturn_ReturnsTrueWithSerializedJsonElement()
+    {
+        bool formattedOk = this._registry.TryEvaluate(
+            "formatNumber",
+            new Dictionary<string, JsonElement>
+            {
+                ["value"] = ParseElement("1234.5"),
+                ["decimals"] = ParseElement("2"),
+                ["grouping"] = ParseElement("true"),
+            },
+            null,
+            out JsonElement? formattedResult
+        );
+
+        bool logicOk = this._registry.TryEvaluate(
+            "and",
+            new Dictionary<string, JsonElement> { ["values"] = ParseElement("""["true", 1, true]""") },
+            null,
+            out JsonElement? logicResult
+        );
+
+        var registry = new FunctionRegistryBuilder()
+            .Register("echo", args => args.TryGetValue("x", out string? v) ? v ?? "was-null" : "missing")
+            .Build();
+
+        bool nullArgOk = registry.TryEvaluate(
+            "echo",
+            new Dictionary<string, JsonElement> { ["x"] = ParseElement("null") },
+            null,
+            out JsonElement? nullArgResult
+        );
+
+        Assert.True(formattedOk);
+        Assert.NotNull(formattedResult);
+        Assert.Equal(JsonValueKind.String, formattedResult.Value.ValueKind);
+        Assert.Equal("1,234.50", formattedResult.Value.GetString());
+
+        Assert.True(logicOk);
+        Assert.NotNull(logicResult);
+        Assert.Equal(JsonValueKind.String, logicResult.Value.ValueKind);
+        Assert.Equal("true", logicResult.Value.GetString());
+
+        Assert.True(nullArgOk);
+        Assert.NotNull(nullArgResult);
+        Assert.Equal("was-null", nullArgResult.Value.GetString());
+    }
+
+    [Fact]
+    public void TryEvaluate_DefaultInterfaceImplementation_ChecksRegistration()
+    {
+        IFunctionRegistry registry = new StubFunctionRegistry();
+
+        bool missingOk = registry.TryEvaluate(
+            "missing",
+            new Dictionary<string, JsonElement>(),
+            null,
+            out JsonElement? missingResult
+        );
+        bool echoOk = registry.TryEvaluate(
+            "echo",
+            new Dictionary<string, JsonElement> { ["value"] = ParseElement("\"hi\"") },
+            null,
+            out JsonElement? echoResult
+        );
+
+        Assert.False(missingOk);
+        Assert.Null(missingResult);
+        Assert.True(echoOk);
+        Assert.NotNull(echoResult);
+        Assert.Equal(JsonValueKind.String, echoResult.Value.ValueKind);
+        Assert.Equal("hi", echoResult.Value.GetString());
+    }
+
+    private static JsonElement ParseElement(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
+
+    private sealed class StubFunctionRegistry : IFunctionRegistry
+    {
+        public bool IsRegistered(string functionName) => functionName == "echo";
+
+        public string? Evaluate(string functionName, IReadOnlyDictionary<string, string?> resolvedArgs) =>
+            functionName == "echo" && resolvedArgs.TryGetValue("value", out string? value) ? value : null;
     }
 }

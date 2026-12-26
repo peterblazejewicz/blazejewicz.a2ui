@@ -1,5 +1,13 @@
 using System.Text.Json;
+using Blazejewicz.A2Ui.Core.Accessibility;
+using Blazejewicz.A2Ui.Core.Actions;
+using Blazejewicz.A2Ui.Core.Bindings;
+using Blazejewicz.A2Ui.Core.Children;
+using Blazejewicz.A2Ui.Core.Choices;
 using Blazejewicz.A2Ui.Core.Components.Extensions;
+using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Tabs;
+using Blazejewicz.A2Ui.Core.Validation;
 
 namespace Blazejewicz.A2Ui.Core.Components;
 
@@ -35,32 +43,32 @@ public sealed partial class A2UiComponentConverter
         if (value.Children is not null)
         {
             writer.WritePropertyName("children");
-            JsonSerializer.Serialize(writer, value.Children, options);
+            JsonSerializer.Serialize(writer, value.Children, A2UiJsonUtilities.GetTypeInfo<ChildList>(options));
         }
         if (value.Accessibility is not null)
         {
             writer.WritePropertyName(isV10 ? "@accessibility" : "accessibility");
-            JsonSerializer.Serialize(writer, value.Accessibility, options);
+            JsonSerializer.Serialize(writer, value.Accessibility, A2UiJsonUtilities.GetTypeInfo<AccessibilityAttributes>(options));
         }
         if (value.Metadata is not null)
         {
             writer.WritePropertyName(isV10 ? "@metadata" : "metadata");
-            JsonSerializer.Serialize(writer, value.Metadata, options);
+            JsonSerializer.Serialize(writer, value.Metadata, A2UiJsonUtilities.GetTypeInfo<ComponentMetadata>(options));
         }
         if (value.Checks is not null)
         {
             writer.WritePropertyName(isV10 ? "@checks" : "checks");
-            JsonSerializer.Serialize(writer, value.Checks, options);
+            JsonSerializer.Serialize(writer, value.Checks, A2UiJsonUtilities.GetTypeInfo<CheckRule[]>(options));
         }
         if (value.Text is not null)
         {
             writer.WritePropertyName("text");
-            JsonSerializer.Serialize(writer, value.Text, options);
+            JsonSerializer.Serialize(writer, value.Text, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
         }
         if (value.Label is not null)
         {
             writer.WritePropertyName("label");
-            JsonSerializer.Serialize(writer, value.Label, options);
+            JsonSerializer.Serialize(writer, value.Label, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
         }
 
         switch (value)
@@ -74,7 +82,7 @@ public sealed partial class A2UiComponentConverter
                 if (tc.Description is not null)
                 {
                     writer.WritePropertyName("description");
-                    JsonSerializer.Serialize(writer, tc.Description, options);
+                    JsonSerializer.Serialize(writer, tc.Description, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -149,7 +157,7 @@ public sealed partial class A2UiComponentConverter
                 if (bc.Action is not null)
                 {
                     writer.WritePropertyName("action");
-                    JsonSerializer.Serialize(writer, bc.Action, options);
+                    JsonSerializer.Serialize(writer, bc.Action, A2UiJsonUtilities.GetTypeInfo<ComponentAction>(options));
                 }
                 break;
 
@@ -157,7 +165,7 @@ public sealed partial class A2UiComponentConverter
                 if (ic.Name is not null)
                 {
                     writer.WritePropertyName("name");
-                    JsonSerializer.Serialize(writer, ic.Name, options);
+                    JsonSerializer.Serialize(writer, ic.Name, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -165,12 +173,12 @@ public sealed partial class A2UiComponentConverter
                 if (imc.Url is not null)
                 {
                     writer.WritePropertyName("url");
-                    JsonSerializer.Serialize(writer, imc.Url, options);
+                    JsonSerializer.Serialize(writer, imc.Url, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (imc.Description is not null)
                 {
                     writer.WritePropertyName("description");
-                    JsonSerializer.Serialize(writer, imc.Description, options);
+                    JsonSerializer.Serialize(writer, imc.Description, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (!string.IsNullOrEmpty(imc.Fit))
                 {
@@ -188,12 +196,12 @@ public sealed partial class A2UiComponentConverter
                 if (vc.Url is not null)
                 {
                     writer.WritePropertyName("url");
-                    JsonSerializer.Serialize(writer, vc.Url, options);
+                    JsonSerializer.Serialize(writer, vc.Url, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (vc.PosterUrl is not null)
                 {
                     writer.WritePropertyName("posterUrl");
-                    JsonSerializer.Serialize(writer, vc.PosterUrl, options);
+                    JsonSerializer.Serialize(writer, vc.PosterUrl, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -201,12 +209,12 @@ public sealed partial class A2UiComponentConverter
                 if (apc.Url is not null)
                 {
                     writer.WritePropertyName("url");
-                    JsonSerializer.Serialize(writer, apc.Url, options);
+                    JsonSerializer.Serialize(writer, apc.Url, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (apc.Description is not null)
                 {
                     writer.WritePropertyName("description");
-                    JsonSerializer.Serialize(writer, apc.Description, options);
+                    JsonSerializer.Serialize(writer, apc.Description, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -214,7 +222,7 @@ public sealed partial class A2UiComponentConverter
                 if (tabsc.Tabs is not null)
                 {
                     writer.WritePropertyName("tabs");
-                    JsonSerializer.Serialize(writer, tabsc.Tabs, options);
+                    JsonSerializer.Serialize(writer, tabsc.Tabs, A2UiJsonUtilities.GetTypeInfo<TabDefinition[]>(options));
                 }
                 break;
 
@@ -235,12 +243,12 @@ public sealed partial class A2UiComponentConverter
                 if (tfc.Value is not null)
                 {
                     writer.WritePropertyName("value");
-                    JsonSerializer.Serialize(writer, tfc.Value, options);
+                    JsonSerializer.Serialize(writer, tfc.Value, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (tfc.Placeholder is not null)
                 {
                     writer.WritePropertyName("placeholder");
-                    JsonSerializer.Serialize(writer, tfc.Placeholder, options);
+                    JsonSerializer.Serialize(writer, tfc.Placeholder, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (!string.IsNullOrEmpty(tfc.ValidationRegexp))
                 {
@@ -257,7 +265,7 @@ public sealed partial class A2UiComponentConverter
                 if (dtc.Value is not null)
                 {
                     writer.WritePropertyName("value");
-                    JsonSerializer.Serialize(writer, dtc.Value, options);
+                    JsonSerializer.Serialize(writer, dtc.Value, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (dtc.EnableDate.HasValue)
                 {
@@ -272,12 +280,12 @@ public sealed partial class A2UiComponentConverter
                 if (dtc.Min is not null)
                 {
                     writer.WritePropertyName("min");
-                    JsonSerializer.Serialize(writer, dtc.Min, options);
+                    JsonSerializer.Serialize(writer, dtc.Min, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (dtc.Max is not null)
                 {
                     writer.WritePropertyName("max");
-                    JsonSerializer.Serialize(writer, dtc.Max, options);
+                    JsonSerializer.Serialize(writer, dtc.Max, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -285,12 +293,12 @@ public sealed partial class A2UiComponentConverter
                 if (cpc.Value is not null)
                 {
                     writer.WritePropertyName("value");
-                    JsonSerializer.Serialize(writer, cpc.Value, options);
+                    JsonSerializer.Serialize(writer, cpc.Value, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (cpc.Options is not null)
                 {
                     writer.WritePropertyName("options");
-                    JsonSerializer.Serialize(writer, cpc.Options, options);
+                    JsonSerializer.Serialize(writer, cpc.Options, A2UiJsonUtilities.GetTypeInfo<ChoiceOption[]>(options));
                 }
                 if (!string.IsNullOrEmpty(cpc.DisplayStyle))
                 {
@@ -313,7 +321,7 @@ public sealed partial class A2UiComponentConverter
                 if (cbc.Value is not null)
                 {
                     writer.WritePropertyName("value");
-                    JsonSerializer.Serialize(writer, cbc.Value, options);
+                    JsonSerializer.Serialize(writer, cbc.Value, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -321,22 +329,22 @@ public sealed partial class A2UiComponentConverter
                 if (sc.Value is not null)
                 {
                     writer.WritePropertyName("value");
-                    JsonSerializer.Serialize(writer, sc.Value, options);
+                    JsonSerializer.Serialize(writer, sc.Value, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (sc.Min is not null)
                 {
                     writer.WritePropertyName("min");
-                    JsonSerializer.Serialize(writer, sc.Min, options);
+                    JsonSerializer.Serialize(writer, sc.Min, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (sc.Max is not null)
                 {
                     writer.WritePropertyName("max");
-                    JsonSerializer.Serialize(writer, sc.Max, options);
+                    JsonSerializer.Serialize(writer, sc.Max, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 if (sc.Steps is not null)
                 {
                     writer.WritePropertyName("steps");
-                    JsonSerializer.Serialize(writer, sc.Steps, options);
+                    JsonSerializer.Serialize(writer, sc.Steps, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 
@@ -344,12 +352,12 @@ public sealed partial class A2UiComponentConverter
                 if (tc.Columns is not null)
                 {
                     writer.WritePropertyName("columns");
-                    JsonSerializer.Serialize(writer, tc.Columns, options);
+                    JsonSerializer.Serialize(writer, tc.Columns, A2UiJsonUtilities.GetTypeInfo<TableColumn[]>(options));
                 }
                 if (tc.Rows is not null)
                 {
                     writer.WritePropertyName("rows");
-                    JsonSerializer.Serialize(writer, tc.Rows, options);
+                    JsonSerializer.Serialize(writer, tc.Rows, A2UiJsonUtilities.GetTypeInfo<DynamicValue>(options));
                 }
                 break;
 

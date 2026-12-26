@@ -26,6 +26,28 @@ public static class A2UiCoreServiceCollectionExtensions
     public static IServiceCollection AddA2UiCore(
         this IServiceCollection services,
         Action<SurfaceManagerOptions>? configure = null
+    ) => AddA2UiCore(services, ServiceLifetime.Singleton, configure);
+
+    /// <summary>
+    /// Register <see cref="SurfaceManager"/> with the specified lifetime, <see cref="IFunctionRegistry"/> (singleton),
+    /// and bind <see cref="SurfaceManagerOptions"/> so consumers can inject either directly.
+    /// </summary>
+    /// <param name="services">The DI service collection to register into.</param>
+    /// <param name="surfaceManagerLifetime">
+    /// The DI lifetime for <see cref="SurfaceManager"/>. Use <see cref="ServiceLifetime.Singleton"/>
+    /// for desktop or single-session hosts, or <see cref="ServiceLifetime.Scoped"/> for Blazor Server
+    /// per-circuit isolation.
+    /// </param>
+    /// <param name="configure">
+    /// Optional policy configurator. Typical use:
+    /// <c>services.AddA2UiCore(ServiceLifetime.Scoped, opts => opts.ErrorHandlingMode = A2UiErrorHandlingMode.ThrowOnError)</c>.
+    /// When <see langword="null"/>, default options are used.
+    /// </param>
+    /// <returns>The same <paramref name="services"/> for chaining.</returns>
+    public static IServiceCollection AddA2UiCore(
+        this IServiceCollection services,
+        ServiceLifetime surfaceManagerLifetime,
+        Action<SurfaceManagerOptions>? configure = null
     )
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -39,11 +61,17 @@ public static class A2UiCoreServiceCollectionExtensions
             services.AddOptions<SurfaceManagerOptions>();
         }
 
-        services.TryAddSingleton(sp => new SurfaceManager(
-            sp.GetService<ILoggerFactory>(),
-            sp.GetRequiredService<IOptions<SurfaceManagerOptions>>().Value
-        ));
-        services.TryAddSingleton<IFunctionRegistry>(sp =>
+        services.TryAdd(
+            new ServiceDescriptor(
+                typeof(SurfaceManager),
+                static sp => new SurfaceManager(
+                    sp.GetService<ILoggerFactory>(),
+                    sp.GetRequiredService<IOptions<SurfaceManagerOptions>>().Value
+                ),
+                surfaceManagerLifetime
+            )
+        );
+        services.TryAddSingleton<IFunctionRegistry>(static sp =>
             FunctionRegistry.CreateDefault(sp.GetService<ILoggerFactory>())
         );
 

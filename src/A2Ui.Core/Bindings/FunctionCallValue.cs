@@ -162,7 +162,7 @@ internal sealed class FunctionCallValueConverter(string? fixedProtocolVersion) :
         if (value.Args is not null)
         {
             writer.WritePropertyName("args");
-            JsonSerializer.Serialize(writer, value.Args, options);
+            JsonSerializer.Serialize(writer, value.Args, A2UiJsonUtilities.GetTypeInfo<Dictionary<string, JsonElement>>(options));
         }
 
         if (!string.IsNullOrEmpty(value.ReturnType))

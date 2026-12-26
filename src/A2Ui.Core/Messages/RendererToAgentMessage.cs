@@ -113,25 +113,25 @@ internal sealed class RendererToAgentMessageConverter : JsonConverter<RendererTo
         RendererAction? action = null;
         if (root.TryGetProperty("action", out var actEl))
         {
-            action = actEl.Deserialize<RendererAction>(options);
+            action = actEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<RendererAction>(options));
         }
 
         CallAgentFunction? caf = null;
         if (root.TryGetProperty("callAgentFunction", out var cafEl))
         {
-            caf = cafEl.Deserialize<CallAgentFunction>(options);
+            caf = cafEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<CallAgentFunction>(options));
         }
 
         FunctionResponse? rfr = null;
         if (root.TryGetProperty("rendererFunctionResponse", out var rfrEl))
         {
-            rfr = rfrEl.Deserialize<FunctionResponse>(options);
+            rfr = rfrEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<FunctionResponse>(options));
         }
 
         RendererError? error = null;
         if (root.TryGetProperty("error", out var errEl))
         {
-            error = errEl.Deserialize<RendererError>(options);
+            error = errEl.Deserialize(A2UiJsonUtilities.GetTypeInfo<RendererError>(options));
         }
 
         return new RendererToAgentMessage
@@ -155,22 +155,22 @@ internal sealed class RendererToAgentMessageConverter : JsonConverter<RendererTo
         if (value.Action is not null)
         {
             writer.WritePropertyName("action");
-            JsonSerializer.Serialize(writer, value.Action, options);
+            JsonSerializer.Serialize(writer, value.Action, A2UiJsonUtilities.GetTypeInfo<RendererAction>(options));
         }
         if (value.CallAgentFunction is not null)
         {
             writer.WritePropertyName("callAgentFunction");
-            JsonSerializer.Serialize(writer, value.CallAgentFunction, options);
+            JsonSerializer.Serialize(writer, value.CallAgentFunction, A2UiJsonUtilities.GetTypeInfo<CallAgentFunction>(options));
         }
         if (value.RendererFunctionResponse is not null)
         {
             writer.WritePropertyName("rendererFunctionResponse");
-            JsonSerializer.Serialize(writer, value.RendererFunctionResponse, options);
+            JsonSerializer.Serialize(writer, value.RendererFunctionResponse, A2UiJsonUtilities.GetTypeInfo<FunctionResponse>(options));
         }
         if (value.Error is not null)
         {
             writer.WritePropertyName("error");
-            JsonSerializer.Serialize(writer, value.Error, options);
+            JsonSerializer.Serialize(writer, value.Error, A2UiJsonUtilities.GetTypeInfo<RendererError>(options));
         }
         writer.WriteEndObject();
     }
