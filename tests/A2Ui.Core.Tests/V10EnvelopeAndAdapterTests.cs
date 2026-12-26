@@ -503,4 +503,54 @@ public sealed class V10EnvelopeAndAdapterTests
         var ex = Assert.Throws<A2UiMessageValidationException>(() => adapter.AdaptAgentToRenderer(json));
         Assert.Contains("expected '1.0'", ex.Message);
     }
+
+    [Theory]
+    [InlineData("""{ "deleteSurface": { "surfaceId": "s1" } }""")]
+    [InlineData("""{ "version": 1, "deleteSurface": { "surfaceId": "s1" } }""")]
+    [InlineData("""{ "version": true, "deleteSurface": { "surfaceId": "s1" } }""")]
+    [InlineData("""{ "version": null, "deleteSurface": { "surfaceId": "s1" } }""")]
+    [InlineData("""{ "version": "", "deleteSurface": { "surfaceId": "s1" } }""")]
+    public void AgentToRendererMessage_Deserialize_MissingOrInvalidVersion_ThrowsJsonException(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AgentToRendererMessage>(json, s_opts));
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize(json, A2UiJsonUtilities.V10Context.AgentToRendererMessage)
+        );
+    }
+
+    [Theory]
+    [InlineData("""{ "error": { "code": "GENERIC_ERROR", "surfaceId": "s1", "message": "err" } }""")]
+    [InlineData("""{ "version": 1, "error": { "code": "GENERIC_ERROR", "surfaceId": "s1", "message": "err" } }""")]
+    [InlineData("""{ "version": true, "error": { "code": "GENERIC_ERROR", "surfaceId": "s1", "message": "err" } }""")]
+    [InlineData("""{ "version": null, "error": { "code": "GENERIC_ERROR", "surfaceId": "s1", "message": "err" } }""")]
+    [InlineData("""{ "version": "", "error": { "code": "GENERIC_ERROR", "surfaceId": "s1", "message": "err" } }""")]
+    public void RendererToAgentMessage_Deserialize_MissingOrInvalidVersion_ThrowsJsonException(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<RendererToAgentMessage>(json, s_opts));
+        Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize(json, A2UiJsonUtilities.V10Context.RendererToAgentMessage)
+        );
+    }
+
+    [Fact]
+    public void Envelope_Deserialize_UnsupportedNonEmptyVersion_PreservedForValidate()
+    {
+        const string AgentJson = """{ "version": "v0.9", "deleteSurface": { "surfaceId": "s1" } }""";
+        AgentToRendererMessage? agentMsg = JsonSerializer.Deserialize(
+            AgentJson,
+            A2UiJsonUtilities.V10Context.AgentToRendererMessage
+        );
+        Assert.NotNull(agentMsg);
+        Assert.Equal("v0.9", agentMsg.Version);
+        Assert.Contains("expected '1.0'", Assert.Throws<A2UiMessageValidationException>(() => agentMsg.Validate()).Message);
+
+        const string RendererJson = """{ "version": "v0.9", "error": { "code": "GENERIC_ERROR", "surfaceId": "s1", "message": "err" } }""";
+        RendererToAgentMessage? rendererMsg = JsonSerializer.Deserialize(
+            RendererJson,
+            A2UiJsonUtilities.V10Context.RendererToAgentMessage
+        );
+        Assert.NotNull(rendererMsg);
+        Assert.Equal("v0.9", rendererMsg.Version);
+        Assert.Contains("expected '1.0'", Assert.Throws<A2UiMessageValidationException>(() => rendererMsg.Validate()).Message);
+    }
 }

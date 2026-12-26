@@ -420,4 +420,104 @@ public sealed class V10ComponentConverterAndValidationTests
         Assert.NotNull(tf.ExtensionData);
         Assert.Equal(4, tf.ExtensionData["rows"].GetInt32());
     }
+
+    [Theory]
+    [InlineData("""{ "component": "Text", "id": "c1", "weight": "2.5" }""", "weight")]
+    [InlineData("""{ "component": "Text", "id": "c1", "weight": true }""", "weight")]
+    [InlineData("""{ "component": "Text", "id": "c1", "weight": 1e400 }""", "weight")]
+    [InlineData("""{ "component": "Text", "id": "c1", "parent": 123 }""", "parent")]
+    [InlineData("""{ "component": "Text", "id": "c1", "child": false }""", "child")]
+    [InlineData("""{ "component": "Text", "id": "c1", "@catalogId": 42 }""", "@catalogId")]
+    [InlineData("""{ "component": "Text", "id": "c1", "variant": 1 }""", "variant")]
+    [InlineData("""{ "component": "Button", "id": "c1", "variant": {} }""", "variant")]
+    [InlineData("""{ "component": "Column", "id": "c1", "justify": 1 }""", "justify")]
+    [InlineData("""{ "component": "Column", "id": "c1", "align": [] }""", "align")]
+    [InlineData("""{ "component": "Column", "id": "c1", "direction": true }""", "direction")]
+    [InlineData("""{ "component": "Row", "id": "c1", "justify": true }""", "justify")]
+    [InlineData("""{ "component": "Divider", "id": "c1", "axis": 0 }""", "axis")]
+    [InlineData("""{ "component": "Image", "id": "c1", "fit": [] }""", "fit")]
+    [InlineData("""{ "component": "Image", "id": "c1", "variant": 2 }""", "variant")]
+    [InlineData("""{ "component": "List", "id": "c1", "direction": 1 }""", "direction")]
+    [InlineData("""{ "component": "List", "id": "c1", "align": false }""", "align")]
+    [InlineData("""{ "component": "List", "id": "c1", "listStyle": 3 }""", "listStyle")]
+    [InlineData("""{ "component": "Modal", "id": "c1", "trigger": 1 }""", "trigger")]
+    [InlineData("""{ "component": "Modal", "id": "c1", "content": {} }""", "content")]
+    [InlineData("""{ "component": "TextField", "id": "c1", "validationRegexp": 123 }""", "validationRegexp")]
+    [InlineData("""{ "component": "TextField", "id": "c1", "variant": true }""", "variant")]
+    [InlineData("""{ "component": "DateTimeInput", "id": "c1", "enableDate": "true" }""", "enableDate")]
+    [InlineData("""{ "component": "DateTimeInput", "id": "c1", "enableTime": 1 }""", "enableTime")]
+    [InlineData("""{ "component": "ChoicePicker", "id": "c1", "displayStyle": 1 }""", "displayStyle")]
+    [InlineData("""{ "component": "ChoicePicker", "id": "c1", "filterable": "yes" }""", "filterable")]
+    [InlineData("""{ "component": "ChoicePicker", "id": "c1", "variant": [] }""", "variant")]
+    public void A2UiComponentConverter_V10_ThrowsJsonExceptionOnMismatchedPropertyTokenType(
+        string json,
+        string expectedProperty
+    )
+    {
+        var ex = Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<A2UiComponent>(json, A2UiJsonUtilities.V10Options)
+        );
+        Assert.Contains(expectedProperty, ex.Message);
+    }
+
+    [Fact]
+    public void A2UiComponentConverter_V09_CatalogIdRejectsNonStringAndAllowsNull()
+    {
+        var ex = Assert.Throws<JsonException>(() =>
+            JsonSerializer.Deserialize<A2UiComponent>(
+                """{ "component": "Text", "id": "c1", "catalogId": 123 }""",
+                A2UiJsonUtilities.V09Options
+            )
+        );
+        Assert.Contains("catalogId", ex.Message);
+
+        var comp = JsonSerializer.Deserialize<A2UiComponent>(
+            """{ "component": "Text", "id": "c1", "catalogId": null }""",
+            A2UiJsonUtilities.V09Options
+        );
+        var text = Assert.IsType<TextComponent>(comp);
+        Assert.Null(text.CatalogId);
+    }
+
+    [Fact]
+    public void A2UiComponentConverter_AllowsNullForOptionalTypedProperties()
+    {
+        const string DateJson = """
+            {
+                "component": "DateTimeInput",
+                "id": "dt1",
+                "weight": null,
+                "parent": null,
+                "child": null,
+                "enableDate": null,
+                "enableTime": null
+            }
+            """;
+
+        var dateComp = Assert.IsType<DateTimeInputComponent>(
+            JsonSerializer.Deserialize<A2UiComponent>(DateJson, A2UiJsonUtilities.V10Options)
+        );
+        Assert.Null(dateComp.Weight);
+        Assert.Null(dateComp.Parent);
+        Assert.Null(dateComp.Child);
+        Assert.Null(dateComp.EnableDate);
+        Assert.Null(dateComp.EnableTime);
+
+        const string PickerJson = """
+            {
+                "component": "ChoicePicker",
+                "id": "cp1",
+                "displayStyle": null,
+                "filterable": null,
+                "variant": null
+            }
+            """;
+
+        var pickerComp = Assert.IsType<ChoicePickerComponent>(
+            JsonSerializer.Deserialize<A2UiComponent>(PickerJson, A2UiJsonUtilities.V10Options)
+        );
+        Assert.Null(pickerComp.DisplayStyle);
+        Assert.Null(pickerComp.Filterable);
+        Assert.Null(pickerComp.Variant);
+    }
 }

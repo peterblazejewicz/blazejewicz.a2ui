@@ -47,7 +47,28 @@ public static class A2UiJsonUtilities
     /// </summary>
     /// <param name="protocolVersion">The protocol version (for example, <see cref="A2UiProtocol.Version10"/> or <see cref="A2UiProtocol.Version091"/>).</param>
     /// <returns>A read-only <see cref="JsonSerializerOptions"/> configured for <paramref name="protocolVersion"/>.</returns>
-    public static JsonSerializerOptions CreateOptions(string protocolVersion) => CreateContext(protocolVersion).Options;
+    public static JsonSerializerOptions CreateOptions(string protocolVersion)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(protocolVersion);
+
+        if (!A2UiProtocolVersionExtensions.TryParse(protocolVersion, out A2UiProtocolVersion parsed))
+        {
+            throw new ArgumentException(
+                $"Unsupported A2UI protocol version '{protocolVersion}'.",
+                nameof(protocolVersion)
+            );
+        }
+
+        return CreateOptions(parsed);
+    }
+
+    /// <summary>
+    /// Creates a new read-only <see cref="JsonSerializerOptions"/> bound to the specified <see cref="A2UiProtocolVersion"/>.
+    /// </summary>
+    /// <param name="protocolVersion">The A2UI protocol version.</param>
+    /// <returns>A read-only <see cref="JsonSerializerOptions"/> configured for <paramref name="protocolVersion"/>.</returns>
+    public static JsonSerializerOptions CreateOptions(A2UiProtocolVersion protocolVersion) =>
+        CreateContext(protocolVersion.ToWireString()).Options;
 
     /// <summary>
     /// Gets the A2UI protocol version associated with <paramref name="options"/>, or <see langword="null"/> if none is registered.

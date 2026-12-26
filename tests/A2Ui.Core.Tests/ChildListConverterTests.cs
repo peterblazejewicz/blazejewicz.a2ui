@@ -214,4 +214,109 @@ public sealed class ChildListConverterTests
 
         Assert.Null(result);
     }
+
+    [Fact]
+    public void ChildList_Read_EmptyArray_ReturnsEmptyIds()
+    {
+        ChildList? result = JsonSerializer.Deserialize<ChildList>("[]", s_opts);
+
+        Assert.NotNull(result);
+        Assert.False(result.IsTemplate);
+        Assert.NotNull(result.Ids);
+        Assert.Empty(result.Ids);
+    }
+
+    [Fact]
+    public void ChildList_Read_TemplateWithReversedPropertyOrder_Parses()
+    {
+        ChildList? result = JsonSerializer.Deserialize<ChildList>("""{"path":"/items","componentId":"item-tmpl"}""", s_opts);
+
+        Assert.NotNull(result);
+        Assert.True(result.IsTemplate);
+        Assert.Equal("item-tmpl", result.Template!.ComponentId);
+        Assert.Equal("/items", result.Template.Path);
+    }
+
+    [Theory]
+    [InlineData("[123]")]
+    [InlineData("[true]")]
+    [InlineData("[false]")]
+    [InlineData("[null]")]
+    [InlineData("""["a", 42]""")]
+    [InlineData("""["a", {"id":"b"}]""")]
+    [InlineData("""["a", ["b"]]""")]
+    public void ChildList_Read_ArrayWithNonStringEntry_ThrowsJsonException(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+    }
+
+    [Theory]
+    [InlineData("""["a", {"id": """)]
+    [InlineData("""["a" """)]
+    [InlineData("""{"componentId":"tmpl","path":"/items","extra":{""")]
+    public void ChildList_Read_TruncatedOrMalformedNestedJson_ThrowsJsonException(string json)
+    {
+        Assert.ThrowsAny<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+    }
+
+    [Theory]
+    [InlineData(""" "header" """)]
+    [InlineData("123")]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void ChildList_Read_InvalidTopLevelToken_ThrowsJsonException(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"path":"/items"}""")]
+    public void ChildList_Read_TemplateMissingComponentId_ThrowsJsonException(string json)
+    {
+        JsonException ex = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+
+        Assert.Contains("componentId", ex.Message);
+        Assert.Contains("path", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"componentId":"tmpl","@path":"/items"}""")]
+    [InlineData("""{"componentId":"tmpl","path":"/items","@path":"/other"}""")]
+    public void ChildList_Read_TemplateWithAtPath_ThrowsJsonException(string json)
+    {
+        JsonException ex = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+
+        Assert.Contains("@path", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"componentId":"tmpl","path":"/items","extra":1}""")]
+    [InlineData("""{"componentId":"tmpl","path":"/items","extra":{"nested":true}}""")]
+    public void ChildList_Read_TemplateWithUnexpectedProperty_ThrowsJsonException(string json)
+    {
+        JsonException ex = Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+
+        Assert.Contains("extra", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("""{"componentId":123,"path":"/items"}""")]
+    [InlineData("""{"componentId":null,"path":"/items"}""")]
+    [InlineData("""{"componentId":"tmpl","path":42}""")]
+    [InlineData("""{"componentId":"tmpl","path":null}""")]
+    [InlineData("""{"componentId":"a","componentId":"b","path":"/items"}""")]
+    [InlineData("""{"componentId":"a","path":"/x","path":"/y"}""")]
+    public void ChildList_Read_InvalidTemplateProperties_ThrowsJsonException(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<ChildList>(json, s_opts));
+    }
+
+    [Fact]
+    public void Component_WithNonStringChildEntry_ThrowsJsonException()
+    {
+        const string Json = """{"id":"row1","component":"Row","children":["t1", 2]}""";
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<A2UiComponent>(Json, s_opts));
+    }
 }

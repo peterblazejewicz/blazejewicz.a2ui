@@ -14,35 +14,98 @@ internal sealed class ChildListConverter : JsonConverter<ChildList>
 
         if (reader.TokenType == JsonTokenType.StartArray)
         {
-            var ids = new List<string>();
-            while (reader.Read() && reader.TokenType != JsonTokenType.EndArray)
+            List<string> ids = [];
+            while (reader.Read())
             {
-                if (reader.TokenType == JsonTokenType.String)
+                if (reader.TokenType == JsonTokenType.EndArray)
                 {
-                    ids.Add(reader.GetString()!);
+                    return ChildList.FromIds([.. ids]);
                 }
+
+                if (reader.TokenType != JsonTokenType.String)
+                {
+                    throw new JsonException(
+                        $"ChildList array entries must be JSON strings, got '{reader.TokenType}'."
+                    );
+                }
+
+                string id = reader.GetString()
+                    ?? throw new JsonException("ChildList array entries must be non-null JSON strings.");
+                ids.Add(id);
             }
-            return ChildList.FromIds([.. ids]);
+
+            throw new JsonException("ChildList array was not terminated with ']'.");
         }
 
         if (reader.TokenType == JsonTokenType.StartObject)
         {
-            using var doc = JsonDocument.ParseValue(ref reader);
-            var root = doc.RootElement;
-            if (root.TryGetProperty("componentId", out var compIdEl) && root.TryGetProperty("path", out var pathEl))
-            {
-                return ChildList.FromTemplate(compIdEl.GetString()!, pathEl.GetString()!);
-            }
-
-            // A ChildList object must be a template with both componentId and path.
-            throw new JsonException(
-                "ChildList object must contain both 'componentId' and 'path' properties to describe a template."
-            );
+            using JsonDocument doc = JsonDocument.ParseValue(ref reader);
+            return ReadTemplate(doc.RootElement);
         }
 
         throw new JsonException(
             $"ChildList cannot be read from JSON token '{reader.TokenType}'. Expected an array of IDs or a template object."
         );
+    }
+
+    private static ChildList ReadTemplate(JsonElement root)
+    {
+        string? componentId = null;
+        string? path = null;
+
+        foreach (JsonProperty prop in root.EnumerateObject())
+        {
+            switch (prop.Name)
+            {
+                case "componentId":
+                    if (componentId is not null)
+                    {
+                        throw new JsonException("ChildList template object contains duplicate 'componentId' property.");
+                    }
+
+                    componentId = ReadRequiredStringProperty(prop, "componentId");
+                    break;
+
+                case "path":
+                    if (path is not null)
+                    {
+                        throw new JsonException("ChildList template object contains duplicate 'path' property.");
+                    }
+
+                    path = ReadRequiredStringProperty(prop, "path");
+                    break;
+
+                case "@path":
+                    throw new JsonException("ChildList template object does not support '@path'; use 'path' instead.");
+
+                default:
+                    throw new JsonException(
+                        $"ChildList template object contains unexpected property '{prop.Name}'. Only 'componentId' and 'path' are allowed."
+                    );
+            }
+        }
+
+        if (componentId is null || path is null)
+        {
+            throw new JsonException(
+                "ChildList object must contain both 'componentId' and 'path' properties to describe a template."
+            );
+        }
+
+        return ChildList.FromTemplate(componentId, path);
+    }
+
+    private static string ReadRequiredStringProperty(JsonProperty prop, string propertyName)
+    {
+        if (prop.Value.ValueKind != JsonValueKind.String)
+        {
+            throw new JsonException(
+                $"ChildList template property '{propertyName}' must be a JSON string, got '{prop.Value.ValueKind}'."
+            );
+        }
+
+        return prop.Value.GetString()
+            ?? throw new JsonException($"ChildList template property '{propertyName}' must be a non-null JSON string.");
     }
 
     public override void Write(Utf8JsonWriter writer, ChildList value, JsonSerializerOptions options)

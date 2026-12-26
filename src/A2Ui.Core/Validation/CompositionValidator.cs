@@ -30,42 +30,52 @@ public sealed class CatalogSchemaDefinition
     /// <summary>Parses a catalog schema definition from a JSON element.</summary>
     public static CatalogSchemaDefinition FromJson(JsonElement root)
     {
-        var schema = new CatalogSchemaDefinition
+        if (root.ValueKind != JsonValueKind.Object)
         {
-            CatalogId = root.TryGetProperty("catalogId", out var cId) ? (cId.GetString() ?? "") : "",
-        };
+            throw new A2UiMessageValidationException(
+                $"Catalog schema root must be a JSON object, got '{root.ValueKind}'."
+            );
+        }
 
-        if (root.TryGetProperty("components", out var comps) && comps.ValueKind == JsonValueKind.Object)
+        string catalogId = "";
+        if (root.TryGetProperty("catalogId", out JsonElement cId))
         {
-            foreach (var compProp in comps.EnumerateObject())
+            if (cId.ValueKind != JsonValueKind.String)
             {
-                var compDef = compProp.Value;
-                IReadOnlyList<string>? allowedParents = null;
-                IReadOnlyList<string>? allowedChildren = null;
+                throw new A2UiMessageValidationException(
+                    $"Catalog property 'catalogId' must be a JSON string, got '{cId.ValueKind}'."
+                );
+            }
 
-                if (compDef.TryGetProperty("allowedParents", out var ap))
+            catalogId = cId.GetString()
+                ?? throw new A2UiMessageValidationException(
+                    "Catalog property 'catalogId' must be a non-null JSON string."
+                );
+        }
+
+        CatalogSchemaDefinition schema = new() { CatalogId = catalogId };
+
+        if (root.TryGetProperty("components", out JsonElement comps))
+        {
+            if (comps.ValueKind != JsonValueKind.Object)
+            {
+                throw new A2UiMessageValidationException(
+                    $"Catalog property 'components' must be a JSON object, got '{comps.ValueKind}'."
+                );
+            }
+
+            foreach (JsonProperty compProp in comps.EnumerateObject())
+            {
+                JsonElement compDef = compProp.Value;
+                if (compDef.ValueKind != JsonValueKind.Object)
                 {
-                    if (ap.ValueKind != JsonValueKind.Array)
-                    {
-                        throw new A2UiMessageValidationException(
-                            $"Component '{compProp.Name}' property 'allowedParents' must be a JSON array."
-                        );
-                    }
-
-                    allowedParents = [.. ap.EnumerateArray().Select(ReadConstraintComponentName)];
+                    throw new A2UiMessageValidationException(
+                        $"Component '{compProp.Name}' definition must be a JSON object, got '{compDef.ValueKind}'."
+                    );
                 }
 
-                if (compDef.TryGetProperty("allowedChildren", out var ac))
-                {
-                    if (ac.ValueKind != JsonValueKind.Array)
-                    {
-                        throw new A2UiMessageValidationException(
-                            $"Component '{compProp.Name}' property 'allowedChildren' must be a JSON array."
-                        );
-                    }
-
-                    allowedChildren = [.. ac.EnumerateArray().Select(ReadConstraintComponentName)];
-                }
+                IReadOnlyList<string>? allowedParents = ReadConstraintList(compDef, compProp.Name, "allowedParents");
+                IReadOnlyList<string>? allowedChildren = ReadConstraintList(compDef, compProp.Name, "allowedChildren");
 
                 if (allowedParents is not null || allowedChildren is not null)
                 {
@@ -81,16 +91,42 @@ public sealed class CatalogSchemaDefinition
         return schema;
     }
 
-    private static string ReadConstraintComponentName(JsonElement element)
+    private static List<string>? ReadConstraintList(
+        JsonElement compDef,
+        string componentName,
+        string propertyName
+    )
     {
-        if (element.ValueKind != JsonValueKind.String)
+        if (!compDef.TryGetProperty(propertyName, out JsonElement listEl))
+        {
+            return null;
+        }
+
+        if (listEl.ValueKind != JsonValueKind.Array)
         {
             throw new A2UiMessageValidationException(
-                "Composition constraint entries must be JSON strings."
+                $"Component '{componentName}' property '{propertyName}' must be a JSON array, got '{listEl.ValueKind}'."
             );
         }
 
-        return element.GetString()!;
+        List<string> entries = [];
+        foreach (JsonElement item in listEl.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+            {
+                throw new A2UiMessageValidationException(
+                    $"Component '{componentName}' property '{propertyName}' entries must be JSON strings, got '{item.ValueKind}'."
+                );
+            }
+
+            string entry = item.GetString()
+                ?? throw new A2UiMessageValidationException(
+                    $"Component '{componentName}' property '{propertyName}' entries must be non-null JSON strings."
+                );
+            entries.Add(entry);
+        }
+
+        return entries;
     }
 }
 

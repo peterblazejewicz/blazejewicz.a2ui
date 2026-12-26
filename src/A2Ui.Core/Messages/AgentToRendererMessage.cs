@@ -112,9 +112,16 @@ internal sealed class AgentToRendererMessageConverter : JsonConverter<AgentToRen
         using var doc = JsonDocument.ParseValue(ref reader);
         var root = doc.RootElement;
 
-        string version = root.TryGetProperty("version", out var vEl) && vEl.ValueKind == JsonValueKind.String
-            ? (vEl.GetString() ?? A2UiProtocol.Version10)
-            : A2UiProtocol.Version10;
+        if (!root.TryGetProperty("version", out JsonElement vEl) || vEl.ValueKind != JsonValueKind.String)
+        {
+            throw new JsonException("Missing or non-string required 'version' property.");
+        }
+
+        string? version = vEl.GetString();
+        if (string.IsNullOrEmpty(version))
+        {
+            throw new JsonException("Required 'version' property cannot be empty.");
+        }
 
         CreateSurface? cs = null;
         if (root.TryGetProperty("createSurface", out var csEl))

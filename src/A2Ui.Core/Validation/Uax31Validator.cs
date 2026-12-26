@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 using Blazejewicz.A2Ui.Core.Messages;
@@ -14,11 +15,11 @@ public static class Uax31Validator
     /// <summary>Returns true if the string matches the UAX 31 identifier pattern (including supplementary-plane runes).</summary>
     public static bool IsValidIdentifier(string? name)
     {
-        if (string.IsNullOrEmpty(name))
-        {
-            return false;
-        }
+        return !string.IsNullOrEmpty(name) && IsValidNonEmptyIdentifier(name);
+    }
 
+    private static bool IsValidNonEmptyIdentifier(string name)
+    {
         bool isFirst = true;
         foreach (Rune rune in name.EnumerateRunes())
         {
@@ -40,14 +41,25 @@ public static class Uax31Validator
         return true;
     }
 
-    private static bool IsIdStart(Rune rune)
+    internal static bool IsIdStart(Rune rune)
     {
-        if (rune.Value == '_')
-        {
-            return true;
-        }
+        return rune.Value == '_' || IsIdStartCategory(Rune.GetUnicodeCategory(rune));
+    }
 
-        return Rune.GetUnicodeCategory(rune) is
+    internal static bool IsIdContinue(Rune rune)
+    {
+        UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+        return IsIdStartCategory(category)
+            || category is
+                UnicodeCategory.NonSpacingMark or
+                UnicodeCategory.SpacingCombiningMark or
+                UnicodeCategory.DecimalDigitNumber or
+                UnicodeCategory.ConnectorPunctuation;
+    }
+
+    private static bool IsIdStartCategory(UnicodeCategory category)
+    {
+        return category is
             UnicodeCategory.UppercaseLetter or
             UnicodeCategory.LowercaseLetter or
             UnicodeCategory.TitlecaseLetter or
@@ -56,30 +68,16 @@ public static class Uax31Validator
             UnicodeCategory.LetterNumber;
     }
 
-    private static bool IsIdContinue(Rune rune)
-    {
-        if (IsIdStart(rune))
-        {
-            return true;
-        }
-
-        return Rune.GetUnicodeCategory(rune) is
-            UnicodeCategory.NonSpacingMark or
-            UnicodeCategory.SpacingCombiningMark or
-            UnicodeCategory.DecimalDigitNumber or
-            UnicodeCategory.ConnectorPunctuation;
-    }
-
     /// <summary>Validates that the given identifier adheres to UAX 31 syntax.</summary>
     /// <exception cref="A2UiMessageValidationException">Thrown if invalid.</exception>
-    public static void ValidateIdentifier(string? name, string fieldName = "Identifier")
+    public static void ValidateIdentifier([NotNull] string? name, string fieldName = "Identifier")
     {
         if (string.IsNullOrEmpty(name))
         {
             throw new A2UiMessageValidationException($"{fieldName} cannot be empty. [{A2UiErrorCodes.ValidationFailed}]");
         }
 
-        if (!IsValidIdentifier(name))
+        if (!IsValidNonEmptyIdentifier(name))
         {
             throw new A2UiMessageValidationException(
                 $"{fieldName} '{name}' does not conform to UAX 31 identifier syntax. [{A2UiErrorCodes.ValidationFailed}]"
@@ -120,7 +118,7 @@ public static class Uax31Validator
     {
         ValidateIdentifier(key, "Extension key");
 
-        if (key!.StartsWith("a2ui_", StringComparison.Ordinal) && !s_officialExtensions.Contains(key))
+        if (key.StartsWith("a2ui_", StringComparison.Ordinal) && !s_officialExtensions.Contains(key))
         {
             throw new A2UiMessageValidationException(
                 $"Extension key '{key}' starts with reserved prefix 'a2ui_'. [{A2UiErrorCodes.InvalidReservedKey}]"

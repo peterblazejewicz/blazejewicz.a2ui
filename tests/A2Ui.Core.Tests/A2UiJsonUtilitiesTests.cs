@@ -175,4 +175,60 @@ public sealed class A2UiJsonUtilitiesTests
 
         await Task.WhenAll(tasks).ConfigureAwait(true);
     }
+
+    [Fact]
+    public void CreateOptions_String_Null_ThrowsArgumentNullException()
+    {
+        Assert.Throws<ArgumentNullException>(() => A2UiJsonUtilities.CreateOptions(null!));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("v2.0")]
+    [InlineData("V1.0")]
+    [InlineData("1.1")]
+    [InlineData("unknown")]
+    public void CreateOptions_String_UnsupportedOrEmpty_ThrowsArgumentException(string protocolVersion)
+    {
+        ArgumentException ex = Assert.Throws<ArgumentException>(() => A2UiJsonUtilities.CreateOptions(protocolVersion));
+        Assert.Equal("protocolVersion", ex.ParamName);
+    }
+
+    [Theory]
+    [InlineData(A2UiProtocol.Version09, A2UiProtocol.Version09)]
+    [InlineData("0.9", A2UiProtocol.Version09)]
+    [InlineData(A2UiProtocol.Version091, A2UiProtocol.Version091)]
+    [InlineData("0.9.1", A2UiProtocol.Version091)]
+    [InlineData(A2UiProtocol.Version10, A2UiProtocol.Version10)]
+    [InlineData("v1.0", A2UiProtocol.Version10)]
+    public void CreateOptions_String_SupportedVersionsAndAliases_NormalizeToWireString(
+        string input,
+        string expectedWireVersion
+    )
+    {
+        JsonSerializerOptions options = A2UiJsonUtilities.CreateOptions(input);
+        Assert.True(options.IsReadOnly);
+        Assert.Equal(expectedWireVersion, A2UiJsonUtilities.GetProtocolVersion(options));
+    }
+
+    [Theory]
+    [InlineData(A2UiProtocolVersion.V09, A2UiProtocol.Version09)]
+    [InlineData(A2UiProtocolVersion.V091, A2UiProtocol.Version091)]
+    [InlineData(A2UiProtocolVersion.V10, A2UiProtocol.Version10)]
+    public void CreateOptions_Enum_ReturnsReadOnlyVersionBoundOptions(
+        A2UiProtocolVersion protocolVersion,
+        string expectedWireVersion
+    )
+    {
+        JsonSerializerOptions options = A2UiJsonUtilities.CreateOptions(protocolVersion);
+        Assert.True(options.IsReadOnly);
+        Assert.Equal(expectedWireVersion, A2UiJsonUtilities.GetProtocolVersion(options));
+    }
+
+    [Fact]
+    public void CreateOptions_Enum_InvalidValue_ThrowsArgumentOutOfRangeException()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => A2UiJsonUtilities.CreateOptions((A2UiProtocolVersion)99));
+    }
 }
