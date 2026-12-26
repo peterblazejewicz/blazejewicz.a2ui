@@ -72,11 +72,7 @@ public sealed class FunctionRegistry : IFunctionRegistry
             return false;
         }
 
-        var stringArgs = new Dictionary<string, string?>(resolvedArgs.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in resolvedArgs)
-        {
-            stringArgs[key] = JsonElementToString(value);
-        }
+        Dictionary<string, string?> stringArgs = ConvertJsonArgsToStrings(resolvedArgs);
 
         if (!this.InvokeCore(functionName, fn, stringArgs, context, out string? raw))
         {
@@ -84,13 +80,7 @@ public sealed class FunctionRegistry : IFunctionRegistry
             return false;
         }
 
-        if (raw is null)
-        {
-            result = null;
-            return true;
-        }
-
-        result = JsonSerializer.SerializeToElement(raw, A2UiJsonSerializerContext.Default.String);
+        result = SerializeStringResult(raw);
         return true;
     }
 
@@ -123,6 +113,22 @@ public sealed class FunctionRegistry : IFunctionRegistry
             return false;
         }
     }
+
+    internal static Dictionary<string, string?> ConvertJsonArgsToStrings(
+        IReadOnlyDictionary<string, JsonElement> resolvedArgs
+    )
+    {
+        var stringArgs = new Dictionary<string, string?>(resolvedArgs.Count, StringComparer.Ordinal);
+        foreach (var (key, value) in resolvedArgs)
+        {
+            stringArgs[key] = JsonElementToString(value);
+        }
+
+        return stringArgs;
+    }
+
+    internal static JsonElement? SerializeStringResult(string? raw) =>
+        raw is null ? null : JsonSerializer.SerializeToElement(raw, A2UiJsonSerializerContext.Default.String);
 
     private static string? JsonElementToString(JsonElement element) =>
         element.ValueKind switch

@@ -55,27 +55,9 @@ public interface IFunctionRegistry
             return false;
         }
 
-        var stringArgs = new Dictionary<string, string?>(resolvedArgs.Count, StringComparer.Ordinal);
-        foreach (var (key, value) in resolvedArgs)
-        {
-            stringArgs[key] = value.ValueKind switch
-            {
-                JsonValueKind.Null or JsonValueKind.Undefined => null,
-                JsonValueKind.String => value.GetString(),
-                JsonValueKind.True => "true",
-                JsonValueKind.False => "false",
-                _ => value.GetRawText(),
-            };
-        }
-
+        Dictionary<string, string?> stringArgs = FunctionRegistry.ConvertJsonArgsToStrings(resolvedArgs);
         string? raw = this.Evaluate(functionName, stringArgs, context);
-        if (raw is null)
-        {
-            result = null;
-            return true;
-        }
-
-        result = JsonSerializer.SerializeToElement(raw, A2UiJsonSerializerContext.Default.String);
+        result = FunctionRegistry.SerializeStringResult(raw);
         return true;
     }
 
