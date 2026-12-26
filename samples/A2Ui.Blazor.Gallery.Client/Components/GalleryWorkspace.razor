@@ -126,7 +126,7 @@
             }
             else
             {
-                this._examples = await this.ExampleSource.LoadAsync().ConfigureAwait(false);
+                this._examples = await this.ExampleSource.LoadAsync();
             }
 
             this.ApplicationState.TryTakeFromJson<string>(PersistedSelectedIdKey, out this._selectedId);

@@ -3,7 +3,7 @@
 @{
     ImageComponent? typed = this.Context.Component as ImageComponent;
     string? url = typed is not null ? this.Context.Resolve(typed.Url) : null;
-    string? safeUrl = BlazorSecurityGuards.GetSafeMediaUrl(url, this.Context.MediaUrlPolicy);
+    string? safeUrl = this.Context.MediaUrlPolicy.IsAllowed(url, out _) ? url : null;
     if (safeUrl is null && !string.IsNullOrEmpty(url) && this.Context.Logger is not null)
     {
         BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);

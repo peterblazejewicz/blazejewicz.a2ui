@@ -80,7 +80,7 @@ public sealed class A2UiComponentContext
     {
         string normalized = this.ResolveWritePath(path);
         this.EvaluationSession.UpdateDataModel(normalized, value);
-        this.StateTracker?.NotifyChanged(normalized);
+        this.StateTracker?.NotifyChanged();
     }
 
     /// <summary>Writes a typed JSON value back to the surface data model and notifies the state tracker.</summary>
@@ -90,7 +90,7 @@ public sealed class A2UiComponentContext
     {
         string normalized = this.ResolveWritePath(path);
         this.EvaluationSession.UpdateDataModel(normalized, value);
-        this.StateTracker?.NotifyChanged(normalized);
+        this.StateTracker?.NotifyChanged();
     }
 
     /// <summary>Validates and dispatches a <see cref="ComponentAction"/> through the shared <see cref="ActionDispatcher"/>.</summary>

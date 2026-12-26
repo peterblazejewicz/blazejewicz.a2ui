@@ -9,12 +9,11 @@ namespace Blazejewicz.A2Ui.Blazor.Components;
 /// Recursive Blazor node wrapper emitting deterministic test markers, projecting accessibility metadata,
 /// and guarding component cycles.
 /// </summary>
-public sealed partial class A2UiNode : ComponentBase, IDisposable
+public sealed partial class A2UiNode : ComponentBase
 {
     private A2UiBlazorCatalogEntry? _entry;
     private AccessibilityProjectionResult _accessibility;
     private bool _cycleDetected;
-    private string? _registeredNodeKey;
 
     /// <summary>Gets or sets the rendering context for this node.</summary>
     [Parameter]
@@ -79,27 +78,6 @@ public sealed partial class A2UiNode : ComponentBase, IDisposable
                 this.Context.ScopedComponentId,
                 this.Context.Component.Component
             );
-        }
-
-        if (this.Context.StateTracker is { } tracker)
-        {
-            string key = this.Context.ScopedComponentId;
-            if (this._registeredNodeKey is not null && !string.Equals(this._registeredNodeKey, key, StringComparison.Ordinal))
-            {
-                tracker.UnregisterNode(this._registeredNodeKey);
-            }
-
-            this._registeredNodeKey = key;
-        }
-    }
-
-    /// <inheritdoc />
-    public void Dispose()
-    {
-        if (this._registeredNodeKey is not null)
-        {
-            this.Context.StateTracker?.UnregisterNode(this._registeredNodeKey);
-            this._registeredNodeKey = null;
         }
     }
 }

@@ -32,14 +32,14 @@ else if (!string.IsNullOrEmpty(this._rawUrl))
         }
 
         string? rawUrl = this.Context.Resolve(typed.Url);
-        string? safeUrl = BlazorSecurityGuards.GetSafeMediaUrl(rawUrl, this.Context.MediaUrlPolicy);
+        string? safeUrl = this.Context.MediaUrlPolicy.IsAllowed(rawUrl, out _) ? rawUrl : null;
         if (!string.IsNullOrEmpty(rawUrl) && safeUrl is null && this.Context.Logger is not null)
         {
             BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);
         }
 
         string? rawPosterUrl = this.Context.Resolve(typed.PosterUrl);
-        string? safePosterUrl = BlazorSecurityGuards.GetSafeMediaUrl(rawPosterUrl, this.Context.MediaUrlPolicy);
+        string? safePosterUrl = this.Context.MediaUrlPolicy.IsAllowed(rawPosterUrl, out _) ? rawPosterUrl : null;
         if (!string.IsNullOrEmpty(rawPosterUrl) && safePosterUrl is null && this.Context.Logger is not null)
         {
             BlazorRendererLog.BlockedUnsafeUrl(this.Context.Logger, this.Context.Component.Id);

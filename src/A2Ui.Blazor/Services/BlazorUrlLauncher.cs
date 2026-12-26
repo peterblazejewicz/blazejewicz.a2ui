@@ -10,9 +10,6 @@ namespace Blazejewicz.A2Ui.Blazor.Services;
 /// </summary>
 public sealed class BlazorUrlLauncher : IUrlLauncher, IAsyncDisposable
 {
-    /// <summary>Relative static web asset path for the standalone A2UI interop ES module.</summary>
-    internal const string ModulePath = A2UiJsInterop.ModulePath;
-
     private static readonly FrozenSet<string> s_allowedSchemes = FrozenSet.ToFrozenSet(
         ["http", "https", "mailto", "tel"],
         StringComparer.OrdinalIgnoreCase

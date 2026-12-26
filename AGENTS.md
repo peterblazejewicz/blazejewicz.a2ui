@@ -85,3 +85,10 @@ dotnet run --project samples/A2Ui.Avalonia.Shell/A2Ui.Avalonia.Shell.csproj --co
 * Maintain agent-agnostic documentation: Write instructions, documentation, and skill recipes in a vendor-neutral manner under `.agents/skills/` and `.mcp.json`.
 * Enforce compiler and analyzer cleanliness: All code changes must build with zero warnings and pass `dotnet format` checks under `TreatWarningsAsErrors=true`.
 * Known IDE XAML false positive: JetBrains Rider / ReSharper may report `"Invalid markup extension type: expected X, actual CompiledBinding"` in `.axaml` files that set `x:DataType` (`ShellWindow.axaml`, `GalleryWindow.axaml`). The Avalonia XAML compiler resolves `{CompiledBinding}` at build time; treat `dotnet build A2Ui.slnx --configuration Release` as authoritative.
+
+### Blazor engineering conventions
+
+* Prefer composable project-level configuration (for example, per-project `.editorconfig` files without `root = true`): Blazor projects override `[*.{razor,razor.cs,razor.g.cs}]` with `CA2007 = none` so Razor component lifecycle methods use bare `await` and stay on the renderer `SynchronizationContext`; library `.cs` files keep `CA2007` and `.ConfigureAwait(false)`.
+* Manual `RenderTreeBuilder` sequence numbers must be compile-time literals scoped with `OpenRegion`/`CloseRegion` (never `sequence++`, per Microsoft Blazor `ASP0006`).
+* Blazor `[Inject]` ignores C# nullable annotations (`?`); keep `@inject` for required services only and resolve optional services through `IServiceProvider.GetService<T>()`.
+* Maintain strict CSP (`style-src 'self'` without `'unsafe-inline'`): zero `MarkupString` and zero inline `style="..."` attributes; apply dynamic numeric styles (such as `data-a2ui-weight`) via CSSOM in `a2ui-interop.js`.

@@ -3,9 +3,10 @@
 
 @if (this._isSupported)
 {
-    bool hasError = this._failingCheck is not null;
-    string? errorId = hasError ? this._errorId : null;
-    string? ariaInvalid = hasError ? "true" : null;
+    bool hasErrorSeverity = this._failingCheck is { } check
+        && string.Equals(check.Severity, "error", StringComparison.OrdinalIgnoreCase);
+    string? errorId = this._failingCheck is not null ? this._errorId : null;
+    string? ariaInvalid = hasErrorSeverity ? "true" : null;
     bool disabled = !this.Context.IsInteractive;
 
     <div class="a2ui-field">

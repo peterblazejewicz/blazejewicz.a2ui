@@ -1,0 +1,3 @@
+# Blazor UI components capture the renderer SynchronizationContext; CA2007 remains enforced for library .cs files.
+[*.{razor,razor.cs,razor.g.cs}]
+dotnet_diagnostic.CA2007.severity = none

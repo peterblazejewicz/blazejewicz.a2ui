@@ -1,18 +1,16 @@
 @implements IAsyncDisposable
-@inject SurfaceManager? SurfaceManager
+@inject IServiceProvider Services
 @inject CatalogRegistry<A2UiBlazorCatalogEntry> Catalog
-@inject IFunctionRegistry? FunctionRegistry
-@inject RpcHandler? RpcHandler
-@inject IUrlLauncher? UrlLauncher
-@inject ILoggerFactory? LoggerFactory
-@inject A2UiBlazorOptions? Options
-@inject A2UiJsInterop JsInterop
+
+@{
+    using System.Diagnostics.Activity? renderActivity = this.BeginRenderActivity();
+}
 
 <div class="a2ui-surface"
      @ref="_surfaceElement"
      data-a2ui-surface-id="@EffectiveSurfaceId"
      data-a2ui-interactive="@(RendererInfo.IsInteractive ? "true" : null)">
-    @if (_activeSurface is not null && _evaluationSession is not null)
+    @if (_activeSurface is not null && _evaluationSession is not null && _stateTracker?.IsDeleted != true)
     {
         @foreach (A2UiComponent root in _activeSurface.GetRootComponents())
         {

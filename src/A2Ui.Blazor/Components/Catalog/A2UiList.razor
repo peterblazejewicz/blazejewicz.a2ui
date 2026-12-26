@@ -2,12 +2,18 @@
 
 @{
     string direction = "vertical";
+    string align = "stretch";
     bool isOrdered = false;
     if (this.Context.Component is ListComponent list)
     {
         if (!string.IsNullOrEmpty(list.Direction))
         {
             direction = list.Direction;
+        }
+
+        if (!string.IsNullOrEmpty(list.Align))
+        {
+            align = list.Align;
         }
 
         isOrdered = this.Context.Surface.Version != A2UiProtocolVersion.V10
@@ -19,7 +25,7 @@
 
 @if (isOrdered)
 {
-    <ol class="a2ui-list" data-direction="@direction">
+    <ol class="a2ui-list" data-direction="@direction" data-align="@align">
         @foreach (A2UiComponentContext childCtx in children)
         {
             <li class="a2ui-list-item" @key="childCtx.ScopedComponentId">
@@ -30,7 +36,7 @@
 }
 else
 {
-    <ul class="a2ui-list" data-direction="@direction">
+    <ul class="a2ui-list" data-direction="@direction" data-align="@align">
         @foreach (A2UiComponentContext childCtx in children)
         {
             <li class="a2ui-list-item" @key="childCtx.ScopedComponentId">

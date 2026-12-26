@@ -506,6 +506,22 @@
     overflow-x: auto;
   }
 
+  .a2ui-list[data-align="start"] {
+    align-items: flex-start;
+  }
+
+  .a2ui-list[data-align="center"] {
+    align-items: center;
+  }
+
+  .a2ui-list[data-align="end"] {
+    align-items: flex-end;
+  }
+
+  .a2ui-list[data-align="stretch"] {
+    align-items: stretch;
+  }
+
   .a2ui-list-item {
     min-width: 0;
   }
