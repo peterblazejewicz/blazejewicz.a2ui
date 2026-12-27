@@ -113,6 +113,71 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         scope.MarkPassed();
     }
 
+    [Theory]
+    [InlineData("/server")]
+    [InlineData("/wasm")]
+    [InlineData("/auto")]
+    public async Task Gallery_LightAndDarkToggle_PassesStrictCspAndAxeWcag22AaAsync(string route)
+    {
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"GalleryAxeLightDark-{route.TrimStart('/')}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+
+        ConcurrentQueue<string> consoleErrors = new();
+        ConcurrentQueue<string> pageErrors = new();
+        scope.Page.Console += (_, message) =>
+        {
+            if (string.Equals(message.Type, "error", StringComparison.OrdinalIgnoreCase))
+            {
+                consoleErrors.Enqueue(message.Text);
+            }
+        };
+        scope.Page.PageError += (_, error) => pageErrors.Enqueue(error);
+
+        string url = new Uri(this._factory.ServerAddress, route.TrimStart('/')).ToString();
+        await scope.Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
+            .ConfigureAwait(true);
+
+        await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+            .ConfigureAwait(true);
+        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+        Assert.Equal("light", await scope.Page.EvaluateAsync<string>("() => document.documentElement.getAttribute('data-a2ui-theme')").ConfigureAwait(true));
+        // Assert zero CSP violations before axe-core injects its own inline stylesheets.
+        Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
+
+        await scope.Page.Locator(".gallery-theme-toggle").ClickAsync().ConfigureAwait(true);
+        await scope.Page.WaitForFunctionAsync(
+            "() => document.documentElement.getAttribute('data-a2ui-theme') === 'dark'",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 10_000 }
+        ).ConfigureAwait(true);
+        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+        Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
+        Assert.Empty(consoleErrors);
+        Assert.Empty(pageErrors);
+
+        AxeResult darkResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+        AssertNoAxeViolations(darkResult, $"Gallery {route} Dark");
+
+        await scope.Page.Locator(".gallery-theme-toggle").ClickAsync().ConfigureAwait(true);
+        await scope.Page.WaitForFunctionAsync(
+            "() => document.documentElement.getAttribute('data-a2ui-theme') === 'light'",
+            null,
+            new PageWaitForFunctionOptions { Timeout = 10_000 }
+        ).ConfigureAwait(true);
+        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+        AxeResult lightResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+        AssertNoAxeViolations(lightResult, $"Gallery {route} Light");
+
+        scope.MarkPassed();
+    }
+
     [Fact]
     public async Task AxeWcag22Aa_CardFormSurface_HasNoViolationsAsync()
     {

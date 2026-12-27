@@ -277,4 +277,104 @@ public sealed class RenderModeAndHydrationE2eTests(
             this._factory.HarnessStore.Remove(sessionId);
         }
     }
+
+    [Theory]
+    [InlineData("/server")]
+    [InlineData("/wasm")]
+    [InlineData("/auto")]
+    public async Task Gallery_LightDarkToggle_SwitchesThemeAndResetsToLightOnNavigationAndReloadAsync(string route)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(route);
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"gallery-theme-{route.TrimStart('/')}")
+            .ConfigureAwait(true);
+        await using (scope.ConfigureAwait(true))
+        {
+            List<string> pageErrors = [];
+            List<string> consoleErrors = [];
+            scope.Page.PageError += (_, error) => pageErrors.Add(error);
+            scope.Page.Console += (_, message) =>
+            {
+                if (string.Equals(message.Type, "error", StringComparison.OrdinalIgnoreCase))
+                {
+                    consoleErrors.Add(message.Text);
+                }
+            };
+
+            string url = new Uri(this._factory.ServerAddress, route.TrimStart('/')).ToString();
+            await scope.Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
+                .ConfigureAwait(true);
+
+            await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+                .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+                .ConfigureAwait(true);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            ILocator toggle = scope.Page.Locator(".gallery-theme-toggle");
+            Assert.Equal("light", await scope.Page.EvaluateAsync<string>("() => document.documentElement.getAttribute('data-a2ui-theme')").ConfigureAwait(true));
+            Assert.Equal("light", await scope.Page.Locator(".gallery-shell").GetAttributeAsync("data-a2ui-theme").ConfigureAwait(true));
+            Assert.Equal("false", await toggle.GetAttributeAsync("aria-pressed").ConfigureAwait(true));
+            Assert.Equal("Dark mode", (await toggle.InnerTextAsync().ConfigureAwait(true)).Trim());
+
+            string lightBodyBg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.body).backgroundColor").ConfigureAwait(true);
+            string lightBodyFg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.body).color").ConfigureAwait(true);
+            string lightFrameBg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.gallery-surface-frame')).backgroundColor").ConfigureAwait(true);
+            string lightSurfaceFg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.a2ui-surface')).color").ConfigureAwait(true);
+
+            await toggle.ClickAsync().ConfigureAwait(true);
+            await scope.Page.WaitForFunctionAsync(
+                "() => document.documentElement.getAttribute('data-a2ui-theme') === 'dark'",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 10_000 }
+            ).ConfigureAwait(true);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            Assert.Equal("true", await toggle.GetAttributeAsync("aria-pressed").ConfigureAwait(true));
+            Assert.Equal("Light mode", (await toggle.InnerTextAsync().ConfigureAwait(true)).Trim());
+            Assert.Equal("dark", await scope.Page.Locator(".gallery-shell").GetAttributeAsync("data-a2ui-theme").ConfigureAwait(true));
+
+            string darkBodyBg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.body).backgroundColor").ConfigureAwait(true);
+            string darkBodyFg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.body).color").ConfigureAwait(true);
+            string darkFrameBg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.gallery-surface-frame')).backgroundColor").ConfigureAwait(true);
+            string darkSurfaceFg = await scope.Page.EvaluateAsync<string>("() => getComputedStyle(document.querySelector('.a2ui-surface')).color").ConfigureAwait(true);
+            Assert.NotEqual(lightBodyBg, darkBodyBg);
+            Assert.NotEqual(lightBodyFg, darkBodyFg);
+            Assert.NotEqual(lightFrameBg, darkFrameBg);
+            Assert.NotEqual(lightSurfaceFg, darkSurfaceFg);
+
+            // Navigating to another render-mode route resets in-memory theme back to Light.
+            string otherNav = string.Equals(route, "/wasm", StringComparison.OrdinalIgnoreCase) ? "/server" : "/wasm";
+            await scope.Page.Locator($".gallery-nav a[href='{otherNav}']").ClickAsync().ConfigureAwait(true);
+            await scope.Page.WaitForFunctionAsync(
+                "expected => document.location.pathname === expected && document.documentElement.getAttribute('data-a2ui-theme') === 'light'",
+                otherNav,
+                new PageWaitForFunctionOptions { Timeout = 30_000 }
+            ).ConfigureAwait(true);
+            await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+                .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+                .ConfigureAwait(true);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+            Assert.Equal("false", await toggle.GetAttributeAsync("aria-pressed").ConfigureAwait(true));
+
+            // Toggling Dark and reloading also resets back to Light.
+            await toggle.ClickAsync().ConfigureAwait(true);
+            await scope.Page.WaitForFunctionAsync(
+                "() => document.documentElement.getAttribute('data-a2ui-theme') === 'dark'",
+                null,
+                new PageWaitForFunctionOptions { Timeout = 10_000 }
+            ).ConfigureAwait(true);
+            await scope.Page.ReloadAsync(new PageReloadOptions { WaitUntil = WaitUntilState.DOMContentLoaded }).ConfigureAwait(true);
+            await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+                .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+                .ConfigureAwait(true);
+            Assert.Equal("light", await scope.Page.EvaluateAsync<string>("() => document.documentElement.getAttribute('data-a2ui-theme')").ConfigureAwait(true));
+            Assert.Equal("false", await toggle.GetAttributeAsync("aria-pressed").ConfigureAwait(true));
+
+            Assert.Empty(pageErrors);
+            Assert.Empty(consoleErrors);
+
+            scope.MarkPassed();
+        }
+    }
 }

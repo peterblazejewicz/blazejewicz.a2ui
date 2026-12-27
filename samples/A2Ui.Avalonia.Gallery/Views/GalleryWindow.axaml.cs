@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
@@ -34,6 +36,9 @@ public partial class GalleryWindow : Window
         if (this.DataContext is GalleryViewModel vm)
         {
             this._vm = vm;
+            this._vm.PropertyChanged += this.OnViewModelPropertyChanged;
+            this.ApplyThemeVariant(vm);
+
             this._surfaceHost = this.FindControl<A2UiSurface>("SurfaceHost");
 
             if (this._surfaceHost is null)
@@ -71,9 +76,9 @@ public partial class GalleryWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        GalleryViewModel? vm = this._vm;
         this.UnwireViewModel();
-        (this._vm as IDisposable)?.Dispose();
-        this._vm = null;
+        vm?.Dispose();
         base.OnClosed(e);
     }
 
@@ -82,12 +87,36 @@ public partial class GalleryWindow : Window
     private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) =>
         this._vm?.RefreshDataModelJson();
 
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (this._vm is not null && e.PropertyName == nameof(GalleryViewModel.ActiveThemeVariant))
+        {
+            this.ApplyThemeVariant(this._vm);
+        }
+    }
+
+    private void ApplyThemeVariant(GalleryViewModel vm)
+    {
+        this.RequestedThemeVariant = vm.ActiveThemeVariant;
+        if (Application.Current is App app)
+        {
+            app.RequestedThemeVariant = vm.ActiveThemeVariant;
+        }
+    }
+
     private void UnwireViewModel()
     {
+        if (this._vm is not null)
+        {
+            this._vm.PropertyChanged -= this.OnViewModelPropertyChanged;
+            this._vm = null;
+        }
+
         if (this._surfaceHost is not null)
         {
             this._surfaceHost.UserAction -= this.OnUserAction;
             this._surfaceHost.DataModelChanged -= this.OnDataModelChanged;
+            this._surfaceHost = null;
         }
     }
 }

@@ -192,6 +192,85 @@ public sealed partial class ArchitectureInvariantTests
             "Project metadata invariants violated:\n" + string.Join('\n', violations));
     }
 
+    [Fact]
+    public void ProjectFiles_AvaloniaLibraries_DoNotReferenceAvaloniaThemes()
+    {
+        List<string> violations = [];
+        string[] avaloniaLibraries =
+        [
+            "src/A2Ui.Avalonia/A2Ui.Avalonia.csproj",
+            "src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj",
+        ];
+
+        foreach (string relativeProject in avaloniaLibraries)
+        {
+            XDocument doc = XDocument.Load(Path.Combine(s_repoRoot, relativeProject));
+            foreach (XElement pkgRef in doc.Descendants("PackageReference"))
+            {
+                string? id = pkgRef.Attribute("Include")?.Value ?? pkgRef.Attribute("Update")?.Value;
+                if (id?.StartsWith("Avalonia.Themes.", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    violations.Add($"{relativeProject}: shipped library must not reference theme package '{id}'");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Shipped Avalonia libraries must not force theme packages onto consumers:\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void ProjectFiles_TargetFrameworks_StayOnNet10()
+    {
+        List<string> violations = [];
+        const string BrowserHostProject = "samples/A2Ui.Avalonia.Composer.Host/A2Ui.Avalonia.Composer.Host.csproj";
+
+        foreach (string rootName in new[] { "src", "tests", "samples", "tools" })
+        {
+            string rootPath = Path.Combine(s_repoRoot, rootName);
+            if (!Directory.Exists(rootPath))
+            {
+                continue;
+            }
+
+            foreach (string csproj in Directory.EnumerateFiles(rootPath, "*.csproj", SearchOption.AllDirectories))
+            {
+                string rel = RelativePath(csproj);
+                XDocument doc = XDocument.Load(csproj);
+                string expected = string.Equals(rel, BrowserHostProject, StringComparison.OrdinalIgnoreCase)
+                    ? "net10.0-browser"
+                    : "net10.0";
+
+                List<XElement> tfmElements = [.. doc.Descendants("TargetFramework")];
+                List<XElement> tfmsElements = [.. doc.Descendants("TargetFrameworks")];
+
+                foreach (XElement tfms in tfmsElements)
+                {
+                    violations.Add($"{rel}: unexpected multi-targeting <TargetFrameworks>{tfms.Value.Trim()}</TargetFrameworks> (expected '{expected}')");
+                }
+
+                if (tfmElements.Count == 0 && tfmsElements.Count == 0)
+                {
+                    violations.Add($"{rel}: missing <TargetFramework>{expected}</TargetFramework>");
+                }
+
+                foreach (XElement tfm in tfmElements)
+                {
+                    string value = tfm.Value.Trim();
+                    if (!string.Equals(value, expected, StringComparison.Ordinal))
+                    {
+                        violations.Add($"{rel}: expected <TargetFramework>{expected}</TargetFramework>, found '{value}'");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "All repository projects must stay on net10.0 (or net10.0-browser for the Avalonia WASM host):\n" + string.Join('\n', violations));
+    }
+
     private static void ValidateLibraryProject(string relativeProject, bool expectLockStepTrain, List<string> violations)
     {
         string fullPath = Path.Combine(s_repoRoot, relativeProject);

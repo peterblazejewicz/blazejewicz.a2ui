@@ -1,6 +1,6 @@
 # A2UI Avalonia Shell (`Blazejewicz.A2Ui.Avalonia.Shell`)
 
-`Blazejewicz.A2Ui.Avalonia.Shell` (`A2Ui.Avalonia.Shell.csproj`) is a connected Avalonia `12.1.5` desktop client that communicates with A2UI-capable agents over the A2A HTTP JSON-RPC transport.
+`Blazejewicz.A2Ui.Avalonia.Shell` (`A2Ui.Avalonia.Shell.csproj`) is a connected Avalonia `12.2.2` desktop client that communicates with A2UI-capable agents over the A2A HTTP JSON-RPC transport.
 
 It provides an interactive conversational UI capable of rendering streaming surfaces, updating data models, and round-tripping user actions back to agents.
 

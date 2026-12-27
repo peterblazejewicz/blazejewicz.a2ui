@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
+using Avalonia.Styling;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Models;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Services;
 using Blazejewicz.A2Ui.Core.Actions;
@@ -58,6 +59,11 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     private bool _isLoading;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ThemeToggleLabel))]
+    [NotifyPropertyChangedFor(nameof(ActiveThemeVariant))]
+    private bool _isDarkTheme;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SurfacePlaceholder))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     private Surface? _activeSurface;
@@ -76,6 +82,12 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     // ── Computed ───────────────────────────────────────────
 
     public int TotalMessageCount => this.SelectedItem?.MessageCount ?? 0;
+
+    /// <summary>Gets the action label describing the next theme mode.</summary>
+    public string ThemeToggleLabel => this.IsDarkTheme ? "Light mode" : "Dark mode";
+
+    /// <summary>Gets the active Avalonia theme variant corresponding to <see cref="IsDarkTheme"/>.</summary>
+    public ThemeVariant ActiveThemeVariant => this.IsDarkTheme ? ThemeVariant.Dark : ThemeVariant.Light;
     public bool CanAdvance =>
         this.SelectedItem is not null && this.ProcessedMessageCount < this.SelectedItem.MessageCount;
 
@@ -104,6 +116,9 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void Reset() => this.ResetSurface();
+
+    [RelayCommand]
+    private void ToggleTheme() => this.IsDarkTheme = !this.IsDarkTheme;
 
     // ── Initialization ────────────────────────────────────
 

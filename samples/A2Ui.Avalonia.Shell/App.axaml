@@ -3,7 +3,7 @@
              x:Class="Blazejewicz.A2Ui.Avalonia.Shell.App"
              RequestedThemeVariant="Dark">
   <Application.Styles>
-    <FluentTheme />
+    <Fluent2Theme />
   </Application.Styles>
 
   <Application.Resources>
