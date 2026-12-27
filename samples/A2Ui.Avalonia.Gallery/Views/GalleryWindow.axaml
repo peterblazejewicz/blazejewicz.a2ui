@@ -17,13 +17,22 @@
             BorderBrush="{DynamicResource GalleryBorder}"
             BorderThickness="0,0,0,1"
             Padding="24,12">
-      <StackPanel>
-        <TextBlock Text="A2UI Local Gallery"
-                   FontSize="20" FontWeight="Bold" />
-        <TextBlock Text="Specification Catalog"
-                   FontSize="13"
-                   Foreground="{DynamicResource GallerySubtext}" />
-      </StackPanel>
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="A2UI Local Gallery"
+                     FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="Specification Catalog"
+                     FontSize="13"
+                     Foreground="{DynamicResource GallerySubtext}" />
+        </StackPanel>
+        <Button Grid.Column="1"
+                Content="{Binding ThemeToggleLabel}"
+                Command="{Binding ToggleThemeCommand}"
+                AutomationProperties.Name="Toggle light or dark theme"
+                VerticalAlignment="Center"
+                Padding="12,6"
+                FontSize="12" />
+      </Grid>
     </Border>
 
     <!-- Three-pane grid -->

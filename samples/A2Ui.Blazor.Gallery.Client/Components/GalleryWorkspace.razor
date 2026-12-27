@@ -1,10 +1,13 @@
 @using Blazejewicz.A2Ui.Core.Rendering
+@using Microsoft.JSInterop
 @implements IDisposable
+@implements IAsyncDisposable
 @inject IGalleryExampleSource ExampleSource
 @inject SurfaceManager SurfaceManager
 @inject PersistentComponentState ApplicationState
+@inject IJSRuntime JsRuntime
 
-<div class="gallery-shell">
+<div class="gallery-shell" data-a2ui-theme="@(_isDarkTheme ? "dark" : "light")">
     <header class="gallery-header">
         <h1>A2UI Blazor Gallery</h1>
         <nav aria-label="Render modes" class="gallery-nav">
@@ -15,6 +18,12 @@
         <span class="gallery-mode-badge" data-a2ui-render-mode="@RendererInfo.Name">
             @ModeLabel (@RendererInfo.Name@(RendererInfo.IsInteractive ? " · interactive" : " · prerender"))
         </span>
+        <button type="button"
+                class="gallery-theme-toggle"
+                aria-pressed="@(_isDarkTheme ? "true" : "false")"
+                @onclick="ToggleThemeAsync">
+            @(_isDarkTheme ? "Light mode" : "Dark mode")
+        </button>
     </header>
 
     <div class="gallery-layout">
@@ -98,6 +107,8 @@
     private string? _loadError;
     private readonly List<string> _eventLog = [];
     private PersistingComponentStateSubscription _persistingSubscription;
+    private IJSObjectReference? _themeModule;
+    private bool _isDarkTheme;
 
     /// <summary>Gets or sets the human-readable render mode label shown in the header badge.</summary>
     [Parameter]
@@ -214,5 +225,52 @@
         $"{item.ProtocolVersion}:{(item.IsBasic ? "basic" : "minimal")}:{item.Filename}";
 
     /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await this.SyncRootThemeAsync();
+        }
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        this._isDarkTheme = !this._isDarkTheme;
+        await this.SyncRootThemeAsync();
+    }
+
+    private async Task SyncRootThemeAsync()
+    {
+        try
+        {
+            this._themeModule ??= await this.JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/gallery-theme.js");
+            await this._themeModule.InvokeVoidAsync("setGalleryTheme", this._isDarkTheme ? "dark" : "light");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Ignore disconnects during circuit teardown.
+        }
+    }
+
+    /// <inheritdoc />
     public void Dispose() => this._persistingSubscription.Dispose();
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        this._persistingSubscription.Dispose();
+        if (this._themeModule is not null)
+        {
+            try
+            {
+                await this._themeModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Ignore disconnects during circuit teardown.
+            }
+
+            this._themeModule = null;
+        }
+    }
 }

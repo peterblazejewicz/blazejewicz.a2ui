@@ -4,10 +4,14 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Models;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Services;
+using Blazejewicz.A2Ui.Avalonia.Gallery.Themes;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
 using Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 using Blazejewicz.A2Ui.Core;
@@ -599,6 +603,125 @@ public sealed class GalleryParityTests
             JsonElement surfaceDm = dmEl.GetProperty("surfaces").GetProperty("gallery-product-card");
             Assert.Equal("Wireless Headphones Pro", surfaceDm.GetProperty("name").GetString());
             Assert.Equal(199.99, surfaceDm.GetProperty("price").GetDouble());
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task GalleryViewModel_LightDarkToggle_StartsLightAndSwitchesShellAndSurfaceBrushesAsync()
+    {
+        var manager = new SurfaceManager();
+        var loader = new GalleryDataLoader(NullLogger<GalleryDataLoader>.Instance);
+        using var vm = new GalleryViewModel(manager, loader, NullLogger<GalleryViewModel>.Instance);
+
+        Assert.False(vm.IsDarkTheme);
+        Assert.Equal("Dark mode", vm.ThemeToggleLabel);
+        Assert.Equal(ThemeVariant.Light, vm.ActiveThemeVariant);
+
+        List<string> changedProperties = [];
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is not null)
+            {
+                changedProperties.Add(args.PropertyName);
+            }
+        };
+
+        var shellPanel = new Border();
+        var shellText = new TextBlock { Text = "Header" };
+        var shellSurface = new Border();
+        var selectedItem = new Border();
+        using var surfaceHost = new A2UiSurface();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GalleryViewModel.ActiveSurface))
+            {
+                surfaceHost.Surface = vm.ActiveSurface;
+            }
+        };
+
+        var window = new Window
+        {
+            RequestedThemeVariant = vm.ActiveThemeVariant,
+            Content = new StackPanel { Children = { shellPanel, shellText, shellSurface, selectedItem, surfaceHost } },
+        };
+        window.Resources.MergedDictionaries.Add(new GalleryThemeResources());
+        shellPanel.Bind(Border.BackgroundProperty, window.GetResourceObservable("GalleryBackground"));
+        shellText.Bind(TextBlock.ForegroundProperty, window.GetResourceObservable("GalleryText"));
+        shellSurface.Bind(Border.BackgroundProperty, window.GetResourceObservable("GallerySurface"));
+        selectedItem.Bind(Border.BackgroundProperty, window.GetResourceObservable("GallerySelectedItemBackground"));
+
+        window.Show();
+        try
+        {
+            await vm.InitializeAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+            (SurfaceManager cardManager, Surface cardSurface) = CreateSurface("theme-toggle-card");
+            UpdateComponents(
+                cardManager,
+                cardSurface,
+                [
+                    new CardComponent { Id = "root", Child = "lbl" },
+                    new TextComponent { Id = "lbl", Text = DynamicValue.FromString("Theme probe") },
+                ]
+            );
+            surfaceHost.Surface = cardSurface;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Border surfaceCard = Assert.Single(GalleryTestHelper.FindAll<Border>((Control)surfaceHost.Content!), b => b.Classes.Contains("Card"));
+            Color lightSurfaceCardBg = Assert.IsType<SolidColorBrush>(surfaceCard.Background).Color;
+            Color lightSurfaceCardBorder = Assert.IsType<SolidColorBrush>(surfaceCard.BorderBrush).Color;
+            Assert.Equal(Color.Parse("#FFFFFF"), lightSurfaceCardBg);
+            Assert.Equal(Color.Parse("#E0E0E0"), lightSurfaceCardBorder);
+
+            Color lightBg = Assert.IsType<SolidColorBrush>(shellPanel.Background).Color;
+            Color lightText = Assert.IsType<SolidColorBrush>(shellText.Foreground).Color;
+            Color lightSurface = Assert.IsType<SolidColorBrush>(shellSurface.Background).Color;
+            Color lightSelected = Assert.IsType<SolidColorBrush>(selectedItem.Background).Color;
+
+            // Toggle Light -> Dark.
+            changedProperties.Clear();
+            vm.ToggleThemeCommand.Execute(null);
+            Assert.True(vm.IsDarkTheme);
+            Assert.Equal("Light mode", vm.ThemeToggleLabel);
+            Assert.Equal(ThemeVariant.Dark, vm.ActiveThemeVariant);
+            Assert.Contains(nameof(GalleryViewModel.ThemeToggleLabel), changedProperties);
+            Assert.Contains(nameof(GalleryViewModel.ActiveThemeVariant), changedProperties);
+
+            window.RequestedThemeVariant = vm.ActiveThemeVariant;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.Equal(Color.Parse("#292929"), Assert.IsType<SolidColorBrush>(surfaceCard.Background).Color);
+            Assert.Equal(Color.Parse("#474747"), Assert.IsType<SolidColorBrush>(surfaceCard.BorderBrush).Color);
+
+            Color darkBg = Assert.IsType<SolidColorBrush>(shellPanel.Background).Color;
+            Color darkText = Assert.IsType<SolidColorBrush>(shellText.Foreground).Color;
+            Color darkSurface = Assert.IsType<SolidColorBrush>(shellSurface.Background).Color;
+            Color darkSelected = Assert.IsType<SolidColorBrush>(selectedItem.Background).Color;
+
+            Assert.NotEqual(lightBg, darkBg);
+            Assert.NotEqual(lightText, darkText);
+            Assert.NotEqual(lightSurface, darkSurface);
+            Assert.NotEqual(lightSelected, darkSelected);
+
+            // Toggle Dark -> Light restores initial shell and A2UiSurface palettes.
+            vm.ToggleThemeCommand.Execute(null);
+            Assert.False(vm.IsDarkTheme);
+            Assert.Equal("Dark mode", vm.ThemeToggleLabel);
+            window.RequestedThemeVariant = vm.ActiveThemeVariant;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.Equal(lightSurfaceCardBg, Assert.IsType<SolidColorBrush>(surfaceCard.Background).Color);
+            Assert.Equal(lightSurfaceCardBorder, Assert.IsType<SolidColorBrush>(surfaceCard.BorderBrush).Color);
+            Assert.Equal(lightBg, Assert.IsType<SolidColorBrush>(shellPanel.Background).Color);
+            Assert.Equal(lightText, Assert.IsType<SolidColorBrush>(shellText.Foreground).Color);
+            Assert.Equal(lightSurface, Assert.IsType<SolidColorBrush>(shellSurface.Background).Color);
+            Assert.Equal(lightSelected, Assert.IsType<SolidColorBrush>(selectedItem.Background).Color);
         }
         finally
         {

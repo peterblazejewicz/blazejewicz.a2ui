@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    x:Class="Blazejewicz.A2Ui.Avalonia.Gallery.Themes.GalleryThemeResources">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="GalleryBackground" Color="#F5F5F5" />
+      <SolidColorBrush x:Key="GalleryPanel" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="GalleryInspector" Color="#F8FAFC" />
+      <SolidColorBrush x:Key="GalleryAccent" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="GalleryText" Color="#1F2937" />
+      <SolidColorBrush x:Key="GallerySubtext" Color="#4B5563" />
+      <SolidColorBrush x:Key="GallerySurface" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="GalleryBorder" Color="#D1D5DB" />
+      <SolidColorBrush x:Key="GallerySelectedItemBackground" Color="#E6F2FB" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="GalleryBackground" Color="#0F172A" />
+      <SolidColorBrush x:Key="GalleryPanel" Color="#1E293B" />
+      <SolidColorBrush x:Key="GalleryInspector" Color="#020617" />
+      <SolidColorBrush x:Key="GalleryAccent" Color="#38BDF8" />
+      <SolidColorBrush x:Key="GalleryText" Color="#F1F5F9" />
+      <SolidColorBrush x:Key="GallerySubtext" Color="#94A3B8" />
+      <SolidColorBrush x:Key="GallerySurface" Color="#0B1625" />
+      <SolidColorBrush x:Key="GalleryBorder" Color="#1E3A5F" />
+      <SolidColorBrush x:Key="GallerySelectedItemBackground" Color="#0E3856" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
