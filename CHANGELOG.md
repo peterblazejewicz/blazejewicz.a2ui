@@ -4,7 +4,7 @@ All notable changes to `Blazejewicz.A2Ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While in pre-`1.0` (`0.x`), minor version bumps may contain intentional breaking API changes.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-27
 
 ### Added
 - **Unified `DataModelChangedEventArgs`:** Added `Blazejewicz.A2Ui.Core.Rendering.DataModelChangedEventArgs : EventArgs` (`SurfaceId`, `Path`, `Value`, optional `ComponentId`), adopted by both Avalonia and Blazor `A2UiSurface` controls and `SurfaceEvaluationSession`.
@@ -35,6 +35,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - **Blazor nullability annotation:** Added `[NotNullWhen(true)]` to `A2UiComponentContext.TryGetComponent`.
 - **`SurfaceManager.Process(A2UiMessage)`:** Collapsed duplicate validation/adapt blocks so adapter failures respect `A2UiErrorHandlingMode.ReportOnly`.
 - **Galleries & contract tests:** Migrated `A2Ui.Avalonia.Gallery` action logging to `A2UiActionSerializer.Serialize` and removed the `"valueChanged"` filter workaround from `AvaloniaHeadlessTestDriver`.
+- **Avalonia `Row` overflow & Gallery header clipping:** Added `A2UiRowPanel` water-filling width allocation so wrapping text and nested columns inside horizontal `Row` layouts wrap within finite container widths instead of clipping at the right edge; enabled `TextWrapping.Wrap` on `Video`/`AudioPlayer` placeholders; and added header ellipsis/tooltips and minimum sizing in `A2Ui.Avalonia.Gallery`.
+- **Development static web asset loading:** Enabled `UseStaticWebAssets()` and added `Properties/launchSettings.json` in `A2Ui.Blazor.Gallery`, and consolidated out-of-tree static web asset staging (`StageLinkedStaticWebAssets` / `RegisterLinkedStaticWebAssets` with incremental `Inputs`/`Outputs`) into `Directory.Build.targets` for the Composer Blazor package and WASM hosts.
 
 ### Security
 - Hardened `MediaUrlPolicy` against WHATWG backslash bypasses (`/\evil.com`, backslashes in relative URLs), added `MaxDataUrlLength` (default 2,097,152 characters), and replaced wildcard `audio/*`/`video/*` `data:` checks with an explicit safe subtype allowlist (blocking `audio/svg+xml` and `video/svg+xml`).
