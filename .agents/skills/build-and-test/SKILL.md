@@ -12,6 +12,10 @@ description: How to build, test, and format .NET projects in the A2UI repository
 Run all commands from the repo root. Use `--tl:off` when building to avoid terminal flickering in agents.
 
 ```bash
+# Single-command verification gates (format check, Release build, Tier 0/1 tests)
+pwsh -File tools/verify.ps1                   # add -E2E and/or -Wasm as needed
+bash tools/verify.sh                          # add --e2e and/or --wasm as needed
+
 # Build all 21 projects in A2Ui.slnx
 dotnet build A2Ui.slnx --configuration Release --tl:off
 

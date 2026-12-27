@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Blocks commits when a staged build input also has unstaged working-tree edits,
+# because dotnet format and dotnet build inspect the working tree rather than the index.
+# Enable per clone with: git config core.hooksPath .githooks
+set -euo pipefail
+
+build_inputs=(
+  '*.cs'
+  '*.razor'
+  '*.axaml'
+  '*.js'
+  '*.css'
+  '*.csproj'
+  '*.slnx'
+  '*.editorconfig'
+  'global.json'
+  ':(glob)**/Directory.Build.*'
+  ':(glob)**/Directory.Packages.props'
+)
+
+staged="$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR -- "${build_inputs[@]}" | sort -u)"
+unstaged="$(git -c core.quotePath=false diff --name-only -- "${build_inputs[@]}" | sort -u)"
+
+overlap="$(comm -12 <(printf '%s\n' "$staged") <(printf '%s\n' "$unstaged") | sed '/^$/d')"
+if [[ -n "$overlap" ]]; then
+  printf '%s\n' "$overlap" >&2
+  echo "pre-commit: staged build input(s) also have unstaged working-tree edits. Stage or revert them before committing; do not use --no-verify." >&2
+  exit 1
+fi

@@ -1,0 +1,611 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+
+namespace Blazejewicz.A2Ui.Core.Tests;
+
+public sealed partial class ArchitectureInvariantTests
+{
+    private static readonly string s_repoRoot = FindRepoRoot();
+
+    private static readonly string[] s_lockStepProjects =
+    [
+        "src/AgUi.Protocol/AgUi.Protocol.csproj",
+        "src/A2Ui.Core/A2Ui.Core.csproj",
+        "src/A2Ui.AgUi/A2Ui.AgUi.csproj",
+        "src/A2Ui.Avalonia/A2Ui.Avalonia.csproj",
+        "src/A2Ui.Blazor/A2Ui.Blazor.csproj",
+    ];
+
+    private static readonly string[] s_previewComposerProjects =
+    [
+        "src/A2Ui.Composer/A2Ui.Composer.csproj",
+        "src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj",
+        "src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj",
+    ];
+
+    [Fact]
+    public void SourceComments_DoNotReferenceSpecKitPlanningIds()
+    {
+        List<string> violations = [];
+        Regex pattern = PlanningIdRegex();
+
+        foreach (string rootName in new[] { "src", "tests" })
+        {
+            string rootPath = Path.Combine(s_repoRoot, rootName);
+            foreach (string file in EnumerateSourceFiles(rootPath, [".cs", ".razor", ".js"]))
+            {
+                if (file.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string content = File.ReadAllText(file);
+                bool isRazor = file.EndsWith(".razor", StringComparison.OrdinalIgnoreCase);
+                foreach ((int lineNumber, string comment) in ExtractComments(content, isRazor))
+                {
+                    Match match = pattern.Match(comment);
+                    if (match.Success)
+                    {
+                        violations.Add($"{RelativePath(file)}:{lineNumber}: planning token '{match.Value}' in comment");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Source comments must not reference planning IDs or filenames:\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void BlazorLibrary_EnforcesStrictCsp_NoMarkupStringOrInlineStyle()
+    {
+        List<string> violations = [];
+        Regex forbidden = BlazorCspForbiddenRegex();
+        string blazorRoot = Path.Combine(s_repoRoot, "src", "A2Ui.Blazor");
+
+        foreach (string file in EnumerateSourceFiles(blazorRoot, [".cs", ".razor"]))
+        {
+            string content = File.ReadAllText(file);
+            bool isRazor = file.EndsWith(".razor", StringComparison.OrdinalIgnoreCase);
+            string codeOnly = StripComments(content, isRazor);
+            string[] lines = codeOnly.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                Match match = forbidden.Match(lines[i]);
+                if (match.Success)
+                {
+                    violations.Add($"{RelativePath(file)}:{i + 1}: forbidden CSP construct '{match.Value}'");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "A2Ui.Blazor must comply with strict CSP (no MarkupString or inline style=):\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void SharedRenderingLibraries_DoNotUseBrowserConditionalCompilation()
+    {
+        List<string> violations = [];
+        Regex directive = BrowserDirectiveRegex();
+        string[] roots =
+        [
+            Path.Combine(s_repoRoot, "src", "A2Ui.Core"),
+            Path.Combine(s_repoRoot, "src", "A2Ui.Avalonia"),
+            Path.Combine(s_repoRoot, "src", "A2Ui.Blazor"),
+        ];
+
+        foreach (string root in roots)
+        {
+            foreach (string file in EnumerateSourceFiles(root, [".cs", ".razor"]))
+            {
+                string[] lines = File.ReadAllLines(file);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (directive.IsMatch(lines[i]))
+                    {
+                        violations.Add($"{RelativePath(file)}:{i + 1}: '{lines[i].Trim()}'");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Shared rendering libraries must not use #if BROWSER conditional compilation:\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void ProjectFiles_EnforceAotBrowserCpmAndLockStepBoundaries()
+    {
+        List<string> violations = [];
+
+        foreach (string relativeProject in s_lockStepProjects)
+        {
+            ValidateLibraryProject(relativeProject, expectLockStepTrain: true, violations);
+        }
+
+        foreach (string relativeProject in s_previewComposerProjects)
+        {
+            ValidateLibraryProject(relativeProject, expectLockStepTrain: false, violations);
+        }
+
+        string srcRoot = Path.Combine(s_repoRoot, "src");
+        HashSet<string> knownProjects = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string p in s_lockStepProjects)
+        {
+            knownProjects.Add(NormalizePath(p));
+        }
+
+        foreach (string p in s_previewComposerProjects)
+        {
+            knownProjects.Add(NormalizePath(p));
+        }
+
+        foreach (string csproj in Directory.EnumerateFiles(srcRoot, "*.csproj", SearchOption.AllDirectories))
+        {
+            string rel = RelativePath(csproj);
+            if (!knownProjects.Contains(rel))
+            {
+                violations.Add($"{rel}: unlisted library project in src/ (classify as lock-step:a2ui or preview)");
+            }
+        }
+
+        foreach (string renderer in new[] { "src/A2Ui.Avalonia/A2Ui.Avalonia.csproj", "src/A2Ui.Blazor/A2Ui.Blazor.csproj" })
+        {
+            XDocument doc = XDocument.Load(Path.Combine(s_repoRoot, renderer));
+            foreach (XElement reference in doc.Descendants("ProjectReference"))
+            {
+                string? include = reference.Attribute("Include")?.Value;
+                if (include?.Contains("AgUi.Protocol", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    violations.Add($"{renderer}: must not reference AgUi.Protocol ('{include}')");
+                }
+            }
+        }
+
+        foreach (string rootName in new[] { "src", "tests", "samples" })
+        {
+            string rootPath = Path.Combine(s_repoRoot, rootName);
+            foreach (string csproj in Directory.EnumerateFiles(rootPath, "*.csproj", SearchOption.AllDirectories))
+            {
+                XDocument doc = XDocument.Load(csproj);
+                foreach (XElement pkgRef in doc.Descendants("PackageReference"))
+                {
+                    if (pkgRef.Attribute("Version") is not null || pkgRef.Element("Version") is not null)
+                    {
+                        string id = pkgRef.Attribute("Include")?.Value ?? pkgRef.Attribute("Update")?.Value ?? "<unknown>";
+                        violations.Add($"{RelativePath(csproj)}: inline Version on PackageReference '{id}' (use Directory.Packages.props)");
+                    }
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Project metadata invariants violated:\n" + string.Join('\n', violations));
+    }
+
+    private static void ValidateLibraryProject(string relativeProject, bool expectLockStepTrain, List<string> violations)
+    {
+        string fullPath = Path.Combine(s_repoRoot, relativeProject);
+        XDocument doc = XDocument.Load(fullPath);
+
+        string? aotValue = GetSingleElementValue(doc, "IsAotCompatible");
+        if (!string.Equals(aotValue, "true", StringComparison.OrdinalIgnoreCase))
+        {
+            violations.Add($"{relativeProject}: expected <IsAotCompatible>true</IsAotCompatible>, found '{aotValue ?? "<missing>"}'");
+        }
+
+        bool hasBrowserPlatform = false;
+        foreach (XElement platform in doc.Descendants("SupportedPlatform"))
+        {
+            if (string.Equals(platform.Attribute("Include")?.Value, "browser", StringComparison.OrdinalIgnoreCase))
+            {
+                hasBrowserPlatform = true;
+                break;
+            }
+        }
+
+        if (!hasBrowserPlatform)
+        {
+            violations.Add($"{relativeProject}: missing <SupportedPlatform Include=\"browser\" />");
+        }
+
+        string? train = GetSingleElementValue(doc, "LockStepTrain");
+        if (expectLockStepTrain && !string.Equals(train, "a2ui", StringComparison.Ordinal))
+        {
+            violations.Add($"{relativeProject}: expected <LockStepTrain>a2ui</LockStepTrain>, found '{train ?? "<missing>"}'");
+        }
+        else if (!expectLockStepTrain && train is not null)
+        {
+            violations.Add($"{relativeProject}: preview Composer package must not declare <LockStepTrain> (found '{train}')");
+        }
+    }
+
+    private static string? GetSingleElementValue(XDocument doc, string elementName)
+    {
+        foreach (XElement element in doc.Descendants(elementName))
+        {
+            return element.Value.Trim();
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<string> EnumerateSourceFiles(string rootPath, string[] extensions)
+    {
+        HashSet<string> extSet = new(extensions, StringComparer.OrdinalIgnoreCase);
+        foreach (string file in Directory.EnumerateFiles(rootPath, "*", SearchOption.AllDirectories))
+        {
+            if (!extSet.Contains(Path.GetExtension(file)))
+            {
+                continue;
+            }
+
+            if (IsInsideBuildOutput(file))
+            {
+                continue;
+            }
+
+            yield return file;
+        }
+    }
+
+    private static bool IsInsideBuildOutput(string path)
+    {
+        string normalized = path.Replace('\\', '/');
+        return normalized.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
+            || normalized.Contains("/obj/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string RelativePath(string fullPath)
+    {
+        return NormalizePath(Path.GetRelativePath(s_repoRoot, fullPath));
+    }
+
+    private static string NormalizePath(string path)
+    {
+        return path.Replace('\\', '/');
+    }
+
+    private static List<(int LineNumber, string Text)> ExtractComments(string content, bool isRazor)
+    {
+        List<(int LineNumber, string Text)> comments = [];
+        int i = 0;
+        int line = 1;
+        int length = content.Length;
+
+        while (i < length)
+        {
+            char c = content[i];
+            if (c == '\n')
+            {
+                line++;
+                i++;
+                continue;
+            }
+
+            if (isRazor && c == '@' && i + 1 < length && content[i + 1] == '*')
+            {
+                int startLine = line;
+                i += 2;
+                int start = i;
+                while (i + 1 < length && !(content[i] == '*' && content[i + 1] == '@'))
+                {
+                    if (content[i] == '\n')
+                    {
+                        line++;
+                    }
+
+                    i++;
+                }
+
+                comments.Add((startLine, content[start..Math.Min(i, length)]));
+                i = Math.Min(i + 2, length);
+                continue;
+            }
+
+            if (isRazor && c == '<' && i + 3 < length && content.AsSpan(i, 4).SequenceEqual("<!--"))
+            {
+                int startLine = line;
+                i += 4;
+                int start = i;
+                while (i + 2 < length && !content.AsSpan(i, 3).SequenceEqual("-->"))
+                {
+                    if (content[i] == '\n')
+                    {
+                        line++;
+                    }
+
+                    i++;
+                }
+
+                comments.Add((startLine, content[start..Math.Min(i, length)]));
+                i = Math.Min(i + 3, length);
+                continue;
+            }
+
+            if (TrySkipStringOrChar(content, ref i, ref line))
+            {
+                continue;
+            }
+
+            if (c == '/' && i + 1 < length && content[i + 1] == '/')
+            {
+                int startLine = line;
+                i += 2;
+                int start = i;
+                while (i < length && content[i] != '\n')
+                {
+                    i++;
+                }
+
+                comments.Add((startLine, content[start..i]));
+                continue;
+            }
+
+            if (c == '/' && i + 1 < length && content[i + 1] == '*')
+            {
+                int startLine = line;
+                i += 2;
+                int start = i;
+                while (i + 1 < length && !(content[i] == '*' && content[i + 1] == '/'))
+                {
+                    if (content[i] == '\n')
+                    {
+                        line++;
+                    }
+
+                    i++;
+                }
+
+                comments.Add((startLine, content[start..Math.Min(i, length)]));
+                i = Math.Min(i + 2, length);
+                continue;
+            }
+
+            i++;
+        }
+
+        return comments;
+    }
+
+    private static string StripComments(string content, bool isRazor)
+    {
+        StringBuilder sb = new(content.Length);
+        int i = 0;
+        int line = 1;
+        int length = content.Length;
+
+        while (i < length)
+        {
+            char c = content[i];
+            if (isRazor && c == '@' && i + 1 < length && content[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < length && !(content[i] == '*' && content[i + 1] == '@'))
+                {
+                    if (content[i] == '\n')
+                    {
+                        sb.Append('\n');
+                        line++;
+                    }
+
+                    i++;
+                }
+
+                i = Math.Min(i + 2, length);
+                continue;
+            }
+
+            if (isRazor && c == '<' && i + 3 < length && content.AsSpan(i, 4).SequenceEqual("<!--"))
+            {
+                i += 4;
+                while (i + 2 < length && !content.AsSpan(i, 3).SequenceEqual("-->"))
+                {
+                    if (content[i] == '\n')
+                    {
+                        sb.Append('\n');
+                        line++;
+                    }
+
+                    i++;
+                }
+
+                i = Math.Min(i + 3, length);
+                continue;
+            }
+
+            int startIndex = i;
+            if (TrySkipStringOrChar(content, ref i, ref line))
+            {
+                sb.Append(content, startIndex, i - startIndex);
+                continue;
+            }
+
+            if (c == '/' && i + 1 < length && content[i + 1] == '/')
+            {
+                while (i < length && content[i] != '\n')
+                {
+                    i++;
+                }
+
+                continue;
+            }
+
+            if (c == '/' && i + 1 < length && content[i + 1] == '*')
+            {
+                i += 2;
+                while (i + 1 < length && !(content[i] == '*' && content[i + 1] == '/'))
+                {
+                    if (content[i] == '\n')
+                    {
+                        sb.Append('\n');
+                        line++;
+                    }
+
+                    i++;
+                }
+
+                i = Math.Min(i + 2, length);
+                continue;
+            }
+
+            if (c == '\n')
+            {
+                line++;
+            }
+
+            sb.Append(c);
+            i++;
+        }
+
+        return sb.ToString();
+    }
+
+    private static bool TrySkipStringOrChar(string content, ref int i, ref int line)
+    {
+        int length = content.Length;
+        char c = content[i];
+
+        if (c == '@' && i + 1 < length && content[i + 1] == '"')
+        {
+            i += 2;
+            while (i < length)
+            {
+                if (content[i] == '\n')
+                {
+                    line++;
+                }
+
+                if (content[i] == '"')
+                {
+                    if (i + 1 < length && content[i + 1] == '"')
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    i++;
+                    break;
+                }
+
+                i++;
+            }
+
+            return true;
+        }
+
+        if (c == '"' && i + 2 < length && content[i + 1] == '"' && content[i + 2] == '"')
+        {
+            int quoteCount = 0;
+            while (i < length && content[i] == '"')
+            {
+                quoteCount++;
+                i++;
+            }
+
+            int closingRun = 0;
+            while (i < length)
+            {
+                if (content[i] == '\n')
+                {
+                    line++;
+                }
+
+                if (content[i] == '"')
+                {
+                    closingRun++;
+                    if (closingRun == quoteCount)
+                    {
+                        i++;
+                        break;
+                    }
+                }
+                else
+                {
+                    closingRun = 0;
+                }
+
+                i++;
+            }
+
+            return true;
+        }
+
+        if (c is '"' or '\'')
+        {
+            char quote = c;
+            i++;
+            while (i < length)
+            {
+                if (content[i] == '\\')
+                {
+                    if (i + 1 < length && content[i + 1] == '\n')
+                    {
+                        line++;
+                    }
+
+                    i += 2;
+                    continue;
+                }
+
+                if (content[i] == '\n')
+                {
+                    line++;
+                    i++;
+                    if (quote == '\'')
+                    {
+                        break;
+                    }
+
+                    continue;
+                }
+
+                if (content[i] == quote)
+                {
+                    i++;
+                    break;
+                }
+
+                i++;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    private static string FindRepoRoot()
+    {
+        DirectoryInfo? dir = new(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "A2Ui.slnx")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new InvalidOperationException("Could not locate repository root containing A2Ui.slnx.");
+    }
+
+    [GeneratedRegex(@"\b(?:FR-\d{3}|SC-\d{3}|US[1-9]\d*|T\d{3}|(?:research|plan|tasks)\.md)\b")]
+    private static partial Regex PlanningIdRegex();
+
+    [GeneratedRegex(@"\b(?:MarkupString|style\s*=)")]
+    private static partial Regex BlazorCspForbiddenRegex();
+
+    [GeneratedRegex(@"^\s*#\s*(?:if|elif)\b.*\bBROWSER\b")]
+    private static partial Regex BrowserDirectiveRegex();
+}
