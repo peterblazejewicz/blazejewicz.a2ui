@@ -5,10 +5,15 @@
     <AssemblyName>Blazejewicz.A2Ui.AgUi</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.AgUi</RootNamespace>
     <PackageId>Blazejewicz.A2Ui.AgUi</PackageId>
+    <LockStepTrain>a2ui</LockStepTrain>
     <Description>AG-UI event bridge for A2UI surfaces in .NET</Description>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="A2Ui.AgUi.Tests" />

@@ -17,6 +17,23 @@ internal sealed class A2UiJsInterop(IJSRuntime jsRuntime) : IAsyncDisposable
     private Task<IJSObjectReference>? _moduleTask;
     private bool _disposed;
 
+    public async ValueTask EnsureLoadedAsync(CancellationToken cancellationToken = default)
+    {
+        if (this._disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = await this.GetModuleAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or JSDisconnectedException or TaskCanceledException)
+        {
+            // Safe no-op during Static SSR prerendering or after Blazor Server circuit disconnect.
+        }
+    }
+
     public ValueTask ShowModalAsync(ElementReference dialog, CancellationToken cancellationToken = default) =>
         this.InvokeVoidAsync("showModal", cancellationToken, dialog);
 

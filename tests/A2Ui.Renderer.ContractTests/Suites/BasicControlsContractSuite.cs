@@ -166,9 +166,10 @@ public static class BasicControlsContractSuite
             surfaceId,
             """
             [
-              { "id": "root", "component": "Row", "children": ["namedIcon", "svgIcon"] },
+              { "id": "root", "component": "Row", "children": ["namedIcon", "svgIcon", "unknownIcon"] },
               { "id": "namedIcon", "component": "Icon", "name": "check" },
-              { "id": "svgIcon", "component": "Icon", "name": { "svgPath": "M12 2L2 22h20L12 2z" } }
+              { "id": "svgIcon", "component": "Icon", "name": { "svgPath": "M12 2L2 22h20L12 2z" } },
+              { "id": "unknownIcon", "component": "Icon", "name": "notARealCatalogIcon" }
             ]
             """
         );
@@ -177,18 +178,23 @@ public static class BasicControlsContractSuite
         await using var _ = handle.ConfigureAwait(false);
         RenderedNodeSnapshot? named = await handle.FindNodeAsync("namedIcon", cancellationToken: ct).ConfigureAwait(false);
         RenderedNodeSnapshot? svg = await handle.FindNodeAsync("svgIcon", cancellationToken: ct).ConfigureAwait(false);
+        RenderedNodeSnapshot? unknown = await handle.FindNodeAsync("unknownIcon", cancellationToken: ct).ConfigureAwait(false);
 
         Assert.NotNull(named);
         Assert.Equal("Icon", named.ComponentType);
         Assert.True(named.IsVisible);
+        Assert.DoesNotContain("\u25A0", named.Text ?? string.Empty, StringComparison.Ordinal);
 
         Assert.NotNull(svg);
         Assert.Equal("Icon", svg.ComponentType);
         Assert.True(svg.IsVisible);
         Assert.DoesNotContain("\u25A0", svg.Text ?? string.Empty, StringComparison.Ordinal);
 
+        Assert.NotNull(unknown);
+        Assert.Equal("Icon", unknown.ComponentType);
+        Assert.True(unknown.IsVisible);
         IReadOnlyList<string> texts = await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false);
-        Assert.Contains(texts, t => t.Contains('\u2714', StringComparison.Ordinal));
+        Assert.Contains(texts, t => t.Contains('\u25A0', StringComparison.Ordinal));
     }
 
     private static async Task DividerAxesAsync(IA2UiRendererTestDriver driver, CancellationToken ct)

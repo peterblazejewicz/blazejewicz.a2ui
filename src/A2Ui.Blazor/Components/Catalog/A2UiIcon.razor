@@ -1,4 +1,3 @@
-@using System.Text.Json
 @implements IA2UiComponent
 
 @{
@@ -11,8 +10,9 @@
     string? role = ariaLabel is not null ? "img" : null;
     string? ariaHidden = ariaLabel is null ? "true" : null;
     string? svgPath = null;
-    bool hasValidSvg = typed is not null && IconResolver.TryExtractSvgPath(typed.Name, resolved, out svgPath);
-    if (!hasValidSvg && typed is not null && this.Context.Logger is not null && HasExplicitSvgPath(typed.Name, resolved))
+    bool hasValidSvg = typed is not null
+        && IconResolver.TryResolveSvgPath(typed.Name, resolved, out svgPath, this.Context.IconPathProvider);
+    if (!hasValidSvg && typed is not null && this.Context.Logger is not null && IconResolver.HasExplicitSvgPath(typed.Name, resolved))
     {
         BlazorRendererLog.InvalidSvgPath(this.Context.Logger, this.Context.Component.Id);
     }
@@ -43,28 +43,4 @@ else
     [Parameter]
     [EditorRequired]
     public A2UiComponentContext Context { get; set; } = default!;
-
-    private static bool HasExplicitSvgPath(DynamicValue? nameValue, string? resolvedString)
-    {
-        if (nameValue is DynamicValue.ObjectValue obj && obj.Value.ContainsKey("svgPath"))
-        {
-            return true;
-        }
-
-        if (!string.IsNullOrEmpty(resolvedString) && resolvedString.TrimStart().StartsWith('{'))
-        {
-            try
-            {
-                using JsonDocument doc = JsonDocument.Parse(resolvedString);
-                return doc.RootElement.ValueKind == JsonValueKind.Object
-                    && doc.RootElement.TryGetProperty("svgPath", out _);
-            }
-            catch (JsonException)
-            {
-                return false;
-            }
-        }
-
-        return false;
-    }
 }

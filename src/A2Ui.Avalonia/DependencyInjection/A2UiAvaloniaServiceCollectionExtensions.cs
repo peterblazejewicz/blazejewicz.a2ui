@@ -1,6 +1,5 @@
 using Blazejewicz.A2Ui.Avalonia;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
-using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Rendering;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -15,11 +14,11 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class A2UiAvaloniaServiceCollectionExtensions
 {
     /// <summary>
-    /// Register the default catalog (<see cref="CatalogRegistry.CreateDefault(ILoggerFactory?, A2UiAvaloniaOptions?, HttpClient?)"/>),
-    /// function registry (<see cref="FunctionRegistry.CreateDefault(ILoggerFactory?)"/>), and
-    /// <see cref="IUiDispatcher"/> (<see cref="AvaloniaUiDispatcher.Instance"/>) as
-    /// singletons. Catalog and function registries resolve an optional <see cref="ILoggerFactory"/> from the container so
-    /// catalog entries and function evaluation participate in the app's logging pipeline.
+    /// Registers A2UI Core services (idempotently via <c>TryAdd</c>), the default catalog
+    /// (<see cref="CatalogRegistry.CreateDefault(ILoggerFactory?, A2UiAvaloniaOptions?, IA2UiImageLoader?)"/>),
+    /// default <see cref="IA2UiImageLoader"/> (<see cref="HttpA2UiImageLoader"/>),
+    /// default <see cref="IUrlLauncher"/> (<see cref="AvaloniaUrlLauncher.Instance"/>),
+    /// and <see cref="IUiDispatcher"/> (<see cref="AvaloniaUiDispatcher.Instance"/>) as singletons.
     /// </summary>
     /// <param name="services">The DI service collection to register into.</param>
     /// <param name="configure">Optional callback to configure <see cref="A2UiAvaloniaOptions"/>.</param>
@@ -28,6 +27,9 @@ public static class A2UiAvaloniaServiceCollectionExtensions
     /// This does not register <c>A2UiRenderer</c> or the <c>A2UiSurface</c> control because
     /// both are constructed per-surface-host (the Avalonia control creates its own renderer
     /// to scope the control cache and subscriptions to its surface).
+    /// This intentionally does not resolve a bare <see cref="HttpClient"/> from DI to avoid
+    /// leaking host authentication headers to third-party image URLs; override <see cref="IA2UiImageLoader"/>
+    /// to supply a dedicated image client.
     /// </remarks>
     public static IServiceCollection AddA2UiAvalonia(
         this IServiceCollection services,
@@ -35,6 +37,8 @@ public static class A2UiAvaloniaServiceCollectionExtensions
     )
     {
         ArgumentNullException.ThrowIfNull(services);
+
+        services.AddA2UiCore();
 
         if (configure is not null)
         {
@@ -45,16 +49,24 @@ public static class A2UiAvaloniaServiceCollectionExtensions
             services.AddOptions<A2UiAvaloniaOptions>();
         }
 
+        services.TryAddSingleton<IA2UiImageLoader>(sp =>
+        {
+            A2UiAvaloniaOptions? options = sp.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value;
+            return new HttpA2UiImageLoader(
+                httpClientFactory: null,
+                mediaUrlPolicy: options?.GetEffectiveMediaUrlPolicy(),
+                logger: sp.GetService<ILoggerFactory>()?.CreateLogger<HttpA2UiImageLoader>(),
+                baseUri: options?.ImageBaseUri
+            );
+        });
         services.TryAddSingleton(sp =>
             CatalogRegistry.CreateDefault(
                 sp.GetService<ILoggerFactory>(),
                 sp.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value,
-                sp.GetService<HttpClient>()
+                sp.GetRequiredService<IA2UiImageLoader>()
             )
         );
-        services.TryAddSingleton<IFunctionRegistry>(sp =>
-            FunctionRegistry.CreateDefault(sp.GetService<ILoggerFactory>())
-        );
+        services.TryAddSingleton<IUrlLauncher>(AvaloniaUrlLauncher.Instance);
         services.TryAddSingleton<IUiDispatcher>(AvaloniaUiDispatcher.Instance);
 
         return services;

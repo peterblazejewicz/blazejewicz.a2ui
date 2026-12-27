@@ -3,6 +3,7 @@ using Blazejewicz.A2Ui.Blazor.Gallery.Components;
 using Blazejewicz.A2Ui.Blazor.Gallery.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseStaticWebAssets();
 
 builder.Services
     .AddRazorComponents()

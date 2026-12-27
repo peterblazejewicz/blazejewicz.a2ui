@@ -62,6 +62,11 @@ public interface IFunctionRegistry
     }
 
     /// <summary>
+    /// Gets the collection of function names registered in this registry.
+    /// </summary>
+    IReadOnlyCollection<string> RegisteredFunctions => [];
+
+    /// <summary>
     /// Checks whether a function with the specified name is registered in this registry.
     /// </summary>
     bool IsRegistered(string functionName) => false;

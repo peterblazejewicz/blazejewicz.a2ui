@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Blazor.Catalog;
@@ -45,6 +46,9 @@ public sealed class A2UiComponentContext
     /// <summary>Gets the media URL security policy enforced by media and icon components.</summary>
     public MediaUrlPolicy MediaUrlPolicy { get; init; } = MediaUrlPolicy.Default;
 
+    /// <summary>Gets the optional custom icon path provider checked before built-in Basic Catalog SVG paths.</summary>
+    public IIconPathProvider? IconPathProvider { get; init; }
+
     /// <summary>Gets whether the host is currently running interactively (false during Static SSR prerendering).</summary>
     public bool IsInteractive { get; init; }
 
@@ -79,7 +83,7 @@ public sealed class A2UiComponentContext
     public void UpdateDataModel(string path, string? value)
     {
         string normalized = this.ResolveWritePath(path);
-        this.EvaluationSession.UpdateDataModel(normalized, value);
+        this.EvaluationSession.UpdateDataModel(normalized, value, this.Component.Id);
         this.StateTracker?.NotifyChanged();
     }
 
@@ -89,7 +93,7 @@ public sealed class A2UiComponentContext
     public void UpdateDataModel(string path, JsonElement? value)
     {
         string normalized = this.ResolveWritePath(path);
-        this.EvaluationSession.UpdateDataModel(normalized, value);
+        this.EvaluationSession.UpdateDataModel(normalized, value, this.Component.Id);
         this.StateTracker?.NotifyChanged();
     }
 
@@ -105,7 +109,7 @@ public sealed class A2UiComponentContext
     /// <param name="componentId">The component identifier to locate.</param>
     /// <param name="component">When found, the matching <see cref="A2UiComponent"/>.</param>
     /// <returns><see langword="true"/> if the component exists on the surface; otherwise, <see langword="false"/>.</returns>
-    public bool TryGetComponent(string? componentId, out A2UiComponent? component)
+    public bool TryGetComponent(string? componentId, [NotNullWhen(true)] out A2UiComponent? component)
     {
         if (string.IsNullOrEmpty(componentId))
         {
@@ -161,6 +165,7 @@ public sealed class A2UiComponentContext
             Catalog = this.Catalog,
             StateTracker = this.StateTracker,
             MediaUrlPolicy = this.MediaUrlPolicy,
+            IconPathProvider = this.IconPathProvider,
             IsInteractive = this.IsInteractive,
             ActiveAncestors = nextAncestors,
         };

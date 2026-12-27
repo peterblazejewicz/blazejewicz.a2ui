@@ -35,6 +35,28 @@ public class CatalogRegistry<TEntry>(ILogger? logger = null)
     /// <summary>Gets the set of registered component type strings in the primary catalog.</summary>
     public IReadOnlyCollection<string> RegisteredTypes => this.EntriesSnapshot.Keys;
 
+    /// <summary>
+    /// Gets the collection of explicitly registered catalog identifiers (primary <see cref="CatalogId"/> plus any sub-catalogs).
+    /// </summary>
+    public IReadOnlyCollection<string> RegisteredCatalogIds
+    {
+        get
+        {
+            if (this._catalogs.Count == 0)
+            {
+                return [this.CatalogId];
+            }
+
+            var ids = new HashSet<string>(StringComparer.Ordinal) { this.CatalogId };
+            foreach (string key in this._catalogs.Keys)
+            {
+                ids.Add(key);
+            }
+
+            return [.. ids];
+        }
+    }
+
     /// <summary>Materializes an immutable frozen snapshot of the current primary catalog entries.</summary>
     public void Freeze() =>
         this._frozenEntries ??= this._entries.ToFrozenDictionary(StringComparer.Ordinal);

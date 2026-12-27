@@ -31,7 +31,7 @@
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="250" MinWidth="180" />
         <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="*" MinWidth="420" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="340" MinWidth="200" />
       </Grid.ColumnDefinitions>
@@ -96,17 +96,20 @@
                 Padding="16,10">
           <Grid>
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" MinWidth="420" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
               <TextBlock Text="{Binding SelectedItem.Title, FallbackValue='Select an example'}"
-                         FontSize="16" FontWeight="SemiBold" />
+                         FontSize="16" FontWeight="SemiBold"
+                         TextTrimming="CharacterEllipsis" />
               <TextBlock Text="{Binding SelectedItem.Description, FallbackValue=''}"
                          FontSize="12"
                          Foreground="{DynamicResource GallerySubtext}"
-                         Margin="0,2,0,0" />
+                         Margin="0,2,0,0"
+                         TextTrimming="CharacterEllipsis"
+                         ToolTip.Tip="{Binding SelectedItem.Description}" />
             </StackPanel>
 
             <StackPanel Grid.Column="1"
@@ -141,8 +144,8 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                       VerticalScrollBarVisibility="Auto"
                       Padding="24">
-          <Border MaxWidth="600" MinWidth="400" MinHeight="200"
-                  HorizontalAlignment="Center"
+          <Border MaxWidth="600" MinWidth="320" MinHeight="200"
+                  HorizontalAlignment="Stretch"
                   Background="{DynamicResource GallerySurface}"
                   BorderBrush="{DynamicResource GalleryBorder}"
                   BorderThickness="1"

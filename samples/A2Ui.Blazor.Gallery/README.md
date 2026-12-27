@@ -8,6 +8,14 @@ Interactive ASP.NET Core Blazor Web App demonstrating `Blazejewicz.A2Ui.Blazor` 
 dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --configuration Release
 ```
 
+`Properties/launchSettings.json` sets `ASPNETCORE_ENVIRONMENT=Development` on `http://localhost:5000`, and `Program.cs` calls `builder.WebHost.UseStaticWebAssets()` so static web assets (`_content/Blazejewicz.A2Ui.Blazor/...`, `_framework/blazor.web.js`) work across all shells and environments without needing a publish step. To run from published output in `Production`:
+
+```bash
+dotnet publish samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --configuration Release -o artifacts/blazor-gallery
+cd artifacts/blazor-gallery
+dotnet A2Ui.Blazor.Gallery.dll
+```
+
 ## Routes
 
 | Route | Render Mode | Purpose |
@@ -23,7 +31,7 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 
 - `GET /api/examples` — Returns the normalized golden example catalog (`GalleryExampleItem[]`).
 - `POST /a2a` — Lightweight demo A2A endpoint placeholder.
-- `GET /agui/sse` — Chunked `text/event-stream` SSE demo endpoint emitting a `v1.0` `createSurface` payload.
+- `GET /agui/sse` — Chunked `text/event-stream` SSE demo endpoint emitting a `v1.0` `createSurface` payload followed by two chunked `updateComponents` payloads.
 
 ## Content Security Policy (CSP)
 

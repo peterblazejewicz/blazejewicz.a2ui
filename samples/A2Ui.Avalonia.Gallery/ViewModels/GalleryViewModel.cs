@@ -2,7 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Models;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Services;
-using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,8 +14,6 @@ namespace Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
 
 public sealed partial class GalleryViewModel : ObservableObject, IDisposable
 {
-    private static readonly JsonSerializerOptions s_indentedJson = new() { WriteIndented = true };
-
     private readonly SurfaceManager _manager;
     private readonly GalleryDataLoader _dataLoader;
     private readonly ILogger<GalleryViewModel> _logger;
@@ -241,41 +239,51 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
 
     public void LogAction(CoreUserActionEventArgs e)
     {
-        string timestamp = DateTimeOffset.UtcNow.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
         string time = DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
-
-        // Build structured action log payload
-        var actionMessage = new Dictionary<string, object?>
-        {
-            ["name"] = e.ActionName,
-            ["surfaceId"] = e.SurfaceId,
-            ["sourceComponentId"] = e.ComponentId,
-            ["timestamp"] = timestamp,
-            ["context"] = e.Context,
-        };
-
-        if (e.UserMessage is not null)
-        {
-            actionMessage["userMessage"] = e.UserMessage;
-        }
-
         Surface? surface = this._manager.GetSurface(e.SurfaceId) ?? this.ActiveSurface;
-        if (surface is { SendDataModel: true })
-        {
-            using JsonDocument dmDoc = JsonDocument.Parse(surface.DataModel.ToJson());
-            string dmKey = surface.Version == A2UiProtocolVersion.V10
-                ? "a2uiRendererDataModel"
-                : "a2uiClientDataModel";
-            actionMessage[dmKey] = dmDoc.RootElement.Clone();
-        }
 
         string entry;
-        try
+        if (surface is not null)
         {
-            string json = JsonSerializer.Serialize(actionMessage, s_indentedJson);
-            entry = $"[{time}] Action dispatched: {e.SurfaceId}\n{json}";
+            string rawJson = A2UiActionSerializer.Serialize(e, surface);
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(rawJson);
+                using var ms = new MemoryStream();
+                using (var writer = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+                {
+                    if (surface.SendDataModel)
+                    {
+                        Dictionary<string, JsonElement> metadata = A2UiActionSerializer.BuildDataModelMetadata(surface);
+                        writer.WriteStartObject();
+                        foreach (JsonProperty prop in doc.RootElement.EnumerateObject())
+                        {
+                            prop.WriteTo(writer);
+                        }
+
+                        foreach (var (key, value) in metadata)
+                        {
+                            writer.WritePropertyName(key);
+                            value.WriteTo(writer);
+                        }
+
+                        writer.WriteEndObject();
+                    }
+                    else
+                    {
+                        doc.RootElement.WriteTo(writer);
+                    }
+                }
+
+                string json = System.Text.Encoding.UTF8.GetString(ms.ToArray());
+                entry = $"[{time}] Action dispatched: {e.SurfaceId}\n{json}";
+            }
+            catch (JsonException)
+            {
+                entry = $"[{time}] Action dispatched: {e.SurfaceId}\n{rawJson}";
+            }
         }
-        catch (JsonException)
+        else
         {
             entry = $"[{time}] Action: {e.ActionName} on {e.SurfaceId}";
         }

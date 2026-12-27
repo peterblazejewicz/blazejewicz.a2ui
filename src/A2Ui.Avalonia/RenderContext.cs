@@ -371,6 +371,12 @@ internal sealed class RenderContext(
     public void UpdateDataModel(string path, string? value) =>
         this._evaluationSession.UpdateDataModel(path, value);
 
+    public void UpdateDataModel(string path, string? value, string? componentId) =>
+        this._evaluationSession.UpdateDataModel(path, value, componentId);
+
     public void UpdateDataModel(string path, JsonElement? value) =>
         this._evaluationSession.UpdateDataModel(path, value);
+
+    public void UpdateDataModel(string path, JsonElement? value, string? componentId) =>
+        this._evaluationSession.UpdateDataModel(path, value, componentId);
 }

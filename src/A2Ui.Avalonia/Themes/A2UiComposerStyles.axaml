@@ -1,0 +1,92 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
+        x:Class="Blazejewicz.A2Ui.Avalonia.Themes.A2UiComposerStyles">
+
+  <Styles.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <!-- Mirrors upstream a2ui-project/composer samples/shared/basic-catalog.css (light) -->
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="A2UiColorBackgroundBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="A2UiColorOnBackgroundBrush" Color="#202124" />
+          <SolidColorBrush x:Key="A2UiColorSurfaceBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="A2UiColorOnSurfaceBrush" Color="#202124" />
+          <SolidColorBrush x:Key="A2UiColorPrimaryBrush" Color="#3F51B5" />
+          <SolidColorBrush x:Key="A2UiColorPrimaryHoverBrush" Color="#35459A" />
+          <SolidColorBrush x:Key="A2UiColorOnPrimaryBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="A2UiColorAccentTextBrush" Color="#3F51B5" />
+          <SolidColorBrush x:Key="A2UiColorSecondaryBrush" Color="#F1F3F5" />
+          <SolidColorBrush x:Key="A2UiColorSecondaryHoverBrush" Color="#E4E7EB" />
+          <SolidColorBrush x:Key="A2UiColorOnSecondaryBrush" Color="#202124" />
+          <SolidColorBrush x:Key="A2UiColorBorderBrush" Color="#E4E4E7" />
+          <SolidColorBrush x:Key="A2UiColorInputBrush" Color="#FAFAFA" />
+          <SolidColorBrush x:Key="A2UiColorOnInputBrush" Color="#202124" />
+          <SolidColorBrush x:Key="A2UiColorErrorBrush" Color="#D32F2F" />
+          <SolidColorBrush x:Key="A2UiColorErrorHoverBrush" Color="#B71C1C" />
+          <SolidColorBrush x:Key="A2UiColorOnErrorBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="A2UiTextCaptionBrush" Color="#5F6368" />
+          <SolidColorBrush x:Key="A2UiTextFieldBorderBrush" Color="#858B96" />
+          <SolidColorBrush x:Key="A2UiTextFieldBorderFocusBrush" Color="#3F51B5" />
+          <SolidColorBrush x:Key="A2UiCardBorderBrush" Color="Transparent" />
+        </ResourceDictionary>
+
+        <!-- Mirrors upstream a2ui-project/composer samples/shared/basic-catalog.css (dark) -->
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="A2UiColorBackgroundBrush" Color="#1C1E22" />
+          <SolidColorBrush x:Key="A2UiColorOnBackgroundBrush" Color="#EEF0F3" />
+          <SolidColorBrush x:Key="A2UiColorSurfaceBrush" Color="#1C1E22" />
+          <SolidColorBrush x:Key="A2UiColorOnSurfaceBrush" Color="#EEF0F3" />
+          <SolidColorBrush x:Key="A2UiColorPrimaryBrush" Color="#3F51B5" />
+          <SolidColorBrush x:Key="A2UiColorPrimaryHoverBrush" Color="#4C5FD5" />
+          <SolidColorBrush x:Key="A2UiColorOnPrimaryBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="A2UiColorAccentTextBrush" Color="#A9B8FF" />
+          <SolidColorBrush x:Key="A2UiColorSecondaryBrush" Color="#2A2D34" />
+          <SolidColorBrush x:Key="A2UiColorSecondaryHoverBrush" Color="#353942" />
+          <SolidColorBrush x:Key="A2UiColorOnSecondaryBrush" Color="#EEF0F3" />
+          <SolidColorBrush x:Key="A2UiColorBorderBrush" Color="#35383F" />
+          <SolidColorBrush x:Key="A2UiColorInputBrush" Color="#151619" />
+          <SolidColorBrush x:Key="A2UiColorOnInputBrush" Color="#EEF0F3" />
+          <SolidColorBrush x:Key="A2UiColorErrorBrush" Color="#F28B82" />
+          <SolidColorBrush x:Key="A2UiColorErrorHoverBrush" Color="#F6A59E" />
+          <SolidColorBrush x:Key="A2UiColorOnErrorBrush" Color="#450A0A" />
+          <SolidColorBrush x:Key="A2UiTextCaptionBrush" Color="#B9BEC8" />
+          <SolidColorBrush x:Key="A2UiTextFieldBorderBrush" Color="#767F90" />
+          <SolidColorBrush x:Key="A2UiTextFieldBorderFocusBrush" Color="#A9B8FF" />
+          <SolidColorBrush x:Key="A2UiCardBorderBrush" Color="Transparent" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+
+      <!-- Composer structural & typography tokens -->
+      <x:Double x:Key="A2UiFontSizeXs">13</x:Double>
+      <x:Double x:Key="A2UiFontSizeS">14</x:Double>
+      <x:Double x:Key="A2UiFontSizeM">16</x:Double>
+      <x:Double x:Key="A2UiFontSizeL">20</x:Double>
+      <x:Double x:Key="A2UiFontSizeXl">28</x:Double>
+      <x:Double x:Key="A2UiFontSize2Xl">32</x:Double>
+
+      <CornerRadius x:Key="A2UiBorderRadius">10</CornerRadius>
+
+      <Thickness x:Key="A2UiCardPadding">24</Thickness>
+      <CornerRadius x:Key="A2UiCardCornerRadius">24</CornerRadius>
+      <Thickness x:Key="A2UiCardBorderThickness">0</Thickness>
+
+      <Thickness x:Key="A2UiButtonPadding">18,10</Thickness>
+      <CornerRadius x:Key="A2UiButtonCornerRadius">24</CornerRadius>
+      <FontWeight x:Key="A2UiButtonFontWeight">Medium</FontWeight>
+
+      <CornerRadius x:Key="A2UiTextFieldCornerRadius">10</CornerRadius>
+
+      <Thickness x:Key="A2UiModalPadding">24</Thickness>
+      <CornerRadius x:Key="A2UiModalCornerRadius">24</CornerRadius>
+    </ResourceDictionary>
+  </Styles.Resources>
+
+  <!-- Composer explicitly paints the surface canvas background and outer padding -->
+  <Style Selector="a2ui|A2UiSurface">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorOnBackgroundBrush}" />
+    <Setter Property="Padding" Value="16" />
+  </Style>
+
+</Styles>

@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/A2Ui.Core/A2Ui.Core.csproj" />
+    <Project Path="src/A2Ui.Avalonia/A2Ui.Avalonia.csproj" />
+    <Project Path="src/A2Ui.Blazor/A2Ui.Blazor.csproj" />
+    <Project Path="src/A2Ui.Composer/A2Ui.Composer.csproj" />
+    <Project Path="src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj" />
+    <Project Path="src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/A2Ui.Avalonia.Composer.Host/A2Ui.Avalonia.Composer.Host.csproj" />
+    <Project Path="samples/A2Ui.Blazor.Composer.Host/A2Ui.Blazor.Composer.Host.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj" />
+  </Folder>
+</Solution>

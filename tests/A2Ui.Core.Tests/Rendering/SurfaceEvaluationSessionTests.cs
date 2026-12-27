@@ -368,7 +368,7 @@ public sealed class SurfaceEvaluationSessionTests
             registry,
             urlLauncher: urlLauncher,
             onUserAction: actions.Add,
-            onDataModelChanged: (path, val) => updates.Add((path, val)),
+            onDataModelChanged: args => updates.Add((args.Path, args.Value)),
             onRendererError: errors.Add
         );
 
@@ -417,7 +417,7 @@ public sealed class SurfaceEvaluationSessionTests
             surface,
             FunctionRegistry.CreateDefault(),
             logger: loggerFactory.CreateLogger<SurfaceEvaluationSession>(),
-            onDataModelChanged: (_, _) => changedCount++,
+            onDataModelChanged: _ => changedCount++,
             onRendererError: errors.Add
         );
 

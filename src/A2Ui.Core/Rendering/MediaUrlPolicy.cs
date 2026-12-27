@@ -14,15 +14,43 @@ namespace Blazejewicz.A2Ui.Core.Rendering;
 /// </param>
 /// <param name="allowedDataMediaTypes">
 /// Optional set of allowed <c>data:</c> image media types. When <see langword="null"/>,
-/// <see cref="DefaultAllowedDataMediaTypes"/> is used. Validated <c>audio/*</c> and
+/// <see cref="DefaultAllowedDataMediaTypes"/> is used. Explicit safe <c>audio/*</c> and
 /// <c>video/*</c> subtypes remain allowed when <c>data</c> is in <see cref="AllowedSchemes"/>;
-/// <c>image/svg+xml</c> and <c>text/html</c> are always rejected.
+/// <c>image/svg+xml</c>, <c>text/html</c>, and SVG-based media subtypes are always rejected.
+/// </param>
+/// <param name="maxDataUrlLength">
+/// Optional maximum allowed character length for <c>data:</c> URLs.
+/// Defaults to <see cref="DefaultMaxDataUrlLength"/>.
 /// </param>
 public sealed class MediaUrlPolicy(
     IReadOnlySet<string>? allowedSchemes = null,
-    IReadOnlySet<string>? allowedDataMediaTypes = null
+    IReadOnlySet<string>? allowedDataMediaTypes = null,
+    int maxDataUrlLength = MediaUrlPolicy.DefaultMaxDataUrlLength
 )
 {
+    /// <summary>
+    /// Gets the default maximum allowed character length for <c>data:</c> URLs (2,097,152 characters).
+    /// </summary>
+    public const int DefaultMaxDataUrlLength = 2 * 1024 * 1024;
+
+    private static readonly FrozenSet<string> s_safeAudioVideoDataMediaTypes = FrozenSet.ToFrozenSet(
+        [
+            "audio/mpeg",
+            "audio/mp3",
+            "audio/mp4",
+            "audio/ogg",
+            "audio/wav",
+            "audio/x-wav",
+            "audio/webm",
+            "audio/aac",
+            "audio/flac",
+            "video/mp4",
+            "video/webm",
+            "video/ogg",
+        ],
+        StringComparer.OrdinalIgnoreCase
+    );
+
     /// <summary>
     /// Gets the default set of allowed absolute URI schemes (<c>http</c>, <c>https</c>, <c>data</c>).
     /// </summary>
@@ -57,6 +85,13 @@ public sealed class MediaUrlPolicy(
         allowedDataMediaTypes is null ? DefaultAllowedDataMediaTypes : NormalizeSet(allowedDataMediaTypes);
 
     /// <summary>
+    /// Gets the maximum allowed character length for <c>data:</c> URLs.
+    /// </summary>
+    public int MaxDataUrlLength { get; } = maxDataUrlLength > 0
+        ? maxDataUrlLength
+        : throw new ArgumentOutOfRangeException(nameof(maxDataUrlLength), "Maximum data URL length must be positive.");
+
+    /// <summary>
     /// Validates whether <paramref name="rawUrl"/> is allowed by this policy and returns the parsed <see cref="Uri"/>.
     /// </summary>
     /// <param name="rawUrl">The raw URL string to evaluate.</param>
@@ -80,12 +115,9 @@ public sealed class MediaUrlPolicy(
         }
 
         // Reject strings containing any control character.
-        foreach (char c in rawUrl)
+        if (ContainsControlCharacters(rawUrl))
         {
-            if (char.IsControl(c))
-            {
-                return false;
-            }
+            return false;
         }
 
         // Reject backslash-prefixed paths (e.g., \\evil.com\x.png or \file).
@@ -94,8 +126,11 @@ public sealed class MediaUrlPolicy(
             return false;
         }
 
-        // Reject protocol-relative URLs (e.g., //evil.com/x.png).
-        if (rawUrl.StartsWith("//", StringComparison.Ordinal))
+        // Reject protocol-relative and WHATWG backslash-normalized URLs (e.g., //evil.com/x.png, /\evil.com/x.png).
+        if (
+            rawUrl.StartsWith("//", StringComparison.Ordinal)
+            || rawUrl.StartsWith("/\\", StringComparison.Ordinal)
+        )
         {
             return false;
         }
@@ -106,8 +141,9 @@ public sealed class MediaUrlPolicy(
             return false;
         }
 
-        // If it parses as an absolute URI, validate against the allowed scheme list.
-        if (Uri.TryCreate(rawUrl, UriKind.Absolute, out Uri? absoluteUri))
+        // RFC 3986 absolute URIs always start with a scheme letter, never '/'.
+        // Guarding !StartsWith('/') prevents Unix/macOS/WASM System.Uri from treating '/images/logo.png' as file:///.
+        if (!rawUrl.StartsWith('/') && Uri.TryCreate(rawUrl, UriKind.Absolute, out Uri? absoluteUri))
         {
             if (!this.AllowedSchemes.Contains(absoluteUri.Scheme))
             {
@@ -125,7 +161,7 @@ public sealed class MediaUrlPolicy(
                 return true;
             }
 
-            if (HasUserInfo(rawUrl, absoluteUri))
+            if (HasUserInfo(absoluteUri))
             {
                 return false;
             }
@@ -134,10 +170,16 @@ public sealed class MediaUrlPolicy(
             return true;
         }
 
-        // Reject scheme-like prefixes (colon before first slash/backslash/query) that did not parse as absolute.
+        // Reject backslashes in relative URLs (invalid per RFC 3986 and normalized to '/' by WHATWG browsers).
+        if (rawUrl.Contains('\\'))
+        {
+            return false;
+        }
+
+        // Reject scheme-like prefixes (colon before first delimiter) that did not parse as absolute.
         int colonIdx = rawUrl.IndexOf(':');
-        int slashIdx = rawUrl.IndexOfAny(['/', '\\', '?']);
-        if (colonIdx >= 0 && (slashIdx < 0 || colonIdx < slashIdx))
+        int delimIdx = rawUrl.IndexOfAny(['/', '?', '#']);
+        if (colonIdx >= 0 && (delimIdx < 0 || colonIdx < delimIdx))
         {
             return false;
         }
@@ -187,7 +229,7 @@ public sealed class MediaUrlPolicy(
 
     private bool IsSafeDataUrl(string url)
     {
-        if (!url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        if (url.Length > this.MaxDataUrlLength || !url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -220,44 +262,56 @@ public sealed class MediaUrlPolicy(
             return false;
         }
 
-        if (this.AllowedDataMediaTypes.Contains(mime.ToString()))
-        {
-            return true;
-        }
+        string mimeString = mime.ToString();
+        return this.AllowedDataMediaTypes.Contains(mimeString)
+            || s_safeAudioVideoDataMediaTypes.Contains(mimeString);
+    }
 
-        if (
-            !mime.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
-            && !mime.StartsWith("video/", StringComparison.OrdinalIgnoreCase)
-        )
+    /// <summary>
+    /// Returns <see langword="true"/> if <paramref name="value"/> contains any Unicode control character.
+    /// </summary>
+    /// <param name="value">The string to inspect.</param>
+    /// <returns><see langword="true"/> when at least one control character is present; otherwise, <see langword="false"/>.</returns>
+    public static bool ContainsControlCharacters(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        foreach (char c in value)
         {
-            return false;
-        }
-
-        ReadOnlySpan<char> subtype = mime[6..];
-        if (subtype.IsEmpty)
-        {
-            return false;
-        }
-
-        foreach (char c in subtype)
-        {
-            if (!char.IsAsciiLetterOrDigit(c) && c is not ('-' or '.' or '+' or '_'))
+            if (char.IsControl(c))
             {
-                return false;
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
-    private static bool HasUserInfo(string url, Uri uri)
+    /// <summary>
+    /// Returns <see langword="true"/> if an absolute <see cref="Uri"/> carries userinfo (including empty-userinfo
+    /// forms such as <c>https://@example.com/</c>). Trims leading whitespace before inspecting the authority segment.
+    /// </summary>
+    /// <param name="uri">The absolute URI to inspect.</param>
+    /// <returns><see langword="true"/> when userinfo or an <c>@</c> delimiter is present in the authority; otherwise, <see langword="false"/>.</returns>
+    public static bool HasUserInfo(Uri uri)
     {
+        ArgumentNullException.ThrowIfNull(uri);
+        if (!uri.IsAbsoluteUri)
+        {
+            return false;
+        }
+
         if (!string.IsNullOrEmpty(uri.UserInfo))
         {
             return true;
         }
 
-        ReadOnlySpan<char> afterScheme = url.AsSpan(uri.Scheme.Length);
+        ReadOnlySpan<char> trimmed = uri.OriginalString.AsSpan().TrimStart();
+        if (trimmed.Length <= uri.Scheme.Length)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> afterScheme = trimmed[uri.Scheme.Length..];
         if (!afterScheme.StartsWith("://", StringComparison.Ordinal))
         {
             return false;

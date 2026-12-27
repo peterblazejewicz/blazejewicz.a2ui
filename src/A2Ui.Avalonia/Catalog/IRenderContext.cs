@@ -93,6 +93,13 @@ public interface IRenderContext
     void UpdateDataModel(string path, string? value);
 
     /// <summary>
+    /// Write a string value back to the data model at the given JSON Pointer path,
+    /// attributing the mutation to <paramref name="componentId"/> when available.
+    /// </summary>
+    void UpdateDataModel(string path, string? value, string? componentId) =>
+        this.UpdateDataModel(path, value);
+
+    /// <summary>
     /// Write a typed JSON value (array, boolean, number, or string) back to the data model at the given JSON Pointer path.
     /// </summary>
     void UpdateDataModel(string path, JsonElement? value) =>
@@ -100,6 +107,13 @@ public interface IRenderContext
             path,
             value is { ValueKind: JsonValueKind.String } s ? s.GetString() : value?.GetRawText()
         );
+
+    /// <summary>
+    /// Write a typed JSON value back to the data model at the given JSON Pointer path,
+    /// attributing the mutation to <paramref name="componentId"/> when available.
+    /// </summary>
+    void UpdateDataModel(string path, JsonElement? value, string? componentId) =>
+        this.UpdateDataModel(path, value);
 
     /// <summary>
     /// Return the weight of a component by ID, or null if unknown / no weight set.

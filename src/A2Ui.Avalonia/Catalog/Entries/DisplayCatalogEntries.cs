@@ -8,9 +8,11 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 
-/// <summary>A2UI "Icon" → TextBlock with Unicode icon mapping.</summary>
-public sealed class IconCatalogEntry : ICatalogEntry
+/// <summary>A2UI "Icon" → PathIcon using validated SVG paths (with Unicode glyph fallback for unknown names).</summary>
+public sealed class IconCatalogEntry(A2UiAvaloniaOptions? options = null) : ICatalogEntry
 {
+    private readonly IIconPathProvider? _iconPathProvider = options?.IconPathProvider;
+
     /// <inheritdoc />
     public string ComponentType => "Icon";
 
@@ -19,13 +21,13 @@ public sealed class IconCatalogEntry : ICatalogEntry
     {
         var typed = (IconComponent)component;
         string? resolved = context.Resolve(typed.Name);
-        if (IconResolver.TryExtractSvgPath(typed.Name, resolved, out string? svgPath))
+        if (IconResolver.TryResolveSvgPath(typed.Name, resolved, out string? svgPath, this._iconPathProvider))
         {
             return new PathIcon
             {
                 Data = ParseGeometry(svgPath),
-                Width = 20,
-                Height = 20,
+                Width = 24,
+                Height = 24,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -34,7 +36,7 @@ public sealed class IconCatalogEntry : ICatalogEntry
         return new TextBlock
         {
             Text = IconResolver.ResolveGlyph(resolved),
-            FontSize = 20,
+            FontSize = 24,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
     }
@@ -44,7 +46,7 @@ public sealed class IconCatalogEntry : ICatalogEntry
     {
         var typed = (IconComponent)component;
         string? resolved = context.Resolve(typed.Name);
-        if (IconResolver.TryExtractSvgPath(typed.Name, resolved, out string? svgPath))
+        if (IconResolver.TryResolveSvgPath(typed.Name, resolved, out string? svgPath, this._iconPathProvider))
         {
             if (existing is not PathIcon pathIcon)
             {
@@ -129,7 +131,7 @@ public sealed class DividerCatalogEntry : ICatalogEntry
 /// <summary>A2UI "Video" → placeholder (Avalonia has no native video control).</summary>
 public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICatalogEntry
 {
-    private readonly A2UiAvaloniaOptions? _options = options;
+    private readonly MediaUrlPolicy _policy = options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default;
 
     /// <inheritdoc />
     public string ComponentType => "Video";
@@ -138,12 +140,11 @@ public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICa
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (VideoComponent)component;
-        var schemes = this._options?.AllowedMediaSchemes;
-        string urlText = MediaSecurityHelper.FormatSafeUrl(context.Resolve(typed.Url), schemes);
+        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
         string? poster = context.Resolve(typed.PosterUrl);
-        string? posterText = poster is not null ? MediaSecurityHelper.FormatSafeUrl(poster, schemes) : null;
+        string? posterText = poster is not null ? this._policy.FormatSafeUrl(poster) : null;
         string text = posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
-        return new TextBlock { Text = text, Classes = { "Caption" } };
+        return new TextBlock { Text = text, Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
     }
 
     /// <inheritdoc />
@@ -155,10 +156,9 @@ public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICa
             return false;
         }
 
-        var schemes = this._options?.AllowedMediaSchemes;
-        string urlText = MediaSecurityHelper.FormatSafeUrl(context.Resolve(typed.Url), schemes);
+        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
         string? poster = context.Resolve(typed.PosterUrl);
-        string? posterText = poster is not null ? MediaSecurityHelper.FormatSafeUrl(poster, schemes) : null;
+        string? posterText = poster is not null ? this._policy.FormatSafeUrl(poster) : null;
         tb.Text = posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
         return true;
     }
@@ -167,7 +167,7 @@ public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICa
 /// <summary>A2UI "AudioPlayer" → placeholder (Avalonia has no native audio control).</summary>
 public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null) : ICatalogEntry
 {
-    private readonly A2UiAvaloniaOptions? _options = options;
+    private readonly MediaUrlPolicy _policy = options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default;
 
     /// <inheritdoc />
     public string ComponentType => "AudioPlayer";
@@ -176,8 +176,8 @@ public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null)
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (AudioPlayerComponent)component;
-        string urlText = MediaSecurityHelper.FormatSafeUrl(context.Resolve(typed.Url), this._options?.AllowedMediaSchemes);
-        return new TextBlock { Text = $"[AudioPlayer: {urlText}]", Classes = { "Caption" } };
+        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
+        return new TextBlock { Text = $"[AudioPlayer: {urlText}]", Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
     }
 
     /// <inheritdoc />
@@ -189,7 +189,7 @@ public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null)
             return false;
         }
 
-        string urlText = MediaSecurityHelper.FormatSafeUrl(context.Resolve(typed.Url), this._options?.AllowedMediaSchemes);
+        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
         tb.Text = $"[AudioPlayer: {urlText}]";
         return true;
     }

@@ -12,10 +12,56 @@ export function closeModal(dialog) {
     }
 }
 
-export function openUrl(url) {
-    if (typeof url === "string" && url.length > 0) {
-        window.open(url, "_blank", "noopener,noreferrer");
+const ALLOWED_OPEN_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
+const CONTROL_CHAR_REGEX = /[\u0000-\u001F\u007F]/;
+
+function hasRawAuthorityUserInfo(trimmed, protocol) {
+    if (protocol !== "http:" && protocol !== "https:") {
+        return false;
     }
+
+    const schemeLength = protocol.length - 1;
+    const afterScheme = trimmed.slice(schemeLength);
+    if (!afterScheme.startsWith("://")) {
+        return false;
+    }
+
+    const rest = afterScheme.slice(3);
+    const endIdx = rest.search(/[/?#]/);
+    const authority = endIdx >= 0 ? rest.slice(0, endIdx) : rest;
+    return authority.includes("@");
+}
+
+export function openUrl(url) {
+    if (typeof url !== "string" || url.length === 0) {
+        return;
+    }
+
+    if (CONTROL_CHAR_REGEX.test(url)) {
+        return;
+    }
+
+    const trimmed = url.trim();
+    if (trimmed.length === 0) {
+        return;
+    }
+
+    let parsed;
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return;
+    }
+
+    if (!ALLOWED_OPEN_PROTOCOLS.has(parsed.protocol)) {
+        return;
+    }
+
+    if (parsed.username || parsed.password || hasRawAuthorityUserInfo(trimmed, parsed.protocol)) {
+        return;
+    }
+
+    window.open(parsed.href, "_blank", "noopener,noreferrer");
 }
 
 const weightObservers = new WeakMap();

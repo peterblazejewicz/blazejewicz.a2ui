@@ -20,10 +20,11 @@ public sealed class BasicExampleTests
     {
         RenderResult result = GalleryTestHelper.ReplayExample("basic/01_flight-status.json");
 
-        // Root is a Card → Border
+        // Root is a Card → Border styled by A2UiDefaultStyles (no local CornerRadius override)
         Assert.IsType<Border>(result.RootControl);
         var border = (Border)result.RootControl;
-        Assert.Equal(new global::Avalonia.CornerRadius(8), border.CornerRadius);
+        Assert.Contains("Card", border.Classes);
+        Assert.False(border.IsSet(Border.CornerRadiusProperty));
 
         // Data-bound text values
         List<TextBlock> texts = GalleryTestHelper.FindAll<TextBlock>(result.RootControl);
@@ -274,8 +275,9 @@ public sealed class BasicExampleTests
         List<TextBlock> texts = GalleryTestHelper.FindAll<TextBlock>(result.RootControl);
         Assert.Contains(texts, tb => tb.Text == "Enable notification");
         Assert.Contains(texts, tb => tb.Text == "Get alerts for order status changes");
-        // Icon check → ✔
-        Assert.Contains(texts, tb => tb.Text == "\u2714");
+        // Icon "check" renders as trim-safe PathIcon SVG geometry.
+        List<PathIcon> icons = GalleryTestHelper.FindAll<PathIcon>(result.RootControl);
+        Assert.Contains(icons, ic => ic.Data is not null);
 
         // Buttons: Yes and No
         List<Button> buttons = GalleryTestHelper.FindAll<Button>(result.RootControl);

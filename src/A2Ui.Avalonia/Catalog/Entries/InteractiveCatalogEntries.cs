@@ -4,7 +4,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Components;
@@ -219,14 +218,10 @@ public sealed class ModalCatalogEntry : ICatalogEntry
                 }
             }
 
-            // White rounded card wrapping the content
+            // Theme-aware rounded card wrapping the modal content (visual defaults live in Border.ModalCard).
             var border = new Border
             {
-                Background = new SolidColorBrush(Colors.White),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(16),
-                MinWidth = 300,
-                MaxWidth = 600,
+                Classes = { "ModalCard" },
                 Child = contentColumn,
             };
             popup.Child = border;

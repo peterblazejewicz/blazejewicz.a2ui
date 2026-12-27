@@ -3,7 +3,6 @@ using AGUI.Abstractions;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Blazejewicz.A2Ui.AgUi;
@@ -302,7 +301,9 @@ public sealed class V10AvaloniaPhaseTests
         var catalog = CatalogRegistry.CreateDefault();
         using var renderer = new A2UiRenderer(catalog, rpcHandler: rpcHandler);
         var settledTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        renderer.DataModelChanged += (_, _) => settledTcs.TrySetResult();
+        bool dataModelChangedFired = false;
+        renderer.RpcSettled += _ => settledTcs.TrySetResult();
+        renderer.DataModelChanged += (_, _) => dataModelChangedFired = true;
 
         (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
         UpdateComponents(manager, surface, [
@@ -333,6 +334,7 @@ public sealed class V10AvaloniaPhaseTests
         });
 
         await settledTcs.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(dataModelChangedFired);
         Assert.Equal("Hello from async Agent!", tb.Text);
     }
 
@@ -377,7 +379,7 @@ public sealed class V10AvaloniaPhaseTests
         try
         {
             var rootColumn = Assert.IsType<StackPanel>(host.Content);
-            var rowPanel = Assert.IsType<StackPanel>(rootColumn.Children[0]);
+            var rowPanel = Assert.IsAssignableFrom<StackPanel>(rootColumn.Children[0]);
             var statusBlock = Assert.IsType<TextBlock>(rootColumn.Children[1]);
             var textBox = Assert.IsType<TextBox>(rowPanel.Children[0]);
             var greetingBlock = Assert.IsType<TextBlock>(rowPanel.Children[1]);
@@ -597,18 +599,14 @@ public sealed class V10AvaloniaPhaseTests
         Assert.Equal(coreVersion, typeof(A2UiSurface).Assembly.GetName().Version);
 
         var surfaceControl = new A2UiSurface();
-        var styleInclude = Assert.Single(surfaceControl.Styles.OfType<StyleInclude>());
-        Assert.Equal(
-            new Uri("avares://Blazejewicz.A2Ui.Avalonia/Themes/A2UiDefaultStyles.axaml"),
-            styleInclude.Source
-        );
+        var defaultStyles = Assert.Single(surfaceControl.Styles.OfType<Themes.A2UiDefaultStyles>());
+        Assert.NotEmpty(defaultStyles);
 
         var window = new Window { Content = surfaceControl };
         window.Show();
         try
         {
-            var loadedStyles = Assert.IsType<Styles>(styleInclude.Loaded);
-            Assert.NotEmpty(loadedStyles);
+            Assert.NotEmpty(defaultStyles);
         }
         finally
         {
@@ -881,7 +879,7 @@ public sealed class V10AvaloniaPhaseTests
 
         var settledCount = 0;
         var secondSettleTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        renderer.DataModelChanged += (_, _) =>
+        renderer.RpcSettled += _ =>
         {
             if (Interlocked.Increment(ref settledCount) >= 2)
             {
@@ -972,7 +970,9 @@ public sealed class V10AvaloniaPhaseTests
         renderer.ErrorReported += (_, e) => errors.Add(e);
 
         var settledTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        renderer.DataModelChanged += (_, _) => settledTcs.TrySetResult();
+        bool dataModelChangedFired = false;
+        renderer.RpcSettled += _ => settledTcs.TrySetResult();
+        renderer.DataModelChanged += (_, _) => dataModelChangedFired = true;
 
         (SurfaceManager manager, Surface surface) = CreateSurface("s1", A2UiProtocol.BasicCatalogIdV10);
         UpdateComponents(manager, surface, [
@@ -993,6 +993,7 @@ public sealed class V10AvaloniaPhaseTests
         });
 
         await settledTcs.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        Assert.False(dataModelChangedFired);
 
         RendererToAgentMessage errorMsg = Assert.Single(errors);
         errorMsg.Validate();

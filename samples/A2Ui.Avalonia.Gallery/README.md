@@ -29,9 +29,9 @@ dotnet run --configuration Release
 * Dependency injection via Microsoft.Extensions.DependencyInjection
 * GalleryDataLoader reads specification JSON from the `Specs/` directory at runtime
 * GalleryViewModel feeds A2UI messages to `SurfaceManager.Process()`
-* `A2UiSurface` inherits `HostServices` from `GalleryWindow`, auto-refreshes on `Surface.Changed`, and forwards `UserAction` events to `GalleryViewModel`
+* `A2UiSurface` inherits `HostServices` from `GalleryWindow`, auto-refreshes on `Surface.Changed`, and forwards `UserAction` and `DataModelChanged` events to `GalleryViewModel`
 * Application styling via `Application.Resources` (dark theme)
-* Renderer styling via `A2UiDefaultStyles.axaml` (loaded by `A2UiSurface`)
+* Renderer styling via compiled `A2UiDefaultStyles` (`A2UiDefaultStyles.axaml`, loaded by `A2UiSurface`)
 
 ## Adding custom examples
 

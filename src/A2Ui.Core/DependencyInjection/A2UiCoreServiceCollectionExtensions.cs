@@ -71,10 +71,41 @@ public static class A2UiCoreServiceCollectionExtensions
                 surfaceManagerLifetime
             )
         );
-        services.TryAddSingleton<IFunctionRegistry>(static sp =>
-            FunctionRegistry.CreateDefault(sp.GetService<ILoggerFactory>())
-        );
+        services.TryAddSingleton<IFunctionRegistry>(BuildFunctionRegistry);
 
         return services;
+    }
+
+    /// <summary>
+    /// Registers a customization callback applied on top of <see cref="FunctionRegistryBuilder.CreateDefault"/>
+    /// when <see cref="IFunctionRegistry"/> is resolved from dependency injection.
+    /// Safe to call multiple times; callbacks run in registration order.
+    /// </summary>
+    /// <param name="services">The DI service collection to register into.</param>
+    /// <param name="configure">Callback customizing the <see cref="FunctionRegistryBuilder"/>.</param>
+    /// <returns>The same <paramref name="services"/> for chaining.</returns>
+    public static IServiceCollection AddA2UiFunctions(
+        this IServiceCollection services,
+        Action<FunctionRegistryBuilder> configure
+    )
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        services.AddSingleton(configure);
+        services.TryAddSingleton<IFunctionRegistry>(BuildFunctionRegistry);
+
+        return services;
+    }
+
+    private static FunctionRegistry BuildFunctionRegistry(IServiceProvider sp)
+    {
+        FunctionRegistryBuilder builder = FunctionRegistryBuilder.CreateDefault(sp.GetService<ILoggerFactory>());
+        foreach (Action<FunctionRegistryBuilder> configurator in sp.GetServices<Action<FunctionRegistryBuilder>>())
+        {
+            configurator(builder);
+        }
+
+        return builder.Build();
     }
 }

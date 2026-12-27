@@ -1,3 +1,4 @@
+@using Blazejewicz.A2Ui.Core.Rendering
 @implements IDisposable
 @inject IGalleryExampleSource ExampleSource
 @inject SurfaceManager SurfaceManager
@@ -195,9 +196,9 @@
         this.TrimLog();
     }
 
-    private void HandleDataModelChanged(string path)
+    private void HandleDataModelChanged(DataModelChangedEventArgs args)
     {
-        this._eventLog.Insert(0, $"DATA: {path}");
+        this._eventLog.Insert(0, $"DATA: {args.SurfaceId} {args.Path}");
         this.TrimLog();
     }
 

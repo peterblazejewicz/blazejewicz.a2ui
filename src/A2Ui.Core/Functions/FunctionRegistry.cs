@@ -32,6 +32,9 @@ public sealed class FunctionRegistry : IFunctionRegistry
     }
 
     /// <inheritdoc />
+    public IReadOnlyCollection<string> RegisteredFunctions => this._functions.Keys;
+
+    /// <inheritdoc />
     public bool IsRegistered(string functionName) => this._functions.ContainsKey(functionName);
 
     /// <inheritdoc />
@@ -147,26 +150,7 @@ public sealed class FunctionRegistry : IFunctionRegistry
     /// to opt into non-Basic helper functions.
     /// </summary>
     public static FunctionRegistry CreateDefault(ILoggerFactory? loggerFactory = null) =>
-        new FunctionRegistryBuilder()
-            .WithLoggerFactory(loggerFactory)
-            // Formatting
-            .Register("formatNumber", BuiltInFunctions.FormatNumber)
-            .Register("formatCurrency", BuiltInFunctions.FormatCurrency)
-            .Register("formatDate", BuiltInFunctions.FormatDate)
-            .Register("pluralize", (args, ctx) => BuiltInFunctions.Pluralize(args, ctx))
-            // Logical
-            .Register("and", BuiltInFunctions.And)
-            .Register("or", BuiltInFunctions.Or)
-            .Register("not", BuiltInFunctions.Not)
-            // Validation
-            .Register("required", BuiltInFunctions.Required)
-            .Register("email", BuiltInFunctions.Email)
-            .Register("regex", BuiltInFunctions.RegexMatch)
-            .Register("length", BuiltInFunctions.Length)
-            .Register("numeric", BuiltInFunctions.Numeric)
-            // Void
-            .Register("openUrl", (args, ctx) => BuiltInFunctions.OpenUrl(args, ctx))
-            .Build();
+        FunctionRegistryBuilder.CreateDefault(loggerFactory).Build();
 }
 
 /// <summary>
@@ -179,6 +163,40 @@ public sealed class FunctionRegistryBuilder
         Func<IReadOnlyDictionary<string, string?>, FunctionEvaluationContext?, string?>
     > _functions = [];
     private ILoggerFactory? _loggerFactory;
+
+    /// <summary>
+    /// Creates a new builder pre-loaded with the 13 A2UI Basic Catalog v1 functions.
+    /// </summary>
+    /// <param name="loggerFactory">Optional logger factory passed to the built registry.</param>
+    /// <returns>A builder initialized with Basic Catalog v1 functions.</returns>
+    public static FunctionRegistryBuilder CreateDefault(ILoggerFactory? loggerFactory = null) =>
+        new FunctionRegistryBuilder()
+            .WithLoggerFactory(loggerFactory)
+            .RegisterBasicCatalog();
+
+    /// <summary>
+    /// Registers the 13 A2UI Basic Catalog v1 functions (replacing any existing entries with the same names).
+    /// </summary>
+    /// <returns>This builder instance for chaining.</returns>
+    public FunctionRegistryBuilder RegisterBasicCatalog() =>
+        this
+            // Formatting
+            .RegisterOrReplace("formatNumber", BuiltInFunctions.FormatNumber)
+            .RegisterOrReplace("formatCurrency", BuiltInFunctions.FormatCurrency)
+            .RegisterOrReplace("formatDate", BuiltInFunctions.FormatDate)
+            .RegisterOrReplace("pluralize", static (args, ctx) => BuiltInFunctions.Pluralize(args, ctx))
+            // Logical
+            .RegisterOrReplace("and", BuiltInFunctions.And)
+            .RegisterOrReplace("or", BuiltInFunctions.Or)
+            .RegisterOrReplace("not", BuiltInFunctions.Not)
+            // Validation
+            .RegisterOrReplace("required", BuiltInFunctions.Required)
+            .RegisterOrReplace("email", BuiltInFunctions.Email)
+            .RegisterOrReplace("regex", BuiltInFunctions.RegexMatch)
+            .RegisterOrReplace("length", BuiltInFunctions.Length)
+            .RegisterOrReplace("numeric", BuiltInFunctions.Numeric)
+            // Void
+            .RegisterOrReplace("openUrl", static (args, ctx) => BuiltInFunctions.OpenUrl(args, ctx));
 
     /// <summary>Register a named function. Returns this for chaining.</summary>
     public FunctionRegistryBuilder Register(string name, Func<IReadOnlyDictionary<string, string?>, string?> fn)
@@ -201,6 +219,26 @@ public sealed class FunctionRegistryBuilder
             throw new ArgumentException($"Function '{name}' is already registered.", nameof(name));
         }
 
+        return this;
+    }
+
+    /// <summary>Register or replace a named function. Returns this for chaining.</summary>
+    public FunctionRegistryBuilder RegisterOrReplace(string name, Func<IReadOnlyDictionary<string, string?>, string?> fn)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(fn);
+        return this.RegisterOrReplace(name, (args, _) => fn(args));
+    }
+
+    /// <summary>Register or replace a named context-aware function. Returns this for chaining.</summary>
+    public FunctionRegistryBuilder RegisterOrReplace(
+        string name,
+        Func<IReadOnlyDictionary<string, string?>, FunctionEvaluationContext?, string?> fn
+    )
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(fn);
+        this._functions[name] = fn;
         return this;
     }
 
