@@ -4,6 +4,131 @@ All notable changes to `Blazejewicz.A2Ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While in pre-`1.0` (`0.x`), minor version bumps may contain intentional breaking API changes.
 
+## [Unreleased]
+
+Targets **`0.5.0`** (`<VersionPrefix>` remains `0.4.0` in `Directory.Build.props` until Milestone `002` completes).
+
+### Added
+- **Canonical W3C DTCG `2025.10` design tokens & generator:** Added `tokens/fluent2.tokens.json` and `tokens/composer.tokens.json` as the single source of truth for cross-renderer design tokens, paired with the zero-dependency pure-.NET generator `tools/A2Ui.TokenGen` (supporting `--check` drift verification).
+- **Fluent 2 visual pivot & WCAG 2.2 AA contrast verification:** Adopted Fluent 2 light/dark semantic defaults with a nested `Card` tonal and border hierarchy (`bg.surface-nested`, `stroke.card-nested`), verified against WCAG 2.2 AA across 46 foreground/background and non-text contrast pairs.
+- **Avalonia style opt-out & compiled token dictionaries:** Added `A2UiAvaloniaOptions.UseDefaultStyles` (`bool`, defaults to `true`) for clean opt-out and `Application.Styles`-level resource overrides, and added generated compiled `ResourceDictionary` types `A2UiTokens` and `A2UiComposerTokens` in `Blazejewicz.A2Ui.Avalonia.Themes`.
+- **Theming documentation:** Added [`docs/theming.md`](docs/theming.md) covering token overrides, Composer parity switching, and full theme replacement across Blazor and Avalonia.
+
+### Changed (Breaking Pre-`1.0` Changes & Migration)
+- **Removed unused `Avalonia.Themes.Fluent` dependency from `Blazejewicz.A2Ui.Avalonia`:** Consumers and test projects that rely on `FluentTheme` must reference `Avalonia.Themes.Fluent` directly (`tests/A2Ui.Avalonia.Tests` and `tests/A2Ui.Composer.Tests` now declare it directly).
+- **Semantic Fluent 2 token taxonomy (`0.4.0` → `0.5.0`):** Replaced `0.4.0` Blazor CSS custom properties and Avalonia resource keys (including `A2UiMonospaceFontFamily` → `A2UiFontFamilyMono` in `AvaloniaMarkdownHelper` and `A2UiAvaloniaOptions.MonospaceFontFamily` docs) with generated Fluent 2 semantic tokens.
+
+#### Blazor CSS Custom Property Migration (`0.4.0` → `0.5.0`)
+
+| `0.4.0` Token | `0.5.0` Token |
+|--------------|--------------|
+| `--a2ui-color-background` | `--a2ui-color-bg-canvas` |
+| `--a2ui-color-on-background` | `--a2ui-color-fg-default` |
+| `--a2ui-color-surface` | `--a2ui-color-bg-surface` |
+| *(new)* | `--a2ui-color-bg-surface-nested` |
+| `--a2ui-color-on-surface` | `--a2ui-color-fg-default` |
+| `--a2ui-color-primary` | `--a2ui-color-brand-bg` |
+| `--a2ui-color-primary-hover` | `--a2ui-color-brand-bg-hover` |
+| `--a2ui-color-primary-light` / `-dark` | *(removed; explicit tokens replace `color-mix`)* |
+| `--a2ui-color-on-primary` | `--a2ui-color-brand-fg` |
+| `--a2ui-color-accent-text` | `--a2ui-color-brand-text` |
+| `--a2ui-color-accent-text-hover` | `--a2ui-color-brand-text-hover` |
+| `--a2ui-color-secondary` | `--a2ui-color-bg-subtle` |
+| `--a2ui-color-secondary-light` / `-dark` | *(removed)* |
+| `--a2ui-color-secondary-hover` | `--a2ui-color-bg-subtle-hover` |
+| `--a2ui-color-on-secondary` | `--a2ui-color-fg-default` |
+| `--a2ui-color-border` | `--a2ui-color-stroke-default` |
+| `--a2ui-card-border` | `--a2ui-stroke-width-card solid var(--a2ui-color-stroke-card)` |
+| *(new)* | `--a2ui-color-stroke-card-nested` |
+| `--a2ui-textfield-border` | `--a2ui-stroke-width solid var(--a2ui-color-stroke-input)` |
+| `--a2ui-textfield-color-border-focus` | `--a2ui-color-stroke-focus` |
+| `--a2ui-border-width` | `--a2ui-stroke-width` |
+| `--a2ui-border-radius` | `--a2ui-radius-control` |
+| `--a2ui-card-border-radius` | `--a2ui-radius-card` |
+| `--a2ui-button-border-radius` | `--a2ui-radius-button` |
+| `--a2ui-textfield-border-radius` | `--a2ui-radius-input` |
+| `--a2ui-modal-border-radius` | `--a2ui-radius-modal` |
+| `--a2ui-color-input` | `--a2ui-color-bg-input` |
+| `--a2ui-color-on-input` | `--a2ui-color-fg-input` |
+| `--a2ui-color-error` | `--a2ui-color-danger-bg` / `--a2ui-color-danger-border` |
+| `--a2ui-color-error-hover` | `--a2ui-color-danger-bg-hover` |
+| `--a2ui-color-on-error` | `--a2ui-color-danger-fg` |
+| `--a2ui-color-error-bg` | `--a2ui-color-danger-surface` |
+| `--a2ui-color-error-text` | `--a2ui-color-danger-text` |
+| `--a2ui-color-warning` | `--a2ui-color-warning-border` |
+| `--a2ui-color-warning-bg` | `--a2ui-color-warning-surface` |
+| `--a2ui-color-warning-text` | `--a2ui-color-warning-text` |
+| `--a2ui-color-info` | `--a2ui-color-info-border` |
+| `--a2ui-color-info-bg` | `--a2ui-color-info-surface` |
+| `--a2ui-color-info-text` | `--a2ui-color-info-text` |
+| `--a2ui-text-caption-color` | `--a2ui-color-fg-muted` |
+| `--a2ui-grid-base` / `--a2ui-spacing-*` | `--a2ui-space-{xs,s,m,l,xl}` |
+| `--a2ui-font-family` | `--a2ui-font-family-base` |
+| `--a2ui-font-family-monospace` | `--a2ui-font-family-mono` |
+| `--a2ui-font-size` / `--a2ui-font-size-*` | `--a2ui-font-size-{xs,s,m,l,xl,2xl}` |
+| `--a2ui-line-height-headings` | `--a2ui-font-line-height-heading` |
+| `--a2ui-line-height-body` | `--a2ui-font-line-height-body` |
+| `--a2ui-button-font-weight` | `--a2ui-font-weight-button` |
+| `--a2ui-card-padding` | `--a2ui-control-card-padding` |
+| `--a2ui-button-padding` | `--a2ui-control-button-padding-y var(--a2ui-control-button-padding-x)` |
+| `--a2ui-textfield-padding` | `--a2ui-control-input-padding-y var(--a2ui-control-input-padding-x)` |
+| `--a2ui-modal-padding` | `--a2ui-control-modal-padding` |
+| `--a2ui-divider-spacing` | `--a2ui-control-divider-spacing` |
+| `--a2ui-control-min-height` | `--a2ui-control-min-height` |
+| `--a2ui-focus-ring` | `var(--a2ui-stroke-width-focus) solid var(--a2ui-color-stroke-focus)` |
+| `--a2ui-focus-offset` | `--a2ui-focus-offset` |
+| `--a2ui-card-box-shadow` | `0 2px 4px var(--a2ui-color-shadow-card)` |
+| `--a2ui-modal-box-shadow` | `0 10px 25px var(--a2ui-color-shadow-modal)` |
+| `--a2ui-modal-backdrop-bg` | `--a2ui-color-overlay-backdrop` |
+
+#### Avalonia Resource Key Migration (`0.4.0` → `0.5.0`)
+
+| `0.4.0` Key | `0.5.0` Key |
+|------------|------------|
+| `A2UiColorBackgroundBrush` | `A2UiColorBgCanvasBrush` |
+| `A2UiColorOnBackgroundBrush` | `A2UiColorFgDefaultBrush` |
+| `A2UiColorSurfaceBrush` | `A2UiColorBgSurfaceBrush` |
+| *(new)* | `A2UiColorBgSurfaceNestedBrush` |
+| `A2UiColorOnSurfaceBrush` | `A2UiColorFgDefaultBrush` |
+| `A2UiColorPrimaryBrush` | `A2UiColorBrandBgBrush` |
+| `A2UiColorPrimaryHoverBrush` | `A2UiColorBrandBgHoverBrush` |
+| `A2UiColorOnPrimaryBrush` | `A2UiColorBrandFgBrush` |
+| `A2UiColorAccentTextBrush` | `A2UiColorBrandTextBrush` |
+| `A2UiColorSecondaryBrush` | `A2UiColorBgSubtleBrush` |
+| `A2UiColorSecondaryHoverBrush` | `A2UiColorBgSubtleHoverBrush` |
+| `A2UiColorOnSecondaryBrush` | `A2UiColorFgDefaultBrush` |
+| `A2UiColorBorderBrush` | `A2UiColorStrokeDefaultBrush` |
+| `A2UiCardBorderBrush` | `A2UiColorStrokeCardBrush` |
+| *(new)* | `A2UiColorStrokeCardNestedBrush` |
+| `A2UiColorInputBrush` | `A2UiColorBgInputBrush` |
+| `A2UiColorOnInputBrush` | `A2UiColorFgInputBrush` |
+| `A2UiTextFieldBorderBrush` | `A2UiColorStrokeInputBrush` |
+| `A2UiTextFieldBorderFocusBrush` | `A2UiColorStrokeFocusBrush` |
+| `A2UiColorErrorBrush` | `A2UiColorDangerBgBrush` / `A2UiColorDangerBorderBrush` |
+| `A2UiColorErrorHoverBrush` | `A2UiColorDangerBgHoverBrush` |
+| `A2UiColorOnErrorBrush` | `A2UiColorDangerFgBrush` |
+| `A2UiColorWarningBrush` | `A2UiColorWarningTextBrush` / `A2UiColorWarningBorderBrush` |
+| `A2UiColorInfoBrush` | `A2UiColorInfoTextBrush` / `A2UiColorInfoBorderBrush` |
+| `A2UiTextCaptionBrush` | `A2UiColorFgMutedBrush` |
+| `A2UiMonospaceFontFamily` | `A2UiFontFamilyMono` |
+| `A2UiFontSize{Xs,S,M,L,Xl,2Xl}` | `A2UiFontSize{Xs,S,M,L,Xl,2Xl}` *(values updated to Fluent 2)* |
+| `A2UiBorderRadius` | `A2UiRadiusControl` |
+| `A2UiBorderThickness` | `A2UiStrokeWidth` |
+| `A2UiCardCornerRadius` | `A2UiRadiusCard` |
+| `A2UiCardBorderThickness` | `A2UiStrokeWidthCard` |
+| *(new)* | `A2UiStrokeWidthCardNested` |
+| `A2UiCardPadding` | `A2UiControlCardPadding` |
+| `A2UiButtonCornerRadius` | `A2UiRadiusButton` |
+| `A2UiButtonPadding` | `A2UiControlButtonPadding` (`Thickness`, composed from `control.button.padding-x` & `padding-y`) |
+| `A2UiButtonFontWeight` | `A2UiFontWeightButton` |
+| `A2UiTextFieldCornerRadius` | `A2UiRadiusInput` |
+| `A2UiTextFieldPadding` | `A2UiControlInputPadding` (`Thickness`, composed from `control.input.padding-x` & `padding-y`) |
+| `A2UiModalCornerRadius` | `A2UiRadiusModal` |
+| `A2UiModalPadding` | `A2UiControlModalPadding` |
+
+### Fixed
+- **CSS Cascade Layers override order:** Switched Blazor stylesheets from `@layer a2ui, a2ui.composer;` (where `a2ui.composer` was nested inside `a2ui` and always beaten by parent `@layer a2ui`) to sibling sublayers `@layer a2ui.base, a2ui.composer;` so `a2ui.composer` reliably overrides `a2ui.base` in both light and dark modes.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

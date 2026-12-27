@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Blazejewicz.A2Ui.TokenGen;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
@@ -12,6 +13,123 @@ public sealed class DesignTokenTests
 {
     private static readonly string s_repoRoot = Program.FindRepoRoot()
         ?? throw new InvalidOperationException("Could not locate repository root containing A2Ui.slnx.");
+
+    private static readonly string[] s_scannedRoots = ["src", "samples", "tests"];
+
+    private static readonly HashSet<string> s_scannedExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".cs",
+        ".razor",
+        ".axaml",
+        ".xaml",
+        ".css",
+        ".js",
+        ".html",
+        ".md",
+        ".json",
+    };
+
+    private static readonly string[] s_retiredV04TokenKeys =
+    [
+        // Retired Blazor CSS custom properties
+        "--a2ui-color-background",
+        "--a2ui-color-on-background",
+        "--a2ui-color-surface",
+        "--a2ui-color-on-surface",
+        "--a2ui-color-primary",
+        "--a2ui-color-primary-hover",
+        "--a2ui-color-primary-light",
+        "--a2ui-color-primary-dark",
+        "--a2ui-color-on-primary",
+        "--a2ui-color-accent-text",
+        "--a2ui-color-accent-text-hover",
+        "--a2ui-color-secondary",
+        "--a2ui-color-secondary-light",
+        "--a2ui-color-secondary-dark",
+        "--a2ui-color-secondary-hover",
+        "--a2ui-color-on-secondary",
+        "--a2ui-color-border",
+        "--a2ui-card-border",
+        "--a2ui-textfield-border",
+        "--a2ui-textfield-color-border-focus",
+        "--a2ui-border-width",
+        "--a2ui-border-radius",
+        "--a2ui-card-border-radius",
+        "--a2ui-button-border-radius",
+        "--a2ui-textfield-border-radius",
+        "--a2ui-modal-border-radius",
+        "--a2ui-color-input",
+        "--a2ui-color-on-input",
+        "--a2ui-color-error",
+        "--a2ui-color-error-hover",
+        "--a2ui-color-on-error",
+        "--a2ui-color-error-bg",
+        "--a2ui-color-error-text",
+        "--a2ui-color-warning",
+        "--a2ui-color-warning-bg",
+        "--a2ui-color-info",
+        "--a2ui-color-info-bg",
+        "--a2ui-text-caption-color",
+        "--a2ui-grid-base",
+        "--a2ui-spacing-xs",
+        "--a2ui-spacing-s",
+        "--a2ui-spacing-m",
+        "--a2ui-spacing-l",
+        "--a2ui-spacing-xl",
+        "--a2ui-font-family",
+        "--a2ui-font-family-monospace",
+        "--a2ui-font-size",
+        "--a2ui-line-height-headings",
+        "--a2ui-line-height-body",
+        "--a2ui-button-font-weight",
+        "--a2ui-card-padding",
+        "--a2ui-button-padding",
+        "--a2ui-textfield-padding",
+        "--a2ui-modal-padding",
+        "--a2ui-divider-spacing",
+        "--a2ui-focus-ring",
+        "--a2ui-card-box-shadow",
+        "--a2ui-modal-box-shadow",
+        "--a2ui-modal-backdrop-bg",
+
+        // Retired Avalonia resource keys
+        "A2UiColorBackgroundBrush",
+        "A2UiColorOnBackgroundBrush",
+        "A2UiColorSurfaceBrush",
+        "A2UiColorOnSurfaceBrush",
+        "A2UiColorPrimaryBrush",
+        "A2UiColorPrimaryHoverBrush",
+        "A2UiColorOnPrimaryBrush",
+        "A2UiColorAccentTextBrush",
+        "A2UiColorSecondaryBrush",
+        "A2UiColorSecondaryHoverBrush",
+        "A2UiColorOnSecondaryBrush",
+        "A2UiColorBorderBrush",
+        "A2UiCardBorderBrush",
+        "A2UiColorInputBrush",
+        "A2UiColorOnInputBrush",
+        "A2UiTextFieldBorderBrush",
+        "A2UiTextFieldBorderFocusBrush",
+        "A2UiColorErrorBrush",
+        "A2UiColorErrorHoverBrush",
+        "A2UiColorOnErrorBrush",
+        "A2UiColorWarningBrush",
+        "A2UiColorInfoBrush",
+        "A2UiTextCaptionBrush",
+        "A2UiMonospaceFontFamily",
+        "A2UiBorderRadius",
+        "A2UiBorderThickness",
+        "A2UiCardCornerRadius",
+        "A2UiCardBorderThickness",
+        "A2UiCardPadding",
+        "A2UiButtonCornerRadius",
+        "A2UiButtonPadding",
+        "A2UiButtonFontWeight",
+        "A2UiTextFieldCornerRadius",
+        "A2UiTextFieldPadding",
+        "A2UiModalCornerRadius",
+        "A2UiModalPadding",
+    ];
 
     [Fact]
     public void ParseAndResolve_CanonicalTokenSources_Produces74BaseTokensAndComposerOverlay()
@@ -266,5 +384,103 @@ public sealed class DesignTokenTests
         // Act & Assert - invalid CLI arguments
         Assert.Equal(1, Program.Main(["--unknown"]));
         Assert.Equal(1, Program.Main(["--root"]));
+    }
+
+    [Fact]
+    public void RetiredV04TokenKeys_DoNotAppearInSourceSamplesTestsOrThemingDocs()
+    {
+        // Arrange
+        string themingDocPath = Path.Combine(s_repoRoot, "docs", "theming.md");
+        Assert.True(File.Exists(themingDocPath), "Expected docs/theming.md to exist.");
+
+        string pattern = "(?<![A-Za-z0-9_-])("
+            + string.Join('|', s_retiredV04TokenKeys.OrderByDescending(static k => k.Length).Select(Regex.Escape))
+            + ")(?![A-Za-z0-9_-])";
+        Regex retiredKeyRegex = new(pattern, RegexOptions.CultureInvariant);
+
+        List<string> filesToScan = [];
+        foreach (string rootName in s_scannedRoots)
+        {
+            string rootPath = Path.Combine(s_repoRoot, rootName);
+            filesToScan.AddRange(EnumerateScannedFiles(rootPath));
+        }
+
+        filesToScan.Add(themingDocPath);
+
+        // Act
+        List<string> violations = [];
+        foreach (string file in filesToScan)
+        {
+            string relativePath = Path.GetRelativePath(s_repoRoot, file).Replace('\\', '/');
+            bool isTestCSharpFile = relativePath.StartsWith("tests/", StringComparison.OrdinalIgnoreCase)
+                && file.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
+
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i];
+                foreach (Match match in retiredKeyRegex.Matches(line))
+                {
+                    if (isTestCSharpFile && IsNegativeAssertionForKey(line, match.Value))
+                    {
+                        continue;
+                    }
+
+                    violations.Add($"{relativePath}:{i + 1}: {match.Value}");
+                }
+            }
+        }
+
+        // Assert
+        Assert.True(
+            violations.Count == 0,
+            "Retired 0.4.0 token keys must not appear in src/, samples/, tests/, or docs/theming.md:\n"
+                + string.Join('\n', violations)
+        );
+    }
+
+    private static IEnumerable<string> EnumerateScannedFiles(string rootPath)
+    {
+        foreach (string file in Directory.EnumerateFiles(rootPath, "*", SearchOption.AllDirectories))
+        {
+            if (!s_scannedExtensions.Contains(Path.GetExtension(file)))
+            {
+                continue;
+            }
+
+            string relativePath = Path.GetRelativePath(s_repoRoot, file).Replace('\\', '/');
+            if (ShouldSkipRelativePath(relativePath))
+            {
+                continue;
+            }
+
+            yield return file;
+        }
+    }
+
+    private static bool ShouldSkipRelativePath(string relativePath)
+    {
+        string[] segments = relativePath.Split('/');
+        foreach (string segment in segments)
+        {
+            if (segment.Equals("bin", StringComparison.OrdinalIgnoreCase)
+                || segment.Equals("obj", StringComparison.OrdinalIgnoreCase)
+                || segment.Equals("node_modules", StringComparison.OrdinalIgnoreCase)
+                || segment.Equals("TestResults", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return segments[^1].Equals("CHANGELOG.md", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(relativePath, "tests/A2Ui.Core.Tests/DesignTokenTests.cs", StringComparison.OrdinalIgnoreCase)
+            || relativePath.StartsWith("docs/assessment/", StringComparison.OrdinalIgnoreCase)
+            || relativePath.StartsWith("docs/ideas/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool IsNegativeAssertionForKey(string line, string key)
+    {
+        string trimmed = line.TrimStart();
+        return trimmed.StartsWith($"Assert.DoesNotContain(\"{key}\"", StringComparison.Ordinal);
     }
 }
