@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0-preview.1] - 2026-12-27 *(preview Composer packages only)*
+
+Independent preview release for `Blazejewicz.A2Ui.Composer`, `Blazejewicz.A2Ui.Composer.Blazor`, and `Blazejewicz.A2Ui.Composer.Avalonia` (outside `lock-step:a2ui`; core `lock-step:a2ui` packages remain at `0.5.0`).
+
+### Added
+- **Shared Basic Catalog `v1` Composer data helper (`BasicCatalogComposerData`):** Extracted reusable, non-mutating `CreateDefaultComponentUsages()` (all 18 Basic Catalog `v1` components with `MediaUrlPolicy`/CSP-safe media), `CreateDefaultDemos()` (5 curated `v1.0` demos retaining `"Interactive Button"` and `"Profile Form"`, plus `"Validated Signup Form"`, `"Tabs, List & Modal"`, and `"Media & Icons Showcase"`), `PopulateBasicCatalogDefaults`, and additive `MergeCustomCatalog`.
+- **End-to-end `HIGHLIGHT_COMPONENT` support across both renderers:** Wired strict-CSP zero-layout-shift highlighting in `A2Ui.Composer.Blazor` (`outline` + escaped `::after attr(data-a2ui-highlight-label)` via `a2ui-composer-host.css` and exact-equality JS matching) and `AdornerLayer`-based zero-layout-shift highlighting with `ActiveHighlight` in `A2Ui.Composer.Avalonia` (re-resolving theme brushes on `SET_THEME` and preserving `host.Content`).
+- **Runtime `?preset=fluent2|composer` theme preset switching:** Added pure-BCL `ComposerThemePreset` / `ComposerThemePresetParser`, CSP-safe external `preset-init.js` on Blazor (skipping `a2ui-composer.css` on default `fluent2`), and `args[0]` parsing on Avalonia, orthogonal to `SET_THEME` (`light`/`dark`) and preserving `?origin=`.
+- **Node.js LTS tooling pin & DX guide:** Added root `.nvmrc` (`24`), switched `.github/workflows/composer-nightly.yml` to `node-version-file: .nvmrc`, added `ArchitectureInvariantTests.NodeToolingPin_MatchesNvmrcComposerPinAndWorkflows` (keeping core `.NET` builds 100% Node-free), and published [`docs/composer-dx.md`](docs/composer-dx.md) alongside updated [`docs/theming.md`](docs/theming.md).
+
+### Changed
+- **Default `SupportsHighlight = true` on UI Composer hosts:** `AddA2UiComposerBlazor` and `AddA2UiComposerAvalonia` now default `A2UiComposerOptions.SupportsHighlight` to `true` before invoking caller `configure` (overridable to `false`), while bare `AddA2UiComposer` / `A2UiComposerOptions` keeps `false` for headless sessions.
+- **Refactored both WASM Composer sample hosts:** `A2Ui.Blazor.Composer.Host` and `A2Ui.Avalonia.Composer.Host` now delegate default catalog, demo, and component usage setup to `BasicCatalogComposerData.PopulateBasicCatalogDefaults`.
+
 ## [0.5.0] - 2026-12-27
 
 Lock-step release for `lock-step:a2ui` (`AgUi.Protocol`, `A2Ui.Core`, `A2Ui.AgUi`, `A2Ui.Avalonia`, `A2Ui.Blazor`). Preview Composer packages (`A2Ui.Composer`, `A2Ui.Composer.Blazor`, `A2Ui.Composer.Avalonia`) remain independent at `0.1.0-preview.1`.
