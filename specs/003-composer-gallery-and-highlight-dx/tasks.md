@@ -139,10 +139,10 @@ description: "Task list for 003-composer-gallery-and-highlight-dx"
 
 **Purpose**: Final `quickstart.md` validation sweep, scope/hygiene audit, and closing gate
 
-- [ ] T041 Run `quickstart.md` validation sweep verifying zero edits to `specification/`, `catalogs/basic/v1/`, `conformance/`, and `.specify/memory/constitution.md`, zero `package.json`, zero `.github/workflows/pages.yml`, zero planning IDs in source comments, and run optional Layer 4 `node tools/verify-real-composer.mjs` (plus manual Chromium Chrome 142+ LNA note check if Composer build/browser available; record exact outcome or skip reason)
-- [ ] T042 Verification gate (Polish): `tools/verify.ps1 -Wasm` (or `bash tools/verify.sh --wasm`; add `-E2E`/`--e2e` if any shared `A2Ui.Blazor` files changed) passes with zero warnings
-- [ ] T043 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the polish diff (skip if no files changed during Polish); fix blocking findings and re-run the verification gate
-- [ ] T044 Auto-commit (Polish): if Polish modified any tracked files, verify `git status --short` has no unrelated changes, stage only this phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T041 Run `quickstart.md` validation sweep verifying zero edits to `specification/`, `catalogs/basic/v1/`, `conformance/`, and `.specify/memory/constitution.md`, zero `package.json`, zero `.github/workflows/pages.yml`, zero planning IDs in source comments, and run optional Layer 4 `node tools/verify-real-composer.mjs` (plus manual Chromium Chrome 142+ LNA note check if Composer build/browser available; record exact outcome or skip reason)
+- [X] T042 Verification gate (Polish): `tools/verify.ps1 -Wasm` (or `bash tools/verify.sh --wasm`; add `-E2E`/`--e2e` if any shared `A2Ui.Blazor` files changed) passes with zero warnings
+- [X] T043 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the polish diff (skip if no files changed during Polish); fix blocking findings and re-run the verification gate
+- [X] T044 Auto-commit (Polish): if Polish modified any tracked files, verify `git status --short` has no unrelated changes, stage only this phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 ---
 
