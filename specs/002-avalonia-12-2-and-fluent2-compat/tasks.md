@@ -119,11 +119,11 @@ description: "Task list for 002-avalonia-12-2-and-fluent2-compat"
 
 **Purpose**: Final cross-cutting validation, upstream/scope diff audit, formatting cleanup, and closing gate
 
-- [ ] T034 Run all `specs/002-avalonia-12-2-and-fluent2-compat/quickstart.md` validation scenarios (including Debug builds of `samples/A2Ui.Avalonia.Gallery` and `samples/A2Ui.Avalonia.Shell`, `ArchitectureInvariantTests`, `DesignTokenTests`, and `git diff` audit confirming zero edits to `specification/`, `catalogs/basic/v1/`, `conformance/`, `A2UiRowPanel` in `src/A2Ui.Avalonia/Catalog/Entries/LayoutCatalogEntries.cs`, or Composer bridge protocol, and zero SpecKit planning IDs in C#/Razor/JS comments)
-- [ ] T035 Perform any minor formatting or code-clarity cleanup (`dotnet format A2Ui.slnx` / `dotnet format A2Ui.Wasm.slnx` if needed) without changing behavior
-- [ ] T036 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings
-- [ ] T037 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any polish diff (or record clean no-op if no files changed)
-- [ ] T038 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only this phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push (skip cleanly if Polish produced no file diffs)
+- [X] T034 Run all `specs/002-avalonia-12-2-and-fluent2-compat/quickstart.md` validation scenarios (including Debug builds of `samples/A2Ui.Avalonia.Gallery` and `samples/A2Ui.Avalonia.Shell`, `ArchitectureInvariantTests`, `DesignTokenTests`, and `git diff` audit confirming zero edits to `specification/`, `catalogs/basic/v1/`, `conformance/`, `A2UiRowPanel` in `src/A2Ui.Avalonia/Catalog/Entries/LayoutCatalogEntries.cs`, or Composer bridge protocol, and zero SpecKit planning IDs in C#/Razor/JS comments)
+- [X] T035 Perform any minor formatting or code-clarity cleanup (`dotnet format A2Ui.slnx` / `dotnet format A2Ui.Wasm.slnx` if needed) without changing behavior
+- [X] T036 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings
+- [X] T037 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any polish diff (or record clean no-op if no files changed)
+- [X] T038 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only this phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push (skip cleanly if Polish produced no file diffs)
 
 ---
 
