@@ -403,3 +403,9 @@ $RECYCLE.BIN/
 /REVIEW.md
 /docs/assessment/
 /tasks/
+
+# Spec Kit & Python script runtime artifacts
+__pycache__/
+*.pyc
+.specify/workflows/runs/
+

@@ -18,8 +18,12 @@ A2UI/                               <- repo root
 +-- README.md                        <- architecture, catalog overview, and quickstart
 +-- TELEMETRY.md                     <- ActivitySource and LoggerMessage observability guide
 +-- tools/pack.sh                    <- committed and --local NuGet packaging script (lock-step:a2ui)
++-- tools/verify.ps1, verify.sh      <- single-command format, build, and test verification gates
++-- .githooks/pre-commit             <- opt-in staged-copy check (`git config core.hooksPath .githooks`)
 +-- .mcp.json                        <- project-scoped MCP server definitions
-+-- .agents/skills/                  <- project-scoped agent skills
++-- .specify/                        <- SpecKit constitution, hooks, overrides, bug triage
++-- specs/                           <- per-feature SDD specs, plans, and task lists
++-- .agents/skills/                  <- project-scoped agent skills (incl. spec-fact-check, speckit-*)
 |
 +-- src/                             <- Library projects (all <IsAotCompatible>true</IsAotCompatible>, browser platform enabled)
 |   +-- A2Ui.Core/                   <- A2UI messages, validation, SurfaceManager, DataModel, FunctionRegistry (14 Basic v1 + 12 opt-in), RpcHandler, Core.Rendering
@@ -72,3 +76,5 @@ A2UI/                               <- repo root
 | `specification/` | Authoritative protocol specs and JSON schemas (`v0_9`, `v0_9_1`, `v1_0`) |
 | `catalogs/basic/v1/` | Authoritative `v1.0` Basic Catalog schemas and golden examples |
 | `conformance/` | Core, E2E, and adapter conformance test fixtures |
+| `.specify/` | SpecKit (`v1.5.0`) constitution, hooks (`.specify/extensions.yml`), template overrides, and bug triage (`.specify/bugs/`) |
+| `specs/` | Per-feature Spec-Driven Development artifacts (`spec.md`, `plan.md`, `tasks.md`, etc.) |

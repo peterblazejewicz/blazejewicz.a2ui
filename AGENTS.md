@@ -60,11 +60,15 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
   * `A2Ui.Avalonia.Composer.Host/`: Standalone static Avalonia WebAssembly host for A2UI Composer (`net10.0-browser`, in `A2Ui.Wasm.slnx`; requires `wasm-tools-net10`).
 * `A2Ui.slnx` / `A2Ui.Wasm.slnx`: Main solution (21 projects) and isolated WASM host/E2E solution (3 WASM-specific projects plus referenced libraries).
 * `tools/pack.sh`: Lockstep NuGet packaging script for the `lock-step:a2ui` train supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
+* `tools/verify.ps1` & `tools/verify.sh`: Single-command verification gates running format verification, Release build, and Tier 0/1 tests (with optional `-E2E`/`--e2e` and `-Wasm`/`--wasm` flags).
+* `.githooks/pre-commit`: Opt-in staged-copy check blocking commits when a staged build input also has unstaged working-tree edits (enable per clone via `git config core.hooksPath .githooks`).
 * `README.md`, `CHANGELOG.md`, `TELEMETRY.md`: Architecture overview, changelog, and observability reference.
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
 * `catalogs/basic/v1/`: v1.0 Basic Catalog specification and golden example payloads.
 * `conformance/`: Upstream conformance schema and test suites (`core/`, `e2e/`, `adapter/markdown_subset.yaml`).
-* `.agents/skills/`: Project-scoped agent skills (`build-and-test`, `project-structure`, `review-spec`, `sync-upstream-specs`).
+* `.specify/`: SpecKit (`v1.5.0`) configuration, project constitution (`.specify/memory/constitution.md`), agent-executed hooks (`.specify/extensions.yml`), template overrides (`.specify/templates/overrides/`), and bug triage reports (`.specify/bugs/`).
+* `specs/`: Per-feature Spec-Driven Development artifacts (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, `tasks.md`).
+* `.agents/skills/`: Project-scoped agent skills (`build-and-test`, `project-structure`, `review-spec`, `sync-upstream-specs`, `spec-fact-check`, and `speckit-*` workflow skills).
 
 ## 4. Engineering standards and tooling
 
@@ -77,7 +81,7 @@ All projects in this repository build on the .NET 11 SDK (`11.0.101` via `global
 * Testing platform: Tests run on the Microsoft Testing Platform (MTP) with xUnit v3.
 * Static analysis: Managed by Roslyn analyzers (`Microsoft.CodeAnalysis.NetAnalyzers` and `Roslynator.Analyzers`).
 
-Canonical verification commands:
+Canonical verification commands (wrapped by `tools/verify.ps1` and `tools/verify.sh`, with optional `-E2E`/`--e2e` and `-Wasm`/`--wasm` flags):
 
 ```bash
 dotnet format A2Ui.slnx --verify-no-changes
@@ -118,3 +122,20 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 * Manual `RenderTreeBuilder` sequence numbers must be compile-time literals scoped with `OpenRegion`/`CloseRegion` (never `sequence++`, per Microsoft Blazor `ASP0006`).
 * Blazor `[Inject]` ignores C# nullable annotations (`?`); keep `@inject` for required services only and resolve optional services through `IServiceProvider.GetService<T>()`.
 * Maintain strict CSP (`style-src 'self'` without `'unsafe-inline'`): zero `MarkupString` and zero inline `style="..."` attributes; apply dynamic numeric styles (such as `data-a2ui-weight`) via CSSOM in `a2ui-interop.js`.
+
+## 6. Spec-Driven Development (SpecKit)
+
+The repository uses SpecKit (`v1.5.0`) with project governance in `.specify/memory/constitution.md`:
+
+* **Authority order**: Upstream references (`specification/`, `catalogs/basic/v1/`, `conformance/`) → `AGENTS.md` → `.specify/memory/constitution.md` → build/package config (`global.json`, `Directory.Build.*`, `Directory.Packages.props`, `A2Ui.slnx`, `A2Ui.Wasm.slnx`) → feature/bug artifacts (`spec.md`, `plan.md`, `assessment.md`).
+* **Agent-executed hooks (`.specify/extensions.yml`)**: Hooks are executed by the agent following SpecKit skill instructions (not by the Specify CLI).
+  * `spec-fact-check` (`.agents/skills/spec-fact-check/SKILL.md`, mandatory one-pass fresh-context subagent): runs on `after_specify`, `after_clarify`, `after_plan`, and `after_bug_assess`.
+  * `cupid` `guard` (mandatory): runs on `before_implement` and `before_bug_fix` before the first edit.
+  * `cupid` `review` via `cupid-reviewer` (mandatory): runs on `after_implement` and `after_bug_fix`; verify every finding against code, tests, and spec/assessment (`confirmed` or `refuted` with `file:line`) before applying or recommending changes.
+  * `code-review-and-quality` (optional): offered on `after_implement`.
+* **Vertical-slice delivery cadence (`/speckit-implement`)**: Each standalone phase (Setup + Foundational, each User Story, and Polish) completes three steps before the next begins:
+  1. Verification gate: `tools/verify.ps1` / `tools/verify.sh` passes with zero warnings (add `-E2E`/`--e2e` and/or `-Wasm`/`--wasm` when Blazor UI/interop or WASM/Composer paths change).
+  2. Fresh-context review gate: read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against its tasks, cited spec/contract sections, and `.specify/memory/constitution.md`, checking (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run the verification gate.
+  3. Auto-commit: stage only that phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), never use `--no-verify`, never push, and create no branch unless requested. Skip auto-commit only when the plan, tasks, or user prompt explicitly disables commits.
+* **Template overrides**: Custom templates live under `.specify/templates/overrides/` (`spec-template.md`, `tasks-template.md`; do not edit vendored base templates in `.specify/templates/`).
+* **No planning IDs in source comments**: C#, Razor, and JS comments must describe behavior or constraints without referencing SpecKit IDs or filenames (`FR-nnn`, `SC-nnn`, `US<n>`, `T001`, `research.md`, `plan.md`, `tasks.md`). Enforced alongside Blazor CSP, `#if BROWSER`, and `.csproj` metadata invariants by `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs`.

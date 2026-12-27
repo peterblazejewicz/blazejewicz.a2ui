@@ -1,0 +1,67 @@
+installed:
+- bug
+settings:
+  auto_execute_hooks: true
+hooks:
+  after_specify:
+  - extension: project
+    command: spec-fact-check
+    enabled: true
+    optional: false
+    prompt: Fact-check the spec draft (mode specify)
+    description: One-pass fresh-context fact-check of the spec draft
+  after_clarify:
+  - extension: project
+    command: spec-fact-check
+    enabled: true
+    optional: false
+    prompt: Fact-check the clarified spec (mode clarify)
+    description: One-pass fresh-context fact-check of the clarified spec
+  after_plan:
+  - extension: project
+    command: spec-fact-check
+    enabled: true
+    optional: false
+    prompt: Fact-check the plan artifacts (mode plan)
+    description: One-pass fresh-context fact-check of the plan artifacts
+  after_bug_assess:
+  - extension: project
+    command: spec-fact-check
+    enabled: true
+    optional: false
+    prompt: Fact-check the bug assessment (mode bug-assess)
+    description: One-pass fresh-context fact-check of the bug assessment
+  before_implement:
+  - extension: project
+    command: cupid:guard
+    enabled: true
+    optional: false
+    prompt: Load and follow the cupid over-engineering guard skill (guard) before making the first edit
+    description: Over-engineering guard (cupid plugin)
+  after_implement:
+  - extension: project
+    command: cupid:review
+    enabled: true
+    optional: false
+    prompt: Run the cupid review skill (cupid-reviewer subagent) over the implementation range (main...HEAD on a feature branch, else <commit before the run>..HEAD); verify every finding against the code, tests, and spec (confirmed or refuted, file:line) before applying or recommending changes
+    description: Over-engineering and CUPID review (cupid plugin)
+  - extension: project
+    command: code-review-and-quality
+    enabled: true
+    optional: true
+    prompt: Run a multi-axis code review of the full implementation diff?
+    description: Multi-axis code review
+  before_bug_fix:
+  - extension: project
+    command: cupid:guard
+    enabled: true
+    optional: false
+    prompt: Load and follow the cupid over-engineering guard skill (guard) before making the first edit
+    description: Over-engineering guard (cupid plugin)
+  after_bug_fix:
+  - extension: project
+    command: cupid:review
+    enabled: true
+    optional: false
+    prompt: Run the cupid review skill (cupid-reviewer subagent) over the bug-fix diff/commit; verify every finding against the code, tests, and assessment.md (confirmed or refuted, file:line) before applying or recommending changes
+    description: Over-engineering and CUPID review (cupid plugin)
