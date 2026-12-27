@@ -9,7 +9,7 @@ namespace Blazejewicz.A2Ui.Composer.Blazor;
 /// <param name="jsRuntime">Asynchronous Blazor JS runtime.</param>
 public sealed class BlazorComposerBridgeTransport(IJSRuntime jsRuntime) : IComposerBridgeTransport
 {
-    private const string ModulePath = "./_content/Blazejewicz.A2Ui.Composer.Blazor/js/a2ui-composer-blazor.js";
+    internal const string ModulePath = "./_content/Blazejewicz.A2Ui.Composer.Blazor/js/a2ui-composer-blazor.js";
 
     private readonly IJSRuntime _jsRuntime = jsRuntime ?? throw new ArgumentNullException(nameof(jsRuntime));
     private Task<IJSObjectReference>? _moduleTask;
@@ -185,7 +185,7 @@ public sealed class BlazorComposerBridgeTransport(IJSRuntime jsRuntime) : ICompo
         }
     }
 
-    private static bool IsDisconnectedOrCanceled(Exception ex) =>
+    internal static bool IsDisconnectedOrCanceled(Exception ex) =>
         ex is JSDisconnectedException or InvalidOperationException or ObjectDisposedException or TaskCanceledException;
 
     private sealed class InboundCallbackAdapter(Func<string, ValueTask> handler)

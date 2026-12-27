@@ -431,13 +431,45 @@ public sealed class ComposerBridgeSessionTests
     }
 
     [Fact]
-    public void AddA2UiComposerBlazor_DefaultsSupportsHighlightToFalse()
+    public void AddA2UiComposer_DefaultsSupportsHighlightToFalse_AndAllowsOptIn()
     {
-        var services = new ServiceCollection();
-        services.AddA2UiComposerBlazor();
-        using ServiceProvider sp = services.BuildServiceProvider();
-        A2UiComposerOptions options = sp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value;
-        Assert.False(options.SupportsHighlight);
+        var defaultServices = new ServiceCollection();
+        defaultServices.AddA2UiComposer();
+        using ServiceProvider defaultSp = defaultServices.BuildServiceProvider();
+        Assert.False(defaultSp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value.SupportsHighlight);
+
+        var optInServices = new ServiceCollection();
+        optInServices.AddA2UiComposer(options => options.SupportsHighlight = true);
+        using ServiceProvider optInSp = optInServices.BuildServiceProvider();
+        Assert.True(optInSp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value.SupportsHighlight);
+    }
+
+    [Fact]
+    public void AddA2UiComposerBlazor_DefaultsSupportsHighlightToTrue_AndAllowsOptOut()
+    {
+        var defaultServices = new ServiceCollection();
+        defaultServices.AddA2UiComposerBlazor();
+        using ServiceProvider defaultSp = defaultServices.BuildServiceProvider();
+        Assert.True(defaultSp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value.SupportsHighlight);
+
+        var optOutServices = new ServiceCollection();
+        optOutServices.AddA2UiComposerBlazor(options => options.SupportsHighlight = false);
+        using ServiceProvider optOutSp = optOutServices.BuildServiceProvider();
+        Assert.False(optOutSp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value.SupportsHighlight);
+    }
+
+    [Fact]
+    public void AddA2UiComposerAvalonia_DefaultsSupportsHighlightToTrue_AndAllowsOptOut()
+    {
+        var defaultServices = new ServiceCollection();
+        defaultServices.AddA2UiComposerAvalonia();
+        using ServiceProvider defaultSp = defaultServices.BuildServiceProvider();
+        Assert.True(defaultSp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value.SupportsHighlight);
+
+        var optOutServices = new ServiceCollection();
+        optOutServices.AddA2UiComposerAvalonia(options => options.SupportsHighlight = false);
+        using ServiceProvider optOutSp = optOutServices.BuildServiceProvider();
+        Assert.False(optOutSp.GetRequiredService<IOptions<A2UiComposerOptions>>().Value.SupportsHighlight);
     }
 
     private static ComposerBridgeSession CreateSession(FakeComposerTransport transport, A2UiComposerOptions options) =>

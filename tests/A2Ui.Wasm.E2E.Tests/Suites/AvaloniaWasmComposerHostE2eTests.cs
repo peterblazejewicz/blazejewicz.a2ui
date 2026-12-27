@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Blazejewicz.A2Ui.Composer;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Wasm.E2E.Tests.Fixtures;
 using Microsoft.Playwright;
 using Xunit;
@@ -33,9 +34,17 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
             {
                 IPage page = await context.NewPageAsync().ConfigureAwait(true);
                 var pageErrors = new List<string>();
+                var consoleErrors = new List<string>();
                 var cspViolations = new List<string>();
                 int brotliResponses = 0;
 
+                page.Console += (_, msg) =>
+                {
+                    if (msg.Type == "error")
+                    {
+                        consoleErrors.Add(msg.Text);
+                    }
+                };
                 page.PageError += (_, err) => pageErrors.Add(err);
                 await page.ExposeFunctionAsync("__reportCspViolation", (string detail) => cspViolations.Add(detail)).ConfigureAwait(true);
                 await page.AddInitScriptAsync("""
@@ -61,7 +70,8 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 };
 
                 await page.GotoAsync(server.HarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
-                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                JsonElement ready = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                Assert.True(ready.GetProperty("supportsHighlight").GetBoolean());
 
                 long totalCompressedBytes = (await Task.WhenAll(pendingSizeTasks).ConfigureAwait(true)).Sum();
                 Console.WriteLine($"[WASM SIZE] Avalonia WASM first-load compressed bytes: {totalCompressedBytes:N0} (Brotli responses: {brotliResponses})");
@@ -115,9 +125,39 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"dark"}})""").ConfigureAwait(true);
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"light"}})""").ConfigureAwait(true);
 
+                // HIGHLIGHT_COMPONENT lifecycle (multi-surface disambiguation, HTML-metacharacter label, move, unknown, clear) with zero layout errors.
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync($$$"""
+                    () => window.__composerHarness.send({
+                      "type": "RENDER_A2UI",
+                      "renderId": "av-hl-multi",
+                      "payload": [
+                        {"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}},
+                        {"version":"1.0","updateComponents":{"surfaceId":"s1","components":[
+                          {"id":"root","component":"Column","children":["title","note"]},
+                          {"id":"title","component":"Text","text":"Surface One Title"},
+                          {"id":"note","component":"Text","text":"Surface One Note"}
+                        ]}},
+                        {"version":"1.0","createSurface":{"surfaceId":"s2","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}},
+                        {"version":"1.0","updateComponents":{"surfaceId":"s2","components":[
+                          {"id":"root","component":"Column","children":["title","note"]},
+                          {"id":"title","component":"Text","text":"Surface Two Title"},
+                          {"id":"note","component":"Text","text":"Surface Two Note"}
+                        ]}}
+                      ]
+                    })
+                    """).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"title","label":"<b>Title</b>"}})""").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"note"}})""").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"missing","componentId":"note"}})""").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"HIGHLIGHT_COMPONENT","payload":null})""").ConfigureAwait(true);
+                await page.WaitForTimeoutAsync(200).ConfigureAwait(true);
+
                 // Off-screen below-the-fold iframe still emits RENDER_SUCCESS + SURFACE_RESIZE within 8s (REQ-BRG-2..3).
                 await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
-                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                JsonElement offscreenReady = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                Assert.True(offscreenReady.GetProperty("supportsHighlight").GetBoolean());
                 await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
                 await page.EvaluateAsync($"() => window.__composerHarness.send({ComposerE2ePayloads.BuildInteractiveFormJson("av-offscreen")})").ConfigureAwait(true);
                 JsonElement offscreenOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
@@ -127,6 +167,7 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
 
                 Assert.Empty(cspViolations);
                 Assert.Empty(pageErrors);
+                Assert.Empty(consoleErrors);
 
                 // Negative security check: untrusted attacker origin cannot frame or spoof messages.
                 IBrowserContext attackerContext = await fixture.Browser.NewContextAsync().ConfigureAwait(true);
