@@ -24,6 +24,9 @@ internal static class Program
     public static async Task Main(string[] args)
     {
         Uri? baseUri = ResolveBaseUri(args);
+        ComposerThemePreset preset = args.Length > 0
+            ? ComposerThemePresetParser.ParseFromUri(args[0])
+            : ComposerThemePreset.Fluent2;
         using var http = baseUri is not null ? new HttpClient { BaseAddress = baseUri } : new HttpClient();
 
         string[] allowedOrigins = await LoadAllowedOriginsAsync(http).ConfigureAwait(false);
@@ -42,7 +45,7 @@ internal static class Program
             },
             configureAvalonia: avaloniaOptions =>
             {
-                avaloniaOptions.UseComposerTheme = true;
+                avaloniaOptions.UseComposerTheme = preset == ComposerThemePreset.Composer;
                 if (baseUri?.Scheme is "http" or "https")
                 {
                     avaloniaOptions.ImageBaseUri = baseUri;

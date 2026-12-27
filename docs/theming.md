@@ -239,7 +239,27 @@ services.AddA2UiAvalonia(options =>
 
 ---
 
-## 4. Complete 74-Token Reference
+## 4. Composer Host Theme Presets (`?preset=`) and Custom Theme Swapping
+
+Both standalone WASM Composer preview hosts (`samples/A2Ui.Blazor.Composer.Host` and `samples/A2Ui.Avalonia.Composer.Host`) support the `?preset=fluent2|composer` query parameter, orthogonal to Composer's `SET_THEME` (`light`/`dark`) toggle and preserving `?origin=...` bridge origin resolution.
+
+| Query Parameter | Resolved Preset | Blazor Styling | Avalonia Styling |
+|-----------------|-----------------|----------------|------------------|
+| *(omitted)*, `?preset=fluent2`, or unrecognized | `fluent2` *(default)* | `a2ui-default.css` (`@layer a2ui.base`) only; `data-a2ui-preset="fluent2"` (`a2ui-composer.css` is not downloaded) | `A2UiDefaultStyles` only (`UseComposerTheme = false`); `data-a2ui-preset="fluent2"` |
+| `?preset=composer` *(case-insensitive)* | `composer` | `a2ui-default.css` + `a2ui-composer.css` (`@layer a2ui.composer`); `data-a2ui-preset="composer"` | `A2UiDefaultStyles` + `A2UiComposerStyles` (`UseComposerTheme = true`); `data-a2ui-preset="composer"` |
+
+- Query matching reads the first exact-case `preset` key (matching `URLSearchParams.get("preset")` and `ComposerThemePresetParser.ParseFromUri`), compares values case-insensitively, and safely falls back to `fluent2` for missing, empty, or unrecognized values.
+- In Blazor, `samples/A2Ui.Blazor.Composer.Host/wwwroot/js/preset-init.js` runs as an external CSP-safe ES module (zero inline `<script>`), setting `<html data-a2ui-preset="...">` and inserting `_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css` immediately before `css/host.css` only when `preset === "composer"`.
+- In Avalonia, `samples/A2Ui.Avalonia.Composer.Host/Program.cs` parses `args[0]` via `ComposerThemePresetParser.ParseFromUri` to assign `A2UiAvaloniaOptions.UseComposerTheme`, while `wwwroot/main.js` mirrors `data-a2ui-preset` on `<html>`.
+
+### Swapping in a Custom Consumer Theme Inside Composer Previews
+
+- **Blazor Composer Host:** Load your unlayered stylesheet after `a2ui-default.css` (and after `a2ui-composer-host.css`) to override `--a2ui-*` custom properties without `!important` — scoping dark-mode tokens under `:root[data-a2ui-theme="dark"]` so unlayered `:root` rules do not lock light values during `SET_THEME`. To replace defaults completely, omit `a2ui-default.css` and target the `.a2ui-*` class hooks under strict CSP (`style-src 'self'`, zero inline `style="..."`).
+- **Avalonia Composer Host:** Set `avaloniaOptions.UseDefaultStyles = false;` in `AddA2UiComposerAvalonia(..., configureAvalonia: ...)` and register your custom `ResourceDictionary` (with `Light` and `Dark` `ThemeDictionaries`) in `Application.Resources` or `Application.Styles` (see Section 3 above for logical-tree precedence).
+
+---
+
+## 5. Complete 74-Token Reference
 
 ### Color Tokens (35, Mode-Aware `SolidColorBrush`)
 

@@ -72,6 +72,7 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 await page.GotoAsync(server.HarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
                 JsonElement ready = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
                 Assert.True(ready.GetProperty("supportsHighlight").GetBoolean());
+                await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
 
                 long totalCompressedBytes = (await Task.WhenAll(pendingSizeTasks).ConfigureAwait(true)).Sum();
                 Console.WriteLine($"[WASM SIZE] Avalonia WASM first-load compressed bytes: {totalCompressedBytes:N0} (Brotli responses: {brotliResponses})");
@@ -153,6 +154,19 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"missing","componentId":"note"}})""").ConfigureAwait(true);
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"HIGHLIGHT_COMPONENT","payload":null})""").ConfigureAwait(true);
                 await page.WaitForTimeoutAsync(200).ConfigureAwait(true);
+
+                // ?preset=composer activates Composer preset orthogonally to SET_THEME while preserving ?origin=.
+                await page.GotoAsync(server.GetHarnessUrl("composer"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                JsonElement composerReady = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                Assert.True(composerReady.GetProperty("supportsHighlight").GetBoolean());
+                await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"dark"}})""").ConfigureAwait(true);
+                await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+
+                // Unrecognized preset falls back to fluent2 cleanly.
+                await page.GotoAsync(server.GetHarnessUrl("unknown"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
 
                 // Off-screen below-the-fold iframe still emits RENDER_SUCCESS + SURFACE_RESIZE within 8s (REQ-BRG-2..3).
                 await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);

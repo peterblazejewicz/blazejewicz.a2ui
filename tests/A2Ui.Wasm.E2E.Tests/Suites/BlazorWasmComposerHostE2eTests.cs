@@ -51,11 +51,17 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                     """).ConfigureAwait(true);
 
                 var pendingSizeTasks = new List<Task<long>>();
+                bool composerCssRequested = false;
                 page.Response += (_, resp) =>
                 {
                     if (!resp.Url.StartsWith($"{server.HostOrigin}/a2ui/blazor/", StringComparison.Ordinal))
                     {
                         return;
+                    }
+
+                    if (resp.Url.EndsWith("a2ui-composer.css", StringComparison.OrdinalIgnoreCase))
+                    {
+                        composerCssRequested = true;
                     }
 
                     if (resp.Headers.TryGetValue("content-encoding", out string? enc) && enc.Contains("br", StringComparison.OrdinalIgnoreCase))
@@ -68,6 +74,8 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
 
                 await page.GotoAsync(server.HarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
                 await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.False(composerCssRequested, "Default fluent2 preset must not fetch a2ui-composer.css.");
+                await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
 
                 long[] sizes = await Task.WhenAll(pendingSizeTasks).ConfigureAwait(true);
                 totalCompressedBytes = sizes.Sum();
@@ -203,6 +211,33 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                 await Assertions.Expect(s2Note).ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
                 await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":null}""").ConfigureAwait(true);
                 await Assertions.Expect(frame.Locator("[data-a2ui-highlighted='true']")).ToHaveCountAsync(0).ConfigureAwait(true);
+
+                // 4c. ?preset=composer loads a2ui-composer.css orthogonally to SET_THEME while preserving ?origin=.
+                composerCssRequested = false;
+                await page.GotoAsync(server.GetHarnessUrl("composer"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.True(composerCssRequested, "Expected ?preset=composer to fetch a2ui-composer.css.");
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+                bool composerBeforeHost = await frame.Locator("head").EvaluateAsync<bool>(
+                    """
+                    (head) => {
+                      const composer = head.querySelector('link[href$="a2ui-composer.css"]');
+                      const host = head.querySelector('link[href="css/host.css"]');
+                      return Boolean(composer && host && (composer.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING));
+                    }
+                    """
+                ).ConfigureAwait(true);
+                Assert.True(composerBeforeHost, "Expected a2ui-composer.css to be inserted before css/host.css.");
+                await SendToRendererAsync(page, """{"type":"SET_THEME","payload":{"theme":"dark"}}""").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "dark").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+
+                // Unrecognized preset falls back to fluent2 without loading a2ui-composer.css or breaking ?origin=.
+                composerCssRequested = false;
+                await page.GotoAsync(server.GetHarnessUrl("unknown"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.False(composerCssRequested, "Unknown preset must fall back to fluent2 without fetching a2ui-composer.css.");
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
 
                 // 5. Off-screen below-the-fold iframe still emits RENDER_SUCCESS + SURFACE_RESIZE within 8s.
                 await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
