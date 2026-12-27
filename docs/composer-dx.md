@@ -79,3 +79,48 @@ node tools/verify-real-composer.mjs \
 ```
 
 The script verifies both Blazor and Avalonia renderers in headless Chromium across Demos (`"Interactive Button"`, `"Profile Form"`, and expanded demos), Gallery, and `SET_THEME` light/dark toggling under strict CSP headers.
+
+---
+
+## 6. Hosted GitHub Pages Showcase
+
+A zero-install static showcase is assembled by `tools/assemble-pages.sh` / `tools/assemble-pages.ps1` (zero Node.js dependency) and deployed via `.github/workflows/pages.yml` on pushes to `main` and manual `workflow_dispatch` runs:
+
+- **Landing page:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/)
+- **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
+- **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
+- **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
+- **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
+- **Basic Catalog v1 schema:** [`catalogs/basic/v1/catalog.json`](https://peterblazejewicz.github.io/blazejewicz.a2ui/catalogs/basic/v1/catalog.json)
+
+### GitHub Pages static-hosting constraints
+
+- **No custom HTTP response headers:** GitHub Pages cannot emit HTTP `Content-Security-Policy`, `frame-ancestors`, `Cross-Origin-Opener-Policy` (`COOP`), or `Cross-Origin-Embedder-Policy` (`COEP`). Both hosts stay single-threaded (no `SharedArrayBuffer`) and enforce strict CSP via a `<meta http-equiv="Content-Security-Policy">` tag that omits `frame-ancestors` (invalid in `<meta>` tags).
+- **Origin isolation without `frame-ancestors`:** The assembly step overwrites published `_site/{blazor,avalonia}-composer/composer-config.json` to `{"allowedOrigins":["https://a2ui-project.github.io"]}` (and removes stale `.br`/`.gz` sidecars for that file), while source `wwwroot/composer-config.json` files keep loopback origins for local development. `a2ui-composer-bridge.js` rejects non-allowlisted parent origins with zero outbound responses.
+- **No server-side `.br` header rewriting:** Plain static files are served without rewriting requests to `.br` sidecars with `Content-Encoding: br`. Milestone 4 ships plain uncompressed static delivery (relying on GitHub Pages CDN transport compression where provided) and defers any custom client-side ES module Brotli loader to a follow-up if live load times warrant it.
+- **`.nojekyll` required:** An empty `.nojekyll` file is placed at `_site/` root so Jekyll does not strip underscore-prefixed `_framework/` and `_content/` directories.
+
+### Measured cold-start payload sizes
+
+Uncompressed totals are measured under plain static serving (`PlainStaticSiteServer`, `0` custom headers, `0` Brotli responses) by `GitHubPagesStaticSiteE2eTests` (`Layer=PagesStaticSite`). Existing Layer 3 Brotli-compressed budgets remain enforced separately:
+
+| Host | Route | Uncompressed Cold-Start (Plain Static) | Existing Layer 3 Brotli Budget |
+|------|-------|----------------------------------------|--------------------------------|
+| `A2Ui.Blazor.Composer.Host` | `/blazor-composer/` | `6,485,796` bytes (~6.19 MiB, `0` `.br` responses) | `< 2,240,049` bytes |
+| `A2Ui.Avalonia.Composer.Host` | `/avalonia-composer/` | `18,131,591` bytes (~17.29 MiB, `0` `.br` responses) | `< 5,423,711` bytes |
+
+### Local assembly and smoke test
+
+```powershell
+# PowerShell
+pwsh tools/assemble-pages.ps1 -Output _site
+$env:A2UI_PAGES_SITE_DIR = (Resolve-Path _site).Path
+dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
+Remove-Item Env:A2UI_PAGES_SITE_DIR
+```
+
+```bash
+# Bash
+bash tools/assemble-pages.sh --output _site
+A2UI_PAGES_SITE_DIR="$PWD/_site" dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
+```

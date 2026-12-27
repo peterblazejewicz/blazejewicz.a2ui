@@ -136,6 +136,17 @@ The standalone static hosts under `samples/A2Ui.Blazor.Composer.Host/` and `samp
 * **Static hosting & CSP:** Serve from any subpath with `<base href="./" />`, precompressed Brotli `.br` sidecars, `application/wasm` MIME type, and HTTP headers allowing `script-src 'self' 'wasm-unsafe-eval'`, `style-src 'self'`, and `frame-ancestors 'self' https://a2ui-project.github.io`.
 * **Accessibility on WebAssembly:** Avalonia WebAssembly renders onto an HTML `<canvas>` and currently provides only **partial** ARIA accessibility support (desktop Avalonia on Windows UIA, macOS NSAccessibility, and Linux AT-SPI2 is unaffected). For accessible web deployments, prefer **`Blazejewicz.A2Ui.Blazor`**, which renders semantic HTML with WCAG 2.2 AA verification.
 
+### Live GitHub Pages showcase
+
+Try both trimmed WebAssembly Composer hosts in one click with zero cloning, zero local SDK setup, and zero Chrome Local Network Access prompts:
+
+* **Landing page:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/)
+* **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
+* **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
+* **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
+* **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
+* **Basic Catalog v1 schema:** [`catalogs/basic/v1/catalog.json`](https://peterblazejewicz.github.io/blazejewicz.a2ui/catalogs/basic/v1/catalog.json)
+
 ## Build, test, pack, and run
 
 ```bash
@@ -175,6 +186,7 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 * [`CHANGELOG.md`](CHANGELOG.md)
 * [`TELEMETRY.md`](TELEMETRY.md)
 * [`docs/theming.md`](docs/theming.md)
+* [`docs/composer-dx.md`](docs/composer-dx.md)
 * [`samples/A2Ui.Avalonia.Gallery/README.md`](samples/A2Ui.Avalonia.Gallery/README.md)
 * [`samples/A2Ui.Avalonia.Shell/README.md`](samples/A2Ui.Avalonia.Shell/README.md)
 * [`samples/A2Ui.Blazor.Gallery/README.md`](samples/A2Ui.Blazor.Gallery/README.md)
