@@ -22,7 +22,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\A2Ui.Composer\Js\a2ui-composer-bridge.js" Link="wwwroot\js\a2ui-composer-bridge.js" />
+    <A2UiLinkedStaticWebAsset Include="..\A2Ui.Composer\Js\a2ui-composer-bridge.js"
+                              RelativePath="js\a2ui-composer-bridge.js" />
   </ItemGroup>
 
   <ItemGroup>

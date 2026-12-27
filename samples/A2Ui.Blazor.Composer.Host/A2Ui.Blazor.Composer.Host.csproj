@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../../catalogs/basic/v1/catalog.json" Link="wwwroot/catalog/v1_0.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <A2UiLinkedStaticWebAsset Include="..\..\catalogs\basic\v1\catalog.json"
+                              RelativePath="catalog\v1_0.json" />
   </ItemGroup>
 </Project>

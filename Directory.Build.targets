@@ -20,4 +20,48 @@
       </_ProjectReferencesWithVersions>
     </ItemGroup>
   </Target>
+
+  <!--
+    Shared staging/registration for out-of-tree static web assets declared via:
+      <A2UiLinkedStaticWebAsset Include="..." RelativePath="..." />
+    Stages into $(IntermediateOutputPath)linked-wwwroot\ so both `dotnet run` and
+    `dotnet publish` / `dotnet pack` serve the assets reliably with full incremental skipping.
+  -->
+  <PropertyGroup Condition="'$(IntermediateOutputPath)' != ''">
+    <_A2UiLinkedStaticWebAssetsDir>$([MSBuild]::NormalizeDirectory('$(IntermediateOutputPath)linked-wwwroot'))</_A2UiLinkedStaticWebAssetsDir>
+  </PropertyGroup>
+
+  <Target Name="StageLinkedStaticWebAssets"
+          Condition="'@(A2UiLinkedStaticWebAsset)' != ''"
+          Inputs="@(A2UiLinkedStaticWebAsset)"
+          Outputs="@(A2UiLinkedStaticWebAsset->'$(_A2UiLinkedStaticWebAssetsDir)%(RelativePath)')">
+    <Copy SourceFiles="@(A2UiLinkedStaticWebAsset)"
+          DestinationFiles="@(A2UiLinkedStaticWebAsset->'$(_A2UiLinkedStaticWebAssetsDir)%(RelativePath)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="RegisterLinkedStaticWebAssets"
+          Condition="'@(A2UiLinkedStaticWebAsset)' != ''"
+          BeforeTargets="ResolveStaticWebAssetsInputs"
+          DependsOnTargets="ResolveStaticWebAssetsConfiguration;StageLinkedStaticWebAssets">
+    <ItemGroup>
+      <_LinkedStaticWebAssetCandidate Include="@(A2UiLinkedStaticWebAsset->'$(_A2UiLinkedStaticWebAssetsDir)%(RelativePath)')" />
+      <FileWrites Include="@(_LinkedStaticWebAssetCandidate)" />
+    </ItemGroup>
+    <DefineStaticWebAssets
+      CandidateAssets="@(_LinkedStaticWebAssetCandidate)"
+      SourceType="Computed"
+      SourceId="$(PackageId)"
+      ContentRoot="$(_A2UiLinkedStaticWebAssetsDir)"
+      BasePath="$(StaticWebAssetBasePath)"
+      AssetMergeSource="$(StaticWebAssetMergeTarget)">
+      <Output TaskParameter="Assets" ItemName="StaticWebAsset" />
+      <Output TaskParameter="Assets" ItemName="_LinkedStaticWebAssets" />
+    </DefineStaticWebAssets>
+    <DefineStaticWebAssetEndpoints
+      CandidateAssets="@(_LinkedStaticWebAssets)"
+      ContentTypeMappings="@(StaticWebAssetContentTypeMapping)">
+      <Output TaskParameter="Endpoints" ItemName="StaticWebAssetEndpoint" />
+    </DefineStaticWebAssetEndpoints>
+  </Target>
 </Project>

@@ -30,7 +30,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="../../src/A2Ui.Composer/Js/a2ui-composer-bridge.js" Link="wwwroot/js/a2ui-composer-bridge.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../catalogs/basic/v1/catalog.json" Link="wwwroot/catalog/v1_0.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <A2UiLinkedStaticWebAsset Include="..\..\src\A2Ui.Composer\Js\a2ui-composer-bridge.js"
+                              RelativePath="js\a2ui-composer-bridge.js" />
+    <A2UiLinkedStaticWebAsset Include="..\..\catalogs\basic\v1\catalog.json"
+                              RelativePath="catalog\v1_0.json" />
   </ItemGroup>
 </Project>
