@@ -398,6 +398,100 @@ public sealed partial class ArchitectureInvariantTests
             "Node.js tooling pin invariants violated:\n" + string.Join('\n', violations));
     }
 
+    [Fact]
+    public void StaticHtmlPages_EnforceStrictMetaCspWithoutInlineScriptsOrStyles()
+    {
+        List<string> violations = [];
+        (string Path, string ExpectedCsp, bool AllowExternalScripts)[] pages =
+        [
+            ("site/index.html", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:", false),
+        ];
+
+        foreach ((string relativePath, string expectedCsp, bool allowExternalScripts) in pages)
+        {
+            ValidateStaticHtmlCsp(relativePath, expectedCsp, allowExternalScripts, violations);
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Static HTML pages must enforce strict meta CSP without inline scripts or styles:\n" + string.Join('\n', violations));
+    }
+
+    private static void ValidateStaticHtmlCsp(
+        string relativePath,
+        string expectedCsp,
+        bool allowExternalScripts,
+        List<string> violations)
+    {
+        string fullPath = Path.Combine(s_repoRoot, relativePath);
+        if (!File.Exists(fullPath))
+        {
+            violations.Add($"{relativePath}: file not found");
+            return;
+        }
+
+        string html = File.ReadAllText(fullPath);
+        string withoutComments = HtmlCommentRegex().Replace(html, string.Empty);
+
+        MatchCollection cspMatches = MetaCspTagRegex().Matches(withoutComments);
+        if (cspMatches.Count != 1)
+        {
+            violations.Add($"{relativePath}: expected exactly 1 <meta http-equiv=\"Content-Security-Policy\"> tag, found {cspMatches.Count}");
+        }
+        else
+        {
+            Match contentMatch = HtmlContentAttrRegex().Match(cspMatches[0].Value);
+            if (!contentMatch.Success)
+            {
+                violations.Add($"{relativePath}: <meta http-equiv=\"Content-Security-Policy\"> missing content attribute");
+            }
+            else
+            {
+                string content = contentMatch.Groups[1].Value.Trim();
+                if (content.Contains("frame-ancestors", StringComparison.OrdinalIgnoreCase))
+                {
+                    violations.Add($"{relativePath}: meta CSP must not contain frame-ancestors ('{content}')");
+                }
+
+                if (!string.Equals(content, expectedCsp, StringComparison.Ordinal))
+                {
+                    violations.Add($"{relativePath}: meta CSP mismatch; expected '{expectedCsp}', found '{content}'");
+                }
+            }
+        }
+
+        if (HtmlStyleTagRegex().IsMatch(withoutComments))
+        {
+            violations.Add($"{relativePath}: forbidden <style> tag");
+        }
+
+        if (HtmlInlineStyleAttrRegex().IsMatch(withoutComments))
+        {
+            violations.Add($"{relativePath}: forbidden inline style= attribute");
+        }
+
+        foreach (Match scriptMatch in HtmlScriptTagRegex().Matches(withoutComments))
+        {
+            string openTag = scriptMatch.Groups[1].Value;
+            string body = scriptMatch.Groups[2].Value;
+            if (!allowExternalScripts)
+            {
+                violations.Add($"{relativePath}: forbidden <script> tag ('{openTag.Trim()}')");
+                continue;
+            }
+
+            if (!HtmlSrcAttrRegex().IsMatch(openTag))
+            {
+                violations.Add($"{relativePath}: inline <script> without src attribute ('{openTag.Trim()}')");
+            }
+
+            if (!string.IsNullOrWhiteSpace(body))
+            {
+                violations.Add($"{relativePath}: <script> element must have an empty body");
+            }
+        }
+    }
+
     private static int CountLeadingSpaces(string line)
     {
         int count = 0;
@@ -861,4 +955,25 @@ public sealed partial class ArchitectureInvariantTests
 
     [GeneratedRegex(@"^(?:-\s*)?uses:\s*['""]?actions/setup-node(?:@|\s|$)", RegexOptions.IgnoreCase)]
     private static partial Regex SetupNodeUsesRegex();
+
+    [GeneratedRegex(@"<!--[\s\S]*?-->")]
+    private static partial Regex HtmlCommentRegex();
+
+    [GeneratedRegex(@"<meta\b[^>]*\bhttp-equiv\s*=\s*""Content-Security-Policy""[^>]*>", RegexOptions.IgnoreCase)]
+    private static partial Regex MetaCspTagRegex();
+
+    [GeneratedRegex(@"\bcontent\s*=\s*""([^""]*)""", RegexOptions.IgnoreCase)]
+    private static partial Regex HtmlContentAttrRegex();
+
+    [GeneratedRegex(@"<style\b", RegexOptions.IgnoreCase)]
+    private static partial Regex HtmlStyleTagRegex();
+
+    [GeneratedRegex(@"(?<=[\s<""'/])style\s*=", RegexOptions.IgnoreCase)]
+    private static partial Regex HtmlInlineStyleAttrRegex();
+
+    [GeneratedRegex(@"(<script\b[^>]*>)([\s\S]*?)</script\s*>", RegexOptions.IgnoreCase)]
+    private static partial Regex HtmlScriptTagRegex();
+
+    [GeneratedRegex(@"(?<=\s)src\s*=\s*""[^""]+""", RegexOptions.IgnoreCase)]
+    private static partial Regex HtmlSrcAttrRegex();
 }
