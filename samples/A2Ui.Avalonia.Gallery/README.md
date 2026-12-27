@@ -1,6 +1,6 @@
 # A2UI local gallery — Avalonia desktop
 
-A native Avalonia `12.1.5` desktop application that renders 79 A2UI specification examples across `v0.9`, `v0.9.1`, and `v1.0` using the `Blazejewicz.A2Ui.Avalonia` renderer library.
+A native Avalonia `12.2.2` desktop application that renders 79 A2UI specification examples across `v0.9`, `v0.9.1`, and `v1.0` using the `Blazejewicz.A2Ui.Avalonia` renderer library.
 
 ## Features
 
@@ -30,7 +30,7 @@ dotnet run --configuration Release
 * GalleryDataLoader reads specification JSON from the `Specs/` directory at runtime
 * GalleryViewModel feeds A2UI messages to `SurfaceManager.Process()`
 * `A2UiSurface` inherits `HostServices` from `GalleryWindow`, auto-refreshes on `Surface.Changed`, and forwards `UserAction` and `DataModelChanged` events to `GalleryViewModel`
-* Application styling via `Application.Resources` (dark theme)
+* Application styling via `Themes/GalleryThemeResources.axaml` (`Light`/`Dark` `ThemeDictionaries`, starting in `Light` mode with runtime toggle)
 * Renderer styling via compiled `A2UiDefaultStyles` (`A2UiDefaultStyles.axaml`, loaded by `A2UiSurface`)
 
 ## Adding custom examples

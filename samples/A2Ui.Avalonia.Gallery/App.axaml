@@ -13,7 +13,7 @@
       <Setter Property="Background" Value="{DynamicResource GallerySelectedItemBackground}" />
     </Style>
 
-    <!-- Selected list item: left cyan accent border on the inner Border -->
+    <!-- Selected list item: accent border on the inner Border -->
     <Style Selector="ListBoxItem:selected Border">
       <Setter Property="BorderBrush" Value="{DynamicResource GalleryAccent}" />
     </Style>

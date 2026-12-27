@@ -107,7 +107,7 @@
     private string? _loadError;
     private readonly List<string> _eventLog = [];
     private PersistingComponentStateSubscription _persistingSubscription;
-    private IJSObjectReference? _themeModule;
+    private Task<IJSObjectReference>? _themeModuleTask;
     private bool _isDarkTheme;
 
     /// <summary>Gets or sets the human-readable render mode label shown in the header badge.</summary>
@@ -243,8 +243,10 @@
     {
         try
         {
-            this._themeModule ??= await this.JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/gallery-theme.js");
-            await this._themeModule.InvokeVoidAsync("setGalleryTheme", this._isDarkTheme ? "dark" : "light");
+            IJSObjectReference module = await (
+                this._themeModuleTask ??= this.JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/gallery-theme.js").AsTask()
+            );
+            await module.InvokeVoidAsync("setGalleryTheme", this._isDarkTheme ? "dark" : "light");
         }
         catch (JSDisconnectedException)
         {
@@ -259,18 +261,18 @@
     public async ValueTask DisposeAsync()
     {
         this._persistingSubscription.Dispose();
-        if (this._themeModule is not null)
+        if (this._themeModuleTask is { } moduleTask)
         {
+            this._themeModuleTask = null;
             try
             {
-                await this._themeModule.DisposeAsync();
+                IJSObjectReference module = await moduleTask;
+                await module.DisposeAsync();
             }
             catch (JSDisconnectedException)
             {
                 // Ignore disconnects during circuit teardown.
             }
-
-            this._themeModule = null;
         }
     }
 }
