@@ -59,6 +59,7 @@ internal static class Program
             },
             configureAvalonia: avaloniaOptions =>
             {
+                avaloniaOptions.UseComposerTheme = true;
                 if (baseUri?.Scheme is "http" or "https")
                 {
                     avaloniaOptions.ImageBaseUri = baseUri;

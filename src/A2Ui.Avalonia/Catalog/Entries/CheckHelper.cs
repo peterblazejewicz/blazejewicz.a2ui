@@ -124,7 +124,6 @@ internal static class CheckHelper
             {
                 Text = failure.Message ?? string.Empty,
                 Classes = { styleClass },
-                FontSize = 12,
             }
         );
     }

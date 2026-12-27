@@ -148,8 +148,28 @@ public sealed class V04WasmReadinessTests : BunitContext
         );
         string css = File.ReadAllText(cssPath);
 
+        Assert.Contains("@layer a2ui, a2ui.composer;", css, StringComparison.Ordinal);
         Assert.Contains(":root:not([data-a2ui-theme=\"light\"])", css, StringComparison.Ordinal);
         Assert.Contains(":root[data-a2ui-theme=\"dark\"]", css, StringComparison.Ordinal);
+        Assert.Contains(":root[data-theme=\"dark\"]", css, StringComparison.Ordinal);
+        Assert.Contains(":root.a2ui-dark", css, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-background: #eeeeee;", css, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-primary: #1166cc;", css, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-error: #c62828;", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("--a2ui-accent:", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("--a2ui-surface-bg:", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("fonts.googleapis.com", css, StringComparison.OrdinalIgnoreCase);
+
+        string composerPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "A2Ui.Blazor", "wwwroot", "css", "a2ui-composer.css")
+        );
+        string composerCss = File.ReadAllText(composerPath);
+
+        Assert.Contains("@layer a2ui.composer", composerCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-primary: #3f51b5;", composerCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-surface: #1c1e22;", composerCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-card-border-radius: 24px;", composerCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-button-border-radius: 24px;", composerCss, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -55,6 +55,7 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     private A2UiRenderer? _renderer;
     private RpcHandler? _pendingRpcHandler;
     private IServiceProvider? _appliedServiceProvider;
+    private A2UiComposerStyles? _appliedComposerStyles;
     private SurfaceManager? _subscribedManager;
     private Surface? _subscribedSurface;
     private bool _isRendering;
@@ -333,6 +334,21 @@ public sealed class A2UiSurface : ContentControl, IDisposable
 
         ILoggerFactory? loggerFactory = services.GetService<ILoggerFactory>();
         A2UiAvaloniaOptions? options = services.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value;
+        bool useComposerTheme = options?.UseComposerTheme ?? false;
+        if (useComposerTheme)
+        {
+            if (this._appliedComposerStyles is null && !this.Styles.OfType<A2UiComposerStyles>().Any())
+            {
+                this._appliedComposerStyles = new A2UiComposerStyles();
+                this.Styles.Add(this._appliedComposerStyles);
+            }
+        }
+        else if (this._appliedComposerStyles is not null)
+        {
+            this.Styles.Remove(this._appliedComposerStyles);
+            this._appliedComposerStyles = null;
+        }
+
         IA2UiImageLoader? imageLoader = services.GetService<IA2UiImageLoader>();
         CatalogRegistry catalog = services.GetService<CatalogRegistry>()
             ?? CatalogRegistry.CreateDefault(loggerFactory, options, imageLoader);

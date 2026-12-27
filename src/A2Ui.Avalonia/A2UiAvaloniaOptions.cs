@@ -95,6 +95,13 @@ public sealed class A2UiAvaloniaOptions
     /// </summary>
     public IIconPathProvider? IconPathProvider { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether <see cref="Controls.A2UiSurface"/> automatically applies the opt-in
+    /// <see cref="Themes.A2UiComposerStyles"/> overlay matching A2UI Composer's default appearance.
+    /// Defaults to <see langword="false"/>.
+    /// </summary>
+    public bool UseComposerTheme { get; set; }
+
     /// <summary>Registers a catalog entry. Throws if already registered.</summary>
     /// <param name="entry">The catalog entry to register.</param>
     /// <returns>This options instance for fluent chaining.</returns>
