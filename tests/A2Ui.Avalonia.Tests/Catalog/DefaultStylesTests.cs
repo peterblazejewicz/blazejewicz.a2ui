@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Themes;
@@ -306,6 +307,207 @@ public sealed class DefaultStylesTests
             Assert.Equal(new Thickness(1), middle.BorderThickness);
             Assert.Equal(Color.Parse(expectedMiddleBackground), Assert.IsType<SolidColorBrush>(middle.Background).Color);
             Assert.Equal(Color.Parse(expectedMiddleBorder), Assert.IsType<SolidColorBrush>(middle.BorderBrush).Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void UseDefaultStyles_False_RemovesDiManagedDefaultStylesAndLeavesUnstyledControlsFunctional()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseDefaultStyles = false);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var card = new Border { Classes = { "Card" } };
+        var surface = new A2UiSurface { Content = card };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Empty(surface.Styles.OfType<A2UiDefaultStyles>());
+            Assert.Equal(new CornerRadius(0), card.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void UseDefaultStyles_TogglingFalseThenTrue_ReinsertsDefaultStylesBelowComposerStyles()
+    {
+        var noDefaultServices = new ServiceCollection();
+        noDefaultServices.AddA2UiAvalonia(options =>
+        {
+            options.UseDefaultStyles = false;
+            options.UseComposerTheme = true;
+        });
+        using ServiceProvider noDefaultSp = noDefaultServices.BuildServiceProvider();
+
+        var bothThemesServices = new ServiceCollection();
+        bothThemesServices.AddA2UiAvalonia(options =>
+        {
+            options.UseDefaultStyles = true;
+            options.UseComposerTheme = true;
+        });
+        using ServiceProvider bothThemesSp = bothThemesServices.BuildServiceProvider();
+
+        var card = new Border { Classes = { "Card" } };
+        var surface = new A2UiSurface { Content = card };
+        A2UiSurface.SetHostServices(surface, noDefaultSp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Empty(surface.Styles.OfType<A2UiDefaultStyles>());
+            Assert.Single(surface.Styles.OfType<A2UiComposerStyles>());
+
+            A2UiSurface.SetHostServices(surface, bothThemesSp);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            A2UiDefaultStyles defaultStyle = Assert.Single(surface.Styles.OfType<A2UiDefaultStyles>());
+            A2UiComposerStyles composerStyle = Assert.Single(surface.Styles.OfType<A2UiComposerStyles>());
+            Assert.Equal(0, surface.Styles.IndexOf(defaultStyle));
+            Assert.True(surface.Styles.IndexOf(defaultStyle) < surface.Styles.IndexOf(composerStyle));
+            Assert.Equal(new CornerRadius(24), card.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void UseDefaultStyles_False_PreservesManuallyAddedDefaultStyles()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseDefaultStyles = false);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var card = new Border { Classes = { "Card" } };
+        var surface = new A2UiSurface { Content = card };
+        var manualStyles = new A2UiDefaultStyles();
+        surface.Styles.Add(manualStyles);
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Contains(manualStyles, surface.Styles);
+            Assert.Single(surface.Styles.OfType<A2UiDefaultStyles>());
+            Assert.Equal(new CornerRadius(8), card.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void SurfaceResources_OverridesDefaultBrandAndCardTokensWithoutLibraryEdits()
+    {
+        var accentButton = new Button { Content = "Submit", Classes = { "accent" } };
+        var card = new Border { Classes = { "Card" }, Child = accentButton };
+        var surface = new A2UiSurface { Content = card };
+        surface.Resources["A2UiColorBrandBgBrush"] = new SolidColorBrush(Color.Parse("#123456"));
+        surface.Resources["A2UiRadiusCard"] = new CornerRadius(12);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            var bg = Assert.IsType<SolidColorBrush>(accentButton.Background);
+            Assert.Equal(Color.Parse("#123456"), bg.Color);
+            Assert.Equal(new CornerRadius(12), card.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ApplicationStyles_WithUseDefaultStylesFalse_AllowsWindowLevelResourceOverrides()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseDefaultStyles = false);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var accentButton = new Button { Content = "Save", Classes = { "accent" } };
+        var surface = new A2UiSurface { Content = accentButton };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Styles.Add(new A2UiDefaultStyles());
+        window.Resources["A2UiColorBrandBgBrush"] = new SolidColorBrush(Color.Parse("#654321"));
+        window.Show();
+        try
+        {
+            Assert.Empty(surface.Styles.OfType<A2UiDefaultStyles>());
+            var bg = Assert.IsType<SolidColorBrush>(accentButton.Background);
+            Assert.Equal(Color.Parse("#654321"), bg.Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void A2UiComposerStyles_ButtonOverrides_SetPaddingAndMediumFontWeight()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseComposerTheme = true);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var button = new Button { Content = "Click" };
+        var surface = new A2UiSurface { Content = button };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(new Thickness(18, 10), button.Padding);
+            Assert.Equal(FontWeight.Medium, button.FontWeight);
         }
         finally
         {

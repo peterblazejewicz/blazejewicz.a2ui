@@ -1,18 +1,19 @@
 /*
  * Blazejewicz.A2Ui.Blazor — Opt-in Fluent 2 default stylesheet
  *
- * Tokens live in the generated `a2ui-tokens.css` (`@layer a2ui`) derived from
+ * Tokens live in the generated `a2ui-tokens.css` (`@layer a2ui.base`) derived from
  * `tokens/fluent2.tokens.json`. Load the optional Composer parity overlay
  * (`a2ui-composer.css`, `@layer a2ui.composer`) immediately after this file.
- * Both layers sit below unlayered host application stylesheets so consumers can
- * override any `--a2ui-*` token without `!important` or selector escalation.
+ * Both sublayers sit under the top-level `a2ui` layer below unlayered host
+ * application stylesheets so consumers can override any `--a2ui-*` token
+ * without `!important` or selector escalation.
  */
 
-@layer a2ui, a2ui.composer;
+@layer a2ui.base, a2ui.composer;
 
 @import url("./a2ui-tokens.css");
 
-@layer a2ui {
+@layer a2ui.base {
   /* ----------------------------------------------------------------------
    * Surface, node wrapper, flex item & unknown fallback
    * ---------------------------------------------------------------------- */

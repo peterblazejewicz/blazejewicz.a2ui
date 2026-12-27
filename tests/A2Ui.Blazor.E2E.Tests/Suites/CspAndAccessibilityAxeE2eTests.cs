@@ -25,6 +25,22 @@ public sealed class CspAndAccessibilityAxeE2eTests(
 )
 {
     private const string BasicCatalogV1 = A2UiProtocol.BasicCatalogIdV10;
+    private const string NestedCardAndPrimaryButtonComponentsJson = """
+        [
+          { "id": "outerCard", "component": "Card", "child": "outerColumn" },
+          { "id": "outerColumn", "component": "Column", "children": ["innerCard", "primaryBtn"] },
+          { "id": "innerCard", "component": "Card", "child": "innerText" },
+          { "id": "innerText", "component": "Text", "text": "Nested card" },
+          {
+            "id": "primaryBtn",
+            "component": "Button",
+            "variant": "primary",
+            "child": "primaryLabel",
+            "action": { "event": { "name": "primary_action", "context": {} } }
+          },
+          { "id": "primaryLabel", "component": "Text", "text": "Continue" }
+        ]
+        """;
     private const string CspViolationInitScript = """
         window.__cspViolations = [];
         document.addEventListener('securitypolicyviolation', event => {
@@ -411,6 +427,14 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             ).ConfigureAwait(true);
             Assert.Equal(2, cardBackgrounds.Length);
             Assert.NotEqual(cardBackgrounds[0], cardBackgrounds[1]);
+            (string expectedOuterBg, string expectedInnerBg) = theme switch
+            {
+                "light" => ("rgb(255, 255, 255)", "rgb(240, 240, 240)"),
+                "dark" => ("rgb(41, 41, 41)", "rgb(51, 51, 51)"),
+                _ => throw new ArgumentOutOfRangeException(nameof(theme), theme, "Unexpected theme value."),
+            };
+            Assert.Equal(expectedOuterBg, cardBackgrounds[0]);
+            Assert.Equal(expectedInnerBg, cardBackgrounds[1]);
 
             AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
             AssertNoAxeViolations(result, $"Nested cards + buttons + validation ({theme})");
@@ -466,6 +490,215 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         {
             this._factory.HarnessStore.Remove(session.SessionId);
         }
+    }
+
+    [Fact]
+    public async Task UnlayeredConsumerOverride_WinsWithoutImportantUnderStrictCspAsync()
+    {
+        string surfaceId = NewSurfaceId("unlayered-override");
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync(nameof(this.UnlayeredConsumerOverride_WinsWithoutImportantUnderStrictCspAsync))
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce })
+            .ConfigureAwait(true);
+        await scope.Page.RouteAsync(
+            "**/_custom/brand-override.css",
+            route => route.FulfillAsync(new RouteFulfillOptions
+            {
+                Status = 200,
+                ContentType = "text/css",
+                Body = ":root { --a2ui-color-brand-bg: rgb(18, 52, 86); --a2ui-radius-card: 14px; }",
+            })
+        ).ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, NestedCardAndPrimaryButtonComponentsJson)
+            .ConfigureAwait(true);
+        try
+        {
+            bool loaded = await LoadStylesheetAsync(scope.Page, "/_custom/brand-override.css").ConfigureAwait(true);
+            Assert.True(loaded);
+
+            string primaryBg = await scope.Page.EvaluateAsync<string>(
+                "() => getComputedStyle(document.querySelector('.a2ui-button[data-variant=\"primary\"]')).backgroundColor"
+            ).ConfigureAwait(true);
+            string cardRadius = await scope.Page.EvaluateAsync<string>(
+                "() => getComputedStyle(document.querySelector('.a2ui-surface .a2ui-card')).borderTopLeftRadius"
+            ).ConfigureAwait(true);
+            string[] cspViolations = await GetCspViolationsAsync(scope.Page).ConfigureAwait(true);
+
+            Assert.Equal("rgb(18, 52, 86)", primaryBg);
+            Assert.Equal("14px", cardRadius);
+            Assert.Empty(cspViolations);
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task ComposerOverlay_OverridesFluent2TokensInLightAndDarkAsync(string theme)
+    {
+        string surfaceId = NewSurfaceId($"composer-overlay-{theme}");
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"ComposerOverlay-{theme}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce })
+            .ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, NestedCardAndPrimaryButtonComponentsJson)
+            .ConfigureAwait(true);
+        try
+        {
+            await scope.Page.EvaluateAsync(
+                "t => { document.documentElement.dataset.a2uiTheme = t; }",
+                theme
+            ).ConfigureAwait(true);
+
+            bool loaded = await LoadStylesheetAsync(
+                scope.Page,
+                "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css"
+            ).ConfigureAwait(true);
+            Assert.True(loaded);
+
+            string primaryBg = await scope.Page.EvaluateAsync<string>(
+                "() => getComputedStyle(document.querySelector('.a2ui-button[data-variant=\"primary\"]')).backgroundColor"
+            ).ConfigureAwait(true);
+            string outerCardRadius = await scope.Page.EvaluateAsync<string>(
+                "() => getComputedStyle(document.querySelector('.a2ui-surface .a2ui-card')).borderTopLeftRadius"
+            ).ConfigureAwait(true);
+            string[] cardBackgrounds = await scope.Page.EvaluateAsync<string[]>(
+                "() => Array.from(document.querySelectorAll('.a2ui-surface .a2ui-card')).map(el => getComputedStyle(el).backgroundColor)"
+            ).ConfigureAwait(true);
+            string[] cspViolations = await GetCspViolationsAsync(scope.Page).ConfigureAwait(true);
+
+            (string expectedOuterBg, string expectedInnerBg) = theme switch
+            {
+                "light" => ("rgb(255, 255, 255)", "rgb(246, 247, 249)"),
+                "dark" => ("rgb(28, 30, 34)", "rgb(37, 40, 46)"),
+                _ => throw new ArgumentOutOfRangeException(nameof(theme), theme, "Unexpected theme value."),
+            };
+
+            Assert.Equal("rgb(63, 81, 181)", primaryBg);
+            Assert.Equal("24px", outerCardRadius);
+            Assert.Equal(2, cardBackgrounds.Length);
+            Assert.Equal(expectedOuterBg, cardBackgrounds[0]);
+            Assert.Equal(expectedInnerBg, cardBackgrounds[1]);
+            Assert.Empty(cspViolations);
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
+    [Fact]
+    public async Task OmittedDefaultStylesheet_RendersFunctionalAndAccessibleSurfaceAsync()
+    {
+        string surfaceId = NewSurfaceId("omitted-stylesheet");
+        const string ComponentsJson = """
+            [
+              { "id": "root", "component": "Card", "child": "formColumn" },
+              { "id": "formColumn", "component": "Column", "children": ["nameField", "submitBtn"] },
+              {
+                "id": "nameField",
+                "component": "TextField",
+                "label": "Full name",
+                "variant": "shortText",
+                "value": { "@path": "/profile/name" }
+              },
+              {
+                "id": "submitBtn",
+                "component": "Button",
+                "child": "submitLabel",
+                "action": { "event": { "name": "submit_form", "context": {} } }
+              },
+              { "id": "submitLabel", "component": "Text", "text": "Submit" }
+            ]
+            """;
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync(nameof(this.OmittedDefaultStylesheet_RendersFunctionalAndAccessibleSurfaceAsync))
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, ComponentsJson, """{ "profile": { "name": "" } }""")
+            .ConfigureAwait(true);
+        try
+        {
+            // Disable the default stylesheet link so the surface renders with browser defaults only.
+            int disabledCount = await scope.Page.EvaluateAsync<int>(
+                """
+                () => {
+                    const links = Array.from(document.querySelectorAll('link[href*="a2ui-default.css"]'));
+                    for (const link of links) {
+                        link.disabled = true;
+                    }
+                    return links.length;
+                }
+                """
+            ).ConfigureAwait(true);
+            Assert.True(disabledCount > 0);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            ILocator input = scope.Page.GetByLabel("Full name");
+            await input.FillAsync("Grace Hopper").ConfigureAwait(true);
+            Assert.Equal("Grace Hopper", await input.InputValueAsync().ConfigureAwait(true));
+
+            ILocator button = scope.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Submit" });
+            await button.ClickAsync().ConfigureAwait(true);
+            await session.RefreshOnCircuitAsync().ConfigureAwait(true);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            Assert.Single(session.Actions);
+            Assert.Equal("submit_form", session.Actions[0].ActionName);
+
+            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AssertNoAxeViolations(result, "Surface without default stylesheet");
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
+    private static async Task<bool> LoadStylesheetAsync(IPage page, string href)
+    {
+        bool loaded = await page.EvaluateAsync<bool>(
+            """
+            url => new Promise((resolve, reject) => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = url;
+                link.onload = () => resolve(Boolean(link.sheet));
+                link.onerror = () => reject(new Error(`Failed to load stylesheet: ${url}`));
+                document.head.appendChild(link);
+            })
+            """,
+            href
+        ).ConfigureAwait(true);
+
+        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(page).ConfigureAwait(true);
+        return loaded;
     }
 
     private static Task<IAsyncDisposable> AttachCspViolationListenerAsync(IPage page) =>

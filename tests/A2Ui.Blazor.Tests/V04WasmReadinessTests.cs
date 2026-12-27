@@ -148,7 +148,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         );
         string css = File.ReadAllText(cssPath);
 
-        Assert.Contains("@layer a2ui, a2ui.composer;", css, StringComparison.Ordinal);
+        Assert.Contains("@layer a2ui.base, a2ui.composer;", css, StringComparison.Ordinal);
         Assert.Contains("@import url(\"./a2ui-tokens.css\");", css, StringComparison.Ordinal);
         Assert.Contains(".a2ui-card .a2ui-card", css, StringComparison.Ordinal);
         Assert.Contains(".a2ui-card .a2ui-card .a2ui-card", css, StringComparison.Ordinal);
@@ -168,7 +168,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         );
         string tokensCss = File.ReadAllText(tokensPath);
 
-        Assert.Contains("@layer a2ui {", tokensCss, StringComparison.Ordinal);
+        Assert.Contains("@layer a2ui.base {", tokensCss, StringComparison.Ordinal);
         Assert.Contains(":root:not([data-a2ui-theme=\"light\"])", tokensCss, StringComparison.Ordinal);
         Assert.Contains(":root[data-a2ui-theme=\"dark\"]", tokensCss, StringComparison.Ordinal);
         Assert.Contains(":root[data-theme=\"dark\"]", tokensCss, StringComparison.Ordinal);
@@ -186,6 +186,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         );
         string composerCss = File.ReadAllText(composerPath);
 
+        Assert.Contains("@layer a2ui.base, a2ui.composer;", composerCss, StringComparison.Ordinal);
         Assert.Contains("@layer a2ui.composer {", composerCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-brand-bg: #3f51b5;", composerCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface: #1c1e22;", composerCss, StringComparison.Ordinal);

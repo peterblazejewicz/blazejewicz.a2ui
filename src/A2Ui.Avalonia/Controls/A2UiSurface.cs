@@ -55,6 +55,7 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     private A2UiRenderer? _renderer;
     private RpcHandler? _pendingRpcHandler;
     private IServiceProvider? _appliedServiceProvider;
+    private A2UiDefaultStyles? _appliedDefaultStyles;
     private A2UiComposerStyles? _appliedComposerStyles;
     private SurfaceManager? _subscribedManager;
     private Surface? _subscribedSurface;
@@ -69,7 +70,8 @@ public sealed class A2UiSurface : ContentControl, IDisposable
     /// </summary>
     public A2UiSurface()
     {
-        this.Styles.Add(new A2UiDefaultStyles());
+        this._appliedDefaultStyles = new A2UiDefaultStyles();
+        this.Styles.Add(this._appliedDefaultStyles);
     }
 
     /// <summary>
@@ -87,7 +89,8 @@ public sealed class A2UiSurface : ContentControl, IDisposable
         ArgumentNullException.ThrowIfNull(catalog);
         this._renderer = new A2UiRenderer(catalog, functionRegistry, loggerFactory);
         this.AttachRendererEvents(this._renderer);
-        this.Styles.Add(new A2UiDefaultStyles());
+        this._appliedDefaultStyles = new A2UiDefaultStyles();
+        this.Styles.Add(this._appliedDefaultStyles);
     }
 
     /// <summary>Gets the <see cref="IServiceProvider"/> attached to or inherited by <paramref name="element"/>.</summary>
@@ -334,7 +337,22 @@ public sealed class A2UiSurface : ContentControl, IDisposable
 
         ILoggerFactory? loggerFactory = services.GetService<ILoggerFactory>();
         A2UiAvaloniaOptions? options = services.GetService<IOptions<A2UiAvaloniaOptions>>()?.Value;
+        bool useDefaultStyles = options?.UseDefaultStyles ?? true;
         bool useComposerTheme = options?.UseComposerTheme ?? false;
+        if (useDefaultStyles)
+        {
+            if (this._appliedDefaultStyles is null && !this.Styles.OfType<A2UiDefaultStyles>().Any())
+            {
+                this._appliedDefaultStyles = new A2UiDefaultStyles();
+                this.Styles.Insert(0, this._appliedDefaultStyles);
+            }
+        }
+        else if (this._appliedDefaultStyles is not null)
+        {
+            this.Styles.Remove(this._appliedDefaultStyles);
+            this._appliedDefaultStyles = null;
+        }
+
         if (useComposerTheme)
         {
             if (this._appliedComposerStyles is null && !this.Styles.OfType<A2UiComposerStyles>().Any())

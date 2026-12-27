@@ -8,6 +8,7 @@ namespace Blazejewicz.A2Ui.TokenGen;
 /// </summary>
 public static class TokenEmitters
 {
+    private const string BlazorLayerOrder = "@layer a2ui.base, a2ui.composer;";
     private const string BlazorTokensPath = "src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css";
     private const string BlazorComposerPath = "src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css";
     private const string AvaloniaTokensPath = "src/A2Ui.Avalonia/Themes/A2UiTokens.axaml";
@@ -37,7 +38,7 @@ public static class TokenEmitters
         [
             new GeneratedArtifact(
                 BlazorTokensPath,
-                Encode(EmitCss(baseTokens, "a2ui", "tokens/fluent2.tokens.json"))
+                Encode(EmitCss(baseTokens, "a2ui.base", "tokens/fluent2.tokens.json"))
             ),
             new GeneratedArtifact(
                 BlazorComposerPath,
@@ -62,6 +63,7 @@ public static class TokenEmitters
     {
         StringBuilder sb = new();
         sb.Append("/* Generated from ").Append(sourcePath).Append(" by tools/A2Ui.TokenGen. Do not edit manually. */\n\n");
+        sb.Append(BlazorLayerOrder).Append("\n\n");
         sb.Append("@layer ").Append(layerName).Append(" {\n");
         sb.Append("  :root,\n");
         sb.Append("  :root[data-a2ui-theme=\"light\"],\n");

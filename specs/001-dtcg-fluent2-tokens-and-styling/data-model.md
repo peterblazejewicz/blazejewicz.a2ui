@@ -97,8 +97,8 @@ Represents one deterministic output emitted by `tools/A2Ui.TokenGen`.
 
 | Artifact Path (repo-relative) | Source | Format / Encoding |
 |-------------------------------|--------|-------------------|
-| `src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css` | `fluent2.tokens.json` | CSS (`@layer a2ui`), UTF-8 no BOM, LF |
-| `src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css` | `composer.tokens.json` over `fluent2.tokens.json` | CSS (`@layer a2ui.composer`), UTF-8 no BOM, LF |
+| `src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css` | `fluent2.tokens.json` | CSS (`@layer a2ui.base, a2ui.composer;` + `@layer a2ui.base`), UTF-8 no BOM, LF |
+| `src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css` | `composer.tokens.json` over `fluent2.tokens.json` | CSS (`@layer a2ui.base, a2ui.composer;` + `@layer a2ui.composer`), UTF-8 no BOM, LF |
 | `src/A2Ui.Avalonia/Themes/A2UiTokens.axaml` | `fluent2.tokens.json` | Avalonia `ResourceDictionary`, UTF-8 no BOM, LF |
 | `src/A2Ui.Avalonia/Themes/A2UiComposerTokens.axaml` | `composer.tokens.json` over `fluent2.tokens.json` | Avalonia `ResourceDictionary`, UTF-8 no BOM, LF |
 

@@ -96,6 +96,15 @@ public sealed class A2UiAvaloniaOptions
     public IIconPathProvider? IconPathProvider { get; set; }
 
     /// <summary>
+    /// Gets or sets whether <see cref="Controls.A2UiSurface"/> automatically attaches
+    /// <see cref="Themes.A2UiDefaultStyles"/>. Defaults to <see langword="true"/>.
+    /// Set to <see langword="false"/> to omit default A2UI styling or register
+    /// <see cref="Themes.A2UiDefaultStyles"/> once in <c>Application.Styles</c>
+    /// for app-wide resource overrides.
+    /// </summary>
+    public bool UseDefaultStyles { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets whether <see cref="Controls.A2UiSurface"/> automatically applies the opt-in
     /// <see cref="Themes.A2UiComposerStyles"/> overlay matching A2UI Composer's default appearance.
     /// Defaults to <see langword="false"/>.

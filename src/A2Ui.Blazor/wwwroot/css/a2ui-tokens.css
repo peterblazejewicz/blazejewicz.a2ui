@@ -1,6 +1,8 @@
 /* Generated from tokens/fluent2.tokens.json by tools/A2Ui.TokenGen. Do not edit manually. */
 
-@layer a2ui {
+@layer a2ui.base, a2ui.composer;
+
+@layer a2ui.base {
   :root,
   :root[data-a2ui-theme="light"],
   :root[data-theme="light"],

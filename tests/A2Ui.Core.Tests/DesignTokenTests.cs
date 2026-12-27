@@ -76,7 +76,8 @@ public sealed class DesignTokenTests
         }
 
         string blazorTokensCss = Encoding.UTF8.GetString(artifacts.Single(a => a.RelativePath == "src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css").Content);
-        Assert.Contains("@layer a2ui {", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains("@layer a2ui.base, a2ui.composer;", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains("@layer a2ui.base {", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains("color-scheme: light;", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains("color-scheme: dark;", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains("@media (prefers-color-scheme: dark)", blazorTokensCss, StringComparison.Ordinal);
@@ -91,6 +92,7 @@ public sealed class DesignTokenTests
         Assert.Contains("--a2ui-control-divider-spacing: 12px;", blazorTokensCss, StringComparison.Ordinal);
 
         string composerCss = Encoding.UTF8.GetString(artifacts.Single(a => a.RelativePath == "src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css").Content);
+        Assert.Contains("@layer a2ui.base, a2ui.composer;", composerCss, StringComparison.Ordinal);
         Assert.Contains("@layer a2ui.composer {", composerCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-stroke-card: transparent;", composerCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-control-divider-spacing: 0px;", composerCss, StringComparison.Ordinal);

@@ -1,5 +1,7 @@
 /* Generated from tokens/composer.tokens.json by tools/A2Ui.TokenGen. Do not edit manually. */
 
+@layer a2ui.base, a2ui.composer;
+
 @layer a2ui.composer {
   :root,
   :root[data-a2ui-theme="light"],

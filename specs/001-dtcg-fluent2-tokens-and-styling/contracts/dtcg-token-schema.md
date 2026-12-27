@@ -104,8 +104,8 @@ Canonical files live under `tokens/`:
 | `number` | Invariant decimal | `<x:Double x:Key="...">value</x:Double>` |
 
 ### Blazor CSS Scope Structure
-- `a2ui-tokens.css` wraps all rules in `@layer a2ui { ... }` (base tokens and explicit light hooks on `:root, :root[data-a2ui-theme="light"], :root[data-theme="light"], :root.a2ui-light`; dark tokens on `@media (prefers-color-scheme: dark)` guarded by `:root:not([data-a2ui-theme="light"]):not([data-theme="light"]):not(.a2ui-light)` and on `:root[data-a2ui-theme="dark"], :root[data-theme="dark"], :root.dark-theme, :root.a2ui-dark`).
-- `a2ui-composer.css` uses the identical selector set inside `@layer a2ui.composer { ... }` and emits only tokens overridden by `tokens/composer.tokens.json`.
+- `a2ui-tokens.css` emits `@layer a2ui.base, a2ui.composer;` and wraps all rules in `@layer a2ui.base { ... }` (base tokens and explicit light hooks on `:root, :root[data-a2ui-theme="light"], :root[data-theme="light"], :root.a2ui-light`; dark tokens on `@media (prefers-color-scheme: dark)` guarded by `:root:not([data-a2ui-theme="light"]):not([data-theme="light"]):not(.a2ui-light)` and on `:root[data-a2ui-theme="dark"], :root[data-theme="dark"], :root.dark-theme, :root.a2ui-dark`).
+- `a2ui-composer.css` emits `@layer a2ui.base, a2ui.composer;` and uses the identical selector set inside `@layer a2ui.composer { ... }` and emits only tokens overridden by `tokens/composer.tokens.json`.
 - Both files include a generated header comment stating the canonical source path and prohibiting manual edits.
 
 ### Avalonia AXAML Scope Structure

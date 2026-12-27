@@ -9,7 +9,7 @@
 ## Summary
 
 Establish two canonical W3C DTCG `2025.10` JSON design-token sources (`tokens/fluent2.tokens.json` and `tokens/composer.tokens.json`) using a strictly bounded 5-type subset, compiled deterministically by a zero-dependency pure-.NET tool (`tools/A2Ui.TokenGen`) into:
-- Blazor cascade-layered CSS custom-property files (`src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css` inside `@layer a2ui`, imported via relative `@import` by `a2ui-default.css`, and `src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css` inside `@layer a2ui.composer`)
+- Blazor cascade-layered CSS custom-property files (`src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css` inside `@layer a2ui.base`, imported via relative `@import` by `a2ui-default.css`, and `src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css` inside `@layer a2ui.composer`, both declaring `@layer a2ui.base, a2ui.composer;`)
 - Avalonia compiled `ResourceDictionary` files (`src/A2Ui.Avalonia/Themes/A2UiTokens.axaml` and `A2UiComposerTokens.axaml` with `Light`/`Dark` `ThemeDictionaries`, merged into `A2UiDefaultStyles.axaml` and `A2UiComposerStyles.axaml`)
 
 Under pre-`1.0` SemVer (Clarifications Q1–Q3), Milestone 1 introduces a clean Fluent 2 semantic token taxonomy (intentionally replacing `0.4.0` `--a2ui-*` and `A2Ui*` keys, migrating styles, C# lookups, tests, samples, and docs in one pass), adds a first-class `A2UiAvaloniaOptions.UseDefaultStyles` opt-out (`true` by default), removes the unused `Avalonia.Themes.Fluent` package reference from `src/A2Ui.Avalonia/A2Ui.Avalonia.csproj` (adding direct references to `tests/A2Ui.Avalonia.Tests/` and `tests/A2Ui.Composer.Tests/`), and verifies byte-for-byte drift protection, determinism, WCAG 2.2 AA contrast, strict CSP, and all three consumer customization workflows across both renderers. `<VersionPrefix>` remains `0.4.0` until Milestone `002` completes.
@@ -85,7 +85,7 @@ tools/
 
 src/
 ├── A2Ui.Blazor/wwwroot/css/
-│   ├── a2ui-tokens.css                          # [NEW, GENERATED] @layer a2ui Fluent 2 tokens
+│   ├── a2ui-tokens.css                          # [NEW, GENERATED] @layer a2ui.base Fluent 2 tokens
 │   ├── a2ui-composer.css                        # [MODIFIED, GENERATED] @layer a2ui.composer overrides
 │   └── a2ui-default.css                         # [MODIFIED] @import tokens + new --a2ui-* + nested Card rules
 └── A2Ui.Avalonia/
