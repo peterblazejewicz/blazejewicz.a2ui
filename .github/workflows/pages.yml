@@ -1,0 +1,90 @@
+name: Deploy GitHub Pages Showcase
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build, Smoke Test, and Upload Pages Artifact
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Install wasm-tools-net10 workload
+        run: dotnet workload install wasm-tools-net10
+
+      - name: Configure GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Assemble static showcase bundle
+        id: assemble
+        env:
+          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          base_url="${PAGES_BASE_URL}"
+          while [[ "$base_url" == */ ]]; do
+            base_url="${base_url%/}"
+          done
+          if [[ -z "$base_url" ]]; then
+            base_url="https://peterblazejewicz.github.io/blazejewicz.a2ui"
+          fi
+          echo "base_url=${base_url}" >> "$GITHUB_OUTPUT"
+          bash tools/assemble-pages.sh --output _site --base-url "${base_url}"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Build WASM E2E test project
+        run: dotnet build tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --tl:off
+
+      - name: Install Playwright Chromium and OS dependencies
+        run: pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium --with-deps
+
+      - name: Run plain-static-server smoke tests
+        env:
+          A2UI_PAGES_SITE_DIR: ${{ github.workspace }}/_site
+          A2UI_PAGES_BASE_URL: ${{ steps.assemble.outputs.base_url }}
+        run: dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

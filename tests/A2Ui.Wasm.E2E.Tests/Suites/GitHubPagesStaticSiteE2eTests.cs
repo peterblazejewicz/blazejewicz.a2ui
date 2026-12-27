@@ -1,0 +1,579 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Blazejewicz.A2Ui.Composer;
+using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Wasm.E2E.Tests.Fixtures;
+using Microsoft.Playwright;
+using Xunit;
+
+namespace Blazejewicz.A2Ui.Wasm.E2E.Tests.Suites;
+
+[Collection(WasmPlaywrightCollection.Name)]
+[Trait("Category", "E2E")]
+[Trait("Layer", "PagesStaticSite")]
+public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
+{
+    private const string DefaultSiteBaseUrl = "https://peterblazejewicz.github.io/blazejewicz.a2ui";
+    private const string ExpectedPublishedConfig = """{"allowedOrigins":["https://a2ui-project.github.io"]}""";
+    private static readonly string[] s_expectedDemoNames =
+    [
+        "Interactive Button",
+        "Profile Form",
+        "Validated Signup Form",
+        "Tabs, List & Modal",
+        "Media & Icons Showcase",
+    ];
+    private static readonly string[] s_expectedComponents =
+    [
+        "AudioPlayer", "Button", "Card", "CheckBox", "ChoicePicker", "Column",
+        "DateTimeInput", "Divider", "Icon", "Image", "List", "Modal",
+        "Row", "Slider", "Tabs", "Text", "TextField", "Video",
+    ];
+
+    [Fact]
+    public async Task GitHubPagesStaticSite_PassesPlainStaticSmokeAndSecurityChecksAsync()
+    {
+        (string siteDir, bool ownsTempDir) = ResolveOrAssembleSite();
+        string repoRoot = FindRepoRoot();
+        string expectedBaseUrl = (Environment.GetEnvironmentVariable("A2UI_PAGES_BASE_URL") ?? DefaultSiteBaseUrl).TrimEnd('/');
+        string expectedBaseEncoded = Uri.EscapeDataString(expectedBaseUrl);
+
+        try
+        {
+            PlainStaticSiteServer server = await PlainStaticSiteServer.StartAsync(siteDir).ConfigureAwait(true);
+            await using (server.ConfigureAwait(true))
+            {
+                await this.VerifyUnmodifiedSiteArtifactsAsync(server, siteDir, repoRoot).ConfigureAwait(true);
+                await this.VerifyLandingPageAsync(server, expectedBaseEncoded).ConfigureAwait(true);
+
+                foreach (string hostSlug in new[] { "blazor-composer", "avalonia-composer" })
+                {
+                    await this.VerifyUntrustedOriginRejectedAsync(server, hostSlug).ConfigureAwait(true);
+                }
+
+                foreach (string hostSlug in new[] { "blazor-composer", "avalonia-composer" })
+                {
+                    await this.VerifyTrustedComposerFlowAsync(server, hostSlug).ConfigureAwait(true);
+                }
+            }
+        }
+        finally
+        {
+            if (ownsTempDir && Directory.Exists(siteDir))
+            {
+                Directory.Delete(siteDir, recursive: true);
+            }
+        }
+    }
+
+    private async Task VerifyUnmodifiedSiteArtifactsAsync(PlainStaticSiteServer server, string siteDir, string repoRoot)
+    {
+        Assert.True(File.Exists(Path.Combine(siteDir, ".nojekyll")), "Missing .nojekyll at assembled site root.");
+
+        IBrowserContext ctx = await fixture.Browser.NewContextAsync().ConfigureAwait(true);
+        await using (ctx.ConfigureAwait(true))
+        {
+            IAPIResponse catalogResponse = await ctx.APIRequest.GetAsync($"{server.LandingPageUrl}catalogs/basic/v1/catalog.json").ConfigureAwait(true);
+            Assert.Equal(200, catalogResponse.Status);
+            AssertNoCustomHostingHeaders(catalogResponse.Headers, "catalog.json");
+
+            byte[] servedCatalogBytes = await catalogResponse.BodyAsync().ConfigureAwait(true);
+            byte[] upstreamCatalogBytes = await File.ReadAllBytesAsync(Path.Combine(repoRoot, "catalogs", "basic", "v1", "catalog.json")).ConfigureAwait(true);
+            Assert.Equal(upstreamCatalogBytes, servedCatalogBytes);
+            using JsonDocument catalogDoc = JsonDocument.Parse(servedCatalogBytes);
+            Assert.Equal(JsonValueKind.Object, catalogDoc.RootElement.ValueKind);
+
+            foreach (string hostSlug in new[] { "blazor-composer", "avalonia-composer" })
+            {
+                IAPIResponse cfgResponse = await ctx.APIRequest.GetAsync($"{server.LandingPageUrl}{hostSlug}/composer-config.json").ConfigureAwait(true);
+                Assert.Equal(200, cfgResponse.Status);
+                AssertNoCustomHostingHeaders(cfgResponse.Headers, $"{hostSlug}/composer-config.json");
+                string cfgText = await cfgResponse.TextAsync().ConfigureAwait(true);
+                Assert.Equal(ExpectedPublishedConfig, cfgText);
+            }
+        }
+    }
+
+    private async Task VerifyLandingPageAsync(PlainStaticSiteServer server, string expectedBaseEncoded)
+    {
+        IBrowserContext context = await fixture.Browser.NewContextAsync(
+            new BrowserNewContextOptions { ViewportSize = new ViewportSize { Width = 1280, Height = 900 } }
+        ).ConfigureAwait(true);
+        await using (context.ConfigureAwait(true))
+        {
+            IPage page = await context.NewPageAsync().ConfigureAwait(true);
+            var consoleErrors = new List<string>();
+            var pageErrors = new List<string>();
+            var cspViolations = new List<string>();
+            var externalRequests = new List<string>();
+
+            page.Console += (_, msg) =>
+            {
+                if (msg.Type == "error")
+                {
+                    consoleErrors.Add(msg.Text);
+                }
+            };
+            page.PageError += (_, err) => pageErrors.Add(err);
+            page.Request += (_, req) =>
+            {
+                if (!req.Url.StartsWith(server.SiteOrigin + "/", StringComparison.Ordinal))
+                {
+                    externalRequests.Add(req.Url);
+                }
+            };
+            await page.ExposeFunctionAsync("__reportCspViolation", (string detail) => cspViolations.Add(detail)).ConfigureAwait(true);
+            await page.AddInitScriptAsync("""
+                document.addEventListener("securitypolicyviolation", (e) => {
+                  window.__reportCspViolation(`${e.violatedDirective}: ${e.blockedURI}`);
+                });
+                """).ConfigureAwait(true);
+
+            IResponse? response = await page.GotoAsync(server.LandingPageUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+            Assert.NotNull(response);
+            Assert.Equal(200, response.Status);
+            AssertNoCustomHostingHeaders(response.Headers, "landing page");
+
+            Assert.Equal(0, await page.Locator("script").CountAsync().ConfigureAwait(true));
+            Assert.Equal(0, await page.Locator("style").CountAsync().ConfigureAwait(true));
+            Assert.Equal(0, await page.Locator("[style]").CountAsync().ConfigureAwait(true));
+
+            string[] hrefs = await page.Locator("a[href]").EvaluateAllAsync<string[]>("els => els.map(e => e.getAttribute('href') || '')").ConfigureAwait(true);
+
+            string[] expectedDeepLinks =
+            [
+                $"https://a2ui-project.github.io/composer/?renderer={expectedBaseEncoded}%2Fblazor-composer%2F",
+                $"https://a2ui-project.github.io/composer/?renderer={expectedBaseEncoded}%2Fblazor-composer%2F%3Fpreset%3Dcomposer",
+                $"https://a2ui-project.github.io/composer/?renderer={expectedBaseEncoded}%2Favalonia-composer%2F",
+                $"https://a2ui-project.github.io/composer/?renderer={expectedBaseEncoded}%2Favalonia-composer%2F%3Fpreset%3Dcomposer",
+            ];
+            foreach (string deepLink in expectedDeepLinks)
+            {
+                Assert.Contains(deepLink, hrefs);
+            }
+
+            foreach (string relativeLink in new[] { "./blazor-composer/", "./avalonia-composer/", "./catalogs/basic/v1/catalog.json" })
+            {
+                Assert.Contains(relativeLink, hrefs);
+                string resolvedUrl = $"{server.LandingPageUrl}{relativeLink[2..]}";
+                IAPIResponse linkResp = await context.APIRequest.GetAsync(resolvedUrl).ConfigureAwait(true);
+                Assert.Equal(200, linkResp.Status);
+            }
+
+            Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/theming.md", hrefs);
+            Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/composer-dx.md", hrefs);
+
+            string bodyText = await page.Locator("body").InnerTextAsync().ConfigureAwait(true);
+            foreach (string expectedToken in new[] { "0.5.0", "0.2.0-preview.1", "tools/pack.sh", "dotnet pack", "canvas", "ARIA", "WCAG 2.2 AA" })
+            {
+                Assert.Contains(expectedToken, bodyText, StringComparison.Ordinal);
+            }
+
+            Assert.Empty(externalRequests);
+            Assert.Empty(cspViolations);
+            Assert.Empty(pageErrors);
+            Assert.Empty(consoleErrors);
+        }
+    }
+
+    private async Task VerifyUntrustedOriginRejectedAsync(PlainStaticSiteServer server, string hostSlug)
+    {
+        IBrowserContext attackerContext = await fixture.Browser.NewContextAsync().ConfigureAwait(true);
+        await using (attackerContext.ConfigureAwait(true))
+        {
+            IPage attackerPage = await attackerContext.NewPageAsync().ConfigureAwait(true);
+            await attackerPage.GotoAsync(server.GetAttackerUrl(hostSlug), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+            await attackerPage.EvaluateAsync("() => window.__trySpoof()").ConfigureAwait(true);
+            await attackerPage.WaitForTimeoutAsync(1000).ConfigureAwait(true);
+            int received = await attackerPage.EvaluateAsync<int>("() => window.__receivedFromVictim.length").ConfigureAwait(true);
+            Assert.Equal(0, received);
+        }
+    }
+
+    private async Task VerifyTrustedComposerFlowAsync(PlainStaticSiteServer server, string hostSlug)
+    {
+        bool isBlazor = string.Equals(hostSlug, "blazor-composer", StringComparison.Ordinal);
+        string hostBaseUrl = $"{server.LandingPageUrl}{hostSlug}/";
+        string harnessConfigJson = $$"""{"allowedOrigins":["{{server.HarnessOrigin}}"]}""";
+
+        IBrowserContext context = await fixture.Browser.NewContextAsync(
+            new BrowserNewContextOptions { ViewportSize = new ViewportSize { Width = 1280, Height = 900 } }
+        ).ConfigureAwait(true);
+        await using (context.ConfigureAwait(true))
+        {
+            // Override only composer-config.json so the runtime bridge allows the loopback harness
+            // while every HTML/CSS/JS/WASM/webcil/catalog asset streams unmodified from PlainStaticSiteServer.
+            await context.RouteAsync("**/composer-config.json", route =>
+                route.FulfillAsync(new RouteFulfillOptions
+                {
+                    Status = 200,
+                    ContentType = "application/json",
+                    Body = harnessConfigJson,
+                })
+            ).ConfigureAwait(true);
+
+            IPage page = await context.NewPageAsync().ConfigureAwait(true);
+            var consoleErrors = new List<string>();
+            var pageErrors = new List<string>();
+            var cspViolations = new List<string>();
+            var headerViolations = new List<string>();
+            var pendingSizeTasks = new List<Task<long>>();
+            int brotliResponses = 0;
+
+            page.Console += (_, msg) =>
+            {
+                if (msg.Type == "error")
+                {
+                    consoleErrors.Add(msg.Text);
+                }
+            };
+            page.PageError += (_, err) => pageErrors.Add(err);
+            await page.ExposeFunctionAsync("__reportCspViolation", (string detail) => cspViolations.Add(detail)).ConfigureAwait(true);
+            await page.AddInitScriptAsync("""
+                document.addEventListener("securitypolicyviolation", (e) => {
+                  window.__reportCspViolation(`${e.violatedDirective}: ${e.blockedURI}`);
+                });
+                """).ConfigureAwait(true);
+
+            page.Response += (_, resp) =>
+            {
+                if (!resp.Url.StartsWith(hostBaseUrl, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                if (resp.Url.Split('?')[0].Equals(hostBaseUrl, StringComparison.Ordinal)
+                    || resp.Url.Split('?')[0].EndsWith("/index.html", StringComparison.OrdinalIgnoreCase))
+                {
+                    CollectCustomHostingHeaderViolations(resp.Headers, $"{hostSlug} index.html", headerViolations);
+                }
+
+                if (resp.Headers.TryGetValue("content-encoding", out string? enc) && enc.Contains("br", StringComparison.OrdinalIgnoreCase))
+                {
+                    Interlocked.Increment(ref brotliResponses);
+                }
+
+                pendingSizeTasks.Add(GetResponseBodySizeAsync(resp));
+            };
+
+            IFrameLocator frame = page.FrameLocator("#renderer");
+
+            await page.GotoAsync(server.GetHarnessUrl(hostSlug), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+            JsonElement ready = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+            Assert.True(ready.GetProperty("supportsHighlight").GetBoolean());
+            await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
+
+            long totalUncompressedBytes = (await Task.WhenAll(pendingSizeTasks.ToArray()).ConfigureAwait(true)).Sum();
+            Console.WriteLine($"[PAGES UNCOMPRESSED SIZE] {hostSlug} cold-start bytes: {totalUncompressedBytes:N0} (Brotli responses: {brotliResponses})");
+            Assert.Equal(0, brotliResponses);
+            Assert.True(totalUncompressedBytes > 0, $"Expected positive uncompressed cold-start byte count for {hostSlug}.");
+
+            await SendToRendererAsync(page, """{"type":"GET_CATALOG"}""").ConfigureAwait(true);
+            JsonElement catalog = await WaitForMessageTypeAsync(page, ComposerMessageTypes.A2UiCatalog, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            Assert.True(catalog.GetProperty("payload").TryGetProperty("catalogId", out _));
+
+            await SendToRendererAsync(page, """{"type":"GET_DEMOS"}""").ConfigureAwait(true);
+            JsonElement demos = await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            JsonElement demosPayload = demos.GetProperty("payload");
+            Assert.Equal(5, demosPayload.GetArrayLength());
+            string[] demoNames = [.. demosPayload.EnumerateArray().Select(d => d.GetProperty("name").GetString()!)];
+            foreach (string expectedName in s_expectedDemoNames)
+            {
+                Assert.Contains(expectedName, demoNames);
+            }
+
+            await SendToRendererAsync(page, """{"type":"GET_COMPONENT_USAGES"}""").ConfigureAwait(true);
+            JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
+            JsonElement usagesPayload = usages.GetProperty("payload");
+            Assert.Equal(18, usagesPayload.EnumerateObject().Count());
+            foreach (string component in s_expectedComponents)
+            {
+                Assert.True(usagesPayload.TryGetProperty(component, out _), $"Missing component usage '{component}' on {hostSlug}.");
+            }
+
+            await ClearMessagesAsync(page).ConfigureAwait(true);
+            string renderId = $"{hostSlug}-all18";
+            await SendToRendererAsync(page, ComposerE2ePayloads.BuildAll18ComponentsRenderJson(renderId)).ConfigureAwait(true);
+            JsonElement renderOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.Equal(renderId, renderOk.GetProperty("renderId").GetString());
+            JsonElement resize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
+            Assert.True(resize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
+            Assert.True(resize.GetProperty("payload").GetProperty("height").GetInt32() > 32);
+
+            await SendToRendererAsync(page, """{"type":"SET_THEME","payload":{"theme":"dark"}}""").ConfigureAwait(true);
+            if (isBlazor)
+            {
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "dark").ConfigureAwait(true);
+            }
+
+            await SendToRendererAsync(page, """{"type":"SET_THEME","payload":{"theme":"light"}}""").ConfigureAwait(true);
+            if (isBlazor)
+            {
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "light").ConfigureAwait(true);
+            }
+
+            await ClearMessagesAsync(page).ConfigureAwait(true);
+            await SendToRendererAsync(page, $$$"""
+                {
+                  "type": "RENDER_A2UI",
+                  "renderId": "{{{hostSlug}}}-hl",
+                  "payload": [
+                    {"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}},
+                    {"version":"1.0","updateComponents":{"surfaceId":"s1","components":[
+                      {"id":"root","component":"Column","children":["title","note"]},
+                      {"id":"title","component":"Text","text":"Surface One Title"},
+                      {"id":"note","component":"Text","text":"Surface One Note"}
+                    ]}},
+                    {"version":"1.0","createSurface":{"surfaceId":"s2","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}},
+                    {"version":"1.0","updateComponents":{"surfaceId":"s2","components":[
+                      {"id":"root","component":"Column","children":["title","note"]},
+                      {"id":"title","component":"Text","text":"Surface Two Title"},
+                      {"id":"note","component":"Text","text":"Surface Two Note"}
+                    ]}}
+                  ]
+                }
+                """).ConfigureAwait(true);
+            JsonElement hlOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+            Assert.Equal($"{hostSlug}-hl", hlOk.GetProperty("renderId").GetString());
+
+            await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"title","label":"<b>Title</b>"}}""").ConfigureAwait(true);
+            if (isBlazor)
+            {
+                ILocator s1Title = frame.Locator("[data-a2ui-surface-id='s1'] [data-a2ui-id='title']");
+                ILocator s2Title = frame.Locator("[data-a2ui-surface-id='s2'] [data-a2ui-id='title']");
+                ILocator s2Note = frame.Locator("[data-a2ui-surface-id='s2'] [data-a2ui-id='note']");
+                await Assertions.Expect(s2Title).ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                await Assertions.Expect(s2Title).ToHaveAttributeAsync("data-a2ui-highlight-label", "<b>Title</b>").ConfigureAwait(true);
+                await Assertions.Expect(s1Title).Not.ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                Assert.Equal(0, await frame.Locator("b").CountAsync().ConfigureAwait(true));
+
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"note"}}""").ConfigureAwait(true);
+                await Assertions.Expect(s2Note).ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                await Assertions.Expect(s2Title).Not.ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"missing","componentId":"note"}}""").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("[data-a2ui-highlighted='true']")).ToHaveCountAsync(0).ConfigureAwait(true);
+
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":null}""").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("[data-a2ui-highlighted='true']")).ToHaveCountAsync(0).ConfigureAwait(true);
+            }
+            else
+            {
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"note"}}""").ConfigureAwait(true);
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"missing","componentId":"note"}}""").ConfigureAwait(true);
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":null}""").ConfigureAwait(true);
+                await page.WaitForTimeoutAsync(200).ConfigureAwait(true);
+            }
+
+            await page.GotoAsync(server.GetHarnessUrl(hostSlug, "composer"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+            JsonElement composerReady = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+            Assert.True(composerReady.GetProperty("supportsHighlight").GetBoolean());
+            await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+            await SendToRendererAsync(page, """{"type":"SET_THEME","payload":{"theme":"dark"}}""").ConfigureAwait(true);
+            await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+            if (isBlazor)
+            {
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "dark").ConfigureAwait(true);
+            }
+
+            await page.GotoAsync(server.GetHarnessUrl(hostSlug, "unknown"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+            await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+            await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
+
+            Assert.Equal(0, brotliResponses);
+            Assert.Empty(headerViolations);
+            Assert.Empty(cspViolations);
+            Assert.Empty(pageErrors);
+            Assert.Empty(consoleErrors);
+        }
+    }
+
+    private static void CollectCustomHostingHeaderViolations(IReadOnlyDictionary<string, string> headers, string label, List<string> violations)
+    {
+        foreach (string forbidden in new[]
+        {
+            "content-security-policy",
+            "cross-origin-opener-policy",
+            "cross-origin-embedder-policy",
+            "x-content-type-options",
+        })
+        {
+            if (headers.ContainsKey(forbidden))
+            {
+                violations.Add($"Unexpected custom HTTP header '{forbidden}' on {label}.");
+            }
+        }
+
+        if (headers.TryGetValue("content-encoding", out string? encoding) && encoding.Contains("br", StringComparison.OrdinalIgnoreCase))
+        {
+            violations.Add($"Unexpected Brotli content-encoding '{encoding}' on {label}.");
+        }
+    }
+
+    private static void AssertNoCustomHostingHeaders(IReadOnlyDictionary<string, string> headers, string label)
+    {
+        var violations = new List<string>();
+        CollectCustomHostingHeaderViolations(headers, label, violations);
+        Assert.Empty(violations);
+    }
+
+    private static (string SiteDir, bool OwnsTempDir) ResolveOrAssembleSite()
+    {
+        string? envSiteDir = Environment.GetEnvironmentVariable("A2UI_PAGES_SITE_DIR");
+        if (!string.IsNullOrWhiteSpace(envSiteDir))
+        {
+            string fullEnvDir = Path.GetFullPath(envSiteDir);
+            if (!Directory.Exists(fullEnvDir))
+            {
+                throw new DirectoryNotFoundException($"A2UI_PAGES_SITE_DIR was set, but directory does not exist: '{fullEnvDir}'");
+            }
+
+            return (fullEnvDir, false);
+        }
+
+        string repoRoot = FindRepoRoot();
+        string avaloniaWwwroot = Path.Combine(repoRoot, "samples", "A2Ui.Avalonia.Composer.Host", "bin", "Release", "net10.0-browser", "publish", "wwwroot");
+        if (!Directory.Exists(avaloniaWwwroot))
+        {
+            Assert.Skip("Avalonia WASM publish output not found. Install wasm-tools-net10 and publish samples/A2Ui.Avalonia.Composer.Host first.");
+        }
+
+        string blazorWwwroot = Path.Combine(repoRoot, "samples", "A2Ui.Blazor.Composer.Host", "bin", "Release", "net10.0", "publish", "wwwroot");
+        if (!Directory.Exists(blazorWwwroot))
+        {
+            Assert.Skip("Blazor WASM publish output not found. Publish samples/A2Ui.Blazor.Composer.Host first.");
+        }
+
+        string tempDir = Path.Combine(Path.GetTempPath(), "a2ui-pages-smoke-" + Guid.NewGuid().ToString("N"));
+        ProcessStartInfo psi;
+        if (OperatingSystem.IsWindows())
+        {
+            string scriptPath = Path.Combine(repoRoot, "tools", "assemble-pages.ps1");
+            string shell = FindOnPath("pwsh.exe") ?? "powershell.exe";
+            psi = new ProcessStartInfo(shell)
+            {
+                WorkingDirectory = repoRoot,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-File");
+            psi.ArgumentList.Add(scriptPath);
+            psi.ArgumentList.Add("-Output");
+            psi.ArgumentList.Add(tempDir);
+            psi.ArgumentList.Add("-SkipPublish");
+        }
+        else
+        {
+            string scriptPath = Path.Combine(repoRoot, "tools", "assemble-pages.sh");
+            psi = new ProcessStartInfo("bash")
+            {
+                WorkingDirectory = repoRoot,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            psi.ArgumentList.Add(scriptPath);
+            psi.ArgumentList.Add("--output");
+            psi.ArgumentList.Add(tempDir);
+            psi.ArgumentList.Add("--skip-publish");
+        }
+
+        using Process proc = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start site assembly script.");
+        Task<string> stdoutTask = proc.StandardOutput.ReadToEndAsync();
+        Task<string> stderrTask = proc.StandardError.ReadToEndAsync();
+        proc.WaitForExit();
+        string stdout = stdoutTask.GetAwaiter().GetResult();
+        string stderr = stderrTask.GetAwaiter().GetResult();
+        if (proc.ExitCode != 0)
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+
+            throw new InvalidOperationException($"assemble-pages failed (exit {proc.ExitCode}):\n{stdout}\n{stderr}");
+        }
+
+        return (tempDir, true);
+    }
+
+    private static string? FindOnPath(string executableName)
+    {
+        string? pathEnv = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrEmpty(pathEnv))
+        {
+            return null;
+        }
+
+        foreach (string dir in pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string candidate = Path.Combine(dir, executableName);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "A2Ui.slnx")))
+            {
+                return dir.FullName;
+            }
+
+            dir = dir.Parent;
+        }
+
+        throw new DirectoryNotFoundException("Could not locate repository root containing A2Ui.slnx.");
+    }
+
+    private static async Task<long> GetResponseBodySizeAsync(IResponse response)
+    {
+        try
+        {
+            RequestSizesResult sizes = await response.Request.SizesAsync().ConfigureAwait(false);
+            return sizes.ResponseBodySize > 0 ? sizes.ResponseBodySize : 0;
+        }
+        catch (PlaywrightException)
+        {
+            return 0;
+        }
+    }
+
+    private static Task<JsonElement?> SendToRendererAsync(IPage page, string jsonLiteral) =>
+        page.EvaluateAsync($"() => window.__composerHarness.send({jsonLiteral})");
+
+    private static Task<JsonElement?> ClearMessagesAsync(IPage page) =>
+        page.EvaluateAsync("() => window.__composerHarness.clear()");
+
+    private static async Task<JsonElement> WaitForMessageTypeAsync(IPage page, string type, TimeSpan timeout)
+    {
+        const string Js = "(msgType) => window.__composerMessages.some(m => m && m.type === msgType)";
+        try
+        {
+            await page.WaitForFunctionAsync(
+                Js,
+                type,
+                new PageWaitForFunctionOptions { Timeout = (float)timeout.TotalMilliseconds }
+            ).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            string received = await page.EvaluateAsync<string>("() => JSON.stringify(window.__composerMessages)").ConfigureAwait(false);
+            throw new TimeoutException($"Timed out waiting for Composer message '{type}'. Received: {received}", ex);
+        }
+
+        string json = await page.EvaluateAsync<string>(
+            "(msgType) => { const list = window.__composerMessages.filter(m => m && m.type === msgType); return JSON.stringify(list[list.length - 1]); }",
+            type
+        ).ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.Clone();
+    }
+}
