@@ -387,6 +387,44 @@ public sealed class DesignTokenTests
     }
 
     [Fact]
+    public void Cli_DefaultWriteMode_WritesAllArtifactsAndLeavesNoTempFiles()
+    {
+        // Arrange
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"a2ui-tokengen-atomic-{Guid.NewGuid():N}");
+        string tempTokensDir = Path.Combine(tempRoot, "tokens");
+
+        try
+        {
+            Directory.CreateDirectory(tempTokensDir);
+            File.Copy(
+                Path.Combine(s_repoRoot, "tokens", "fluent2.tokens.json"),
+                Path.Combine(tempTokensDir, "fluent2.tokens.json")
+            );
+            File.Copy(
+                Path.Combine(s_repoRoot, "tokens", "composer.tokens.json"),
+                Path.Combine(tempTokensDir, "composer.tokens.json")
+            );
+
+            // Act
+            int writeExit = Program.Main(["--root", tempRoot]);
+            int checkExit = Program.Main(["--check", "--root", tempRoot]);
+            string[] tempFiles = Directory.GetFiles(tempRoot, "*.tmp", SearchOption.AllDirectories);
+
+            // Assert
+            Assert.Equal(0, writeExit);
+            Assert.Equal(0, checkExit);
+            Assert.Empty(tempFiles);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void RetiredV04TokenKeys_DoNotAppearInSourceSamplesTestsOrThemingDocs()
     {
         // Arrange

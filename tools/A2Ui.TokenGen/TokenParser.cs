@@ -70,8 +70,8 @@ public static partial class TokenParser
             throw new InvalidOperationException($"{document.SourcePath}: overlay resolution requires a base token document.");
         }
 
-        Dictionary<string, TokenDefinition> localMap = BuildTokenMap(document);
-        Dictionary<string, TokenDefinition>? baseMap = baseDocument is null ? null : BuildTokenMap(baseDocument);
+        Dictionary<string, TokenDefinition> localMap = document.Tokens.ToDictionary(t => t.Path, StringComparer.Ordinal);
+        Dictionary<string, TokenDefinition>? baseMap = baseDocument?.Tokens.ToDictionary(t => t.Path, StringComparer.Ordinal);
 
         if (document.Role == TokenDocumentRole.Overlay && baseMap is not null)
         {
@@ -86,6 +86,13 @@ public static partial class TokenParser
                 {
                     throw new InvalidOperationException(
                         $"{document.SourcePath}: overlay token '{token.Path}' has type '{token.Type}', expected '{baseToken.Type}'."
+                    );
+                }
+
+                if (baseToken.Modes is not null && token.Modes is null)
+                {
+                    throw new InvalidOperationException(
+                        $"{document.SourcePath}: overlay token '{token.Path}' overrides mode-aware base token and must declare $extensions[\"{ModesExtensionKey}\"]."
                     );
                 }
             }
@@ -184,20 +191,6 @@ public static partial class TokenParser
                 throw new InvalidOperationException($"{sourcePath}: duplicate property '{prop.Name}' at '{context}'.");
             }
         }
-    }
-
-    private static Dictionary<string, TokenDefinition> BuildTokenMap(DesignTokenDocument document)
-    {
-        Dictionary<string, TokenDefinition> map = new(document.Tokens.Count, StringComparer.Ordinal);
-        foreach (TokenDefinition token in document.Tokens)
-        {
-            if (!map.TryAdd(token.Path, token))
-            {
-                throw new InvalidOperationException($"{document.SourcePath}: duplicate token path '{token.Path}'.");
-            }
-        }
-
-        return map;
     }
 
     private static void WalkGroup(

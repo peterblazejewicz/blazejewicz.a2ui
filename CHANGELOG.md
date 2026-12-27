@@ -10,7 +10,7 @@ Targets **`0.5.0`** (`<VersionPrefix>` remains `0.4.0` in `Directory.Build.props
 
 ### Added
 - **Canonical W3C DTCG `2025.10` design tokens & generator:** Added `tokens/fluent2.tokens.json` and `tokens/composer.tokens.json` as the single source of truth for cross-renderer design tokens, paired with the zero-dependency pure-.NET generator `tools/A2Ui.TokenGen` (supporting `--check` drift verification).
-- **Fluent 2 visual pivot & WCAG 2.2 AA contrast verification:** Adopted Fluent 2 light/dark semantic defaults with a nested `Card` tonal and border hierarchy (`bg.surface-nested`, `stroke.card-nested`), verified against WCAG 2.2 AA across 46 foreground/background and non-text contrast pairs.
+- **Fluent 2 visual pivot & WCAG 2.2 AA contrast verification:** Adopted Fluent 2 light/dark semantic defaults with a nested `Card` tonal and border hierarchy (`bg.surface-nested`, `stroke.card-nested`), verified against WCAG 2.2 AA across 80 foreground/background and non-text contrast pairs (40 Fluent 2 + 40 Composer across light and dark modes).
 - **Avalonia style opt-out & compiled token dictionaries:** Added `A2UiAvaloniaOptions.UseDefaultStyles` (`bool`, defaults to `true`) for clean opt-out and `Application.Styles`-level resource overrides, and added generated compiled `ResourceDictionary` types `A2UiTokens` and `A2UiComposerTokens` in `Blazejewicz.A2Ui.Avalonia.Themes`.
 - **Theming documentation:** Added [`docs/theming.md`](docs/theming.md) covering token overrides, Composer parity switching, and full theme replacement across Blazor and Avalonia.
 

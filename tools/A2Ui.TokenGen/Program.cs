@@ -74,7 +74,21 @@ public static class Program
                     Directory.CreateDirectory(directory);
                 }
 
-                File.WriteAllBytes(fullPath, artifact.Content);
+                string tempPath = $"{fullPath}.{Guid.NewGuid():N}.tmp";
+                try
+                {
+                    File.WriteAllBytes(tempPath, artifact.Content);
+                    File.Move(tempPath, fullPath, overwrite: true);
+                }
+                catch
+                {
+                    if (File.Exists(tempPath))
+                    {
+                        File.Delete(tempPath);
+                    }
+
+                    throw;
+                }
             }
 
             Console.WriteLine($"tokengen: wrote {artifacts.Count} generated files.");

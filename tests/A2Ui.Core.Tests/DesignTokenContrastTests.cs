@@ -16,69 +16,64 @@ public sealed class DesignTokenContrastTests
 
     private static readonly (Dictionary<string, ResolvedToken> Fluent2, Dictionary<string, ResolvedToken> Composer) s_themeTokens = LoadThemeTokens();
 
-    private static readonly ContrastPair[] s_contrastPairs =
+    private static readonly string[] s_themes = [Fluent2Theme, ComposerTheme];
+
+    private static readonly ContrastPair[] s_contrastPairTemplates =
     [
-        // Fluent 2 Light (19 pairs)
-        new(Fluent2Theme, LightMode, "color.fg.default", "color.bg.canvas", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.fg.default", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.fg.secondary", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.fg.muted", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.fg.muted", "color.bg.canvas", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.fg.muted", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.fg", "color.brand.bg", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.fg", "color.brand.bg-hover", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.text", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.text", "color.bg.canvas", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.text", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.text", "color.bg.subtle", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.brand.text-hover", "color.bg.subtle", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.stroke.input", "color.bg.input", NonTextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.danger.fg", "color.danger.bg", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.danger.text", "color.danger.surface", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.warning.text", "color.warning.surface", TextMinimumRatio),
-        new(Fluent2Theme, LightMode, "color.info.text", "color.info.surface", TextMinimumRatio),
+        // Light (19 pairs)
+        new(LightMode, "color.fg.default", "color.bg.canvas", TextMinimumRatio),
+        new(LightMode, "color.fg.default", "color.bg.surface", TextMinimumRatio),
+        new(LightMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
+        new(LightMode, "color.fg.secondary", "color.bg.surface-nested", TextMinimumRatio),
+        new(LightMode, "color.fg.muted", "color.bg.surface", TextMinimumRatio),
+        new(LightMode, "color.fg.muted", "color.bg.canvas", TextMinimumRatio),
+        new(LightMode, "color.fg.muted", "color.bg.surface-nested", TextMinimumRatio),
+        new(LightMode, "color.brand.fg", "color.brand.bg", TextMinimumRatio),
+        new(LightMode, "color.brand.fg", "color.brand.bg-hover", TextMinimumRatio),
+        new(LightMode, "color.brand.text", "color.bg.surface", TextMinimumRatio),
+        new(LightMode, "color.brand.text", "color.bg.canvas", TextMinimumRatio),
+        new(LightMode, "color.brand.text", "color.bg.surface-nested", TextMinimumRatio),
+        new(LightMode, "color.brand.text", "color.bg.subtle", TextMinimumRatio),
+        new(LightMode, "color.brand.text-hover", "color.bg.subtle", TextMinimumRatio),
+        new(LightMode, "color.stroke.input", "color.bg.input", NonTextMinimumRatio),
+        new(LightMode, "color.danger.fg", "color.danger.bg", TextMinimumRatio),
+        new(LightMode, "color.danger.text", "color.danger.surface", TextMinimumRatio),
+        new(LightMode, "color.warning.text", "color.warning.surface", TextMinimumRatio),
+        new(LightMode, "color.info.text", "color.info.surface", TextMinimumRatio),
 
-        // Fluent 2 Dark (21 pairs)
-        new(Fluent2Theme, DarkMode, "color.fg.default", "color.bg.canvas", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.default", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.secondary", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.muted", "color.bg.canvas", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.muted", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.muted", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.fg.muted", "color.bg.subtle", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.fg", "color.brand.bg", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.fg", "color.brand.bg-hover", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.text", "color.bg.canvas", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.text", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.text", "color.bg.surface-nested", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.text", "color.bg.subtle", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.brand.text-hover", "color.bg.subtle", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.stroke.input", "color.bg.input", NonTextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.danger.fg", "color.danger.bg", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.danger.text", "color.danger.surface", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.danger.border", "color.bg.surface", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.warning.text", "color.warning.surface", TextMinimumRatio),
-        new(Fluent2Theme, DarkMode, "color.info.text", "color.info.surface", TextMinimumRatio),
-
-        // Composer Light (3 pairs)
-        new(ComposerTheme, LightMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
-        new(ComposerTheme, LightMode, "color.fg.muted", "color.bg.surface-nested", TextMinimumRatio),
-        new(ComposerTheme, LightMode, "color.brand.text", "color.bg.surface-nested", TextMinimumRatio),
-
-        // Composer Dark (3 pairs)
-        new(ComposerTheme, DarkMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
-        new(ComposerTheme, DarkMode, "color.fg.muted", "color.bg.surface-nested", TextMinimumRatio),
-        new(ComposerTheme, DarkMode, "color.brand.text", "color.bg.surface-nested", TextMinimumRatio),
+        // Dark (21 pairs)
+        new(DarkMode, "color.fg.default", "color.bg.canvas", TextMinimumRatio),
+        new(DarkMode, "color.fg.default", "color.bg.surface", TextMinimumRatio),
+        new(DarkMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
+        new(DarkMode, "color.fg.secondary", "color.bg.surface-nested", TextMinimumRatio),
+        new(DarkMode, "color.fg.muted", "color.bg.canvas", TextMinimumRatio),
+        new(DarkMode, "color.fg.muted", "color.bg.surface", TextMinimumRatio),
+        new(DarkMode, "color.fg.muted", "color.bg.surface-nested", TextMinimumRatio),
+        new(DarkMode, "color.fg.muted", "color.bg.subtle", TextMinimumRatio),
+        new(DarkMode, "color.brand.fg", "color.brand.bg", TextMinimumRatio),
+        new(DarkMode, "color.brand.fg", "color.brand.bg-hover", TextMinimumRatio),
+        new(DarkMode, "color.brand.text", "color.bg.canvas", TextMinimumRatio),
+        new(DarkMode, "color.brand.text", "color.bg.surface", TextMinimumRatio),
+        new(DarkMode, "color.brand.text", "color.bg.surface-nested", TextMinimumRatio),
+        new(DarkMode, "color.brand.text", "color.bg.subtle", TextMinimumRatio),
+        new(DarkMode, "color.brand.text-hover", "color.bg.subtle", TextMinimumRatio),
+        new(DarkMode, "color.stroke.input", "color.bg.input", NonTextMinimumRatio),
+        new(DarkMode, "color.danger.fg", "color.danger.bg", TextMinimumRatio),
+        new(DarkMode, "color.danger.text", "color.danger.surface", TextMinimumRatio),
+        new(DarkMode, "color.danger.border", "color.bg.surface", TextMinimumRatio),
+        new(DarkMode, "color.warning.text", "color.warning.surface", TextMinimumRatio),
+        new(DarkMode, "color.info.text", "color.info.surface", TextMinimumRatio),
     ];
 
     public static TheoryData<string, string, string, string, double> GetContrastPairs()
     {
         TheoryData<string, string, string, string, double> data = new();
-        foreach (ContrastPair pair in s_contrastPairs)
+        foreach (string theme in s_themes)
         {
-            data.Add(pair.Theme, pair.Mode, pair.ForegroundToken, pair.BackgroundToken, pair.MinimumRatio);
+            foreach (ContrastPair pair in s_contrastPairTemplates)
+            {
+                data.Add(theme, pair.Mode, pair.ForegroundToken, pair.BackgroundToken, pair.MinimumRatio);
+            }
         }
 
         return data;
@@ -109,7 +104,8 @@ public sealed class DesignTokenContrastTests
     [Fact]
     public void ContrastMatrix_ContainsAllExpectedPairs()
     {
-        Assert.Equal(46, s_contrastPairs.Length);
+        Assert.Equal(40, s_contrastPairTemplates.Length);
+        Assert.Equal(80, s_themes.Length * s_contrastPairTemplates.Length);
     }
 
     private static (Dictionary<string, ResolvedToken> Fluent2, Dictionary<string, ResolvedToken> Composer) LoadThemeTokens()
@@ -187,7 +183,6 @@ public sealed class DesignTokenContrastTests
     }
 
     private sealed record ContrastPair(
-        string Theme,
         string Mode,
         string ForegroundToken,
         string BackgroundToken,

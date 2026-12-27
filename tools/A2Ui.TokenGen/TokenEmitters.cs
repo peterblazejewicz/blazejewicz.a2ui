@@ -120,7 +120,9 @@ public static class TokenEmitters
     )
     {
         Dictionary<string, ResolvedToken> tokenMap = tokens.ToDictionary(t => t.Path, StringComparer.Ordinal);
-        Dictionary<string, ResolvedToken> baseMap = baseTokens.ToDictionary(t => t.Path, StringComparer.Ordinal);
+        Dictionary<string, ResolvedToken> baseMap = ReferenceEquals(tokens, baseTokens)
+            ? tokenMap
+            : baseTokens.ToDictionary(t => t.Path, StringComparer.Ordinal);
         HashSet<string> compositeAxes = new(StringComparer.Ordinal);
         foreach ((string prefix, _) in s_compositePaddingPairs)
         {

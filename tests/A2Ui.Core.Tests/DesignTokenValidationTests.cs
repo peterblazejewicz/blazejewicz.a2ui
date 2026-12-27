@@ -596,6 +596,55 @@ public sealed class DesignTokenValidationTests
     }
 
     [Fact]
+    public void Resolve_OverlayDropsModesOnModeAwareBaseToken_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        DesignTokenDocument baseDocument = TokenParser.ParseJson(
+            """
+            {
+                "color": {
+                    "surface": {
+                        "$type": "color",
+                        "$value": "#ffffff",
+                        "$extensions": {
+                            "a2ui.modes": {
+                                "light": "#ffffff",
+                                "dark": "#1f1f1f"
+                            }
+                        }
+                    }
+                }
+            }
+            """,
+            TokenDocumentRole.Base,
+            SourcePath
+        );
+        DesignTokenDocument overlayDocument = TokenParser.ParseJson(
+            """
+            {
+                "color": {
+                    "surface": {
+                        "$type": "color",
+                        "$value": "#fafafa"
+                    }
+                }
+            }
+            """,
+            TokenDocumentRole.Overlay,
+            OverlayPath
+        );
+
+        // Act
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => TokenParser.Resolve(overlayDocument, baseDocument)
+        );
+
+        // Assert
+        Assert.Contains("overrides mode-aware base token", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("a2ui.modes", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ParseJson_DuplicateValueKey_ThrowsInvalidOperationException()
     {
         const string Json = """
