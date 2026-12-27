@@ -1,7 +1,9 @@
 using System.Text.Json;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -13,6 +15,7 @@ using Blazejewicz.A2Ui.Avalonia.Gallery.Models;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Services;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Themes;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
+using Blazejewicz.A2Ui.Avalonia.Gallery.Views;
 using Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
@@ -725,6 +728,168 @@ public sealed class GalleryParityTests
         }
         finally
         {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task GalleryViewModel_All79GoldenExamples_RenderWithoutErrorsInLightAndDarkModesAsync()
+    {
+        var manager = new SurfaceManager();
+        var loader = new GalleryDataLoader(NullLogger<GalleryDataLoader>.Instance);
+        using var vm = new GalleryViewModel(manager, loader, NullLogger<GalleryViewModel>.Instance);
+
+        using var surfaceHost = new A2UiSurface();
+        vm.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(GalleryViewModel.ActiveSurface))
+            {
+                surfaceHost.Surface = vm.ActiveSurface;
+            }
+        };
+
+        var window = new Window
+        {
+            Width = 1024,
+            Height = 800,
+            RequestedThemeVariant = vm.ActiveThemeVariant,
+            Content = surfaceHost,
+        };
+        window.Resources.MergedDictionaries.Add(new GalleryThemeResources());
+
+        window.Show();
+        try
+        {
+            await vm.InitializeAsync(TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+            int goldenCount = 0;
+            int renderedLightSurfaces = 0;
+            int renderedDarkSurfaces = 0;
+            foreach (string version in vm.AvailableProtocolVersions)
+            {
+                vm.SelectedProtocolVersion = version;
+                List<DemoItem> goldenItems =
+                [
+                    .. vm.DemoItems.Where(item =>
+                        !item.Filename.StartsWith("00_", StringComparison.OrdinalIgnoreCase)
+                        && !item.Filename.StartsWith("scaffold-", StringComparison.OrdinalIgnoreCase)
+                    ),
+                ];
+
+                foreach (DemoItem item in goldenItems)
+                {
+                    vm.SelectedItem = item;
+                    if (vm.IsDarkTheme)
+                    {
+                        vm.ToggleThemeCommand.Execute(null);
+                    }
+
+                    window.RequestedThemeVariant = vm.ActiveThemeVariant;
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+
+                    Assert.Equal(ThemeVariant.Light, window.RequestedThemeVariant);
+                    Assert.True(
+                        vm.ActionLogs.Count == 0,
+                        $"Unexpected ActionLogs in Light mode for {version}/{item.Filename}: {string.Join(" | ", vm.ActionLogs)}"
+                    );
+                    if (vm.ActiveSurface is not null && vm.HasComponents)
+                    {
+                        Assert.NotNull(surfaceHost.Content);
+                        renderedLightSurfaces++;
+                    }
+
+                    vm.ToggleThemeCommand.Execute(null);
+                    window.RequestedThemeVariant = vm.ActiveThemeVariant;
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+
+                    Assert.Equal(ThemeVariant.Dark, window.RequestedThemeVariant);
+                    Assert.True(
+                        vm.ActionLogs.Count == 0,
+                        $"Unexpected ActionLogs in Dark mode for {version}/{item.Filename}: {string.Join(" | ", vm.ActionLogs)}"
+                    );
+                    if (vm.ActiveSurface is not null && vm.HasComponents)
+                    {
+                        Assert.NotNull(surfaceHost.Content);
+                        renderedDarkSurfaces++;
+                    }
+
+                    vm.ToggleThemeCommand.Execute(null);
+                    goldenCount++;
+                }
+            }
+
+            Assert.Equal(79, goldenCount);
+            Assert.True(renderedLightSurfaces > 0);
+            Assert.Equal(renderedLightSurfaces, renderedDarkSurfaces);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GalleryWindow_LightDarkToggle_SyncsRequestedThemeVariantAndUnwiresOnDataContextChange()
+    {
+        var manager = new SurfaceManager();
+        var loader = new GalleryDataLoader(NullLogger<GalleryDataLoader>.Instance);
+        using var vm = new GalleryViewModel(manager, loader, NullLogger<GalleryViewModel>.Instance);
+
+        var window = new GalleryWindow();
+        window.Resources.MergedDictionaries.Add(new GalleryThemeResources());
+
+        // Show before assigning DataContext so OnOpened does not start async file loading concurrently.
+        window.Show();
+        try
+        {
+            window.DataContext = vm;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Button toggleButton = Assert.Single(
+                GalleryTestHelper.FindAll<Button>(window),
+                b => string.Equals(
+                    AutomationProperties.GetName(b),
+                    "Toggle light or dark theme",
+                    StringComparison.Ordinal
+                )
+            );
+            Assert.Equal(ThemeVariant.Light, window.RequestedThemeVariant);
+            Assert.Equal("Dark mode", toggleButton.Content);
+            Assert.Equal(Color.Parse("#F5F5F5"), Assert.IsType<SolidColorBrush>(window.Background).Color);
+
+            vm.ToggleThemeCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.Equal(ThemeVariant.Dark, window.RequestedThemeVariant);
+            Assert.Equal("Light mode", toggleButton.Content);
+            Assert.Equal(Color.Parse("#0F172A"), Assert.IsType<SolidColorBrush>(window.Background).Color);
+
+            Assert.Same(vm.ToggleThemeCommand, toggleButton.Command);
+            Assert.True(toggleButton.Focus());
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.False(vm.IsDarkTheme);
+            Assert.Equal("Dark mode", toggleButton.Content);
+            Assert.Equal(ThemeVariant.Light, window.RequestedThemeVariant);
+            Assert.Equal(Color.Parse("#F5F5F5"), Assert.IsType<SolidColorBrush>(window.Background).Color);
+
+            window.DataContext = null;
+            vm.ToggleThemeCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(vm.IsDarkTheme);
+            Assert.Equal(ThemeVariant.Light, window.RequestedThemeVariant);
+        }
+        finally
+        {
+            window.DataContext = null;
             window.Close();
         }
     }

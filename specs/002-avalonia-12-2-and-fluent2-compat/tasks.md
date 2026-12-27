@@ -184,3 +184,8 @@ description: "Task list for 002-avalonia-12-2-and-fluent2-compat"
 - Do NOT replace `A2UiRowPanel` with `FlexPanel` or modify the Composer bridge protocol
 - Do NOT edit generated `src/A2Ui.Avalonia/Themes/A2UiTokens.axaml` or `A2UiComposerTokens.axaml` by hand
 - Do NOT reference `Avalonia.Themes.*` from `src/A2Ui.Avalonia/A2Ui.Avalonia.csproj` or `src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj`
+
+## Phase 8: Convergence
+
+- [X] T039 Verify all 79 golden examples render without errors in Light and Dark modes (with `GalleryThemeResources` merged) in `tests/A2Ui.Avalonia.Tests/GalleryParityTests.cs` per FR-007 / contracts/gallery-theme-toggle-contract.md §1 (partial)
+- [X] T040 Add a headless test instantiating `GalleryWindow` directly with `GalleryThemeResources` merged to verify `OnDataContextChanged`, `OnViewModelPropertyChanged`, `ApplyThemeVariant`, and `UnwireViewModel` Light/Dark synchronization in `tests/A2Ui.Avalonia.Tests/GalleryParityTests.cs` per contracts/gallery-theme-toggle-contract.md §1 (partial)
