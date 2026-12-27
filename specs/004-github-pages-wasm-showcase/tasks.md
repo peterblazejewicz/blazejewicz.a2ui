@@ -35,11 +35,11 @@ description: "Task list for 004-github-pages-wasm-showcase"
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
-- [ ] T001 Verify clean baseline on `feat/milestone-004` (`git status --short`), run `tools/verify.ps1` (or `bash tools/verify.sh`), and confirm read-only `catalogs/basic/v1/catalog.json`, `Directory.Build.props` (`0.5.0`), and `src/A2Ui.Composer*/*.csproj` (`0.2.0-preview.1`) match `plan.md`
-- [ ] T002 Add `/_site/` ignore entry in `.gitignore` so assembled local static showcase bundles are never tracked
-- [ ] T003 Verification gate (Setup + Foundational): `tools/verify.ps1` (or `bash tools/verify.sh`) passes with zero warnings
-- [ ] T004 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against its tasks, cited spec/contract sections, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run the verification gate; record non-blocking findings or one-line rejections in the implement report
-- [ ] T005 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only this phase's file (`.gitignore`) by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T001 Verify clean baseline on `feat/milestone-004` (`git status --short`), run `tools/verify.ps1` (or `bash tools/verify.sh`), and confirm read-only `catalogs/basic/v1/catalog.json`, `Directory.Build.props` (`0.5.0`), and `src/A2Ui.Composer*/*.csproj` (`0.2.0-preview.1`) match `plan.md`
+- [X] T002 Add `/_site/` ignore entry in `.gitignore` so assembled local static showcase bundles are never tracked
+- [X] T003 Verification gate (Setup + Foundational): `tools/verify.ps1` (or `bash tools/verify.sh`) passes with zero warnings
+- [X] T004 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against its tasks, cited spec/contract sections, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run the verification gate; record non-blocking findings or one-line rejections in the implement report
+- [X] T005 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only this phase's file (`.gitignore`) by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 **Checkpoint**: Baseline is verified clean and `/_site/` is ignored; User Story 1 can begin
 

@@ -404,6 +404,9 @@ $RECYCLE.BIN/
 /docs/assessment/
 /tasks/
 
+# Assembled static GitHub Pages showcase
+/_site/
+
 # Spec Kit & Python script runtime artifacts
 __pycache__/
 *.pyc
