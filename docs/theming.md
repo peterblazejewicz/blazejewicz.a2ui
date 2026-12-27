@@ -257,6 +257,8 @@ Both standalone WASM Composer preview hosts (`samples/A2Ui.Blazor.Composer.Host`
 - **Blazor Composer Host:** Load your unlayered stylesheet after `a2ui-default.css` (and after `a2ui-composer-host.css`) to override `--a2ui-*` custom properties without `!important` — scoping dark-mode tokens under `:root[data-a2ui-theme="dark"]` so unlayered `:root` rules do not lock light values during `SET_THEME`. To replace defaults completely, omit `a2ui-default.css` and target the `.a2ui-*` class hooks under strict CSP (`style-src 'self'`, zero inline `style="..."`).
 - **Avalonia Composer Host:** Set `avaloniaOptions.UseDefaultStyles = false;` in `AddA2UiComposerAvalonia(..., configureAvalonia: ...)` and register your custom `ResourceDictionary` (with `Light` and `Dark` `ThemeDictionaries`) in `Application.Resources` or `Application.Styles` (see Section 3 above for logical-tree precedence).
 
+For `.nvmrc`, Chrome 142+ Local Network Access prompts, and Layer 4 verification against `a2ui-project/composer`, see [`docs/composer-dx.md`](composer-dx.md).
+
 ---
 
 ## 5. Complete 74-Token Reference
