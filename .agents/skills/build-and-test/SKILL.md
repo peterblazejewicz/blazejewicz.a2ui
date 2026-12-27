@@ -4,18 +4,32 @@ description: How to build, test, and format .NET projects in the A2UI repository
 ---
 
 - See `../project-structure/SKILL.md` for project structure details.
-- All 9 projects target `net10.0` exclusively (built and tested with the `.NET 11.0.101` SDK pinned in `global.json`).
+- `A2Ui.slnx` contains **21 projects** (all targeting `net10.0` LTS, built and tested with the `.NET 11.0.101` SDK pinned in `global.json`): 8 `src/` libraries, 9 `tests/` projects (7 runnable + 2 shared non-test libraries), and 4 `samples/`.
+- `A2Ui.Wasm.slnx` isolates the standalone WebAssembly Composer hosts (`A2Ui.Blazor.Composer.Host` on `net10.0`, `A2Ui.Avalonia.Composer.Host` on `net10.0-browser`, requiring `dotnet workload install wasm-tools-net10`) and `A2Ui.Wasm.E2E.Tests` (`net10.0`).
 
 ## Build, Test, and Format Commands
 
 Run all commands from the repo root. Use `--tl:off` when building to avoid terminal flickering in agents.
 
 ```bash
-# Build all 9 projects
+# Build all 21 projects in A2Ui.slnx
 dotnet build A2Ui.slnx --configuration Release --tl:off
 
-# Run all tests (3 test projects, all use Microsoft Testing Platform via xUnit v3)
-dotnet test A2Ui.slnx --configuration Release --no-build
+# Run browser-free tests across A2Ui.slnx (MTP via xUnit v3)
+dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+
+# Run Blazor browser E2E tests (Playwright + AxeCore; install Chromium once)
+pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+dotnet test tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
+
+# Standalone WASM Composer hosts and multi-origin Playwright E2E (A2Ui.Wasm.slnx)
+# Requires `dotnet workload install wasm-tools-net10` for A2Ui.Avalonia.Composer.Host
+dotnet format A2Ui.Wasm.slnx --verify-no-changes
+dotnet publish samples/A2Ui.Blazor.Composer.Host/A2Ui.Blazor.Composer.Host.csproj --configuration Release --tl:off
+dotnet publish samples/A2Ui.Avalonia.Composer.Host/A2Ui.Avalonia.Composer.Host.csproj --configuration Release --tl:off
+dotnet build tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --tl:off
+pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
 
 # Format all C# files and verify code style / analyzer rules are clean
 dotnet format A2Ui.slnx --verify-no-changes
@@ -41,11 +55,12 @@ dotnet run --project tests/A2Ui.Core.Tests --framework net10.0 --configuration R
 # Show MTP command line help for a test project
 dotnet run --project tests/A2Ui.Core.Tests --framework net10.0 --configuration Release -- --help
 
-# Run sample desktop applications
+# Run sample applications
 dotnet run --project samples/A2Ui.Avalonia.Gallery/A2Ui.Avalonia.Gallery.csproj --configuration Release
 dotnet run --project samples/A2Ui.Avalonia.Shell/A2Ui.Avalonia.Shell.csproj --configuration Release
+dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --configuration Release
 
-# Pack NuGet packages (committed mode -> artifacts/packages/, local mode -> artifacts/local-feed/)
+# Pack NuGet packages (lock-step:a2ui train: committed -> artifacts/packages/, local -> artifacts/local-feed/)
 bash tools/pack.sh
 bash tools/pack.sh --local
 ```
@@ -83,9 +98,18 @@ Tests use the [Microsoft Testing Platform](https://learn.microsoft.com/dotnet/co
 
 | Source Project | Test Project | Description |
 |----------------|-------------|-------------|
-| `src/AgUi.Protocol/` | `tests/AgUi.Protocol.Tests/` | AG-UI event types, SSE parser |
-| `src/A2Ui.Core/` | `tests/A2Ui.Core.Tests/` | A2UI messages, adapters, `SurfaceManager`, `DataModel`, `FunctionRegistry` (26 functions), `RpcHandler` |
-| `src/A2Ui.Avalonia/` | `tests/A2Ui.Avalonia.Tests/` | Avalonia 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`), renderer, bridge |
-| -- | `tests/A2Ui.TestHelpers/` | Shared test utilities (not runnable) |
+| `src/AgUi.Protocol/` | `tests/AgUi.Protocol.Tests/` | AG-UI event types, SSE parser, tool-call accumulator |
+| `src/A2Ui.Core/` | `tests/A2Ui.Core.Tests/` | A2UI messages, adapters, `SurfaceManager`, `DataModel`, `FunctionRegistry` (14 Basic Catalog `v1` functions by default + 12 opt-in helpers), `RpcHandler`, `Core.Rendering` |
+| `src/A2Ui.AgUi/` | `tests/A2Ui.AgUi.Tests/` | Framework-agnostic AG-UI event bridge (`AgentEventBridge` parameterized by `IUiDispatcher`) |
+| `src/A2Ui.Avalonia/` | `tests/A2Ui.Avalonia.Tests/` | Avalonia 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`), compiled `A2UiDefaultStyles`, `IA2UiImageLoader`, renderer |
+| `src/A2Ui.Blazor/` | `tests/A2Ui.Blazor.Tests/`, `tests/A2Ui.Blazor.E2E.Tests/` | Blazor RCL with 18 Basic Catalog `v1` controls, CSP-safe ES module interop, bUnit and Playwright + AxeCore E2E tests |
+| `src/A2Ui.Composer/` | `tests/A2Ui.Composer.Tests/` | Preview iframe bridge contract, `ComposerBridgeSession`, origin-checked JS transport (`0.1.0-preview.1`, outside `lock-step:a2ui`) |
+| `src/A2Ui.Composer.Blazor/` | `tests/A2Ui.Composer.Tests/` | Preview Blazor `IJSRuntime` transport and `<A2UiComposerHost>` component |
+| `src/A2Ui.Composer.Avalonia/` | `tests/A2Ui.Composer.Tests/` | Preview Avalonia WASM `[JSImport]` transport and `A2UiComposerHost` view |
+| -- | `tests/A2Ui.Renderer.ContractTests/` | Shared cross-renderer contract and upstream E2E test library (`IsTestProject=false`) |
+| -- | `tests/A2Ui.TestHelpers/` | Shared test utilities (`TestLoggerProvider`, `TestActivityListener`, `IsTestProject=false`) |
 | `samples/A2Ui.Avalonia.Gallery/` | `tests/A2Ui.Avalonia.Tests/` (`GalleryParityTests`) | Offline spec-example replay harness (79 examples) |
 | `samples/A2Ui.Avalonia.Shell/` | `tests/A2Ui.Avalonia.Tests/` (`ShellParityTests`) | A2A desktop Shell client |
+| `samples/A2Ui.Blazor.Gallery/` & `.Client/` | `tests/A2Ui.Blazor.E2E.Tests/` | Blazor Web App gallery (`/server`, `/wasm`, `/auto`, `/wasm-stream`) |
+| `samples/A2Ui.Blazor.Composer.Host/` | `tests/A2Ui.Wasm.E2E.Tests/` | Standalone static Blazor WASM host for A2UI Composer (`A2Ui.Wasm.slnx`) |
+| `samples/A2Ui.Avalonia.Composer.Host/` | `tests/A2Ui.Wasm.E2E.Tests/` | Standalone static Avalonia WASM host for A2UI Composer (`net10.0-browser`, `A2Ui.Wasm.slnx`) |

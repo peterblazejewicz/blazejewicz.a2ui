@@ -1,6 +1,6 @@
 ---
 name: sync-upstream-specs
-description: Synchronize upstream A2UI specification, Basic Catalog, and conformance files from google/A2UI into this standalone repository. Use when updating protocol schemas, catalog examples, or conformance test suites from upstream.
+description: Synchronize upstream A2UI specification, Basic Catalog, and conformance files from a2ui-project/a2ui into this standalone repository. Use when updating protocol schemas, catalog examples, or conformance test suites from upstream.
 ---
 
 # Sync Upstream A2UI Specifications
@@ -60,7 +60,7 @@ git gc --prune=now --quiet
 # 6. Inspect changes and run the full .NET build and conformance verification gate
 git status --short
 dotnet build A2Ui.slnx --configuration Release --tl:off
-dotnet test A2Ui.slnx --configuration Release --no-build --tl:off
+dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
 ```
 
 ## Post-Sync Verification and Commit
@@ -71,4 +71,4 @@ dotnet test A2Ui.slnx --configuration Release --no-build --tl:off
    git add specification/ catalogs/ conformance/
    git commit -m "chore(spec): sync upstream a2ui-project/a2ui@$upstreamSha"
    ```
-3. **If `dotnet test` fails after syncing:** Inspect `git diff -- specification/ catalogs/ conformance/` to identify schema, catalog, or conformance rule changes, update the corresponding implementation in `src/A2Ui.Core/` or `src/A2Ui.Avalonia/`, re-run `dotnet test A2Ui.slnx --configuration Release`, and commit.
+3. **If `dotnet test` fails after syncing:** Inspect `git diff -- specification/ catalogs/ conformance/` to identify schema, catalog, or conformance rule changes, update the corresponding implementation in `src/A2Ui.Core/`, `src/A2Ui.Avalonia/`, or `src/A2Ui.Blazor/`, re-run `dotnet test A2Ui.slnx --configuration Release -- --filter-not-trait Category=E2E --ignore-exit-code 8`, and commit.

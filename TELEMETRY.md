@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-`Blazejewicz.A2Ui` instruments the core protocol SDK, AG-UI streaming parser, framework-agnostic AG-UI event bridge (`Blazejewicz.A2Ui.AgUi`), Avalonia renderer, Blazor renderer, and sample apps (`Avalonia.Shell`, `Avalonia.Gallery`, and `Blazor.Gallery`) using standard .NET observability primitives:
+`Blazejewicz.A2Ui` instruments the core protocol SDK, AG-UI streaming parser, framework-agnostic AG-UI event bridge (`Blazejewicz.A2Ui.AgUi`), Avalonia renderer, Blazor renderer, A2UI Composer bridge (`Blazejewicz.A2Ui.Composer`), and sample apps (`Avalonia.Shell`, `Avalonia.Gallery`, and `Blazor.Gallery`) using standard .NET observability primitives:
 
 * **Distributed tracing:** `System.Diagnostics.ActivitySource` spans across transport, surface state mutations, and UI rendering.
 * **Metrics:** `System.Diagnostics.Metrics.Meter` counters and gauges for surface lifecycle, operation throughput, and error rates.
@@ -14,7 +14,7 @@ Public OpenTelemetry registration constants are exposed per library package:
 * `Blazejewicz.A2Ui.Core.A2UiTelemetry`: `ActivitySourceName` (`"A2Ui.Core"`), `MeterName` (`"A2Ui.Core"`), `SurfaceOperationsInstrumentName` (`"a2ui.surface.operations"`), `ActiveSurfacesInstrumentName` (`"a2ui.surfaces.active"`), and `ErrorsInstrumentName` (`"a2ui.errors"`).
 * `Blazejewicz.AgUi.Protocol.AgUiTelemetry`: `ActivitySourceName` (`"AgUi.Protocol"`).
 * `Blazejewicz.A2Ui.AgUi.A2UiAgUiTelemetry`: `ActivitySourceName` (`"A2Ui.AgUi"`).
-* `Blazejewicz.A2Ui.Avalonia.A2UiAvaloniaTelemetry`: `RendererActivitySourceName` (`"A2Ui.Avalonia.Renderer"`).
+* `Blazejewicz.A2Ui.Avalonia.A2UiAvaloniaTelemetry`: `RendererActivitySourceName` (`"A2Ui.Avalonia.Renderer"`) and `ActivitySourceName` alias (`"A2Ui.Avalonia.Renderer"`).
 * `Blazejewicz.A2Ui.Blazor.A2UiBlazorTelemetry`: `ActivitySourceName` (`"A2Ui.Blazor.Renderer"`).
 
 ## 2. Distributed tracing (`ActivitySource`)
@@ -25,7 +25,7 @@ Six `ActivitySource` instances instrument execution across the solution:
 |-----------------------|-----------------|------------|--------------|------|----------|
 | `A2Ui.Core` | `A2UiTelemetry.ActivitySourceName` | `src/A2Ui.Core/Diagnostics.cs` | `Surface.CreateSurface`<br/>`Surface.UpdateComponents`<br/>`Surface.UpdateDataModel`<br/>`Surface.DeleteSurface`<br/>`Surface.CallRendererFunction`<br/>`Surface.AgentFunctionResponse` | `Internal` | `a2ui.surface_id`, `a2ui.message_type` |
 | `AgUi.Protocol` | `AgUiTelemetry.ActivitySourceName` | `src/AgUi.Protocol/Diagnostics.cs` | `ToolCallArgs.Complete` | `Internal` | `a2ui.tool_call_id`, `a2ui.total_length` |
-| `A2Ui.Avalonia.Renderer` | `A2UiAvaloniaTelemetry.RendererActivitySourceName` | `src/A2Ui.Avalonia/Diagnostics.cs` | `Renderer.Render` | `Internal` | `a2ui.surface_id`, `a2ui.catalog_id` |
+| `A2Ui.Avalonia.Renderer` | `A2UiAvaloniaTelemetry.RendererActivitySourceName` (`ActivitySourceName` alias) | `src/A2Ui.Avalonia/Diagnostics.cs` | `Renderer.Render` | `Internal` | `a2ui.surface_id`, `a2ui.catalog_id` |
 | `A2Ui.Blazor.Renderer` | `A2UiBlazorTelemetry.ActivitySourceName` | `src/A2Ui.Blazor/Diagnostics.cs` | `Renderer.Render` | `Internal` | `a2ui.surface_id`, `a2ui.catalog_id` |
 | `A2Ui.AgUi` | `A2UiAgUiTelemetry.ActivitySourceName` | `src/A2Ui.AgUi/Diagnostics.cs` | `EventBridge.ProcessLoop`<br/>`EventBridge.DispatchEvent` | `Consumer`<br/>`Internal` | `a2ui.event_type`, `a2ui.event_index` |
 | `A2Ui.Shell.A2AClient` | *(none; sample app)* | `samples/A2Ui.Avalonia.Shell/Diagnostics.cs` | `A2A.SendMessage` | `Client` | `http.method`, `http.url`, `http.status_code`, `http.response_content_length`, `a2a.correlation_id`, `a2a.message_id`, `a2ui.message_count` |
@@ -69,7 +69,9 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 | `CheckEvaluator` | Evaluation context `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.CheckEvaluator`) | `1` | Check condition evaluation failure warnings (`Warning`). |
 | `ActionDispatcherLog` | Evaluation context `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.ActionDispatcher`) | `15` | Component action evaluation failure warnings (`Warning`). |
 | `EvaluationLog` | Evaluation session `ILogger` (`Blazejewicz.A2Ui.Core.Rendering.SurfaceEvaluationSession`) | `1`–`10` | Recursion depth, expression/function resolution, `formatString`, data-model write-back, and async RPC observation failure warnings (`Warning`). |
-| `MediaLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.Entries.ImageCatalogEntry` | `1`–`2` | Oversized image skips and image download/decode failures (`Warning`). |
+| `ImageLoaderLog` | `Blazejewicz.A2Ui.Avalonia.HttpA2UiImageLoader` | `1`–`4` | Oversized image skips (`1`), image load failures (`2`), blocked redirects (`3`), and blocked resolved relative URLs (`4`) (`Warning`). |
+| `MediaLog` | `Blazejewicz.A2Ui.Avalonia.Catalog.Entries.ImageCatalogEntry` | `2` | Image loading failures caught by `ImageCatalogEntry` (`Warning`). |
+| `ComposerSessionLog` | `Blazejewicz.A2Ui.Composer.ComposerBridgeSession` | `1`–`2` | Oversized inbound Composer messages dropped (`1`) and inbound deserialization failures (`2`) (`Warning`). |
 | `RendererLog` | `Blazejewicz.A2Ui.Avalonia.A2UiRenderer` | `1`, `11`–`14` | Component rendering and template expansion (`Debug`); parent detach, unknown component, and cycle detection (`Warning`). |
 | `BlazorRendererLog` | `Blazejewicz.A2Ui.Blazor.Components.A2UiSurface` *(passed to `A2UiNode` and catalog components via `A2UiComponentContext.Logger`)* | `1`–`6` | `1`: `RenderComponent` (`Debug`); `2`: `UnknownComponentTypeRendered` (`Warning`); `3`: `CyclicReferenceDetected` (`Warning`); `4`: `DispatcherActionFailed` (`Error`); `5`: `BlockedUnsafeUrl` (`Warning`); `6`: `InvalidSvgPath` (`Warning`). |
 | `BridgeLog` | `Blazejewicz.A2Ui.AgUi.AgentEventBridge` | `1`–`10` | Processing loop start/completion (`Information`), event and tool-call dispatch (`Debug`), malformed/invalid message skips and missing tool-call IDs (`Warning`), and subscriber, UI dispatch, or stream failures (`Error`). |
@@ -81,6 +83,7 @@ All log events are emitted through source-generated `[LoggerMessage]` delegates 
 | `GalleryDataLoaderLog` | `Blazejewicz.A2Ui.Avalonia.Gallery.Services.GalleryDataLoader` | `1`–`3` | Missing specs directory, malformed JSON, and file read warnings (`Warning`). |
 | `GalleryViewModelLog` | `Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels.GalleryViewModel` | `1` | Unexpected message processing failures (`Error`). |
 | `GalleryWindowLog` | `Blazejewicz.A2Ui.Avalonia.Gallery.Views.GalleryWindow` | `1`–`2` | Missing `SurfaceHost` control warning (`Warning`) and gallery initialization failure (`Error`). |
+| `FileGalleryLog` | `Blazejewicz.A2Ui.Blazor.Gallery.Services.FileGalleryExampleSource` | `1`–`3` | Missing specs directory, malformed JSON skips, and file read failures (`Warning`). |
 
 ### Ambient scope correlation (`BeginScope`)
 

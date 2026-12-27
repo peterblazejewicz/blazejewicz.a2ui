@@ -11,7 +11,7 @@ It provides an interactive conversational UI capable of rendering streaming surf
   ```http
   X-A2A-Extensions: https://a2ui.org/a2a-extension/a2ui/v1.0, https://a2ui.org/a2a-extension/a2ui/v0.9.1, https://a2ui.org/a2a-extension/a2ui/v0.9
   ```
-* **Outbound action serialization:** User interactions from rendered controls are serialized via `UserActionSerializer`. For `v1.0` surfaces, it emits typed `RendererToAgentMessage` envelopes; for `v0.9` / `v0.9.1` surfaces, it emits typed `ClientToServerMessage` envelopes (`{ "version": "v0.9.1", "action": { "name", "surfaceId", "sourceComponentId", "timestamp", "context" } }`).
+* **Outbound action serialization:** User interactions from rendered controls are serialized via `A2UiActionSerializer` (`A2UiActionSerializer.BuildMessage`). For `v1.0` surfaces, it emits typed `RendererToAgentMessage` envelopes; for `v0.9` / `v0.9.1` surfaces, it emits typed `ClientToServerMessage` envelopes (`{ "version": "v0.9.1", "action": { "name", "surfaceId", "sourceComponentId", "timestamp", "context" } }`).
 * **Surface lifecycle & capabilities:** Outbound `AgentMessage.Metadata` includes `a2uiRendererCapabilities` (`"1.0"`), `a2uiClientCapabilities` (`"v0.9"`), and active `sendDataModel` surface states (`a2uiRendererDataModel` / `a2uiClientDataModel`), while persisting `ContextId` across conversation turns.
 * **Observability:** Structured `[LoggerMessage]` logging (`A2AAgentClientLog`, `LoggingHttpMessageHandlerLog`, `RequestSummaryLoggerLog`, `ShellViewModelLog`, `ShellWindowLog`, `SurfaceManagerLog`), Serilog `BeginScope` request correlation (`CorrelationId`, `MessageId`), and `ActivitySource` distributed tracing (`A2A.SendMessage`).
 

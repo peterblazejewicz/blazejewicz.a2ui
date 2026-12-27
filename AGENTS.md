@@ -23,47 +23,57 @@ The repository supports three versions of the A2UI protocol:
 
 Authority rule:
 * Base implementation logic on formal schemas and catalogs in `specification/v0_9_1/`, `specification/v1_0/`, and `catalogs/basic/v1/`.
-* Files under `specification/`, `catalogs/basic/v1/`, and `conformance/core/` are read-only upstream references and must not be modified directly.
+* Files under `specification/`, `catalogs/basic/v1/`, `conformance/core/`, `conformance/e2e/`, and `conformance/adapter/markdown_subset.yaml` are read-only upstream references and must not be modified directly (except the local pointer `README.md` files at the top of `specification/`, `catalogs/`, and `conformance/`).
 * The `Blazejewicz.A2Ui.Core` engine handles version scoping via `IVersionAdapter`, normalizing messages into unified surface state.
 
 ## 3. Codebase and repository structure
 
 The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json`, outputting `net10.0` LTS) with native Avalonia desktop and ASP.NET Core Blazor web renderers:
 
-* `src/`: Library packages (`lock-step:a2ui` train).
-  * `A2Ui.Core/` (`Blazejewicz.A2Ui.Core`): Core protocol DTOs, version adapters, `SurfaceManager`, RFC 6901 `DataModel`, `DynamicValue` evaluation, 14 Basic Catalog `v1` functions by default (13 registered in `FunctionRegistry.CreateDefault()` + `formatString` in `ExpressionParser`, plus 12 opt-in helpers via `FunctionRegistryExtensions.RegisterExtendedHelpers()`), `RpcHandler`, validation engines (`CompositionValidator`, `Uax31Validator`, `RegexSubset`), and shared renderer-agnostic engine (`Blazejewicz.A2Ui.Core.Rendering`: `IUiDispatcher`, `IUrlLauncher`, `CatalogRegistry<TEntry>`, `SurfaceEvaluationSession`, `SurfaceRpcCache`, `CheckEvaluator`, `ActionDispatcher`, `AccessibilityProjection`, `MediaUrlPolicy`, `IconResolver`, `InputValueCodec`) (`net10.0`, `<IsAotCompatible>true</IsAotCompatible>`).
-  * `AgUi.Protocol/` (`Blazejewicz.AgUi.Protocol`): Streaming SSE parser (`SseEventParser`) and tool-call accumulator (`ToolCallArgsAccumulator`) built on `AGUI.Abstractions` (`1.0.1`) (`net10.0`, `<IsAotCompatible>true</IsAotCompatible>`).
-  * `A2Ui.AgUi/` (`Blazejewicz.A2Ui.AgUi`): Framework-agnostic AG-UI event bridge (`AgentEventBridge`, `AgentEventBridgeOptions`, `AddA2UiAgUi`) parameterized by `IUiDispatcher` (`net10.0`, `<IsAotCompatible>true</IsAotCompatible>`).
-  * `A2Ui.Avalonia/` (`Blazejewicz.A2Ui.Avalonia`): Native Avalonia `12.1.5` renderer over `A2Ui.Core.Rendering` with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`, `AvaloniaUiDispatcher`), render-time version scoping, media URL security filtering, and `AutomationId` node markers (`net10.0`; no `AgUi.Protocol` dependency).
-  * `A2Ui.Blazor/` (`Blazejewicz.A2Ui.Blazor`): ASP.NET Core Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`, `net10.0`, `<IsAotCompatible>true</IsAotCompatible>`) over `A2Ui.Core.Rendering` with 18 Basic Catalog v1 controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), standalone CSP-safe ES module (`wwwroot/js/a2ui-interop.js` for `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight`), opt-in `@layer a2ui` stylesheet, and scoped `AddA2UiBlazor()` DI (no `AgUi.Protocol` dependency).
-* `tests/`: Automated test projects (6 runnable) and shared non-test libraries (2).
+* `src/`: Library packages (all 8 declare `<IsAotCompatible>true</IsAotCompatible>` and `<SupportedPlatform Include="browser" />`).
+  * `lock-step:a2ui` train (5 packages, `<LockStepTrain>a2ui</LockStepTrain>`):
+    * `A2Ui.Core/` (`Blazejewicz.A2Ui.Core`): Core protocol DTOs, version adapters, `SurfaceManager`, RFC 6901 `DataModel`, `DynamicValue` evaluation, 14 Basic Catalog `v1` functions by default (13 registered in `FunctionRegistry.CreateDefault()` + `formatString` in `ExpressionParser`, plus 12 opt-in helpers via `FunctionRegistryBuilder.RegisterExtendedHelpers()`), `RpcHandler`, validation engines (`CompositionValidator`, `Uax31Validator`, `RegexSubset`), and shared renderer-agnostic engine (`Blazejewicz.A2Ui.Core.Rendering`: `IUiDispatcher`, `IUrlLauncher`, `CatalogRegistry<TEntry>`, `SurfaceEvaluationSession`, `SurfaceRpcCache`, `CheckEvaluator`, `ActionDispatcher`, `AccessibilityProjection`, `MediaUrlPolicy`, `IconResolver`, `InputValueCodec`, `DataModelChangedEventArgs`) (`net10.0`).
+    * `AgUi.Protocol/` (`Blazejewicz.AgUi.Protocol`): Streaming SSE parser (`SseEventParser`) and tool-call accumulator (`ToolCallArgsAccumulator`) built on `AGUI.Abstractions` (`1.0.1`) (`net10.0`).
+    * `A2Ui.AgUi/` (`Blazejewicz.A2Ui.AgUi`): Framework-agnostic AG-UI event bridge (`AgentEventBridge`, `AgentEventBridgeOptions`, `AddA2UiAgUi`) parameterized by `IUiDispatcher` (`net10.0`).
+    * `A2Ui.Avalonia/` (`Blazejewicz.A2Ui.Avalonia`): Native Avalonia `12.1.5` renderer over `A2Ui.Core.Rendering` with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`, `AvaloniaUiDispatcher`, `AvaloniaUrlLauncher`), compiled `A2UiDefaultStyles`, platform-safe `IA2UiImageLoader` (`HttpA2UiImageLoader`), render-time version scoping, media URL security filtering, and `AutomationId` node markers (`net10.0`; no `AgUi.Protocol` dependency).
+    * `A2Ui.Blazor/` (`Blazejewicz.A2Ui.Blazor`): ASP.NET Core Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`, `net10.0`) over `A2Ui.Core.Rendering` with 18 Basic Catalog `v1` controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), standalone CSP-safe ES module (`wwwroot/js/a2ui-interop.js` for `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight`), opt-in `@layer a2ui` stylesheet, and scoped `AddA2UiBlazor()` DI (no `AgUi.Protocol` dependency).
+  * Preview A2UI Composer bridge packages (3 packages, `0.1.0-preview.1`, outside `lock-step:a2ui`):
+    * `A2Ui.Composer/` (`Blazejewicz.A2Ui.Composer`): Iframe bridge contract, `ComposerBridgeSession`, `A2UiComposerOptions`, and origin-checked JS transport (`Js/a2ui-composer-bridge.js`) (`net10.0`).
+    * `A2Ui.Composer.Blazor/` (`Blazejewicz.A2Ui.Composer.Blazor`): Blazor `IJSRuntime` transport and `<A2UiComposerHost>` component (`net10.0`).
+    * `A2Ui.Composer.Avalonia/` (`Blazejewicz.A2Ui.Composer.Avalonia`): Avalonia WASM `[JSImport]` transport and `A2UiComposerHost` view (`net10.0`).
+* `tests/`: Automated test projects (7 runnable in `A2Ui.slnx`, 1 runnable in `A2Ui.Wasm.slnx`) and shared non-test libraries (2).
   * `A2Ui.Core.Tests/`: Unit tests and telemetry scenario tests for core functionality (`net10.0`).
   * `AgUi.Protocol.Tests/`: Unit tests for AG-UI streaming and accumulator logic (`net10.0`).
   * `A2Ui.AgUi.Tests/`: Unit, lifecycle, and telemetry tests for `AgentEventBridge` using a deterministic fake `IUiDispatcher` (`net10.0`).
   * `A2Ui.Avalonia.Tests/`: Headless Avalonia UI tests and specification integration suites (`net10.0`).
   * `A2Ui.Blazor.Tests/`: bUnit component, security, DI, reactivity, telemetry, and shared contract tests (`net10.0`).
+  * `A2Ui.Composer.Tests/`: Unit, bUnit, and headless Avalonia tests for the Composer bridge packages (`net10.0`).
   * `A2Ui.Blazor.E2E.Tests/`: Tier 2 real-browser Playwright + AxeCore E2E tests (`net10.0`, `[Trait("Category", "E2E")]`).
+  * `A2Ui.Wasm.E2E.Tests/`: Multi-origin Playwright E2E tests for trimmed standalone WASM Composer hosts (`net10.0`, in `A2Ui.Wasm.slnx`, `[Trait("Category", "E2E")]`).
   * `A2Ui.Renderer.ContractTests/`: Shared non-test library (`IsTestProject=false`) holding cross-renderer contract and upstream E2E test suites (`net10.0`).
   * `A2Ui.TestHelpers/`: Shared non-test library (`IsTestProject=false`) providing `TestLoggerProvider` and `TestActivityListener` capture utilities (`net10.0`).
-* `samples/`: Desktop and web sample applications (`net10.0`).
-  * `A2Ui.Avalonia.Gallery/`: Offline specification replay gallery with 79 examples across `v0.9`, `v0.9.1`, and `v1.0`.
-  * `A2Ui.Avalonia.Shell/`: Connected desktop client communicating with A2A agents over JSON-RPC via `A2A.V0_3` (`1.0.0-preview4`).
-  * `A2Ui.Blazor.Gallery/` & `A2Ui.Blazor.Gallery.Client/`: Blazor Web App gallery sample supporting `/server` (`InteractiveServer`), `/wasm` (`InteractiveWebAssembly`), and `/auto` (`InteractiveAuto`) over the 79 golden examples with strict CSP headers.
-* `tools/pack.sh`: Lockstep NuGet packaging script supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
-* `README.md`, `TELEMETRY.md`: Architecture overview and observability reference.
+* `samples/`: Desktop and web sample applications.
+  * `A2Ui.Avalonia.Gallery/`: Offline specification replay gallery with 79 examples across `v0.9`, `v0.9.1`, and `v1.0` (`net10.0`).
+  * `A2Ui.Avalonia.Shell/`: Connected desktop client communicating with A2A agents over JSON-RPC via `A2A.V0_3` (`1.0.0-preview4`) (`net10.0`).
+  * `A2Ui.Blazor.Gallery/` & `A2Ui.Blazor.Gallery.Client/`: Blazor Web App gallery sample supporting `/server` (`InteractiveServer`), `/wasm` (`InteractiveWebAssembly`), `/auto` (`InteractiveAuto`), and `/wasm-stream` over the 79 golden examples with strict CSP headers (`net10.0`).
+  * `A2Ui.Blazor.Composer.Host/`: Standalone static Blazor WebAssembly host for A2UI Composer (`net10.0`, in `A2Ui.Wasm.slnx`).
+  * `A2Ui.Avalonia.Composer.Host/`: Standalone static Avalonia WebAssembly host for A2UI Composer (`net10.0-browser`, in `A2Ui.Wasm.slnx`; requires `wasm-tools-net10`).
+* `A2Ui.slnx` / `A2Ui.Wasm.slnx`: Main solution (21 projects) and isolated WASM host/E2E solution (3 WASM-specific projects plus referenced libraries).
+* `tools/pack.sh`: Lockstep NuGet packaging script for the `lock-step:a2ui` train supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
+* `README.md`, `CHANGELOG.md`, `TELEMETRY.md`: Architecture overview, changelog, and observability reference.
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
 * `catalogs/basic/v1/`: v1.0 Basic Catalog specification and golden example payloads.
-* `conformance/core/`: Conformance test corpora and test suites.
+* `conformance/`: Upstream conformance schema and test suites (`core/`, `e2e/`, `adapter/markdown_subset.yaml`).
 * `.agents/skills/`: Project-scoped agent skills (`build-and-test`, `project-structure`, `review-spec`, `sync-upstream-specs`).
 
 ## 4. Engineering standards and tooling
 
 All projects in this repository build on the .NET 11 SDK (`11.0.101` via `global.json`) and target .NET 10 LTS exclusively:
 
-* Solution format: Microsoft Solution File (`A2Ui.slnx`).
-* Target frameworks: All 17 projects (5 `src/`, 8 `tests/` [6 runnable + 2 shared non-test libraries], 4 `samples/`) target .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs).
+* Solution format: Microsoft Solution File (`A2Ui.slnx` and `A2Ui.Wasm.slnx`).
+* Target frameworks: `A2Ui.slnx` contains 21 projects (`8 src/`, `9 tests/` [7 runnable + 2 shared non-test libraries], `4 samples/`) targeting .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs). `A2Ui.Wasm.slnx` isolates the standalone WASM Composer host projects (`A2Ui.Blazor.Composer.Host` on `net10.0`, `A2Ui.Avalonia.Composer.Host` on `net10.0-browser`, requiring `wasm-tools-net10`) and `A2Ui.Wasm.E2E.Tests` (`net10.0`) alongside their referenced `src/` libraries.
 * Central Package Management (CPM): Dependencies and package versions are managed centrally in `Directory.Packages.props`. Do not declare package versions in individual `.csproj` files.
-* Build and packaging settings: Shared build configuration in `Directory.Build.props` enforces `Nullable` reference types, `TreatWarningsAsErrors=true`, `EnforceCodeStyleInBuild=true`, and lockstep `0.x` versioning (`VersionPrefix` + `VersionSuffix`). `Directory.Build.targets` pins intra-repository `<ProjectReference>` dependencies to exact `[version]` ranges in generated `.nuspec` files.
+* Build and packaging settings: Shared build configuration in `Directory.Build.props` enforces `Nullable` reference types, `TreatWarningsAsErrors=true`, `EnforceCodeStyleInBuild=true`, and lockstep `0.x` versioning (`VersionPrefix` + `VersionSuffix`). `Directory.Build.targets` applies `lock-step:<train>` tagging and exact `[version]` intra-repository `<ProjectReference>` pinning in generated `.nuspec` files only when `<LockStepTrain>` is set (`a2ui`); preview Composer packages omit `<LockStepTrain>`.
 * Testing platform: Tests run on the Microsoft Testing Platform (MTP) with xUnit v3.
 * Static analysis: Managed by Roslyn analyzers (`Microsoft.CodeAnalysis.NetAnalyzers` and `Roslynator.Analyzers`).
 
@@ -77,6 +87,13 @@ dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait C
 # Tier 2 (real-browser Playwright E2E; install Chromium once)
 pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
 dotnet test tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
+# Standalone WASM Composer hosts and Playwright E2E (requires `dotnet workload install wasm-tools-net10`)
+dotnet format A2Ui.Wasm.slnx --verify-no-changes
+dotnet publish samples/A2Ui.Blazor.Composer.Host/A2Ui.Blazor.Composer.Host.csproj --configuration Release
+dotnet publish samples/A2Ui.Avalonia.Composer.Host/A2Ui.Avalonia.Composer.Host.csproj --configuration Release
+dotnet build tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release
+pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
 ```
 
 To run individual sample applications:
@@ -92,6 +109,7 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 * Prioritize authoritative specifications: Base protocol models and renderer behaviors on the formal schemas and examples under `specification/` and `catalogs/basic/v1/`.
 * Maintain agent-agnostic documentation: Write instructions, documentation, and skill recipes in a vendor-neutral manner under `.agents/skills/` and `.mcp.json`.
 * Enforce compiler and analyzer cleanliness: All code changes must build with zero warnings and pass `dotnet format` checks under `TreatWarningsAsErrors=true`.
+* Keep shared rendering code platform-agnostic: Avoid `#if BROWSER` divergence in shared rendering code. Limit `OperatingSystem.IsBrowser()` checks to default service creation (such as `HttpA2UiImageLoader`) and browser interop packages (`A2Ui.Composer.Avalonia`), and maintain zero IL/trimming warnings under `TreatWarningsAsErrors=true`.
 * Known IDE XAML false positive: JetBrains Rider / ReSharper may report `"Invalid markup extension type: expected X, actual CompiledBinding"` in `.axaml` files that set `x:DataType` (`ShellWindow.axaml`, `GalleryWindow.axaml`). The Avalonia XAML compiler resolves `{CompiledBinding}` at build time; treat `dotnet build A2Ui.slnx --configuration Release` as authoritative.
 
 ### Blazor engineering conventions
