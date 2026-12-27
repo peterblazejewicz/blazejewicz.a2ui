@@ -120,10 +120,10 @@ description: "Task list for 004-github-pages-wasm-showcase"
 
 **Purpose**: End-to-end `quickstart.md` validation (including custom `--base-url` override check and clean comments verification) and final gate pass
 
-- [ ] T033 Run `quickstart.md` validation scenarios end-to-end (including testing custom `-BaseUrl` / `--base-url` substitution, confirming `_site/` stays untracked via `git status --short`, and verifying zero planning IDs in comments)
-- [ ] T034 Verification gate (Polish): `tools/verify.ps1 -Wasm` (or `bash tools/verify.sh --wasm`) passes with zero warnings (skip re-commit if no files changed)
-- [ ] T035 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any Polish diff (if files changed) against `quickstart.md`, `spec.md`, and `.specify/memory/constitution.md`; fix blocking findings and re-run verification
-- [ ] T036 Auto-commit (Polish): if Polish modified any files, verify `git status --short` has no unrelated changes, stage only those files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive message, never use `--no-verify`, never push (otherwise skip)
+- [X] T033 Run `quickstart.md` validation scenarios end-to-end (including testing custom `-BaseUrl` / `--base-url` substitution, confirming `_site/` stays untracked via `git status --short`, and verifying zero planning IDs in comments)
+- [X] T034 Verification gate (Polish): `tools/verify.ps1 -Wasm` (or `bash tools/verify.sh --wasm`) passes with zero warnings (skip re-commit if no files changed)
+- [X] T035 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any Polish diff (if files changed) against `quickstart.md`, `spec.md`, and `.specify/memory/constitution.md`; fix blocking findings and re-run verification
+- [X] T036 Auto-commit (Polish): if Polish modified any files, verify `git status --short` has no unrelated changes, stage only those files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive message, never use `--no-verify`, never push (otherwise skip)
 
 ---
 
