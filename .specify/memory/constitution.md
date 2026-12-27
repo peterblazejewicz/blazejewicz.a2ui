@@ -72,7 +72,7 @@ desktop and strict-CSP browser environments.
 - Respect package train boundaries: the 5 `lock-step:a2ui` packages
   (`<LockStepTrain>a2ui</LockStepTrain>`) version in lock-step with exact `[version]`
   intra-repository pins (`Directory.Build.targets`); the 3 preview Composer packages
-  (`0.1.0-preview.1`) omit `<LockStepTrain>` and remain outside the train.
+  (versioned independently as `0.x.y-preview.*`) omit `<LockStepTrain>` and remain outside the train.
 
 Rationale: minimal designs stay maintainable and lock-step pinning prevents mixed-version
 runtime failures for consumers.
@@ -186,4 +186,4 @@ without unbounded metric cardinality.
   `/speckit-plan` Constitution Check, `/speckit-analyze`, per-phase `code-reviewer` gates,
   `cupid` `guard`/`review`, and CI (`.github/workflows/ci.yml`).
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-27
+**Version**: 1.0.1 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-27

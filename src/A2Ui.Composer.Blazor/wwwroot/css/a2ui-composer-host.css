@@ -1,0 +1,29 @@
+/* Strict-CSP, zero-layout-shift component highlight styles for A2UiComposerHost. */
+
+.a2ui-composer-host [data-a2ui-highlighted="true"] {
+  position: relative;
+  outline: var(--a2ui-stroke-width-focus, 2px) solid var(--a2ui-color-stroke-focus, #0f6cbd);
+  outline-offset: var(--a2ui-focus-offset, 2px);
+}
+
+.a2ui-composer-host [data-a2ui-highlighted="true"][data-a2ui-highlight-label]::after {
+  content: attr(data-a2ui-highlight-label);
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateY(-100%);
+  z-index: 1000;
+  pointer-events: none;
+  max-width: 240px;
+  padding: 2px 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--a2ui-radius-control, 4px);
+  background-color: var(--a2ui-color-brand-bg, #0f6cbd);
+  color: var(--a2ui-color-brand-fg, #ffffff);
+  font-family: var(--a2ui-font-family-base, system-ui, sans-serif);
+  font-size: var(--a2ui-font-size-xs, 12px);
+  font-weight: var(--a2ui-font-weight-semibold, 600);
+  line-height: 1.25;
+}

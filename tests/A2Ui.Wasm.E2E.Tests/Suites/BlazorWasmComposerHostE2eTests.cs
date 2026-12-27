@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Composer;
+using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Wasm.E2E.Tests.Fixtures;
 using Microsoft.Playwright;
 using Xunit;
@@ -50,11 +51,17 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                     """).ConfigureAwait(true);
 
                 var pendingSizeTasks = new List<Task<long>>();
+                bool composerCssRequested = false;
                 page.Response += (_, resp) =>
                 {
                     if (!resp.Url.StartsWith($"{server.HostOrigin}/a2ui/blazor/", StringComparison.Ordinal))
                     {
                         return;
+                    }
+
+                    if (resp.Url.EndsWith("a2ui-composer.css", StringComparison.OrdinalIgnoreCase))
+                    {
+                        composerCssRequested = true;
                     }
 
                     if (resp.Headers.TryGetValue("content-encoding", out string? enc) && enc.Contains("br", StringComparison.OrdinalIgnoreCase))
@@ -67,6 +74,8 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
 
                 await page.GotoAsync(server.HarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
                 await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.False(composerCssRequested, "Default fluent2 preset must not fetch a2ui-composer.css.");
+                await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
 
                 long[] sizes = await Task.WhenAll(pendingSizeTasks).ConfigureAwait(true);
                 totalCompressedBytes = sizes.Sum();
@@ -79,6 +88,7 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                 // 1. Handshake & discovery
                 JsonElement ready = await GetLastMessageByTypeAsync(page, ComposerMessageTypes.RendererReady).ConfigureAwait(true);
                 Assert.True(ready.GetProperty("supportsRenderId").GetBoolean());
+                Assert.True(ready.GetProperty("supportsHighlight").GetBoolean());
 
                 await SendToRendererAsync(page, """{"type":"GET_CATALOG"}""").ConfigureAwait(true);
                 JsonElement catalog = await WaitForMessageTypeAsync(page, ComposerMessageTypes.A2UiCatalog, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
@@ -86,11 +96,28 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
 
                 await SendToRendererAsync(page, """{"type":"GET_DEMOS"}""").ConfigureAwait(true);
                 JsonElement demos = await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(demos.GetProperty("payload").GetArrayLength() >= 1);
+                JsonElement demosPayload = demos.GetProperty("payload");
+                Assert.Equal(5, demosPayload.GetArrayLength());
+                string[] demoNames = [.. demosPayload.EnumerateArray().Select(d => d.GetProperty("name").GetString()!)];
+                foreach (string expectedName in new[] { "Interactive Button", "Profile Form", "Validated Signup Form", "Tabs, List & Modal", "Media & Icons Showcase" })
+                {
+                    Assert.Contains(expectedName, demoNames);
+                }
 
                 await SendToRendererAsync(page, """{"type":"GET_COMPONENT_USAGES"}""").ConfigureAwait(true);
                 JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(usages.GetProperty("payload").TryGetProperty("Text", out _));
+                JsonElement usagesPayload = usages.GetProperty("payload");
+                string[] expectedComponents =
+                [
+                    "AudioPlayer", "Button", "Card", "CheckBox", "ChoicePicker", "Column",
+                    "DateTimeInput", "Divider", "Icon", "Image", "List", "Modal",
+                    "Row", "Slider", "Tabs", "Text", "TextField", "Video",
+                ];
+                Assert.Equal(18, usagesPayload.EnumerateObject().Count());
+                foreach (string component in expectedComponents)
+                {
+                    Assert.True(usagesPayload.TryGetProperty(component, out _), $"Missing component usage '{component}' in COMPONENT_USAGES.");
+                }
 
                 // 2. Render all 18 Basic Catalog components -> RENDER_SUCCESS + SURFACE_RESIZE(contentReady: true)
                 await ClearMessagesAsync(page).ConfigureAwait(true);
@@ -131,6 +158,86 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                 await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "dark").ConfigureAwait(true);
                 await SendToRendererAsync(page, """{"type":"SET_THEME","payload":{"theme":"light"}}""").ConfigureAwait(true);
                 await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "light").ConfigureAwait(true);
+
+                // 4b. HIGHLIGHT_COMPONENT lifecycle (multi-surface disambiguation, escaped label, zero layout shift, move, clear, unknown).
+                await ClearMessagesAsync(page).ConfigureAwait(true);
+                await SendToRendererAsync(page, $$$"""
+                    {
+                      "type": "RENDER_A2UI",
+                      "renderId": "hl-multi",
+                      "payload": [
+                        {"version":"1.0","createSurface":{"surfaceId":"s1","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}},
+                        {"version":"1.0","updateComponents":{"surfaceId":"s1","components":[
+                          {"id":"root","component":"Column","children":["title","note"]},
+                          {"id":"title","component":"Text","text":"Surface One Title"},
+                          {"id":"note","component":"Text","text":"Surface One Note"}
+                        ]}},
+                        {"version":"1.0","createSurface":{"surfaceId":"s2","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}},
+                        {"version":"1.0","updateComponents":{"surfaceId":"s2","components":[
+                          {"id":"root","component":"Column","children":["title","note"]},
+                          {"id":"title","component":"Text","text":"Surface Two Title"},
+                          {"id":"note","component":"Text","text":"Surface Two Note"}
+                        ]}}
+                      ]
+                    }
+                    """).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+
+                ILocator s1Title = frame.Locator("[data-a2ui-surface-id='s1'] [data-a2ui-id='title']");
+                ILocator s2Title = frame.Locator("[data-a2ui-surface-id='s2'] [data-a2ui-id='title']");
+                ILocator s2Note = frame.Locator("[data-a2ui-surface-id='s2'] [data-a2ui-id='note']");
+                await Assertions.Expect(s2Title).ToBeVisibleAsync().ConfigureAwait(true);
+
+                LocatorBoundingBoxResult beforeBox = (await s2Title.BoundingBoxAsync().ConfigureAwait(true))!;
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"title","label":"<b>Title</b>"}}""").ConfigureAwait(true);
+                await Assertions.Expect(s2Title).ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                await Assertions.Expect(s2Title).ToHaveAttributeAsync("data-a2ui-highlight-label", "<b>Title</b>").ConfigureAwait(true);
+                await Assertions.Expect(s1Title).Not.ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                Assert.Equal(0, await frame.Locator("b").CountAsync().ConfigureAwait(true));
+                LocatorBoundingBoxResult afterBox = (await s2Title.BoundingBoxAsync().ConfigureAwait(true))!;
+                Assert.Equal(beforeBox.X, afterBox.X, 1);
+                Assert.Equal(beforeBox.Y, afterBox.Y, 1);
+                Assert.Equal(beforeBox.Width, afterBox.Width, 1);
+                Assert.Equal(beforeBox.Height, afterBox.Height, 1);
+
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"note"}}""").ConfigureAwait(true);
+                await Assertions.Expect(s2Note).ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                await Assertions.Expect(s2Title).Not.ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"missing","componentId":"note"}}""").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("[data-a2ui-highlighted='true']")).ToHaveCountAsync(0).ConfigureAwait(true);
+
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":{"surfaceId":"s2","componentId":"note"}}""").ConfigureAwait(true);
+                await Assertions.Expect(s2Note).ToHaveAttributeAsync("data-a2ui-highlighted", "true").ConfigureAwait(true);
+                await SendToRendererAsync(page, """{"type":"HIGHLIGHT_COMPONENT","payload":null}""").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("[data-a2ui-highlighted='true']")).ToHaveCountAsync(0).ConfigureAwait(true);
+
+                // 4c. ?preset=composer loads a2ui-composer.css orthogonally to SET_THEME while preserving ?origin=.
+                composerCssRequested = false;
+                await page.GotoAsync(server.GetHarnessUrl("composer"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.True(composerCssRequested, "Expected ?preset=composer to fetch a2ui-composer.css.");
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+                bool composerBeforeHost = await frame.Locator("head").EvaluateAsync<bool>(
+                    """
+                    (head) => {
+                      const composer = head.querySelector('link[href$="a2ui-composer.css"]');
+                      const host = head.querySelector('link[href="css/host.css"]');
+                      return Boolean(composer && host && (composer.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING));
+                    }
+                    """
+                ).ConfigureAwait(true);
+                Assert.True(composerBeforeHost, "Expected a2ui-composer.css to be inserted before css/host.css.");
+                await SendToRendererAsync(page, """{"type":"SET_THEME","payload":{"theme":"dark"}}""").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-theme", "dark").ConfigureAwait(true);
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "composer").ConfigureAwait(true);
+
+                // Unrecognized preset falls back to fluent2 without loading a2ui-composer.css or breaking ?origin=.
+                composerCssRequested = false;
+                await page.GotoAsync(server.GetHarnessUrl("unknown"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.False(composerCssRequested, "Unknown preset must fall back to fluent2 without fetching a2ui-composer.css.");
+                await Assertions.Expect(frame.Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
 
                 // 5. Off-screen below-the-fold iframe still emits RENDER_SUCCESS + SURFACE_RESIZE within 8s.
                 await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);

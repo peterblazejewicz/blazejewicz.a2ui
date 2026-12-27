@@ -5,7 +5,7 @@
     <AssemblyName>Blazejewicz.A2Ui.Composer.Blazor</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.Composer.Blazor</RootNamespace>
     <PackageId>Blazejewicz.A2Ui.Composer.Blazor</PackageId>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>0.2.0</VersionPrefix>
     <VersionSuffix>preview.1</VersionSuffix>
     <Description>Blazor host transport and A2UiComposerHost component for A2UI Composer (preview; tested against a2ui-project/composer commit 00a78e471b002deb2c9fa6a4e3e8fdc3db7deeee)</Description>
     <PackageTags>$(PackageTags);composer;preview</PackageTags>

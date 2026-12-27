@@ -29,7 +29,14 @@ public static class A2UiComposerAvaloniaServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(services);
 
         services.AddA2UiAvalonia(configureAvalonia);
-        services.AddA2UiComposer(configure, ServiceLifetime.Singleton);
+        services.AddA2UiComposer(
+            options =>
+            {
+                options.SupportsHighlight = true;
+                configure?.Invoke(options);
+            },
+            ServiceLifetime.Singleton
+        );
         services.TryAddSingleton<IComposerBridgeTransport>(_ => new AvaloniaComposerBridgeTransport(moduleUrl));
         return services;
     }

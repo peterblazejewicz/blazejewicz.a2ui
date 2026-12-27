@@ -29,7 +29,6 @@ jobs:
           set -euo pipefail
           repo="$(jq -r '.repository' tests/composer-pin.json)"
           commit="$(jq -r '.commit' tests/composer-pin.json)"
-          node_ver="$(jq -r '.nodeVersion' tests/composer-pin.json)"
           if [ "${{ inputs.use_latest_composer }}" = "true" ]; then
             ref="main"
           else
@@ -37,7 +36,6 @@ jobs:
           fi
           echo "repo=$repo" >> "$GITHUB_OUTPUT"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
-          echo "node_ver=$node_ver" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v4
@@ -56,7 +54,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ steps.pin.outputs.node_ver }}
+          node-version-file: .nvmrc
 
       - name: Enable Corepack
         run: corepack enable

@@ -48,6 +48,11 @@ public sealed class WasmStaticHostServer : IAsyncDisposable
 
     public string HarnessUrl => $"{this.HarnessOrigin}/harness.html";
 
+    public string GetHarnessUrl(string? preset = null) =>
+        string.IsNullOrEmpty(preset)
+            ? this.HarnessUrl
+            : $"{this.HarnessUrl}?preset={Uri.EscapeDataString(preset)}";
+
     public string OffscreenHarnessUrl => $"{this.HarnessOrigin}/offscreen.html";
 
     public string AttackerUrl => $"{this.AttackerOrigin}/attack.html";
@@ -74,7 +79,16 @@ public sealed class WasmStaticHostServer : IAsyncDisposable
         string hostOrigin = string.Empty;
         string attackerOrigin = string.Empty;
 
-        harnessApp.MapGet("/harness.html", () => Results.Content(BuildHarnessHtml($"{hostOrigin}{normalizedSubPath}?origin={Uri.EscapeDataString(harnessOrigin)}", offscreen: false), "text/html"));
+        harnessApp.MapGet("/harness.html", (HttpRequest req) =>
+        {
+            string presetQuery = req.Query.TryGetValue("preset", out Microsoft.Extensions.Primitives.StringValues presetValues)
+                ? string.Concat(presetValues.Select(v => $"&preset={Uri.EscapeDataString(v ?? string.Empty)}"))
+                : string.Empty;
+            return Results.Content(
+                BuildHarnessHtml($"{hostOrigin}{normalizedSubPath}?origin={Uri.EscapeDataString(harnessOrigin)}{presetQuery}", offscreen: false),
+                "text/html"
+            );
+        });
         harnessApp.MapGet("/offscreen.html", () => Results.Content(BuildHarnessHtml($"{hostOrigin}{normalizedSubPath}?origin={Uri.EscapeDataString(harnessOrigin)}", offscreen: true), "text/html"));
 
         attackerApp.MapGet("/attack.html", () => Results.Content(BuildAttackerHtml($"{hostOrigin}{normalizedSubPath}?origin={Uri.EscapeDataString(attackerOrigin)}"), "text/html"));

@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -269,6 +271,175 @@ public sealed partial class ArchitectureInvariantTests
         Assert.True(
             violations.Count == 0,
             "All repository projects must stay on net10.0 (or net10.0-browser for the Avalonia WASM host):\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void NodeToolingPin_MatchesNvmrcComposerPinAndWorkflows()
+    {
+        List<string> violations = [];
+
+        string pinPath = Path.Combine(s_repoRoot, "tests", "composer-pin.json");
+        Assert.True(File.Exists(pinPath), "Missing tests/composer-pin.json.");
+        using JsonDocument pinDoc = JsonDocument.Parse(File.ReadAllText(pinPath));
+        string? pinNodeVersion = pinDoc.RootElement.TryGetProperty("nodeVersion", out JsonElement nodeProp)
+            ? nodeProp.GetString()?.Trim()
+            : null;
+        Assert.True(
+            !string.IsNullOrEmpty(pinNodeVersion) && int.TryParse(pinNodeVersion, out int pinnedMajor) && pinnedMajor > 0,
+            $"tests/composer-pin.json nodeVersion must be a positive integer major version (found '{pinNodeVersion ?? "<missing>"}').");
+
+        string nvmrcPath = Path.Combine(s_repoRoot, ".nvmrc");
+        if (!File.Exists(nvmrcPath))
+        {
+            violations.Add(".nvmrc: file missing at repository root");
+        }
+        else
+        {
+            string nvmrcText = File.ReadAllText(nvmrcPath).Trim();
+            if (!string.Equals(nvmrcText, pinNodeVersion, StringComparison.Ordinal))
+            {
+                violations.Add($".nvmrc: expected '{pinNodeVersion}' matching tests/composer-pin.json, found '{nvmrcText}'");
+            }
+        }
+
+        string workflowsDir = Path.Combine(s_repoRoot, ".github", "workflows");
+        if (Directory.Exists(workflowsDir))
+        {
+            foreach (string workflowFile in Directory.EnumerateFiles(workflowsDir, "*.yml", SearchOption.TopDirectoryOnly)
+                .Concat(Directory.EnumerateFiles(workflowsDir, "*.yaml", SearchOption.TopDirectoryOnly)))
+            {
+                string[] lines = File.ReadAllLines(workflowFile);
+                string rel = RelativePath(workflowFile);
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string stepLine = lines[i].Trim();
+                    if (stepLine.StartsWith('#') || !SetupNodeUsesRegex().IsMatch(stepLine))
+                    {
+                        continue;
+                    }
+
+                    int stepIndent = CountLeadingSpaces(lines[i]);
+                    bool foundVersionSpec = false;
+                    for (int j = i + 1; j < lines.Length; j++)
+                    {
+                        string trimmed = lines[j].Trim();
+                        if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#'))
+                        {
+                            continue;
+                        }
+
+                        int indent = CountLeadingSpaces(lines[j]);
+                        if (indent <= stepIndent && (trimmed.StartsWith('-') || indent < stepIndent))
+                        {
+                            break;
+                        }
+
+                        if (trimmed.StartsWith("node-version-file:", StringComparison.Ordinal))
+                        {
+                            string value = trimmed["node-version-file:".Length..].Trim().Trim('\'', '"');
+                            foundVersionSpec = true;
+                            if (!string.Equals(value, ".nvmrc", StringComparison.Ordinal))
+                            {
+                                violations.Add($"{rel}:{j + 1}: setup-node must use 'node-version-file: .nvmrc' (found '{value}')");
+                            }
+                        }
+                        else if (trimmed.StartsWith("node-version:", StringComparison.Ordinal))
+                        {
+                            string value = trimmed["node-version:".Length..].Trim().Trim('\'', '"');
+                            foundVersionSpec = true;
+                            if (!string.Equals(value, pinNodeVersion, StringComparison.Ordinal))
+                            {
+                                violations.Add($"{rel}:{j + 1}: setup-node node-version '{value}' drifts from pinned '{pinNodeVersion}' (prefer 'node-version-file: .nvmrc')");
+                            }
+                        }
+                    }
+
+                    if (!foundVersionSpec)
+                    {
+                        violations.Add($"{rel}:{i + 1}: actions/setup-node step missing 'node-version-file: .nvmrc'");
+                    }
+                }
+            }
+        }
+
+        foreach (string packageJson in EnumerateRepoPackageJsonFiles())
+        {
+            string rel = RelativePath(packageJson);
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(packageJson));
+            if (!doc.RootElement.TryGetProperty("engines", out JsonElement engines) || engines.ValueKind != JsonValueKind.Object)
+            {
+                violations.Add($"{rel}: repo-managed package.json must declare 'engines.node' and 'engines.npm'");
+                continue;
+            }
+
+            if (!engines.TryGetProperty("node", out JsonElement engNode) || engNode.ValueKind != JsonValueKind.String)
+            {
+                violations.Add($"{rel}: engines.node missing");
+            }
+            else
+            {
+                string nodeRange = engNode.GetString()!.Trim();
+                int nextMajor = int.Parse(pinNodeVersion!, System.Globalization.CultureInfo.InvariantCulture) + 1;
+                string majorLockPattern = $@"^(?:>=)?{Regex.Escape(pinNodeVersion!)}(?:\.(?:\d+|x))*(?:\s+<{nextMajor}(?:\.0(?:\.0)?)?)?$";
+                if (!Regex.IsMatch(nodeRange, majorLockPattern, RegexOptions.CultureInvariant))
+                {
+                    violations.Add($"{rel}: engines.node '{nodeRange}' must lock to major version '{pinNodeVersion}'");
+                }
+            }
+
+            if (!engines.TryGetProperty("npm", out JsonElement engNpm) || engNpm.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(engNpm.GetString()))
+            {
+                violations.Add($"{rel}: engines.npm missing or empty");
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Node.js tooling pin invariants violated:\n" + string.Join('\n', violations));
+    }
+
+    private static int CountLeadingSpaces(string line)
+    {
+        int count = 0;
+        while (count < line.Length && line[count] == ' ')
+        {
+            count++;
+        }
+
+        return count;
+    }
+
+    private static IEnumerable<string> EnumerateRepoPackageJsonFiles()
+    {
+        var pending = new Stack<string>();
+        pending.Push(s_repoRoot);
+        while (pending.Count > 0)
+        {
+            string dir = pending.Pop();
+            foreach (string subDir in Directory.EnumerateDirectories(dir))
+            {
+                string name = Path.GetFileName(subDir);
+                if (name is ".git" or "node_modules" or "bin" or "obj" or ".composer-src" or "artifacts")
+                {
+                    continue;
+                }
+
+                // Upstream read-only reference trees are not repo-managed JS tooling.
+                if (string.Equals(dir, s_repoRoot, StringComparison.OrdinalIgnoreCase)
+                    && name is "specification" or "catalogs" or "conformance")
+                {
+                    continue;
+                }
+
+                pending.Push(subDir);
+            }
+
+            string candidate = Path.Combine(dir, "package.json");
+            if (File.Exists(candidate))
+            {
+                yield return candidate;
+            }
+        }
     }
 
     private static void ValidateLibraryProject(string relativeProject, bool expectLockStepTrain, List<string> violations)
@@ -687,4 +858,7 @@ public sealed partial class ArchitectureInvariantTests
 
     [GeneratedRegex(@"^\s*#\s*(?:if|elif)\b.*\bBROWSER\b")]
     private static partial Regex BrowserDirectiveRegex();
+
+    [GeneratedRegex(@"^(?:-\s*)?uses:\s*['""]?actions/setup-node(?:@|\s|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex SetupNodeUsesRegex();
 }

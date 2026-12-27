@@ -217,6 +217,10 @@ async function run() {
 
         console.log(`[Composer Nightly] ${name} Demos:`, JSON.stringify(demoState.cards));
 
+        if (demoState.cards.length < 5) {
+          throw new Error(`${name}: Expected at least 5 demo cards, found ${demoState.cards.length}: ${JSON.stringify(demoState.cards.map((c) => c.title))}\n${formatDiagnostics()}`);
+        }
+
         const titles = demoState.cards.map((c) => c.title);
         for (const expectedTitle of ["Interactive Button", "Profile Form"]) {
           if (!titles.includes(expectedTitle)) {

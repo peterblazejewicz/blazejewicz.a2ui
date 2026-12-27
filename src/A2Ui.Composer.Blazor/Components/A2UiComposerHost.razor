@@ -1,10 +1,17 @@
 @namespace Blazejewicz.A2Ui.Composer.Blazor
 @using Blazejewicz.A2Ui.Blazor.Components
 @using Blazejewicz.A2Ui.Core.Surfaces
+@using Microsoft.JSInterop
 @implements IAsyncDisposable
 @inject ComposerBridgeSession Session
+@inject IJSRuntime JsRuntime
 
-<div class="a2ui-composer-host" data-a2ui-theme="@Session.CurrentTheme">
+<div class="a2ui-composer-host"
+     @ref="_hostElement"
+     data-a2ui-theme="@Session.CurrentTheme"
+     data-a2ui-highlight-surface="@_highlightSurfaceId"
+     data-a2ui-highlight-component="@_highlightComponentId"
+     data-a2ui-highlight-label="@_highlightLabel">
     @foreach (Surface surface in Session.GetActiveSurfaces())
     {
         <A2UiSurface @key="surface.SurfaceId"
