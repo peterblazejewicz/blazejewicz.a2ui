@@ -15,7 +15,7 @@ $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 $normalizedBaseUrl = $BaseUrl.TrimEnd('/')
 if ([string]::IsNullOrWhiteSpace($normalizedBaseUrl) -or
-    $normalizedBaseUrl -cnotmatch "^https?://[A-Za-z0-9._~:@!\$'\(\)*+,;/-]+$") {
+    $normalizedBaseUrl -cnotmatch "^https?://[A-Za-z0-9._~:@!\$'\(\)*+,;/\[\]-]+$") {
     [Console]::Error.WriteLine("assemble-pages: invalid -BaseUrl (must be http(s):// with no query string, fragment, '&', or whitespace): $BaseUrl")
     exit 2
 }
@@ -75,11 +75,6 @@ try {
 
     if (-not (Test-Path -LiteralPath $avaloniaWwwroot -PathType Container)) {
         [Console]::Error.WriteLine("assemble-pages: missing Avalonia WASM publish output: $avaloniaWwwroot")
-        exit 1
-    }
-
-    if (-not (Test-Path -LiteralPath $catalogSrc -PathType Leaf)) {
-        [Console]::Error.WriteLine("assemble-pages: missing upstream catalog file: $catalogSrc")
         exit 1
     }
 

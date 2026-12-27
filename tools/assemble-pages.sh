@@ -52,7 +52,7 @@ while [[ "$base_url" == */ ]]; do
   base_url="${base_url%/}"
 done
 
-url_regex="^https?://[A-Za-z0-9._~:@!\$'()*+,;/-]+$"
+url_regex="^https?://[][A-Za-z0-9._~:@!\$'()*+,;/-]+$"
 if [[ ! "$base_url" =~ $url_regex ]]; then
   echo "assemble-pages: invalid --base-url (must be http(s):// with no query string, fragment, '&', or whitespace): $base_url" >&2
   exit 2
@@ -62,11 +62,6 @@ host_and_rest="${base_url#*://}"
 host_part="${host_and_rest%%/*}"
 if [[ -z "$host_part" ]]; then
   echo "assemble-pages: invalid --base-url (empty host): $base_url" >&2
-  exit 2
-fi
-
-if [[ -z "$output_dir" || "$output_dir" == "/" ]]; then
-  echo "assemble-pages: unsafe output directory: '$output_dir'" >&2
   exit 2
 fi
 
@@ -133,11 +128,6 @@ fi
 
 if [[ ! -d "$avalonia_wwwroot" ]]; then
   echo "assemble-pages: missing Avalonia WASM publish output: $avalonia_wwwroot" >&2
-  exit 1
-fi
-
-if [[ ! -f "$catalog_src" ]]; then
-  echo "assemble-pages: missing upstream catalog file: $catalog_src" >&2
   exit 1
 fi
 

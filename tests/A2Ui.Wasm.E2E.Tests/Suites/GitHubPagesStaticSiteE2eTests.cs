@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Composer;
@@ -216,8 +217,8 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
             var consoleErrors = new List<string>();
             var pageErrors = new List<string>();
             var cspViolations = new List<string>();
-            var headerViolations = new List<string>();
-            var pendingSizeTasks = new List<Task<long>>();
+            var headerViolations = new ConcurrentBag<string>();
+            var pendingSizeTasks = new ConcurrentBag<Task<long>>();
             int brotliResponses = 0;
 
             page.Console += (_, msg) =>
@@ -388,7 +389,7 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
         }
     }
 
-    private static void CollectCustomHostingHeaderViolations(IReadOnlyDictionary<string, string> headers, string label, List<string> violations)
+    private static void CollectCustomHostingHeaderViolations(IReadOnlyDictionary<string, string> headers, string label, ConcurrentBag<string> violations)
     {
         foreach (string forbidden in new[]
         {
@@ -412,7 +413,7 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
 
     private static void AssertNoCustomHostingHeaders(IReadOnlyDictionary<string, string> headers, string label)
     {
-        var violations = new List<string>();
+        var violations = new ConcurrentBag<string>();
         CollectCustomHostingHeaderViolations(headers, label, violations);
         Assert.Empty(violations);
     }
