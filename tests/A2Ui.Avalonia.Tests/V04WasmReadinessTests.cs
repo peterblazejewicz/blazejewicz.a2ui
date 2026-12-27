@@ -476,7 +476,7 @@ public sealed class V04WasmReadinessTests
 
         var resourceMono = new FontFamily("avares://FakeApp/Fonts#ResourceMono");
         var tb = new TextBlock();
-        tb.Resources["A2UiMonospaceFontFamily"] = resourceMono;
+        tb.Resources["A2UiFontFamilyMono"] = resourceMono;
         AvaloniaMarkdownHelper.ApplyText(tb, "Run `code` now", options.MonospaceFontFamily);
 
         Assert.NotNull(tb.Inlines);

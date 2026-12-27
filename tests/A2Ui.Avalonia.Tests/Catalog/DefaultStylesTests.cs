@@ -86,7 +86,7 @@ public sealed class DefaultStylesTests
             Assert.NotEmpty(surface.Styles.OfType<A2UiDefaultStyles>());
             Assert.Empty(surface.Styles.OfType<A2UiComposerStyles>());
             Assert.Null(surface.Background);
-            Assert.Equal(new CornerRadius(4), card.CornerRadius);
+            Assert.Equal(new CornerRadius(8), card.CornerRadius);
             Assert.Equal(new Thickness(16), card.Padding);
             Assert.Equal(new Thickness(1), card.BorderThickness);
         }
@@ -229,7 +229,83 @@ public sealed class DefaultStylesTests
             A2UiSurface.SetHostServices(surface, defaultSp);
 
             Assert.Empty(surface.Styles.OfType<A2UiComposerStyles>());
-            Assert.Equal(new CornerRadius(4), card.CornerRadius);
+            Assert.Equal(new CornerRadius(8), card.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "#FFFFFF", "#E0E0E0", "#F0F0F0", "#C7C7C7")]
+    [InlineData(false, "#292929", "#474747", "#333333", "#5C5C5C")]
+    public void DefaultStyles_NestedCards_AlternateBackgroundAndBorderColors(
+        bool lightTheme,
+        string expectedOuterBackground,
+        string expectedOuterBorder,
+        string expectedMiddleBackground,
+        string expectedMiddleBorder
+    )
+    {
+        var inner = new Border { Classes = { "Card" } };
+        var middle = new Border { Classes = { "Card" }, Child = inner };
+        var outer = new Border { Classes = { "Card" }, Child = middle };
+        var surface = new A2UiSurface { Content = outer };
+
+        var window = new Window
+        {
+            RequestedThemeVariant = lightTheme ? ThemeVariant.Light : ThemeVariant.Dark,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(Color.Parse(expectedOuterBackground), Assert.IsType<SolidColorBrush>(outer.Background).Color);
+            Assert.Equal(Color.Parse(expectedOuterBorder), Assert.IsType<SolidColorBrush>(outer.BorderBrush).Color);
+            Assert.Equal(Color.Parse(expectedMiddleBackground), Assert.IsType<SolidColorBrush>(middle.Background).Color);
+            Assert.Equal(Color.Parse(expectedMiddleBorder), Assert.IsType<SolidColorBrush>(middle.BorderBrush).Color);
+            Assert.Equal(Color.Parse(expectedOuterBackground), Assert.IsType<SolidColorBrush>(inner.Background).Color);
+            Assert.Equal(Color.Parse(expectedOuterBorder), Assert.IsType<SolidColorBrush>(inner.BorderBrush).Color);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true, "#F6F7F9", "#E4E4E7")]
+    [InlineData(false, "#25282E", "#35383F")]
+    public void A2UiComposerStyles_NestedCards_ApplyNestedSurfaceBorderAndThickness(
+        bool lightTheme,
+        string expectedMiddleBackground,
+        string expectedMiddleBorder
+    )
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseComposerTheme = true);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var middle = new Border { Classes = { "Card" } };
+        var outer = new Border { Classes = { "Card" }, Child = middle };
+        var surface = new A2UiSurface { Content = outer };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = lightTheme ? ThemeVariant.Light : ThemeVariant.Dark,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(new Thickness(0), outer.BorderThickness);
+            Assert.Equal(new Thickness(1), middle.BorderThickness);
+            Assert.Equal(Color.Parse(expectedMiddleBackground), Assert.IsType<SolidColorBrush>(middle.Background).Color);
+            Assert.Equal(Color.Parse(expectedMiddleBorder), Assert.IsType<SolidColorBrush>(middle.BorderBrush).Color);
         }
         finally
         {

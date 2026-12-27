@@ -83,7 +83,7 @@ public sealed class A2UiAvaloniaOptions
 
     /// <summary>
     /// Gets or sets the <see cref="FontFamily"/> used for Markdown inline code spans.
-    /// When <see langword="null"/> (the default), falls back to the <c>A2UiMonospaceFontFamily</c>
+    /// When <see langword="null"/> (the default), falls back to the <c>A2UiFontFamilyMono</c>
     /// theme resource and then <see cref="DefaultMonospaceFontFamily"/>.
     /// On Avalonia Browser/WASM or Linux hosts without system monospace fonts, set this to a bundled font
     /// (for example <c>new FontFamily("avares://MyApp/Assets/Fonts#JetBrains Mono")</c>).
