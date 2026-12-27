@@ -1,12 +1,6 @@
-/*
- * Blazejewicz.A2Ui.Blazor — Opt-in A2UI Composer theme overlay
- *
- * Mirrors upstream a2ui-project/composer samples/shared/basic-catalog.css
- * tokens inside `@layer a2ui.composer` so it cleanly overrides `a2ui-default.css`
- * (`@layer a2ui`) while staying below unlayered host application CSS.
- *
- * Load immediately after `_content/Blazejewicz.A2Ui.Blazor/css/a2ui-default.css`.
- */
+/* Generated from tokens/composer.tokens.json by tools/A2Ui.TokenGen. Do not edit manually. */
+
+@layer a2ui.base, a2ui.composer;
 
 @layer a2ui.composer {
   :root,
@@ -14,95 +8,83 @@
   :root[data-theme="light"],
   :root.a2ui-light {
     color-scheme: light;
-
-    --a2ui-color-surface: #ffffff;
-    --a2ui-color-on-surface: #202124;
-    --a2ui-color-background: #ffffff;
-    --a2ui-color-on-background: #202124;
-    --a2ui-color-input: #fafafa;
-    --a2ui-color-on-input: #202124;
-    --a2ui-color-border: #e4e4e7;
-    --a2ui-color-error: #d32f2f;
-    --a2ui-color-error-hover: #b71c1c;
-    --a2ui-color-on-error: #ffffff;
-    --a2ui-color-primary: #3f51b5;
-    --a2ui-color-primary-hover: #35459a;
-    --a2ui-color-on-primary: #ffffff;
-    --a2ui-color-accent-text: #3f51b5;
-    --a2ui-color-accent-text-hover: #35459a;
-    --a2ui-color-secondary: #f1f3f5;
-    --a2ui-color-secondary-hover: #e4e7eb;
-    --a2ui-color-on-secondary: #202124;
-    --a2ui-text-caption-color: #5f6368;
-
-    --a2ui-border-radius: 10px;
-    --a2ui-spacing-m: 16px;
-    --a2ui-font-family-title: inherit;
-    --a2ui-font-size: 16px;
+    --a2ui-color-bg-canvas: #ffffff;
+    --a2ui-color-bg-surface: #ffffff;
+    --a2ui-color-bg-surface-nested: #f6f7f9;
+    --a2ui-color-bg-subtle: #f1f3f5;
+    --a2ui-color-bg-subtle-hover: #e4e7eb;
+    --a2ui-color-bg-input: #fafafa;
+    --a2ui-color-fg-default: #202124;
+    --a2ui-color-fg-secondary: #202124;
+    --a2ui-color-fg-muted: #5f6368;
+    --a2ui-color-fg-input: #202124;
+    --a2ui-color-stroke-default: #e4e4e7;
+    --a2ui-color-stroke-card: transparent;
+    --a2ui-color-stroke-card-nested: #e4e4e7;
+    --a2ui-color-stroke-input: #858b96;
+    --a2ui-color-stroke-focus: #3f51b5;
+    --a2ui-color-brand-bg: #3f51b5;
+    --a2ui-color-brand-bg-hover: #35459a;
+    --a2ui-color-brand-fg: #ffffff;
+    --a2ui-color-brand-text: #3f51b5;
+    --a2ui-color-brand-text-hover: #35459a;
+    --a2ui-color-danger-bg: #d32f2f;
+    --a2ui-color-danger-bg-hover: #b71c1c;
+    --a2ui-color-danger-fg: #ffffff;
+    --a2ui-color-danger-border: #d32f2f;
+    --a2ui-color-shadow-card: transparent;
+    --a2ui-space-m: 16px;
+    --a2ui-radius-control: 10px;
+    --a2ui-radius-card: 24px;
+    --a2ui-radius-button: 24px;
+    --a2ui-radius-input: 10px;
+    --a2ui-radius-modal: 24px;
+    --a2ui-stroke-width-card: 0px;
+    --a2ui-stroke-width-card-nested: 1px;
     --a2ui-font-size-xs: 13px;
     --a2ui-font-size-s: 14px;
     --a2ui-font-size-m: 16px;
     --a2ui-font-size-l: 20px;
     --a2ui-font-size-xl: 28px;
     --a2ui-font-size-2xl: 32px;
-    --a2ui-line-height-headings: 1.25;
-    --a2ui-line-height-body: 1.5;
-
-    --a2ui-card-padding: 24px;
-    --a2ui-card-border-radius: 24px;
-    --a2ui-card-border: none;
-    --a2ui-card-margin: 0;
-    --a2ui-card-box-shadow: none;
-
-    --a2ui-button-margin: 0;
-    --a2ui-button-padding: 10px 18px;
-    --a2ui-button-border-radius: 24px;
-    --a2ui-button-font-weight: 500;
-
-    --a2ui-checkbox-margin: 0;
-    --a2ui-checkbox-gap: 10px;
-    --a2ui-checkbox-label-font-weight: 400;
-
-    --a2ui-divider-spacing: 0;
-
-    --a2ui-textfield-border-radius: 10px;
-    --a2ui-textfield-border: 1px solid #858b96;
-    --a2ui-textfield-color-border-focus: #3f51b5;
-
-    --a2ui-modal-padding: 24px;
-    --a2ui-modal-border-radius: 24px;
-
-    --a2ui-focus-ring: 2px solid #3f51b5;
+    --a2ui-font-weight-button: 500;
+    --a2ui-font-line-height-heading: 1.25;
+    --a2ui-font-line-height-body: 1.5;
+    --a2ui-control-card-padding: 24px;
+    --a2ui-control-button-padding-x: 18px;
+    --a2ui-control-button-padding-y: 10px;
+    --a2ui-control-modal-padding: 24px;
+    --a2ui-control-divider-spacing: 0px;
   }
 
   @media (prefers-color-scheme: dark) {
     :root:not([data-a2ui-theme="light"]):not([data-theme="light"]):not(.a2ui-light) {
       color-scheme: dark;
-
-      --a2ui-color-surface: #1c1e22;
-      --a2ui-color-on-surface: #eef0f3;
-      --a2ui-color-background: #1c1e22;
-      --a2ui-color-on-background: #eef0f3;
-      --a2ui-color-input: #151619;
-      --a2ui-color-on-input: #eef0f3;
-      --a2ui-color-border: #35383f;
-      --a2ui-color-error: #f28b82;
-      --a2ui-color-error-hover: #f6a59e;
-      --a2ui-color-on-error: #450a0a;
-      --a2ui-color-primary: #3f51b5;
-      --a2ui-color-primary-hover: #4c5fd5;
-      --a2ui-color-on-primary: #ffffff;
-      --a2ui-color-accent-text: #a9b8ff;
-    --a2ui-color-accent-text-hover: #c5d0ff;
-      --a2ui-color-secondary: #2a2d34;
-      --a2ui-color-secondary-hover: #353942;
-      --a2ui-color-on-secondary: #eef0f3;
-      --a2ui-text-caption-color: #b9bec8;
-
-      --a2ui-textfield-border: 1px solid #767f90;
-      --a2ui-textfield-color-border-focus: #a9b8ff;
-
-      --a2ui-focus-ring: 2px solid #a9b8ff;
+      --a2ui-color-bg-canvas: #1c1e22;
+      --a2ui-color-bg-surface: #1c1e22;
+      --a2ui-color-bg-surface-nested: #25282e;
+      --a2ui-color-bg-subtle: #2a2d34;
+      --a2ui-color-bg-subtle-hover: #353942;
+      --a2ui-color-bg-input: #151619;
+      --a2ui-color-fg-default: #eef0f3;
+      --a2ui-color-fg-secondary: #eef0f3;
+      --a2ui-color-fg-muted: #b9bec8;
+      --a2ui-color-fg-input: #eef0f3;
+      --a2ui-color-stroke-default: #35383f;
+      --a2ui-color-stroke-card: transparent;
+      --a2ui-color-stroke-card-nested: #35383f;
+      --a2ui-color-stroke-input: #767f90;
+      --a2ui-color-stroke-focus: #a9b8ff;
+      --a2ui-color-brand-bg: #3f51b5;
+      --a2ui-color-brand-bg-hover: #4c5fd5;
+      --a2ui-color-brand-fg: #ffffff;
+      --a2ui-color-brand-text: #a9b8ff;
+      --a2ui-color-brand-text-hover: #c5d0ff;
+      --a2ui-color-danger-bg: #f28b82;
+      --a2ui-color-danger-bg-hover: #f6a59e;
+      --a2ui-color-danger-fg: #450a0a;
+      --a2ui-color-danger-border: #f28b82;
+      --a2ui-color-shadow-card: transparent;
     }
   }
 
@@ -111,30 +93,30 @@
   :root.dark-theme,
   :root.a2ui-dark {
     color-scheme: dark;
-
-    --a2ui-color-surface: #1c1e22;
-    --a2ui-color-on-surface: #eef0f3;
-    --a2ui-color-background: #1c1e22;
-    --a2ui-color-on-background: #eef0f3;
-    --a2ui-color-input: #151619;
-    --a2ui-color-on-input: #eef0f3;
-    --a2ui-color-border: #35383f;
-    --a2ui-color-error: #f28b82;
-    --a2ui-color-error-hover: #f6a59e;
-    --a2ui-color-on-error: #450a0a;
-    --a2ui-color-primary: #3f51b5;
-    --a2ui-color-primary-hover: #4c5fd5;
-    --a2ui-color-on-primary: #ffffff;
-    --a2ui-color-accent-text: #a9b8ff;
-    --a2ui-color-accent-text-hover: #c5d0ff;
-    --a2ui-color-secondary: #2a2d34;
-    --a2ui-color-secondary-hover: #353942;
-    --a2ui-color-on-secondary: #eef0f3;
-    --a2ui-text-caption-color: #b9bec8;
-
-    --a2ui-textfield-border: 1px solid #767f90;
-    --a2ui-textfield-color-border-focus: #a9b8ff;
-
-    --a2ui-focus-ring: 2px solid #a9b8ff;
+    --a2ui-color-bg-canvas: #1c1e22;
+    --a2ui-color-bg-surface: #1c1e22;
+    --a2ui-color-bg-surface-nested: #25282e;
+    --a2ui-color-bg-subtle: #2a2d34;
+    --a2ui-color-bg-subtle-hover: #353942;
+    --a2ui-color-bg-input: #151619;
+    --a2ui-color-fg-default: #eef0f3;
+    --a2ui-color-fg-secondary: #eef0f3;
+    --a2ui-color-fg-muted: #b9bec8;
+    --a2ui-color-fg-input: #eef0f3;
+    --a2ui-color-stroke-default: #35383f;
+    --a2ui-color-stroke-card: transparent;
+    --a2ui-color-stroke-card-nested: #35383f;
+    --a2ui-color-stroke-input: #767f90;
+    --a2ui-color-stroke-focus: #a9b8ff;
+    --a2ui-color-brand-bg: #3f51b5;
+    --a2ui-color-brand-bg-hover: #4c5fd5;
+    --a2ui-color-brand-fg: #ffffff;
+    --a2ui-color-brand-text: #a9b8ff;
+    --a2ui-color-brand-text-hover: #c5d0ff;
+    --a2ui-color-danger-bg: #f28b82;
+    --a2ui-color-danger-bg-hover: #f6a59e;
+    --a2ui-color-danger-fg: #450a0a;
+    --a2ui-color-danger-border: #f28b82;
+    --a2ui-color-shadow-card: transparent;
   }
 }

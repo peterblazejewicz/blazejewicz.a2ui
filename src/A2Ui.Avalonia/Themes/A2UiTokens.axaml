@@ -1,0 +1,119 @@
+<!-- Generated from tokens/fluent2.tokens.json by tools/A2Ui.TokenGen. Do not edit manually. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    x:Class="Blazejewicz.A2Ui.Avalonia.Themes.A2UiTokens">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="A2UiColorBgCanvasBrush" Color="#F5F5F5" />
+      <SolidColorBrush x:Key="A2UiColorBgSurfaceBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorBgSurfaceNestedBrush" Color="#F0F0F0" />
+      <SolidColorBrush x:Key="A2UiColorBgSubtleBrush" Color="#EBEBEB" />
+      <SolidColorBrush x:Key="A2UiColorBgSubtleHoverBrush" Color="#E0E0E0" />
+      <SolidColorBrush x:Key="A2UiColorBgInputBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorFgDefaultBrush" Color="#242424" />
+      <SolidColorBrush x:Key="A2UiColorFgSecondaryBrush" Color="#424242" />
+      <SolidColorBrush x:Key="A2UiColorFgMutedBrush" Color="#5C5C5C" />
+      <SolidColorBrush x:Key="A2UiColorFgInputBrush" Color="#242424" />
+      <SolidColorBrush x:Key="A2UiColorStrokeDefaultBrush" Color="#D1D1D1" />
+      <SolidColorBrush x:Key="A2UiColorStrokeCardBrush" Color="#E0E0E0" />
+      <SolidColorBrush x:Key="A2UiColorStrokeCardNestedBrush" Color="#C7C7C7" />
+      <SolidColorBrush x:Key="A2UiColorStrokeInputBrush" Color="#707070" />
+      <SolidColorBrush x:Key="A2UiColorStrokeFocusBrush" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="A2UiColorBrandBgBrush" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="A2UiColorBrandBgHoverBrush" Color="#115EA3" />
+      <SolidColorBrush x:Key="A2UiColorBrandFgBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorBrandTextBrush" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="A2UiColorBrandTextHoverBrush" Color="#115EA3" />
+      <SolidColorBrush x:Key="A2UiColorDangerBgBrush" Color="#C50F1F" />
+      <SolidColorBrush x:Key="A2UiColorDangerBgHoverBrush" Color="#A4262C" />
+      <SolidColorBrush x:Key="A2UiColorDangerFgBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorDangerSurfaceBrush" Color="#FDF3F4" />
+      <SolidColorBrush x:Key="A2UiColorDangerTextBrush" Color="#9E0B18" />
+      <SolidColorBrush x:Key="A2UiColorDangerBorderBrush" Color="#C50F1F" />
+      <SolidColorBrush x:Key="A2UiColorWarningSurfaceBrush" Color="#FFF9F0" />
+      <SolidColorBrush x:Key="A2UiColorWarningTextBrush" Color="#6B3E00" />
+      <SolidColorBrush x:Key="A2UiColorWarningBorderBrush" Color="#9A5B00" />
+      <SolidColorBrush x:Key="A2UiColorInfoSurfaceBrush" Color="#EFF6FC" />
+      <SolidColorBrush x:Key="A2UiColorInfoTextBrush" Color="#0C5394" />
+      <SolidColorBrush x:Key="A2UiColorInfoBorderBrush" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="A2UiColorOverlayBackdropBrush" Color="#66000000" />
+      <SolidColorBrush x:Key="A2UiColorShadowCardBrush" Color="#1F000000" />
+      <SolidColorBrush x:Key="A2UiColorShadowModalBrush" Color="#33000000" />
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="A2UiColorBgCanvasBrush" Color="#1F1F1F" />
+      <SolidColorBrush x:Key="A2UiColorBgSurfaceBrush" Color="#292929" />
+      <SolidColorBrush x:Key="A2UiColorBgSurfaceNestedBrush" Color="#333333" />
+      <SolidColorBrush x:Key="A2UiColorBgSubtleBrush" Color="#383838" />
+      <SolidColorBrush x:Key="A2UiColorBgSubtleHoverBrush" Color="#424242" />
+      <SolidColorBrush x:Key="A2UiColorBgInputBrush" Color="#1B1B1B" />
+      <SolidColorBrush x:Key="A2UiColorFgDefaultBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorFgSecondaryBrush" Color="#D6D6D6" />
+      <SolidColorBrush x:Key="A2UiColorFgMutedBrush" Color="#ADADAD" />
+      <SolidColorBrush x:Key="A2UiColorFgInputBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorStrokeDefaultBrush" Color="#525252" />
+      <SolidColorBrush x:Key="A2UiColorStrokeCardBrush" Color="#474747" />
+      <SolidColorBrush x:Key="A2UiColorStrokeCardNestedBrush" Color="#5C5C5C" />
+      <SolidColorBrush x:Key="A2UiColorStrokeInputBrush" Color="#8A8A8A" />
+      <SolidColorBrush x:Key="A2UiColorStrokeFocusBrush" Color="#62ABF5" />
+      <SolidColorBrush x:Key="A2UiColorBrandBgBrush" Color="#115EA3" />
+      <SolidColorBrush x:Key="A2UiColorBrandBgHoverBrush" Color="#0F6CBD" />
+      <SolidColorBrush x:Key="A2UiColorBrandFgBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorBrandTextBrush" Color="#62ABF5" />
+      <SolidColorBrush x:Key="A2UiColorBrandTextHoverBrush" Color="#77B7F7" />
+      <SolidColorBrush x:Key="A2UiColorDangerBgBrush" Color="#C50F1F" />
+      <SolidColorBrush x:Key="A2UiColorDangerBgHoverBrush" Color="#B10E1C" />
+      <SolidColorBrush x:Key="A2UiColorDangerFgBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="A2UiColorDangerSurfaceBrush" Color="#3B161A" />
+      <SolidColorBrush x:Key="A2UiColorDangerTextBrush" Color="#F6B8BC" />
+      <SolidColorBrush x:Key="A2UiColorDangerBorderBrush" Color="#F28B82" />
+      <SolidColorBrush x:Key="A2UiColorWarningSurfaceBrush" Color="#332409" />
+      <SolidColorBrush x:Key="A2UiColorWarningTextBrush" Color="#FCE19C" />
+      <SolidColorBrush x:Key="A2UiColorWarningBorderBrush" Color="#FCD34D" />
+      <SolidColorBrush x:Key="A2UiColorInfoSurfaceBrush" Color="#132A42" />
+      <SolidColorBrush x:Key="A2UiColorInfoTextBrush" Color="#B4D6FA" />
+      <SolidColorBrush x:Key="A2UiColorInfoBorderBrush" Color="#62ABF5" />
+      <SolidColorBrush x:Key="A2UiColorOverlayBackdropBrush" Color="#B3000000" />
+      <SolidColorBrush x:Key="A2UiColorShadowCardBrush" Color="#59000000" />
+      <SolidColorBrush x:Key="A2UiColorShadowModalBrush" Color="#80000000" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <x:Double x:Key="A2UiSpaceXs">4</x:Double>
+  <x:Double x:Key="A2UiSpaceS">8</x:Double>
+  <x:Double x:Key="A2UiSpaceM">12</x:Double>
+  <x:Double x:Key="A2UiSpaceL">16</x:Double>
+  <x:Double x:Key="A2UiSpaceXl">24</x:Double>
+  <CornerRadius x:Key="A2UiRadiusControl">4</CornerRadius>
+  <CornerRadius x:Key="A2UiRadiusCard">8</CornerRadius>
+  <CornerRadius x:Key="A2UiRadiusButton">4</CornerRadius>
+  <CornerRadius x:Key="A2UiRadiusInput">4</CornerRadius>
+  <CornerRadius x:Key="A2UiRadiusModal">8</CornerRadius>
+  <CornerRadius x:Key="A2UiRadiusPill">999</CornerRadius>
+  <Thickness x:Key="A2UiStrokeWidth">1</Thickness>
+  <Thickness x:Key="A2UiStrokeWidthCard">1</Thickness>
+  <Thickness x:Key="A2UiStrokeWidthCardNested">1</Thickness>
+  <Thickness x:Key="A2UiStrokeWidthFocus">2</Thickness>
+  <FontFamily x:Key="A2UiFontFamilyBase">Segoe UI Variable, Segoe UI, system-ui, -apple-system, Roboto, Helvetica Neue, Arial, sans-serif</FontFamily>
+  <FontFamily x:Key="A2UiFontFamilyMono">ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New, monospace</FontFamily>
+  <x:Double x:Key="A2UiFontSizeXs">12</x:Double>
+  <x:Double x:Key="A2UiFontSizeS">14</x:Double>
+  <x:Double x:Key="A2UiFontSizeM">16</x:Double>
+  <x:Double x:Key="A2UiFontSizeL">20</x:Double>
+  <x:Double x:Key="A2UiFontSizeXl">24</x:Double>
+  <x:Double x:Key="A2UiFontSize2Xl">28</x:Double>
+  <FontWeight x:Key="A2UiFontWeightRegular">Normal</FontWeight>
+  <FontWeight x:Key="A2UiFontWeightMedium">Medium</FontWeight>
+  <FontWeight x:Key="A2UiFontWeightSemibold">SemiBold</FontWeight>
+  <FontWeight x:Key="A2UiFontWeightBold">Bold</FontWeight>
+  <FontWeight x:Key="A2UiFontWeightButton">SemiBold</FontWeight>
+  <x:Double x:Key="A2UiFontLineHeightHeading">1.25</x:Double>
+  <x:Double x:Key="A2UiFontLineHeightBody">1.5</x:Double>
+  <Thickness x:Key="A2UiControlCardPadding">16</Thickness>
+  <Thickness x:Key="A2UiControlModalPadding">24</Thickness>
+  <x:Double x:Key="A2UiControlDividerSpacing">12</x:Double>
+  <x:Double x:Key="A2UiControlMinHeight">32</x:Double>
+  <x:Double x:Key="A2UiFocusOffset">2</x:Double>
+  <Thickness x:Key="A2UiControlButtonPadding">16,8</Thickness>
+  <Thickness x:Key="A2UiControlInputPadding">10,8</Thickness>
+</ResourceDictionary>

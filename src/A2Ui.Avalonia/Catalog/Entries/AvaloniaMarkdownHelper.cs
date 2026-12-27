@@ -72,7 +72,7 @@ internal static class AvaloniaMarkdownHelper
             return configured;
         }
 
-        if (tb.TryFindResource("A2UiMonospaceFontFamily", out object? resource) && resource is FontFamily font)
+        if (tb.TryFindResource("A2UiFontFamilyMono", out object? resource) && resource is FontFamily font)
         {
             return font;
         }

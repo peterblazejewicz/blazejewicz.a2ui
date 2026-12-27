@@ -83,7 +83,7 @@ public sealed class A2UiAvaloniaOptions
 
     /// <summary>
     /// Gets or sets the <see cref="FontFamily"/> used for Markdown inline code spans.
-    /// When <see langword="null"/> (the default), falls back to the <c>A2UiMonospaceFontFamily</c>
+    /// When <see langword="null"/> (the default), falls back to the <c>A2UiFontFamilyMono</c>
     /// theme resource and then <see cref="DefaultMonospaceFontFamily"/>.
     /// On Avalonia Browser/WASM or Linux hosts without system monospace fonts, set this to a bundled font
     /// (for example <c>new FontFamily("avares://MyApp/Assets/Fonts#JetBrains Mono")</c>).
@@ -94,6 +94,15 @@ public sealed class A2UiAvaloniaOptions
     /// Gets or sets an optional custom <see cref="IIconPathProvider"/> checked before built-in Basic Catalog SVG paths.
     /// </summary>
     public IIconPathProvider? IconPathProvider { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether <see cref="Controls.A2UiSurface"/> automatically attaches
+    /// <see cref="Themes.A2UiDefaultStyles"/>. Defaults to <see langword="true"/>.
+    /// Set to <see langword="false"/> to omit default A2UI styling or register
+    /// <see cref="Themes.A2UiDefaultStyles"/> once in <c>Application.Styles</c>
+    /// for app-wide resource overrides.
+    /// </summary>
+    public bool UseDefaultStyles { get; set; } = true;
 
     /// <summary>
     /// Gets or sets whether <see cref="Controls.A2UiSurface"/> automatically applies the opt-in
