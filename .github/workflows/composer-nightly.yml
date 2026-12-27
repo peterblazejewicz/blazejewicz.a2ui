@@ -81,9 +81,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            .composer-src/dist
+            .composer-src/shell/dist/a2ui-composer/browser
             .composer-src/.yarn/cache
-          key: composer-${{ runner.os }}-${{ steps.composer_sha.outputs.sha }}
+          key: composer-v2-${{ runner.os }}-${{ steps.composer_sha.outputs.sha }}
 
       - name: Build Composer
         if: steps.composer_cache.outputs.cache-hit != 'true'
@@ -102,7 +102,7 @@ jobs:
       - name: Run Layer 4 Real Composer verification
         run: |
           node tools/verify-real-composer.mjs \
-            .composer-src/dist \
+            .composer-src/shell/dist/a2ui-composer/browser \
             samples/A2Ui.Blazor.Composer.Host/bin/Release/net10.0/publish/wwwroot \
             samples/A2Ui.Avalonia.Composer.Host/bin/Release/net10.0-browser/publish/wwwroot
 
