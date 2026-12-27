@@ -1,0 +1,397 @@
+{
+  "$description": "Blazejewicz.A2Ui opt-in A2UI Composer parity token overlay (bounded W3C DTCG 2025.10 subset)",
+  "color": {
+    "$type": "color",
+    "bg": {
+      "canvas": {
+        "$value": "#ffffff",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#ffffff",
+            "dark": "#1c1e22"
+          }
+        }
+      },
+      "surface": {
+        "$value": "#ffffff",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#ffffff",
+            "dark": "#1c1e22"
+          }
+        }
+      },
+      "surface-nested": {
+        "$value": "#f6f7f9",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#f6f7f9",
+            "dark": "#25282e"
+          }
+        }
+      },
+      "subtle": {
+        "$value": "#f1f3f5",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#f1f3f5",
+            "dark": "#2a2d34"
+          }
+        }
+      },
+      "subtle-hover": {
+        "$value": "#e4e7eb",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#e4e7eb",
+            "dark": "#353942"
+          }
+        }
+      },
+      "input": {
+        "$value": "#fafafa",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#fafafa",
+            "dark": "#151619"
+          }
+        }
+      }
+    },
+    "fg": {
+      "default": {
+        "$value": "#202124",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#202124",
+            "dark": "#eef0f3"
+          }
+        }
+      },
+      "secondary": {
+        "$value": "#202124",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#202124",
+            "dark": "#eef0f3"
+          }
+        }
+      },
+      "muted": {
+        "$value": "#5f6368",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#5f6368",
+            "dark": "#b9bec8"
+          }
+        }
+      },
+      "input": {
+        "$value": "#202124",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#202124",
+            "dark": "#eef0f3"
+          }
+        }
+      }
+    },
+    "stroke": {
+      "default": {
+        "$value": "#e4e4e7",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#e4e4e7",
+            "dark": "#35383f"
+          }
+        }
+      },
+      "card": {
+        "$value": "#00000000",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#00000000",
+            "dark": "#00000000"
+          }
+        }
+      },
+      "card-nested": {
+        "$value": "#e4e4e7",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#e4e4e7",
+            "dark": "#35383f"
+          }
+        }
+      },
+      "input": {
+        "$value": "#858b96",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#858b96",
+            "dark": "#767f90"
+          }
+        }
+      },
+      "focus": {
+        "$value": "#3f51b5",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#3f51b5",
+            "dark": "#a9b8ff"
+          }
+        }
+      }
+    },
+    "brand": {
+      "bg": {
+        "$value": "#3f51b5",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#3f51b5",
+            "dark": "#3f51b5"
+          }
+        }
+      },
+      "bg-hover": {
+        "$value": "#35459a",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#35459a",
+            "dark": "#4c5fd5"
+          }
+        }
+      },
+      "fg": {
+        "$value": "#ffffff",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#ffffff",
+            "dark": "#ffffff"
+          }
+        }
+      },
+      "text": {
+        "$value": "#3f51b5",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#3f51b5",
+            "dark": "#a9b8ff"
+          }
+        }
+      },
+      "text-hover": {
+        "$value": "#35459a",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#35459a",
+            "dark": "#c5d0ff"
+          }
+        }
+      }
+    },
+    "danger": {
+      "bg": {
+        "$value": "#d32f2f",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#d32f2f",
+            "dark": "#f28b82"
+          }
+        }
+      },
+      "bg-hover": {
+        "$value": "#b71c1c",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#b71c1c",
+            "dark": "#f6a59e"
+          }
+        }
+      },
+      "fg": {
+        "$value": "#ffffff",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#ffffff",
+            "dark": "#450a0a"
+          }
+        }
+      },
+      "border": {
+        "$value": "#d32f2f",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#d32f2f",
+            "dark": "#f28b82"
+          }
+        }
+      }
+    },
+    "shadow": {
+      "card": {
+        "$value": "#00000000",
+        "$extensions": {
+          "a2ui.modes": {
+            "light": "#00000000",
+            "dark": "#00000000"
+          }
+        }
+      }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "m": {
+      "$value": {
+        "value": 16,
+        "unit": "px"
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "control": {
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      }
+    },
+    "card": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "button": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    },
+    "input": {
+      "$value": {
+        "value": 10,
+        "unit": "px"
+      }
+    },
+    "modal": {
+      "$value": {
+        "value": 24,
+        "unit": "px"
+      }
+    }
+  },
+  "stroke": {
+    "$type": "dimension",
+    "width-card": {
+      "$value": {
+        "value": 0,
+        "unit": "px"
+      }
+    },
+    "width-card-nested": {
+      "$value": {
+        "value": 1,
+        "unit": "px"
+      }
+    }
+  },
+  "font": {
+    "size": {
+      "$type": "dimension",
+      "xs": {
+        "$value": {
+          "value": 13,
+          "unit": "px"
+        }
+      },
+      "s": {
+        "$value": {
+          "value": 14,
+          "unit": "px"
+        }
+      },
+      "m": {
+        "$value": {
+          "value": 16,
+          "unit": "px"
+        }
+      },
+      "l": {
+        "$value": {
+          "value": 20,
+          "unit": "px"
+        }
+      },
+      "xl": {
+        "$value": {
+          "value": 28,
+          "unit": "px"
+        }
+      },
+      "2xl": {
+        "$value": {
+          "value": 32,
+          "unit": "px"
+        }
+      }
+    },
+    "weight": {
+      "$type": "fontWeight",
+      "button": {
+        "$value": "{font.weight.medium}"
+      }
+    },
+    "lineHeight": {
+      "$type": "number",
+      "heading": {
+        "$value": 1.25
+      },
+      "body": {
+        "$value": 1.5
+      }
+    }
+  },
+  "control": {
+    "$type": "dimension",
+    "card": {
+      "padding": {
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      }
+    },
+    "button": {
+      "padding-x": {
+        "$value": {
+          "value": 18,
+          "unit": "px"
+        }
+      },
+      "padding-y": {
+        "$value": {
+          "value": 10,
+          "unit": "px"
+        }
+      }
+    },
+    "modal": {
+      "padding": {
+        "$value": {
+          "value": 24,
+          "unit": "px"
+        }
+      }
+    },
+    "divider": {
+      "spacing": {
+        "$value": {
+          "value": 0,
+          "unit": "px"
+        }
+      }
+    }
+  }
+}
