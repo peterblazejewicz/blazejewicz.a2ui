@@ -133,7 +133,7 @@ Precedence behavior:
 - `Blazejewicz.A2Ui.Avalonia.Themes.A2UiTokens` — merged inside `A2UiDefaultStyles` (`Themes/A2UiDefaultStyles.axaml`).
 - `Blazejewicz.A2Ui.Avalonia.Themes.A2UiComposerTokens` — merged inside `A2UiComposerStyles` (`Themes/A2UiComposerStyles.axaml`).
 
-Host applications that also use Fluent Avalonia controls declare `Avalonia.Themes.Fluent` directly.
+Host applications that use Avalonia Fluent controls declare `Avalonia.Themes.Fluent` (`<FluentTheme />`) or `Avalonia.Themes.Fluent2` (`<Fluent2Theme />`) directly. `Blazejewicz.A2Ui.Avalonia` (`12.2.2` baseline) renders all 18 Basic Catalog `v1` controls cleanly under both themes and under custom host themes in `Light` and `Dark` variants.
 
 ### Logical-Tree Resource Precedence and Workflow (a): Override Tokens
 

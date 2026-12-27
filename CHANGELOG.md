@@ -6,16 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-Targets **`0.5.0`** (`<VersionPrefix>` remains `0.4.0` in `Directory.Build.props` until Milestone `002` completes).
+## [0.5.0] - 2026-12-27
+
+Lock-step release for `lock-step:a2ui` (`AgUi.Protocol`, `A2Ui.Core`, `A2Ui.AgUi`, `A2Ui.Avalonia`, `A2Ui.Blazor`). Preview Composer packages (`A2Ui.Composer`, `A2Ui.Composer.Blazor`, `A2Ui.Composer.Avalonia`) remain independent at `0.1.0-preview.1`.
 
 ### Added
 - **Canonical W3C DTCG `2025.10` design tokens & generator:** Added `tokens/fluent2.tokens.json` and `tokens/composer.tokens.json` as the single source of truth for cross-renderer design tokens, paired with the zero-dependency pure-.NET generator `tools/A2Ui.TokenGen` (supporting `--check` drift verification).
 - **Fluent 2 visual pivot & WCAG 2.2 AA contrast verification:** Adopted Fluent 2 light/dark semantic defaults with a nested `Card` tonal and border hierarchy (`bg.surface-nested`, `stroke.card-nested`), verified against WCAG 2.2 AA across 80 foreground/background and non-text contrast pairs (40 Fluent 2 + 40 Composer across light and dark modes).
 - **Avalonia style opt-out & compiled token dictionaries:** Added `A2UiAvaloniaOptions.UseDefaultStyles` (`bool`, defaults to `true`) for clean opt-out and `Application.Styles`-level resource overrides, and added generated compiled `ResourceDictionary` types `A2UiTokens` and `A2UiComposerTokens` in `Blazejewicz.A2Ui.Avalonia.Themes`.
-- **Theming documentation:** Added [`docs/theming.md`](docs/theming.md) covering token overrides, Composer parity switching, and full theme replacement across Blazor and Avalonia.
+- **Dual-theme compatibility testing & architecture guards:** Added serialized headless tests (`DualThemeCompatibilityTests`) exercising all 18 Basic Catalog `v1` controls (including opened lazy `Modal`, `Tabs`, `ChoicePicker` `ComboBox` + chips, `DateTimeInput`, 3-level nested `Card`, and 4 `Button` variants) across both `<FluentTheme />` and `<Fluent2Theme />` in `Light` and `Dark` variants, plus architecture invariant tests banning `Avalonia.Themes.*` references on shipped Avalonia libraries and locking `net10.0` / `net10.0-browser` TFMs.
+- **Runtime Light/Dark Gallery toggles:** Both `A2Ui.Avalonia.Gallery` (via `GalleryThemeResources` `ThemeDictionaries` and `GalleryViewModel.ToggleThemeCommand`) and `A2Ui.Blazor.Gallery` (across `/server`, `/wasm`, and `/auto` via CSP-safe ES module `wwwroot/js/gallery-theme.js` and in-memory per-session state resetting to `Light` on navigation or reload) now start in `Light` mode and provide single-click Light/Dark toggling under strict CSP and WCAG 2.2 AA.
+- **Theming documentation:** Added [`docs/theming.md`](docs/theming.md) covering token overrides, Composer parity switching, full theme replacement, and `<FluentTheme />` / `<Fluent2Theme />` compatibility across Blazor and Avalonia.
 
 ### Changed (Breaking Pre-`1.0` Changes & Migration)
-- **Removed unused `Avalonia.Themes.Fluent` dependency from `Blazejewicz.A2Ui.Avalonia`:** Consumers and test projects that rely on `FluentTheme` must reference `Avalonia.Themes.Fluent` directly (`tests/A2Ui.Avalonia.Tests` and `tests/A2Ui.Composer.Tests` now declare it directly).
+- **Upgraded Avalonia to `12.2.2` on `.NET 10` targets:** Updated `Avalonia`, `Avalonia.Browser`, `Avalonia.Desktop`, `Avalonia.Fonts.Inter`, `Avalonia.Themes.Fluent`, and `Avalonia.Headless.XUnit` from `12.1.5` to `12.2.2`, and added `Avalonia.Themes.Fluent2` (`12.2.2`) for tests and sample hosts only. Zero `Avalonia.Themes.*` dependencies are placed on shipped library packages.
+  - Per-sample `<Fluent2Theme />` evaluation outcomes:
+    - `samples/A2Ui.Avalonia.Gallery`: **Adopted** `<Fluent2Theme />` (Debug with `AvaloniaUI.DiagnosticsSupport` `2.2.3`, Release, and headless tests clean).
+    - `samples/A2Ui.Avalonia.Shell`: **Adopted** `<Fluent2Theme />` (Debug with `AvaloniaUI.DiagnosticsSupport` `2.2.3`, Release, and `ShellParityTests` clean).
+    - `samples/A2Ui.Avalonia.Composer.Host`: **Adopted** `<Fluent2Theme />` (full-trimmed `net10.0-browser` publish clean; Tier 3 `A2Ui.Wasm.E2E.Tests` passed at `5,009,733` compressed bytes vs. `5,423,711` budget).
+- **Removed unused `Avalonia.Themes.Fluent` dependency from `Blazejewicz.A2Ui.Avalonia`:** Consumers and test projects that rely on `FluentTheme` or `Fluent2Theme` must reference the theme package directly (`tests/A2Ui.Avalonia.Tests` and `tests/A2Ui.Composer.Tests` declare their theme packages directly).
 - **Semantic Fluent 2 token taxonomy (`0.4.0` → `0.5.0`):** Replaced `0.4.0` Blazor CSS custom properties and Avalonia resource keys (including `A2UiMonospaceFontFamily` → `A2UiFontFamilyMono` in `AvaloniaMarkdownHelper` and `A2UiAvaloniaOptions.MonospaceFontFamily` docs) with generated Fluent 2 semantic tokens.
 
 #### Blazor CSS Custom Property Migration (`0.4.0` → `0.5.0`)
