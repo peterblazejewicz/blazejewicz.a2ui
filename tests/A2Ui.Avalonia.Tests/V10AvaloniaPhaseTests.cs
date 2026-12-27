@@ -379,7 +379,7 @@ public sealed class V10AvaloniaPhaseTests
         try
         {
             var rootColumn = Assert.IsType<StackPanel>(host.Content);
-            var rowPanel = Assert.IsType<StackPanel>(rootColumn.Children[0]);
+            var rowPanel = Assert.IsAssignableFrom<StackPanel>(rootColumn.Children[0]);
             var statusBlock = Assert.IsType<TextBlock>(rootColumn.Children[1]);
             var textBox = Assert.IsType<TextBox>(rowPanel.Children[0]);
             var greetingBlock = Assert.IsType<TextBlock>(rowPanel.Children[1]);

@@ -89,8 +89,6 @@ public sealed class CardCatalogEntry : ICatalogEntry
     {
         var border = new Border
         {
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(16),
             Classes = { "Card" },
         };
 
@@ -199,7 +197,9 @@ internal static class LayoutHelper
             return BuildSpaceBetweenGrid(orientation, children, align);
         }
 
-        var panel = new StackPanel { Orientation = orientation, Spacing = 8 };
+        StackPanel panel = orientation == Orientation.Horizontal
+            ? new A2UiRowPanel { Orientation = Orientation.Horizontal, Spacing = 8 }
+            : new StackPanel { Orientation = Orientation.Vertical, Spacing = 8 };
         foreach (var child in children)
         {
             RenderContext.DetachFromParent(child);
@@ -278,7 +278,10 @@ internal static class LayoutHelper
             return true;
         }
 
-        if (existing is not StackPanel panel || panel.Orientation != orientation)
+        bool panelTypeMatches = orientation == Orientation.Horizontal
+            ? existing is A2UiRowPanel
+            : existing.GetType() == typeof(StackPanel);
+        if (!panelTypeMatches || existing is not StackPanel panel || panel.Orientation != orientation)
         {
             return false;
         }
@@ -633,4 +636,164 @@ internal static class LayoutHelper
             "stretch" => HorizontalAlignment.Stretch,
             _ => HorizontalAlignment.Stretch,
         };
+}
+
+/// <summary>
+/// Horizontal <see cref="StackPanel"/> variant for A2UI <c>Row</c> layouts that constrains children
+/// to finite available width (matching CSS Flexbox shrinking) so wrapping text and nested columns
+/// wrap instead of overflowing and clipping at the right edge.
+/// </summary>
+internal sealed class A2UiRowPanel : StackPanel
+{
+    private const double Epsilon = 1e-6;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (this.Orientation != Orientation.Horizontal || double.IsInfinity(availableSize.Width))
+        {
+            return base.MeasureOverride(availableSize);
+        }
+
+        List<Control> visible = this.GetVisibleChildren();
+        if (visible.Count == 0)
+        {
+            return default;
+        }
+
+        double spacing = this.Spacing;
+        double totalSpacing = visible.Count > 1 ? spacing * (visible.Count - 1) : 0;
+        double availableContentWidth = Math.Max(0, availableSize.Width - totalSpacing);
+
+        double[] desiredWidths = new double[visible.Count];
+        double totalDesired = 0;
+        double maxHeight = 0;
+
+        for (int i = 0; i < visible.Count; i++)
+        {
+            visible[i].Measure(new Size(availableContentWidth, availableSize.Height));
+            double childWidth = visible[i].DesiredSize.Width;
+            desiredWidths[i] = childWidth;
+            totalDesired += childWidth;
+            maxHeight = Math.Max(maxHeight, visible[i].DesiredSize.Height);
+        }
+
+        if (totalDesired <= availableContentWidth + Epsilon)
+        {
+            return new Size(Math.Min(availableSize.Width, totalDesired + totalSpacing), maxHeight);
+        }
+
+        double[] allocated = ComputeAllocatedWidths(desiredWidths, availableContentWidth);
+        double totalAllocated = 0;
+        maxHeight = 0;
+
+        for (int i = 0; i < visible.Count; i++)
+        {
+            if (allocated[i] < desiredWidths[i] - Epsilon)
+            {
+                visible[i].Measure(new Size(allocated[i], availableSize.Height));
+            }
+
+            totalAllocated += allocated[i];
+            maxHeight = Math.Max(maxHeight, visible[i].DesiredSize.Height);
+        }
+
+        return new Size(Math.Min(availableSize.Width, totalAllocated + totalSpacing), maxHeight);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        if (this.Orientation != Orientation.Horizontal)
+        {
+            return base.ArrangeOverride(finalSize);
+        }
+
+        List<Control> visible = this.GetVisibleChildren();
+        if (visible.Count == 0)
+        {
+            return finalSize;
+        }
+
+        double spacing = this.Spacing;
+        double totalSpacing = visible.Count > 1 ? spacing * (visible.Count - 1) : 0;
+        double availableContentWidth = Math.Max(0, finalSize.Width - totalSpacing);
+
+        double[] desiredWidths = new double[visible.Count];
+        double totalDesired = 0;
+        for (int i = 0; i < visible.Count; i++)
+        {
+            desiredWidths[i] = visible[i].DesiredSize.Width;
+            totalDesired += desiredWidths[i];
+        }
+
+        double[] widths = totalDesired <= availableContentWidth + Epsilon
+            ? desiredWidths
+            : ComputeAllocatedWidths(desiredWidths, availableContentWidth);
+
+        double x = 0;
+        for (int i = 0; i < visible.Count; i++)
+        {
+            double width = widths[i];
+            visible[i].Arrange(new Rect(x, 0, width, finalSize.Height));
+            x += width + spacing;
+        }
+
+        return finalSize;
+    }
+
+    private List<Control> GetVisibleChildren()
+    {
+        var visible = new List<Control>(this.Children.Count);
+        foreach (Control child in this.Children)
+        {
+            if (child.IsVisible)
+            {
+                visible.Add(child);
+            }
+        }
+
+        return visible;
+    }
+
+    private static double[] ComputeAllocatedWidths(double[] desiredWidths, double availableContentWidth)
+    {
+        int count = desiredWidths.Length;
+        double[] allocated = new double[count];
+        bool[] frozen = new bool[count];
+        double remaining = availableContentWidth;
+        int unfrozenCount = count;
+
+        while (unfrozenCount > 0)
+        {
+            double fairShare = remaining / unfrozenCount;
+            bool frozeAny = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (!frozen[i] && desiredWidths[i] <= fairShare)
+                {
+                    allocated[i] = desiredWidths[i];
+                    remaining = Math.Max(0, remaining - desiredWidths[i]);
+                    frozen[i] = true;
+                    unfrozenCount--;
+                    frozeAny = true;
+                }
+            }
+
+            if (!frozeAny)
+            {
+                double share = Math.Max(0, remaining / unfrozenCount);
+                for (int i = 0; i < count; i++)
+                {
+                    if (!frozen[i])
+                    {
+                        allocated[i] = share;
+                    }
+                }
+
+                break;
+            }
+        }
+
+        return allocated;
+    }
 }

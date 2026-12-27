@@ -20,10 +20,11 @@ public sealed class BasicExampleTests
     {
         RenderResult result = GalleryTestHelper.ReplayExample("basic/01_flight-status.json");
 
-        // Root is a Card → Border
+        // Root is a Card → Border styled by A2UiDefaultStyles (no local CornerRadius override)
         Assert.IsType<Border>(result.RootControl);
         var border = (Border)result.RootControl;
-        Assert.Equal(new global::Avalonia.CornerRadius(8), border.CornerRadius);
+        Assert.Contains("Card", border.Classes);
+        Assert.False(border.IsSet(Border.CornerRadiusProperty));
 
         // Data-bound text values
         List<TextBlock> texts = GalleryTestHelper.FindAll<TextBlock>(result.RootControl);

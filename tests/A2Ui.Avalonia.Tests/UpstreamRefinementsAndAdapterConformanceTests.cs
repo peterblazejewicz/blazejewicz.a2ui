@@ -887,7 +887,7 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         ]);
 
         var control = renderer.Render(surface);
-        var row = Assert.IsType<StackPanel>(control);
+        var row = Assert.IsAssignableFrom<StackPanel>(control);
         var eventBtn = Assert.IsType<Button>(row.Children[0]);
         var funcBtn = Assert.IsType<Button>(row.Children[1]);
 

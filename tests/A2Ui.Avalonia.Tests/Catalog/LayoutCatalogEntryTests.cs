@@ -1,6 +1,8 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Themes.Fluent;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core;
@@ -334,6 +336,117 @@ public sealed class LayoutCatalogEntryTests
         var control = entry.Create(component, dm, ctx);
 
         Assert.IsAssignableFrom<StackPanel>(control);
+    }
+
+    [AvaloniaFact]
+    public void Row_WithFixedArtworkAndLongTextColumn_WrapsWithinCardWidth()
+    {
+        var artwork = new Border { Width = 100, Height = 100 };
+        var longText = new TextBlock
+        {
+            Text = "How AI is transforming the way we design and build products across every platform and screen size.",
+            TextWrapping = TextWrapping.Wrap,
+        };
+        var audioEntry = new AudioPlayerCatalogEntry();
+        var videoEntry = new VideoCatalogEntry();
+        var dm = new DataModel();
+        var audioControl = Assert.IsType<TextBlock>(
+            audioEntry.Create(
+                new AudioPlayerComponent
+                {
+                    Id = "audio",
+                    Url = DynamicValue.FromString("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"),
+                },
+                dm,
+                new ChildReturningRenderContext(dm)
+            )
+        );
+        var videoControl = Assert.IsType<TextBlock>(
+            videoEntry.Create(
+                new VideoComponent
+                {
+                    Id = "video",
+                    Url = DynamicValue.FromString("https://example.com/very/long/path/to/video/stream.mp4"),
+                },
+                dm,
+                new ChildReturningRenderContext(dm)
+            )
+        );
+
+        var colEntry = new ColumnCatalogEntry();
+        var contentColumn = Assert.IsAssignableFrom<StackPanel>(
+            colEntry.Create(
+                new ColumnComponent { Id = "content", Children = ChildList.FromIds(["text", "audio"]) },
+                dm,
+                new ChildReturningRenderContext(dm, longText, audioControl)
+            )
+        );
+
+        var rowEntry = new RowCatalogEntry();
+        var row = Assert.IsAssignableFrom<StackPanel>(
+            rowEntry.Create(
+                new RowComponent { Id = "main_row", Children = ChildList.FromIds(["artwork", "content"]), Align = "start" },
+                dm,
+                new ChildReturningRenderContext(dm, artwork, contentColumn)
+            )
+        );
+
+        var card = new Border { Padding = new global::Avalonia.Thickness(16), Child = row };
+        var window = new Window { Width = 500, Height = 400, Content = card };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+
+            Assert.Equal(TextWrapping.Wrap, audioControl.TextWrapping);
+            Assert.Equal(TextWrapping.Wrap, videoControl.TextWrapping);
+            Assert.Equal(100, artwork.Bounds.Width, precision: 1);
+            Assert.True(
+                contentColumn.Bounds.Right <= row.Bounds.Width + 0.5,
+                $"Expected contentColumn.Bounds.Right ({contentColumn.Bounds.Right}) <= row.Bounds.Width ({row.Bounds.Width})."
+            );
+            Assert.True(
+                longText.Bounds.Height > longText.FontSize * 1.5,
+                $"Expected long text to wrap onto multiple lines, got height {longText.Bounds.Height} (fontSize {longText.FontSize})."
+            );
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void Row_WithShortChildren_KeepsNaturalWidths()
+    {
+        var left = new TextBlock { Text = "45 min" };
+        var right = new TextBlock { Text = "Dec 15, 2024" };
+        var dm = new DataModel();
+        var row = Assert.IsAssignableFrom<StackPanel>(
+            new RowCatalogEntry().Create(
+                new RowComponent { Id = "meta_row", Children = ChildList.FromIds(["duration", "date"]) },
+                dm,
+                new ChildReturningRenderContext(dm, left, right)
+            )
+        );
+
+        var window = new Window { Width = 500, Height = 200, Content = row };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+
+            Assert.True(left.Bounds.Width < 150, $"Expected compact left width, got {left.Bounds.Width}.");
+            Assert.True(right.Bounds.Width < 200, $"Expected compact right width, got {right.Bounds.Width}.");
+            Assert.True(left.Bounds.Width < right.Bounds.Width, $"Expected natural width sizing, got left={left.Bounds.Width}, right={right.Bounds.Width}.");
+            Assert.Equal(left.Bounds.Right + 8, right.Bounds.Left, precision: 1);
+        }
+        finally
+        {
+            window.Close();
+        }
     }
 
     // ── List listStyle ────────────────────────────────────────

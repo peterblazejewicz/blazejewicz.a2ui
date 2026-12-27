@@ -564,9 +564,9 @@ public sealed class V10ComponentUpdatesTests
         Assert.Equal("item_list", AutomationProperties.GetAutomationId(viewer));
         Assert.Equal(2, panel.Children.Count);
 
-        var row0 = Assert.IsType<StackPanel>(panel.Children[0]);
+        var row0 = Assert.IsAssignableFrom<StackPanel>(panel.Children[0]);
         var label0 = Assert.IsType<TextBlock>(row0.Children[0]);
-        var row1 = Assert.IsType<StackPanel>(panel.Children[1]);
+        var row1 = Assert.IsAssignableFrom<StackPanel>(panel.Children[1]);
         var label1 = Assert.IsType<TextBlock>(row1.Children[0]);
 
         Assert.Equal("item_row[0]", AutomationProperties.GetAutomationId(row0));

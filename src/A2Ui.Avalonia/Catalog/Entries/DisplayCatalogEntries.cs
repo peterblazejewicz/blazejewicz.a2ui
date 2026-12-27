@@ -26,8 +26,8 @@ public sealed class IconCatalogEntry(A2UiAvaloniaOptions? options = null) : ICat
             return new PathIcon
             {
                 Data = ParseGeometry(svgPath),
-                Width = 20,
-                Height = 20,
+                Width = 24,
+                Height = 24,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
             };
@@ -36,7 +36,7 @@ public sealed class IconCatalogEntry(A2UiAvaloniaOptions? options = null) : ICat
         return new TextBlock
         {
             Text = IconResolver.ResolveGlyph(resolved),
-            FontSize = 20,
+            FontSize = 24,
             HorizontalAlignment = HorizontalAlignment.Center,
         };
     }
@@ -144,7 +144,7 @@ public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICa
         string? poster = context.Resolve(typed.PosterUrl);
         string? posterText = poster is not null ? this._policy.FormatSafeUrl(poster) : null;
         string text = posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
-        return new TextBlock { Text = text, Classes = { "Caption" } };
+        return new TextBlock { Text = text, Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
     }
 
     /// <inheritdoc />
@@ -177,7 +177,7 @@ public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null)
     {
         var typed = (AudioPlayerComponent)component;
         string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
-        return new TextBlock { Text = $"[AudioPlayer: {urlText}]", Classes = { "Caption" } };
+        return new TextBlock { Text = $"[AudioPlayer: {urlText}]", Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
     }
 
     /// <inheritdoc />
