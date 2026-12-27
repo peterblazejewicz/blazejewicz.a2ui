@@ -137,6 +137,11 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
 
         void Apply()
         {
+            if (this._disposed)
+            {
+                return;
+            }
+
             if (Application.Current is { } app)
             {
                 app.RequestedThemeVariant = e.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;

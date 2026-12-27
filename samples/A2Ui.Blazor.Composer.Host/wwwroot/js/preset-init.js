@@ -12,9 +12,5 @@ if (preset === "composer" && !document.querySelector('link[href$="a2ui-composer.
   link.href = "_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css";
 
   const hostStyles = document.querySelector('link[href="css/host.css"]');
-  if (hostStyles && hostStyles.parentNode) {
-    hostStyles.parentNode.insertBefore(link, hostStyles);
-  } else {
-    document.head.appendChild(link);
-  }
+  hostStyles.parentNode.insertBefore(link, hostStyles);
 }

@@ -13,10 +13,6 @@ export function attach(allowedOrigins, maxBytes, dotNetRef) {
 }
 
 export function setHighlight(hostElement, surfaceId, componentId, label) {
-  if (!hostElement || typeof hostElement.querySelectorAll !== "function") {
-    return;
-  }
-
   const previous = hostElement.querySelectorAll("[data-a2ui-highlighted]");
   for (const el of previous) {
     el.removeAttribute("data-a2ui-highlighted");
