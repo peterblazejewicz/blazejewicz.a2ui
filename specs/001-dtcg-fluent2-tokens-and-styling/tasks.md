@@ -139,11 +139,11 @@ description: "Task list for 001-dtcg-fluent2-tokens-and-styling"
 
 **Purpose**: Final quickstart validation, cleanup, and full cross-tier verification gate
 
-- [ ] T046 Run all end-to-end validation scenarios in `specs/001-dtcg-fluent2-tokens-and-styling/quickstart.md` (CLI `--check`, manual retired-token scan, `<VersionPrefix>0.4.0</VersionPrefix>` check in `Directory.Build.props`, and zero `Avalonia.Themes.*` check in `src/A2Ui.Avalonia/A2Ui.Avalonia.csproj`)
-- [ ] T047 Code cleanup and simplification across `tools/A2Ui.TokenGen/`, `src/A2Ui.Avalonia/`, and `src/A2Ui.Blazor/` without changing behavior (confirming zero SpecKit planning IDs in source comments)
-- [ ] T048 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings
-- [ ] T049 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against its tasks, cited spec/contract sections, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run the verification gate; record non-blocking findings or one-line rejections in the implement report
-- [ ] T050 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only this phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T046 Run all end-to-end validation scenarios in `specs/001-dtcg-fluent2-tokens-and-styling/quickstart.md` (CLI `--check`, manual retired-token scan, `<VersionPrefix>0.4.0</VersionPrefix>` check in `Directory.Build.props`, and zero `Avalonia.Themes.*` check in `src/A2Ui.Avalonia/A2Ui.Avalonia.csproj`)
+- [X] T047 Code cleanup and simplification across `tools/A2Ui.TokenGen/`, `src/A2Ui.Avalonia/`, and `src/A2Ui.Blazor/` without changing behavior (confirming zero SpecKit planning IDs in source comments)
+- [X] T048 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings
+- [X] T049 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against its tasks, cited spec/contract sections, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run the verification gate; record non-blocking findings or one-line rejections in the implement report
+- [X] T050 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only this phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 ---
 
