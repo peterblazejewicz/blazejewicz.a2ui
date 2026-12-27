@@ -86,11 +86,28 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
 
                 await SendToRendererAsync(page, """{"type":"GET_DEMOS"}""").ConfigureAwait(true);
                 JsonElement demos = await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(demos.GetProperty("payload").GetArrayLength() >= 1);
+                JsonElement demosPayload = demos.GetProperty("payload");
+                Assert.Equal(5, demosPayload.GetArrayLength());
+                string[] demoNames = [.. demosPayload.EnumerateArray().Select(d => d.GetProperty("name").GetString()!)];
+                foreach (string expectedName in new[] { "Interactive Button", "Profile Form", "Validated Signup Form", "Tabs, List & Modal", "Media & Icons Showcase" })
+                {
+                    Assert.Contains(expectedName, demoNames);
+                }
 
                 await SendToRendererAsync(page, """{"type":"GET_COMPONENT_USAGES"}""").ConfigureAwait(true);
                 JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(usages.GetProperty("payload").TryGetProperty("Text", out _));
+                JsonElement usagesPayload = usages.GetProperty("payload");
+                string[] expectedComponents =
+                [
+                    "AudioPlayer", "Button", "Card", "CheckBox", "ChoicePicker", "Column",
+                    "DateTimeInput", "Divider", "Icon", "Image", "List", "Modal",
+                    "Row", "Slider", "Tabs", "Text", "TextField", "Video",
+                ];
+                Assert.Equal(18, usagesPayload.EnumerateObject().Count());
+                foreach (string component in expectedComponents)
+                {
+                    Assert.True(usagesPayload.TryGetProperty(component, out _), $"Missing component usage '{component}' in COMPONENT_USAGES.");
+                }
 
                 // 2. Render all 18 Basic Catalog components -> RENDER_SUCCESS + SURFACE_RESIZE(contentReady: true)
                 await ClearMessagesAsync(page).ConfigureAwait(true);

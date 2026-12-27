@@ -76,11 +76,28 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
 
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_DEMOS"})""").ConfigureAwait(true);
                 JsonElement demos = await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(demos.GetProperty("payload").GetArrayLength() >= 2);
+                JsonElement demosPayload = demos.GetProperty("payload");
+                Assert.Equal(5, demosPayload.GetArrayLength());
+                string[] demoNames = [.. demosPayload.EnumerateArray().Select(d => d.GetProperty("name").GetString()!)];
+                foreach (string expectedName in new[] { "Interactive Button", "Profile Form", "Validated Signup Form", "Tabs, List & Modal", "Media & Icons Showcase" })
+                {
+                    Assert.Contains(expectedName, demoNames);
+                }
 
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_COMPONENT_USAGES"})""").ConfigureAwait(true);
                 JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
-                Assert.True(usages.GetProperty("payload").TryGetProperty("Text", out _));
+                JsonElement usagesPayload = usages.GetProperty("payload");
+                string[] expectedComponents =
+                [
+                    "AudioPlayer", "Button", "Card", "CheckBox", "ChoicePicker", "Column",
+                    "DateTimeInput", "Divider", "Icon", "Image", "List", "Modal",
+                    "Row", "Slider", "Tabs", "Text", "TextField", "Video",
+                ];
+                Assert.Equal(18, usagesPayload.EnumerateObject().Count());
+                foreach (string component in expectedComponents)
+                {
+                    Assert.True(usagesPayload.TryGetProperty(component, out _), $"Missing component usage '{component}' in COMPONENT_USAGES.");
+                }
 
                 // Render all 18 Basic Catalog v1 components -> RENDER_SUCCESS + SURFACE_RESIZE(contentReady: true) + canvas PNG.
                 await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
