@@ -41,11 +41,42 @@ public sealed class CatalogRegistryBuilder<TEntry>(ILogger? logger = null)
         return this;
     }
 
-    /// <summary>Register a separate sub-catalog by catalog ID.</summary>
+    /// <summary>Register a catalog entry under a specific sub-catalog ID, creating or merging into that sub-catalog.</summary>
+    /// <param name="catalogId">The catalog identifier for the sub-catalog.</param>
+    /// <param name="entry">The catalog entry to register.</param>
+    /// <param name="protocolVersion">Optional protocol version; defaults to <see cref="A2UiProtocol.Version10"/> for new sub-catalogs.</param>
+    /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when <paramref name="protocolVersion"/> conflicts with an existing sub-catalog registration.</exception>
+    /// <exception cref="ArgumentException">Thrown when <see cref="ICatalogEntry.ComponentType"/> is already registered in that sub-catalog.</exception>
+    public CatalogRegistryBuilder<TEntry> Register(
+        string catalogId,
+        TEntry entry,
+        string? protocolVersion = null
+    )
+    {
+        ArgumentException.ThrowIfNullOrEmpty(catalogId);
+        ArgumentNullException.ThrowIfNull(entry);
+        string effectiveVersion = protocolVersion ?? A2UiProtocol.Version10;
+        CatalogRegistry<TEntry> existing = this.GetOrCreateSubCatalog(
+            catalogId,
+            effectiveVersion,
+            enforceVersionMatch: protocolVersion is not null
+        );
+        existing.Register(entry);
+        return this;
+    }
+
+    /// <summary>
+    /// Register or additively merge a separate sub-catalog by catalog ID.
+    /// Repeated calls with the same <paramref name="catalogId"/> merge entries into the existing sub-catalog,
+    /// throwing on protocol-version mismatch or duplicate component type.
+    /// </summary>
     /// <param name="catalogId">The catalog identifier for the sub-catalog.</param>
     /// <param name="catalog">The sub-catalog registry instance.</param>
     /// <param name="protocolVersion">Optional protocol version override; defaults to <paramref name="catalog"/>.<see cref="CatalogRegistry{TEntry}.ProtocolVersion"/>.</param>
     /// <returns>This builder instance for fluent chaining.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the incoming protocol version conflicts with an existing sub-catalog registration.</exception>
+    /// <exception cref="ArgumentException">Thrown when a component type is already registered in the target sub-catalog.</exception>
     public CatalogRegistryBuilder<TEntry> RegisterCatalog(
         string catalogId,
         CatalogRegistry<TEntry> catalog,
@@ -54,8 +85,32 @@ public sealed class CatalogRegistryBuilder<TEntry>(ILogger? logger = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(catalogId);
         ArgumentNullException.ThrowIfNull(catalog);
-        this._catalogs[catalogId] = catalog;
-        this._catalogVersions[catalogId] = protocolVersion ?? catalog.ProtocolVersion;
+        string effectiveVersion = protocolVersion ?? catalog.ProtocolVersion;
+        CatalogRegistry<TEntry> existing = this.GetOrCreateSubCatalog(
+            catalogId,
+            effectiveVersion,
+            enforceVersionMatch: true
+        );
+
+        foreach (string componentType in catalog.RegisteredTypes)
+        {
+            if (existing.TryGetEntry(componentType, out _))
+            {
+                throw new ArgumentException(
+                    $"Component type '{componentType}' is already registered in catalog '{catalogId}'.",
+                    nameof(catalog)
+                );
+            }
+        }
+
+        foreach (string componentType in catalog.RegisteredTypes)
+        {
+            if (catalog.TryGetEntry(componentType, out TEntry? entry))
+            {
+                existing.Register(entry);
+            }
+        }
+
         return this;
     }
 
@@ -74,10 +129,54 @@ public sealed class CatalogRegistryBuilder<TEntry>(ILogger? logger = null)
 
         foreach ((string catalogId, CatalogRegistry<TEntry> subCatalog) in this._catalogs)
         {
-            target.RegisterCatalog(catalogId, subCatalog, this._catalogVersions[catalogId]);
+            string version = this._catalogVersions[catalogId];
+            CatalogRegistry<TEntry> snapshot = new(this._logger)
+            {
+                CatalogId = catalogId,
+                ProtocolVersion = version,
+            };
+            foreach (string componentType in subCatalog.RegisteredTypes)
+            {
+                if (subCatalog.TryGetEntry(componentType, out TEntry? entry))
+                {
+                    snapshot.Register(entry);
+                }
+            }
+
+            snapshot.Freeze();
+            target.RegisterCatalog(catalogId, snapshot, version);
         }
 
         target.Freeze();
+    }
+
+    private CatalogRegistry<TEntry> GetOrCreateSubCatalog(
+        string catalogId,
+        string effectiveVersion,
+        bool enforceVersionMatch
+    )
+    {
+        if (!this._catalogs.TryGetValue(catalogId, out CatalogRegistry<TEntry>? existing))
+        {
+            existing = new CatalogRegistry<TEntry>(this._logger)
+            {
+                CatalogId = catalogId,
+                ProtocolVersion = effectiveVersion,
+            };
+            this._catalogs[catalogId] = existing;
+            this._catalogVersions[catalogId] = effectiveVersion;
+        }
+        else if (
+            enforceVersionMatch
+            && !string.Equals(this._catalogVersions[catalogId], effectiveVersion, StringComparison.Ordinal)
+        )
+        {
+            throw new InvalidOperationException(
+                $"Protocol version mismatch while merging catalog '{catalogId}': existing '{this._catalogVersions[catalogId]}' vs incoming '{effectiveVersion}'."
+            );
+        }
+
+        return existing;
     }
 
     /// <summary>Builds a <see cref="CatalogRegistry{TEntry}"/> with an immediately frozen entry snapshot.</summary>

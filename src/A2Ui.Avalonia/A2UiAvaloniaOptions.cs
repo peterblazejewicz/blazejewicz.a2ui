@@ -146,7 +146,11 @@ public sealed class A2UiAvaloniaOptions
         return this;
     }
 
-    /// <summary>Registers a separate sub-catalog under <paramref name="catalogId"/>.</summary>
+    /// <summary>
+    /// Registers or additively merges a separate sub-catalog under <paramref name="catalogId"/>.
+    /// Repeated calls for the same <paramref name="catalogId"/> merge entries and throw on
+    /// protocol-version mismatch or duplicate component type.
+    /// </summary>
     /// <param name="catalogId">The catalog identifier URI or key.</param>
     /// <param name="configure">Callback populating the sub-catalog builder.</param>
     /// <param name="protocolVersion">Protocol version associated with the sub-catalog (default: <c>"1.0"</c>).</param>

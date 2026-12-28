@@ -14,8 +14,8 @@ public static class SampleCustomCatalogBlazorExtensions
         return options.RegisterCatalog(
             SampleCustomCatalog.CatalogId,
             static sub => sub
-                .Register(A2UiBlazorCatalogEntry.ForComponent<MetricCard>(SampleCustomCatalog.MetricCardType))
-                .Register(A2UiBlazorCatalogEntry.ForComponent<RatingBar>(SampleCustomCatalog.RatingBarType)),
+                .Register<MetricCard>(SampleCustomCatalog.MetricCardType)
+                .Register<RatingBar>(SampleCustomCatalog.RatingBarType),
             A2UiProtocol.Version10
         );
     }
