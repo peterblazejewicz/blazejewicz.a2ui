@@ -176,8 +176,7 @@ public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null)
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (AudioPlayerComponent)component;
-        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
-        return new TextBlock { Text = $"[AudioPlayer: {urlText}]", Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
+        return new TextBlock { Text = this.FormatText(typed, context), Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
     }
 
     /// <inheritdoc />
@@ -189,8 +188,16 @@ public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null)
             return false;
         }
 
-        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
-        tb.Text = $"[AudioPlayer: {urlText}]";
+        tb.Text = this.FormatText(typed, context);
         return true;
+    }
+
+    private string FormatText(AudioPlayerComponent typed, IRenderContext context)
+    {
+        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
+        string? description = context.Resolve(typed.Description);
+        return !string.IsNullOrWhiteSpace(description)
+            ? $"[AudioPlayer: {description} ({urlText})]"
+            : $"[AudioPlayer: {urlText}]";
     }
 }

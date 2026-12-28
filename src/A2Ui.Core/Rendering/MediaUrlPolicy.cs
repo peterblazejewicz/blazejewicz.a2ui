@@ -203,7 +203,8 @@ public sealed class MediaUrlPolicy(
 
     /// <summary>
     /// Formats a URL for display, returning <c>"no url"</c> if <see langword="null"/>,
-    /// the raw URL if allowed, or <c>"blocked unsafe url"</c> otherwise.
+    /// <c>"data:&lt;mime&gt; (inline)"</c> for allowed <c>data:</c> URLs,
+    /// the raw URL for other allowed URLs, or <c>"blocked unsafe url"</c> otherwise.
     /// </summary>
     /// <param name="rawUrl">The raw URL string to format.</param>
     /// <returns>A safe display string for the URL.</returns>
@@ -214,7 +215,21 @@ public sealed class MediaUrlPolicy(
             return "no url";
         }
 
-        return this.IsAllowed(rawUrl) ? rawUrl : "blocked unsafe url";
+        if (!this.IsAllowed(rawUrl, out Uri? safeUri))
+        {
+            return "blocked unsafe url";
+        }
+
+        if (
+            safeUri.IsAbsoluteUri
+            && string.Equals(safeUri.Scheme, "data", StringComparison.OrdinalIgnoreCase)
+            && TryExtractDataMediaType(rawUrl, out ReadOnlySpan<char> mime)
+        )
+        {
+            return $"data:{mime} (inline)";
+        }
+
+        return rawUrl;
     }
 
     private static FrozenSet<string> NormalizeSet(IReadOnlySet<string> source)
@@ -227,9 +242,10 @@ public sealed class MediaUrlPolicy(
         return FrozenSet.ToFrozenSet(source, StringComparer.OrdinalIgnoreCase);
     }
 
-    private bool IsSafeDataUrl(string url)
+    private static bool TryExtractDataMediaType(string url, out ReadOnlySpan<char> mime)
     {
-        if (url.Length > this.MaxDataUrlLength || !url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        mime = default;
+        if (!url.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -248,8 +264,19 @@ public sealed class MediaUrlPolicy(
         }
 
         int semiIdx = header.IndexOf(';');
-        ReadOnlySpan<char> mime = semiIdx >= 0 ? header[..semiIdx] : header;
-        if (mime.IsEmpty)
+        ReadOnlySpan<char> candidate = semiIdx >= 0 ? header[..semiIdx] : header;
+        if (candidate.IsEmpty)
+        {
+            return false;
+        }
+
+        mime = candidate;
+        return true;
+    }
+
+    private bool IsSafeDataUrl(string url)
+    {
+        if (url.Length > this.MaxDataUrlLength || !TryExtractDataMediaType(url, out ReadOnlySpan<char> mime))
         {
             return false;
         }
