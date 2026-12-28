@@ -261,27 +261,9 @@ public static class CompositionValidator
             }
         }
 
-        if (parent is TabsComponent tabsComp && tabsComp.Tabs is { } tabs)
+        foreach (AdditionalChildReference additional in parent.EnumerateAdditionalChildIds())
         {
-            for (int i = 0; i < tabs.Length; i++)
-            {
-                if (!string.IsNullOrEmpty(tabs[i].Child))
-                {
-                    edges.Add(new ChildEdge(tabs[i].Child, $"/components/{parentIndex}/tabs/{i}/child"));
-                }
-            }
-        }
-
-        if (parent is ModalComponent modal)
-        {
-            if (!string.IsNullOrEmpty(modal.Trigger))
-            {
-                edges.Add(new ChildEdge(modal.Trigger, $"/components/{parentIndex}/trigger"));
-            }
-            if (!string.IsNullOrEmpty(modal.Content))
-            {
-                edges.Add(new ChildEdge(modal.Content, $"/components/{parentIndex}/content"));
-            }
+            edges.Add(new ChildEdge(additional.ChildId, $"/components/{parentIndex}/{additional.RelativePointerSegment}"));
         }
 
         return edges;

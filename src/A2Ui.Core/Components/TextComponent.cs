@@ -37,4 +37,13 @@ public sealed record TextComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "description", component.Description, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Description is not null)
+        {
+            yield return this.Description;
+        }
+    }
 }

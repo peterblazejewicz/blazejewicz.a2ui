@@ -107,24 +107,9 @@ public sealed class Surface(string surfaceId, string? catalogId = null)
                 childIds.Add(tmpl.ComponentId);
             }
 
-            if (c is ModalComponent modal)
+            foreach (AdditionalChildReference additional in c.EnumerateAdditionalChildIds())
             {
-                if (modal.Trigger is not null)
-                {
-                    childIds.Add(modal.Trigger);
-                }
-
-                if (modal.Content is not null)
-                {
-                    childIds.Add(modal.Content);
-                }
-            }
-            if (c is TabsComponent tabsComp && tabsComp.Tabs is { } tabs)
-            {
-                foreach (var tab in tabs)
-                {
-                    childIds.Add(tab.Child);
-                }
+                childIds.Add(additional.ChildId);
             }
         }
 

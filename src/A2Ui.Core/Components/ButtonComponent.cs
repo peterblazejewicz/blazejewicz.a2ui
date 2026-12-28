@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Actions;
+using Blazejewicz.A2Ui.Core.Bindings;
 
 namespace Blazejewicz.A2Ui.Core.Components;
 
@@ -37,4 +38,29 @@ public sealed record ButtonComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "action", component.Action, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Action is { } action)
+        {
+            if (action.FunctionCall is { } fc)
+            {
+                yield return new DynamicValue.FunctionValue(fc);
+            }
+
+            if (action.Event?.UserMessage is { } userMessage)
+            {
+                yield return userMessage;
+            }
+
+            if (action.Event?.Context is { } context)
+            {
+                foreach (DynamicValue value in context.Values)
+                {
+                    yield return value;
+                }
+            }
+        }
+    }
 }

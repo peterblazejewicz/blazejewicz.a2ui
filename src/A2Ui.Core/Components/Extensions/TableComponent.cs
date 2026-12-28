@@ -32,6 +32,15 @@ public sealed record TableComponent : A2UiComponent
     };
 
     /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Rows is not null)
+        {
+            yield return this.Rows;
+        }
+    }
+
+    /// <inheritdoc />
     [JsonIgnore]
     public override string Component => "Table";
 

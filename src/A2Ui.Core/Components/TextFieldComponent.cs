@@ -52,4 +52,18 @@ public sealed record TextFieldComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptionalString(writer, "variant", component.Variant);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+
+        if (this.Placeholder is not null)
+        {
+            yield return this.Placeholder;
+        }
+    }
 }

@@ -26,6 +26,20 @@ public sealed record ModalComponent : A2UiComponent
     };
 
     /// <inheritdoc />
+    internal override IEnumerable<AdditionalChildReference> EnumerateAdditionalChildIds()
+    {
+        if (!string.IsNullOrEmpty(this.Trigger))
+        {
+            yield return new AdditionalChildReference(this.Trigger, "trigger");
+        }
+
+        if (!string.IsNullOrEmpty(this.Content))
+        {
+            yield return new AdditionalChildReference(this.Content, "content");
+        }
+    }
+
+    /// <inheritdoc />
     [JsonIgnore]
     public override string Component => "Modal";
 

@@ -1,8 +1,14 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
+using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
+using Blazejewicz.A2Ui.Core.Components.Extensions;
+using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Core.Validation;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
 
@@ -24,7 +30,7 @@ public sealed class ComponentCodecAndSchemaGuardTests
 
     [Theory]
     [MemberData(nameof(RemovedStaleProperties))]
-    public void Deserialize_V09_RemovedStaleProperty_IsPreservedInExtensionData(
+    public void Deserialize_V09OrV091_RemovedStaleProperty_IsPreservedInExtensionData(
         string componentType,
         string propertyName,
         string propertyJsonValue
@@ -70,7 +76,7 @@ public sealed class ComponentCodecAndSchemaGuardTests
         Assert.False(updateResult.Succeeded);
         Assert.Contains(
             updateResult.Diagnostics,
-            d => d.Message.Contains(propertyName, StringComparison.Ordinal)
+            d => d.Message.Contains($"Unexpected property '{propertyName}'", StringComparison.Ordinal)
         );
     }
 
@@ -95,6 +101,133 @@ public sealed class ComponentCodecAndSchemaGuardTests
         Assert.Equal("g1", doc.RootElement.GetProperty("id").GetString());
         Assert.Equal("custom-payload", doc.RootElement.GetProperty("customField").GetString());
     }
+
+    [Fact]
+    public void ValidateComponentBindings_TableRowsWithAgentOnlyFunctionCall_ThrowsValidationException()
+    {
+        using var rpc = CreateRpcWithAgentOnlyFunction();
+        var table = new TableComponent
+        {
+            Id = "tbl1",
+            Rows = CreateAgentOnlyDynamicValue(),
+        };
+
+        Assert.Throws<A2UiMessageValidationException>(() => rpc.ValidateComponentBindings([table]));
+    }
+
+    [Theory]
+    [InlineData("label")]
+    [InlineData("description")]
+    [InlineData("hidden")]
+    public void ValidateComponentBindings_AccessibilityAttributeWithAgentOnlyFunctionCall_ThrowsValidationException(
+        string fieldName
+    )
+    {
+        using var rpc = CreateRpcWithAgentOnlyFunction();
+        DynamicValue agentCall = CreateAgentOnlyDynamicValue();
+        AccessibilityAttributes accessibility = fieldName switch
+        {
+            "label" => new AccessibilityAttributes { Label = agentCall },
+            "description" => new AccessibilityAttributes { Description = agentCall },
+            "hidden" => new AccessibilityAttributes { Hidden = agentCall },
+            _ => throw new ArgumentOutOfRangeException(nameof(fieldName)),
+        };
+        var text = new TextComponent
+        {
+            Id = "t1",
+            Accessibility = accessibility,
+        };
+
+        Assert.Throws<A2UiMessageValidationException>(() => rpc.ValidateComponentBindings([text]));
+    }
+
+    [Fact]
+    public void GetRootComponents_ExcludesModalAndTabsAdditionalChildReferences()
+    {
+        var surface = new Surface("s1");
+        surface.UpdateComponents(
+            [
+                new ModalComponent { Id = "modal1", Trigger = "trig1", Content = "cont1" },
+                new ButtonComponent { Id = "trig1" },
+                new TextComponent { Id = "cont1" },
+                new TabsComponent
+                {
+                    Id = "tabs1",
+                    Tabs =
+                    [
+                        new TabDefinition { Title = DynamicValue.FromString("Tab A"), Child = "panelA" },
+                        new TabDefinition { Title = DynamicValue.FromString("Tab B"), Child = "panelB" },
+                    ],
+                },
+                new TextComponent { Id = "panelA" },
+                new TextComponent { Id = "panelB" },
+            ]
+        );
+
+        string[] rootIds = [.. surface.GetRootComponents().Select(static c => c.Id).OrderBy(static id => id, StringComparer.Ordinal)];
+
+        Assert.Equal(["modal1", "tabs1"], rootIds);
+    }
+
+    [Fact]
+    public void CompositionValidator_ModalAndTabsDisallowedChildren_ReportExactPointerPaths()
+    {
+        var constraints = new Dictionary<string, CatalogComponentConstraint>(StringComparer.Ordinal)
+        {
+            ["Modal"] = new CatalogComponentConstraint { AllowedChildren = ["Text"] },
+            ["Tabs"] = new CatalogComponentConstraint { AllowedChildren = ["Text"] },
+        };
+
+        IReadOnlyList<RendererError> modalErrors = CompositionValidator.Validate(
+            "s1",
+            [
+                new ModalComponent { Id = "m1", Trigger = "badTrigger", Content = "badContent" },
+                new ButtonComponent { Id = "badTrigger" },
+                new CardComponent { Id = "badContent" },
+            ],
+            constraints
+        );
+        Assert.Equal(2, modalErrors.Count);
+        Assert.Contains(modalErrors, e => e.Code == A2UiErrorCodes.UnallowedChild && e.Path == "/components/0/trigger");
+        Assert.Contains(modalErrors, e => e.Code == A2UiErrorCodes.UnallowedChild && e.Path == "/components/0/content");
+
+        IReadOnlyList<RendererError> tabsErrors = CompositionValidator.Validate(
+            "s1",
+            [
+                new TabsComponent
+                {
+                    Id = "t1",
+                    Tabs =
+                    [
+                        new TabDefinition { Title = DynamicValue.FromString("Ok"), Child = "okPanel" },
+                        new TabDefinition { Title = DynamicValue.FromString("Bad"), Child = "badPanel" },
+                    ],
+                },
+                new TextComponent { Id = "okPanel" },
+                new ButtonComponent { Id = "badPanel" },
+            ],
+            constraints
+        );
+        Assert.Single(tabsErrors);
+        Assert.Equal(A2UiErrorCodes.UnallowedChild, tabsErrors[0].Code);
+        Assert.Equal("/components/0/tabs/1/child", tabsErrors[0].Path);
+    }
+
+    private static RpcHandler CreateRpcWithAgentOnlyFunction()
+    {
+        var rpc = new RpcHandler();
+        rpc.RegisterFunction(
+            new FunctionDefinition
+            {
+                Name = "secretAgentOp",
+                AllowedCallers = AllowedCallers.AgentOnly,
+            }
+        );
+        return rpc;
+    }
+
+    private static DynamicValue.FunctionValue CreateAgentOnlyDynamicValue() =>
+        new(new FunctionCallValue { Call = "secretAgentOp" });
 
     private static string BuildComponentJson(string componentType, string propertyName, string propertyJsonValue)
     {

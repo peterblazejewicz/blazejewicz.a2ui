@@ -49,4 +49,18 @@ public sealed record ImageComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptionalString(writer, "variant", component.Variant);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Url is not null)
+        {
+            yield return this.Url;
+        }
+
+        if (this.Description is not null)
+        {
+            yield return this.Description;
+        }
+    }
 }

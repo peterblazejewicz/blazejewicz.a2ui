@@ -31,4 +31,13 @@ public sealed record IconComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "name", component.Name, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Name is not null)
+        {
+            yield return this.Name;
+        }
+    }
 }

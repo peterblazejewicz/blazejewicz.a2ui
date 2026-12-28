@@ -31,4 +31,13 @@ public sealed record CheckBoxComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "value", component.Value, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+    }
 }

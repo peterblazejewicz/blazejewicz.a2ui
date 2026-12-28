@@ -37,4 +37,18 @@ public sealed record VideoComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "posterUrl", component.PosterUrl, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Url is not null)
+        {
+            yield return this.Url;
+        }
+
+        if (this.PosterUrl is not null)
+        {
+            yield return this.PosterUrl;
+        }
+    }
 }

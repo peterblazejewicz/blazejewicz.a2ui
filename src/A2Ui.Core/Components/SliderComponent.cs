@@ -49,4 +49,28 @@ public sealed record SliderComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "steps", component.Steps, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+
+        if (this.Min is not null)
+        {
+            yield return this.Min;
+        }
+
+        if (this.Max is not null)
+        {
+            yield return this.Max;
+        }
+
+        if (this.Steps is not null)
+        {
+            yield return this.Steps;
+        }
+    }
 }

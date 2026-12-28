@@ -58,4 +58,24 @@ public sealed record ChoicePickerComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptionalString(writer, "variant", component.Variant);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+
+        if (this.Options is { } options)
+        {
+            foreach (ChoiceOption option in options)
+            {
+                if (option.Label is not null)
+                {
+                    yield return option.Label;
+                }
+            }
+        }
+    }
 }

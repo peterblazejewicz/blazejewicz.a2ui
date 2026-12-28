@@ -58,4 +58,23 @@ public sealed record DateTimeInputComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "max", component.Max, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+
+        if (this.Min is not null)
+        {
+            yield return this.Min;
+        }
+
+        if (this.Max is not null)
+        {
+            yield return this.Max;
+        }
+    }
 }

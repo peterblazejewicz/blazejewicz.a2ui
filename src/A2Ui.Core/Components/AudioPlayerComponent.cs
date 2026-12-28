@@ -37,4 +37,18 @@ public sealed record AudioPlayerComponent : A2UiComponent
             ComponentCodecHelpers.WriteOptional(writer, "description", component.Description, options);
         },
     };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Url is not null)
+        {
+            yield return this.Url;
+        }
+
+        if (this.Description is not null)
+        {
+            yield return this.Description;
+        }
+    }
 }

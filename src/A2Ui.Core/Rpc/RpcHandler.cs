@@ -967,102 +967,17 @@ public sealed partial class RpcHandler(
 
         foreach (var c in components)
         {
-            this.InspectDynamicValue(c.Text);
-            this.InspectDynamicValue(c.Label);
-
-            if (c.Checks is not null)
+            foreach (DynamicValue dv in c.EnumerateDynamicValues())
             {
-                foreach (var check in c.Checks)
-                {
-                    this.InspectDynamicValue(check.Condition);
-                }
+                this.InspectDynamicValue(dv);
             }
 
-            switch (c)
+            if (c is GenericComponent gen)
             {
-                case ButtonComponent btn:
-                    if (btn.Action is not null)
-                    {
-                        if (btn.Action.FunctionCall is not null)
-                        {
-                            this.CheckFunctionCall(btn.Action.FunctionCall);
-                        }
-
-                        if (btn.Action.Event?.UserMessage is not null)
-                        {
-                            this.InspectDynamicValue(btn.Action.Event.UserMessage);
-                        }
-
-                        if (btn.Action.Event?.Context is not null)
-                        {
-                            foreach (var ctxVal in btn.Action.Event.Context.Values)
-                            {
-                                this.InspectDynamicValue(ctxVal);
-                            }
-                        }
-                    }
-                    break;
-                case TextFieldComponent tf:
-                    this.InspectDynamicValue(tf.Value);
-                    this.InspectDynamicValue(tf.Placeholder);
-                    break;
-                case ImageComponent img:
-                    this.InspectDynamicValue(img.Url);
-                    this.InspectDynamicValue(img.Description);
-                    break;
-                case VideoComponent vid:
-                    this.InspectDynamicValue(vid.Url);
-                    this.InspectDynamicValue(vid.PosterUrl);
-                    break;
-                case AudioPlayerComponent audio:
-                    this.InspectDynamicValue(audio.Url);
-                    this.InspectDynamicValue(audio.Description);
-                    break;
-                case IconComponent icon:
-                    this.InspectDynamicValue(icon.Name);
-                    break;
-                case SliderComponent slider:
-                    this.InspectDynamicValue(slider.Value);
-                    this.InspectDynamicValue(slider.Min);
-                    this.InspectDynamicValue(slider.Max);
-                    this.InspectDynamicValue(slider.Steps);
-                    break;
-                case ChoicePickerComponent choice:
-                    this.InspectDynamicValue(choice.Value);
-                    if (choice.Options is not null)
-                    {
-                        foreach (var opt in choice.Options)
-                        {
-                            this.InspectDynamicValue(opt.Label);
-                        }
-                    }
-                    break;
-                case TabsComponent tabs:
-                    if (tabs.Tabs is not null)
-                    {
-                        foreach (var tab in tabs.Tabs)
-                        {
-                            this.InspectDynamicValue(tab.Title);
-                        }
-                    }
-                    break;
-                case CheckBoxComponent cb:
-                    this.InspectDynamicValue(cb.Value);
-                    break;
-                case DateTimeInputComponent dt:
-                    this.InspectDynamicValue(dt.Value);
-                    this.InspectDynamicValue(dt.Min);
-                    this.InspectDynamicValue(dt.Max);
-                    break;
-                case TextComponent text:
-                    this.InspectDynamicValue(text.Description);
-                    break;
-                case GenericComponent gen:
-                    foreach (var prop in gen.Properties.Values)
-                    {
-                        this.InspectJsonElement(prop);
-                    }
-                    break;
+                foreach (JsonElement prop in gen.Properties.Values)
+                {
+                    this.InspectJsonElement(prop);
+                }
             }
 
             if (c.ExtensionData is not null)
