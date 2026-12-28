@@ -1,0 +1,28 @@
+@implements Blazejewicz.A2Ui.Blazor.IA2UiComponent
+
+@if (this.ResolveState() is { } state)
+{
+    RatingBarModel model = state.Model;
+    string label = this.Context.Resolve(model.Label) ?? string.Empty;
+    int current = this.GetCurrentValue(model);
+    bool enabled = this.Context.IsInteractive && this.ChecksPassing;
+    <div class="sample-rating-bar" role="group" aria-label="@label">
+        <span class="sample-rating-label">@label</span>
+        <div class="sample-rating-stars">
+            @for (int i = 1; i <= model.Max; i++)
+            {
+                int ratingValue = i;
+                bool active = ratingValue <= current;
+                string cssClass = active ? "sample-rating-star sample-rating-star--active" : "sample-rating-star";
+                <button type="button"
+                        class="@cssClass"
+                        disabled="@(!enabled)"
+                        aria-label="@($"Rate {ratingValue} of {model.Max}")"
+                        aria-pressed="@(active ? "true" : "false")"
+                        @onclick="() => this.SelectRating(ratingValue)">
+                    @ratingValue
+                </button>
+            }
+        </div>
+    </div>
+}

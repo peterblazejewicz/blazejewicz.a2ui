@@ -348,11 +348,12 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
             Surface surface = active[i];
             if (!this._surfaces.TryGetValue(surface.SurfaceId, out A2UiSurface? host))
             {
-                host = new A2UiSurface { Surface = surface };
+                host = new A2UiSurface();
                 host.UserAction += this.OnUserAction;
                 host.DataModelChanged += this.OnDataModelChanged;
                 this._surfaces[surface.SurfaceId] = host;
                 this._surfacePanel.Children.Add(host);
+                host.Surface = surface;
             }
             else if (!ReferenceEquals(host.Surface, surface))
             {

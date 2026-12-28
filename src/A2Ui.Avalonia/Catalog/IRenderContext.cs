@@ -1,9 +1,14 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
+using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Rpc;
+using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.Logging;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog;
@@ -39,23 +44,23 @@ public interface IRenderContext
         }
 
         return value.Match<JsonElement?>(
-            onString: s => JsonSerializer.SerializeToElement(s.Value, Core.A2UiJsonSerializerContext.Default.String),
-            onNumber: n => Core.Rendering.InputValueCodec.SerializeNumber(n.Value),
-            onBool: b => JsonSerializer.SerializeToElement(b.Value, Core.A2UiJsonSerializerContext.Default.Boolean),
+            onString: s => JsonSerializer.SerializeToElement(s.Value, A2UiJsonSerializerContext.Default.String),
+            onNumber: n => InputValueCodec.SerializeNumber(n.Value),
+            onBool: b => JsonSerializer.SerializeToElement(b.Value, A2UiJsonSerializerContext.Default.Boolean),
             onArray: a => a.Value.Clone(),
             onPath: _ =>
             {
                 string? resolved = this.Resolve(value);
                 return resolved is not null
-                    ? JsonSerializer.SerializeToElement(resolved, Core.A2UiJsonSerializerContext.Default.String)
-                    : Core.Surfaces.DataModel.NullElement;
+                    ? JsonSerializer.SerializeToElement(resolved, A2UiJsonSerializerContext.Default.String)
+                    : DataModel.NullElement;
             },
             onFunction: _ =>
             {
                 string? resolved = this.Resolve(value);
                 return resolved is not null
-                    ? JsonSerializer.SerializeToElement(resolved, Core.A2UiJsonSerializerContext.Default.String)
-                    : Core.Surfaces.DataModel.NullElement;
+                    ? JsonSerializer.SerializeToElement(resolved, A2UiJsonSerializerContext.Default.String)
+                    : DataModel.NullElement;
             },
             onObject: o =>
             {
@@ -66,7 +71,7 @@ public interface IRenderContext
                     return doc.RootElement.Clone();
                 }
 
-                return Core.Surfaces.DataModel.NullElement;
+                return DataModel.NullElement;
             }
         );
     }
@@ -160,6 +165,43 @@ public interface IRenderContext
     /// </summary>
     /// <param name="error">The structured error payload to report.</param>
     void ReportRendererError(RendererError error) { }
+
+    /// <summary>
+    /// Gets the active surface's protocol version for version-scoped deserialization
+    /// (for example with <see cref="GenericComponent.TryGetDynamicValue"/>).
+    /// </summary>
+    A2UiProtocolVersion ProtocolVersion => A2UiProtocolVersion.V10;
+
+    /// <summary>
+    /// Gets the underlying renderer-agnostic <see cref="IA2UiEvaluationContext"/> when available,
+    /// enabling external catalog entries to run <see cref="CheckEvaluator"/> and <see cref="AccessibilityProjection"/>.
+    /// </summary>
+    IA2UiEvaluationContext? EvaluationContext => null;
+
+    /// <summary>
+    /// Dispatches <paramref name="action"/> for <paramref name="component"/> while preserving
+    /// <see cref="A2UiComponent.CatalogId"/> on emitted <see cref="UserActionEventArgs"/>.
+    /// </summary>
+    void DispatchAction(A2UiComponent component, ComponentAction action)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        ArgumentNullException.ThrowIfNull(action);
+
+        if (this.EvaluationContext is { } evalContext)
+        {
+            ActionDispatcher.Dispatch(component, action, evalContext);
+            return;
+        }
+
+        if (action.Event is { } ev)
+        {
+            this.FireUserAction(ev.Name, ev.Context, component.Id);
+        }
+        else if (action.FunctionCall is { } fnCall)
+        {
+            this.InvokeActionFunction(fnCall);
+        }
+    }
 
     /// <summary>
     /// Cancellation token tied to the surface/render lifetime.

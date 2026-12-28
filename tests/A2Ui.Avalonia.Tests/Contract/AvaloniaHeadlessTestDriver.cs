@@ -22,7 +22,7 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Contract;
 /// Headless Avalonia implementation of <see cref="IA2UiRendererTestDriver"/> used to run
 /// shared cross-renderer contract, gallery, and end-to-end conformance suites.
 /// </summary>
-public sealed class AvaloniaHeadlessTestDriver : IA2UiRendererTestDriver
+public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? configureAvalonia = null) : IA2UiRendererTestDriver
 {
     private const string DateTimeTag = "__dateTime";
 
@@ -49,7 +49,7 @@ public sealed class AvaloniaHeadlessTestDriver : IA2UiRendererTestDriver
 
         IRenderedSurfaceHandle MountCore()
         {
-            AvaloniaRenderedSurfaceHandle handle = new(options);
+            AvaloniaRenderedSurfaceHandle handle = new(options, configureAvalonia);
             handle.ProcessMessagesCore(messageJsonPayloads);
             handle.RenderIfDirtyCore();
             Dispatcher.UIThread.RunJobs();
@@ -100,7 +100,7 @@ public sealed class AvaloniaHeadlessTestDriver : IA2UiRendererTestDriver
         private bool _renderDirty;
         private bool _disposed;
 
-        public AvaloniaRenderedSurfaceHandle(RendererDriverOptions? options)
+        public AvaloniaRenderedSurfaceHandle(RendererDriverOptions? options, Action<A2UiAvaloniaOptions>? configureAvalonia)
         {
             this._pinnedSurfaceId = options?.SurfaceId;
 
@@ -124,6 +124,12 @@ public sealed class AvaloniaHeadlessTestDriver : IA2UiRendererTestDriver
                 {
                     avaloniaOptions.AllowedMediaSchemes.Add(scheme);
                 }
+            }
+
+            if (configureAvalonia is not null)
+            {
+                avaloniaOptions ??= new A2UiAvaloniaOptions();
+                configureAvalonia(avaloniaOptions);
             }
 
             CatalogRegistry catalog = CatalogRegistry.CreateDefault(this._loggerFactory, avaloniaOptions);
