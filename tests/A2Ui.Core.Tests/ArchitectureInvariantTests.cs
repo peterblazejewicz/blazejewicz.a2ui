@@ -493,6 +493,7 @@ public sealed partial class ArchitectureInvariantTests
             ("site/index.html", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:", false),
             ("samples/A2Ui.Blazor.Composer.Host/wwwroot/index.html", HostMetaCsp, true),
             ("samples/A2Ui.Avalonia.Composer.Host/wwwroot/index.html", HostMetaCsp, true),
+            ("samples/A2Ui.Blazor.Gallery.Client/wwwroot/playground.html", HostMetaCsp, true),
         ];
 
         foreach ((string relativePath, string expectedCsp, bool allowExternalScripts) in pages)

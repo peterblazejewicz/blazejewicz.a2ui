@@ -1,8 +1,11 @@
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
+using Blazejewicz.A2Ui.Avalonia.Themes;
 using Blazejewicz.A2Ui.Core.Rendering;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -15,6 +18,7 @@ public partial class GalleryWindow : Window
     private readonly ILogger<GalleryWindow> _logger;
     private GalleryViewModel? _vm;
     private A2UiSurface? _surfaceHost;
+    private A2UiComposerStyles? _composerStyles;
 
     // Parameterless constructor required by Avalonia XAML loader (AVLN3001).
     public GalleryWindow()
@@ -30,7 +34,6 @@ public partial class GalleryWindow : Window
     {
         base.OnDataContextChanged(e);
 
-        // Unsubscribe from previous ViewModel if DataContext changes
         this.UnwireViewModel();
 
         if (this.DataContext is GalleryViewModel vm)
@@ -38,6 +41,7 @@ public partial class GalleryWindow : Window
             this._vm = vm;
             this._vm.PropertyChanged += this.OnViewModelPropertyChanged;
             this.ApplyThemeVariant(vm);
+            this.ApplyPresetOverlay(vm);
 
             this._surfaceHost = this.FindControl<A2UiSurface>("SurfaceHost");
 
@@ -82,16 +86,50 @@ public partial class GalleryWindow : Window
         base.OnClosed(e);
     }
 
+    private async void OnCopyShareLinkClickAsync(object? sender, RoutedEventArgs e)
+    {
+        if (this._vm is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string url = this._vm.BuildShareablePlaygroundUrl();
+            if (this.Clipboard is { } clipboard)
+            {
+                await clipboard.SetTextAsync(url).ConfigureAwait(true);
+            }
+        }
+        catch (ArgumentException ex)
+        {
+            this._vm.PayloadErrorMessage = ex.Message;
+        }
+    }
+
     private void OnUserAction(object? sender, CoreUserActionEventArgs args) => this._vm?.LogAction(args);
 
     private void OnDataModelChanged(object? sender, DataModelChangedEventArgs e) =>
-        this._vm?.RefreshDataModelJson();
+        this._vm?.RefreshDataModelJson(e);
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (this._vm is not null && e.PropertyName == nameof(GalleryViewModel.ActiveThemeVariant))
+        if (this._vm is null)
+        {
+            return;
+        }
+
+        if (e.PropertyName == nameof(GalleryViewModel.ActiveThemeVariant))
         {
             this.ApplyThemeVariant(this._vm);
+        }
+        else if (e.PropertyName == nameof(GalleryViewModel.UseComposerPreset))
+        {
+            this.ApplyPresetOverlay(this._vm);
+        }
+        else if (e.PropertyName == nameof(GalleryViewModel.UseClassicFluentTheme) && Application.Current is App app)
+        {
+            app.SetClassicFluentTheme(this._vm.UseClassicFluentTheme);
         }
     }
 
@@ -101,6 +139,22 @@ public partial class GalleryWindow : Window
         if (Application.Current is App app)
         {
             app.RequestedThemeVariant = vm.ActiveThemeVariant;
+        }
+    }
+
+    private void ApplyPresetOverlay(GalleryViewModel vm)
+    {
+        if (vm.UseComposerPreset)
+        {
+            this._composerStyles ??= new A2UiComposerStyles();
+            if (!this.Styles.Contains(this._composerStyles))
+            {
+                this.Styles.Add(this._composerStyles);
+            }
+        }
+        else if (this._composerStyles is not null)
+        {
+            this.Styles.Remove(this._composerStyles);
         }
     }
 

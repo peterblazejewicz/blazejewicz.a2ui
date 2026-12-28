@@ -3,6 +3,8 @@ using Avalonia;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Services;
 using Blazejewicz.A2Ui.Avalonia.Gallery.ViewModels;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Views;
+using Blazejewicz.A2Ui.CustomCatalog.Sample.Avalonia;
+using Blazejewicz.A2Ui.Gallery.Shared.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 
@@ -58,7 +60,8 @@ internal static class Program
     private static void ConfigureServices(IServiceCollection services)
     {
         services.AddA2UiCore();
-        services.AddA2UiAvalonia();
+        services.AddA2UiAvalonia(static options => options.AddSampleCustomCatalog());
+        services.AddSingleton<GalleryTelemetryCollector>();
         services.AddSingleton<GalleryDataLoader>();
         services.AddSingleton<GalleryViewModel>();
         services.AddTransient<GalleryWindow>();

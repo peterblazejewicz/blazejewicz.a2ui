@@ -6,7 +6,7 @@
         x:Class="Blazejewicz.A2Ui.Avalonia.Gallery.Views.GalleryWindow"
         x:DataType="vm:GalleryViewModel"
         Title="A2UI Local Gallery"
-        Width="1280" Height="800"
+        Width="1360" Height="840"
         Background="{DynamicResource GalleryBackground}"
         Foreground="{DynamicResource GalleryText}">
 
@@ -16,33 +16,44 @@
             Background="{DynamicResource GalleryPanel}"
             BorderBrush="{DynamicResource GalleryBorder}"
             BorderThickness="0,0,0,1"
-            Padding="24,12">
+            Padding="20,10">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Grid.Column="0">
           <TextBlock Text="A2UI Local Gallery"
                      FontSize="20" FontWeight="Bold" />
-          <TextBlock Text="Specification Catalog"
-                     FontSize="13"
+          <TextBlock Text="Specification Catalog &amp; Interactive Workbench"
+                     FontSize="12"
                      Foreground="{DynamicResource GallerySubtext}" />
         </StackPanel>
-        <Button Grid.Column="1"
-                Content="{Binding ThemeToggleLabel}"
-                Command="{Binding ToggleThemeCommand}"
-                AutomationProperties.Name="Toggle light or dark theme"
-                VerticalAlignment="Center"
-                Padding="12,6"
-                FontSize="12" />
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+          <Button Content="{Binding PresetToggleLabel}"
+                  Command="{Binding TogglePresetCommand}"
+                  AutomationProperties.Name="Toggle Fluent 2 or Composer preset"
+                  Padding="10,5" FontSize="12" />
+          <Button Content="{Binding FluentThemeToggleLabel}"
+                  Command="{Binding ToggleFluentThemeCommand}"
+                  AutomationProperties.Name="Toggle Fluent 2 or classic Fluent theme"
+                  Padding="10,5" FontSize="12" />
+          <Button Content="{Binding CustomCatalogToggleLabel}"
+                  Command="{Binding ToggleCustomCatalogCommand}"
+                  AutomationProperties.Name="Toggle sample custom catalog"
+                  Padding="10,5" FontSize="12" />
+          <Button Content="{Binding ThemeToggleLabel}"
+                  Command="{Binding ToggleThemeCommand}"
+                  AutomationProperties.Name="Toggle light or dark theme"
+                  Padding="10,5" FontSize="12" />
+        </StackPanel>
       </Grid>
     </Border>
 
     <!-- Three-pane grid -->
     <Grid>
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="250" MinWidth="180" />
+        <ColumnDefinition Width="260" MinWidth="200" />
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" MinWidth="420" />
         <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="340" MinWidth="200" />
+        <ColumnDefinition Width="400" MinWidth="260" />
       </Grid.ColumnDefinitions>
 
       <!-- Nav sidebar -->
@@ -51,10 +62,11 @@
               BorderBrush="{DynamicResource GalleryBorder}"
               BorderThickness="0,0,1,0">
         <DockPanel>
-          <Border DockPanel.Dock="Top"
-                  Padding="8,8,8,8"
-                  BorderThickness="0,0,0,1"
-                  BorderBrush="{DynamicResource GalleryBorder}">
+          <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="8">
+            <Button Content="Kitchen Sink (All Basic Components)"
+                    Command="{Binding LoadKitchenSinkCommand}"
+                    HorizontalAlignment="Stretch"
+                    FontSize="12" Padding="8,5" />
             <Grid ColumnDefinitions="Auto,*">
               <TextBlock Text="Version:"
                          VerticalAlignment="Center"
@@ -67,7 +79,12 @@
                         HorizontalAlignment="Stretch"
                         FontSize="12" />
             </Grid>
-          </Border>
+            <TextBox Text="{Binding SearchText}"
+                     PlaceholderText="Filter examples..."
+                     AutomationProperties.Name="Filter examples"
+                     FontSize="12" />
+          </StackPanel>
+          <Border DockPanel.Dock="Top" Height="1" Background="{DynamicResource GalleryBorder}" />
           <ListBox ItemsSource="{Binding DemoItems}"
                    SelectedItem="{Binding SelectedItem}"
                    Background="Transparent"
@@ -92,23 +109,16 @@
         </DockPanel>
       </Border>
 
-      <GridSplitter Grid.Column="1" Width="4"
-                    Background="Transparent" />
+      <GridSplitter Grid.Column="1" Width="4" Background="Transparent" />
 
       <!-- Preview pane -->
       <DockPanel Grid.Column="2">
-        <!-- Preview header + stepper -->
         <Border DockPanel.Dock="Top"
                 Background="{DynamicResource GalleryPanel}"
                 BorderBrush="{DynamicResource GalleryBorder}"
                 BorderThickness="0,0,0,1"
                 Padding="16,10">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" MinWidth="420" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
+          <Grid ColumnDefinitions="*,Auto">
             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,12,0">
               <TextBlock Text="{Binding SelectedItem.Title, FallbackValue='Select an example'}"
                          FontSize="16" FontWeight="SemiBold"
@@ -121,10 +131,7 @@
                          ToolTip.Tip="{Binding SelectedItem.Description}" />
             </StackPanel>
 
-            <StackPanel Grid.Column="1"
-                        Orientation="Horizontal"
-                        Spacing="8"
-                        VerticalAlignment="Center">
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <TextBlock VerticalAlignment="Center"
                          Foreground="{DynamicResource GallerySubtext}"
                          FontSize="13">
@@ -133,27 +140,15 @@
                 <Run Text=" / " />
                 <Run Text="{Binding TotalMessageCount}" />
               </TextBlock>
-              <Button Content="Reset"
-                      Command="{Binding ResetCommand}"
-                      Classes="accent"
-                      Padding="8,4" FontSize="12" />
-              <Button Content="+1 Message"
-                      Command="{Binding StepOneCommand}"
-                      Classes="accent"
-                      Padding="8,4" FontSize="12" />
-              <Button Content="All Messages"
-                      Command="{Binding StepAllCommand}"
-                      Classes="accent"
-                      Padding="8,4" FontSize="12" />
+              <Button Content="Reset" Command="{Binding ResetCommand}" Classes="accent" Padding="8,4" FontSize="12" />
+              <Button Content="+1 Message" Command="{Binding StepOneCommand}" Classes="accent" Padding="8,4" FontSize="12" />
+              <Button Content="All Messages" Command="{Binding StepAllCommand}" Classes="accent" Padding="8,4" FontSize="12" />
             </StackPanel>
           </Grid>
         </Border>
 
-        <!-- Surface area -->
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                      VerticalScrollBarVisibility="Auto"
-                      Padding="24">
-          <Border MaxWidth="600" MinWidth="320" MinHeight="200"
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Padding="24">
+          <Border MaxWidth="640" MinWidth="320" MinHeight="200"
                   HorizontalAlignment="Stretch"
                   Background="{DynamicResource GallerySurface}"
                   BorderBrush="{DynamicResource GalleryBorder}"
@@ -161,87 +156,117 @@
                   CornerRadius="8"
                   Padding="24">
             <Panel>
-              <!-- Placeholder shown when no surface components are loaded -->
               <TextBlock Text="{Binding SurfacePlaceholder}"
                          IsVisible="{Binding ShowPlaceholder}"
                          Foreground="{DynamicResource GallerySubtext}"
                          FontSize="14"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center" />
-              <controls:A2UiSurface x:Name="SurfaceHost"
-                                    Surface="{Binding ActiveSurface}" />
+              <controls:A2UiSurface x:Name="SurfaceHost" Surface="{Binding ActiveSurface}" />
             </Panel>
           </Border>
         </ScrollViewer>
       </DockPanel>
 
-      <GridSplitter Grid.Column="3" Width="4"
-                    Background="Transparent" />
+      <GridSplitter Grid.Column="3" Width="4" Background="Transparent" />
 
-      <!-- Inspector pane -->
+      <!-- Inspector TabControl -->
       <Border Grid.Column="4"
               Background="{DynamicResource GalleryInspector}"
               BorderBrush="{DynamicResource GalleryBorder}"
               BorderThickness="1,0,0,0">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
+        <TabControl>
+          <TabItem Header="Events &amp; Data">
+            <Grid RowDefinitions="*,Auto,*">
+              <DockPanel Grid.Row="0">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource GalleryPanel}" Padding="12,6">
+                  <TextBlock Text="DATA MODEL" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource GallerySubtext}" />
+                </Border>
+                <ScrollViewer Padding="12">
+                  <TextBlock Text="{Binding CurrentDataModelJson}"
+                             FontFamily="Consolas,Menlo,monospace"
+                             FontSize="11"
+                             TextWrapping="Wrap"
+                             Foreground="{DynamicResource GalleryText}" />
+                </ScrollViewer>
+              </DockPanel>
+              <GridSplitter Grid.Row="1" Height="4" Background="Transparent" ResizeDirection="Rows" />
+              <DockPanel Grid.Row="2">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource GalleryPanel}" Padding="12,6">
+                  <TextBlock Text="ACTION &amp; DIAGNOSTIC LOG" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource GallerySubtext}" />
+                </Border>
+                <ListBox ItemsSource="{Binding ActionLogs}" Background="Transparent" BorderThickness="0" Padding="8">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate>
+                      <Border BorderBrush="{DynamicResource GalleryAccent}" BorderThickness="2,0,0,0" Padding="8,4" Margin="0,2">
+                        <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="11" TextWrapping="Wrap" />
+                      </Border>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </Grid>
+          </TabItem>
 
-          <!-- Data Model -->
-          <DockPanel Grid.Row="0">
-            <Border DockPanel.Dock="Top"
-                    Background="{DynamicResource GalleryPanel}"
-                    Padding="16,8">
-              <TextBlock Text="DATA MODEL"
-                         FontSize="11" FontWeight="Bold"
-                         Foreground="{DynamicResource GallerySubtext}" />
-            </Border>
-            <ScrollViewer Padding="16">
-              <TextBlock Text="{Binding CurrentDataModelJson}"
-                         FontFamily="Consolas,Menlo,monospace"
-                         FontSize="11"
-                         TextWrapping="Wrap"
-                         Foreground="{DynamicResource GalleryText}" />
+          <TabItem Header="Live JSON">
+            <DockPanel Margin="8">
+              <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Content="Render JSON" Command="{Binding ApplyLiveJsonCommand}" FontSize="12" Padding="8,4" />
+                  <Button Content="Copy #payload= Link" Click="OnCopyShareLinkClickAsync" FontSize="12" Padding="8,4" />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                  <TextBox Grid.Column="0"
+                           Text="{Binding PayloadLinkInput}"
+                           PlaceholderText="#payload=... or /playground/#payload=..."
+                           FontSize="11" />
+                  <Button Grid.Column="1" Content="Load Link" Command="{Binding LoadPayloadLinkCommand}" FontSize="11" Padding="8,4" />
+                </Grid>
+                <TextBlock Text="{Binding PayloadErrorMessage}"
+                           IsVisible="{Binding PayloadErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="Crimson" FontSize="11" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding ShareStatusMessage}"
+                           IsVisible="{Binding ShareStatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                           Foreground="{DynamicResource GalleryAccent}" FontSize="11" TextWrapping="Wrap" />
+              </StackPanel>
+              <TextBox Text="{Binding LiveJsonText}"
+                       AcceptsReturn="True"
+                       TextWrapping="NoWrap"
+                       FontFamily="Consolas,Menlo,monospace"
+                       FontSize="11" />
+            </DockPanel>
+          </TabItem>
+
+          <TabItem Header="Telemetry">
+            <DockPanel Margin="8">
+              <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                <TextBlock Text="{Binding TelemetrySummary}" FontSize="11" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                  <Button Content="Refresh" Command="{Binding RefreshTelemetryCommand}" FontSize="11" Padding="8,4" />
+                  <Button Content="Clear" Command="{Binding ClearTelemetryCommand}" FontSize="11" Padding="8,4" />
+                </StackPanel>
+              </StackPanel>
+              <ListBox ItemsSource="{Binding TelemetryLogs}" Background="Transparent" BorderThickness="0">
+                <ListBox.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Text="{Binding}" FontFamily="Consolas,Menlo,monospace" FontSize="10" TextWrapping="Wrap" Margin="0,2" />
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </DockPanel>
+          </TabItem>
+
+          <TabItem Header="Host Code">
+            <ScrollViewer Padding="10">
+              <StackPanel Spacing="10">
+                <TextBlock Text="Avalonia Quickstart" FontWeight="SemiBold" FontSize="12" />
+                <TextBox Text="{Binding AvaloniaHostCode, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas,Menlo,monospace" FontSize="10" />
+                <TextBlock Text="Blazor Quickstart" FontWeight="SemiBold" FontSize="12" />
+                <TextBox Text="{Binding BlazorHostCode, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" FontFamily="Consolas,Menlo,monospace" FontSize="10" />
+              </StackPanel>
             </ScrollViewer>
-          </DockPanel>
-
-          <GridSplitter Grid.Row="1" Height="4"
-                        Background="Transparent"
-                        ResizeDirection="Rows" />
-
-          <!-- Action Logs -->
-          <DockPanel Grid.Row="2">
-            <Border DockPanel.Dock="Top"
-                    Background="{DynamicResource GalleryPanel}"
-                    Padding="16,8">
-              <TextBlock Text="ACTION LOGS"
-                         FontSize="11" FontWeight="Bold"
-                         Foreground="{DynamicResource GallerySubtext}" />
-            </Border>
-            <ListBox ItemsSource="{Binding ActionLogs}"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     Padding="8">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <Border BorderBrush="{DynamicResource GalleryAccent}"
-                          BorderThickness="2,0,0,0"
-                          Padding="8,4"
-                          Margin="0,2">
-                    <TextBlock Text="{Binding}"
-                               FontFamily="Consolas,Menlo,monospace"
-                               FontSize="11"
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource GalleryText}" />
-                  </Border>
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-          </DockPanel>
-        </Grid>
+          </TabItem>
+        </TabControl>
       </Border>
     </Grid>
   </DockPanel>

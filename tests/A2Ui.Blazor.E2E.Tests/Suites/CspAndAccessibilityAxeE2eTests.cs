@@ -178,6 +178,57 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         scope.MarkPassed();
     }
 
+    [Theory]
+    [InlineData("/wasm")]
+    [InlineData("/auto")]
+    public async Task Gallery_TelemetryPanelAndPayloadHash_WorkWithZeroCspViolationsAsync(string route)
+    {
+        const string PayloadJson = """[{"version":"1.0","createSurface":{"surfaceId":"hash-e2e","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},{"version":"1.0","updateComponents":{"surfaceId":"hash-e2e","components":[{"id":"root","component":"Text","text":"Loaded from hash payload"}]}}]""";
+        string token = System.Buffers.Text.Base64Url.EncodeToString(Encoding.UTF8.GetBytes(PayloadJson));
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"GalleryPayloadTelemetry-{route.TrimStart('/')}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        ConcurrentQueue<string> consoleErrors = new();
+        ConcurrentQueue<string> pageErrors = new();
+        scope.Page.Console += (_, message) =>
+        {
+            if (string.Equals(message.Type, "error", StringComparison.OrdinalIgnoreCase))
+            {
+                consoleErrors.Enqueue(message.Text);
+            }
+        };
+        scope.Page.PageError += (_, error) => pageErrors.Enqueue(error);
+
+        string url = $"{this._factory.ServerAddress}{route.TrimStart('/')}#payload={token}";
+        await scope.Page.GotoAsync(url, new PageGotoOptions { WaitUntil = WaitUntilState.DOMContentLoaded })
+            .ConfigureAwait(true);
+
+        await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+            .ConfigureAwait(true);
+        await scope.Page.GetByText("Loaded from hash payload")
+            .WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 })
+            .ConfigureAwait(true);
+
+        await scope.Page.Locator("button[data-tab='telemetry']").ClickAsync().ConfigureAwait(true);
+        await scope.Page.Locator(".gallery-telemetry-panel")
+            .WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 })
+            .ConfigureAwait(true);
+
+        int spanRows = await scope.Page.Locator(".gallery-telemetry-table tbody tr").CountAsync().ConfigureAwait(true);
+        Assert.True(spanRows > 0, $"Expected at least one live telemetry span row on {route}, found {spanRows}.");
+
+        Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
+        Assert.Empty(consoleErrors);
+        Assert.Empty(pageErrors);
+
+        scope.MarkPassed();
+    }
+
     [Fact]
     public async Task AxeWcag22Aa_CardFormSurface_HasNoViolationsAsync()
     {

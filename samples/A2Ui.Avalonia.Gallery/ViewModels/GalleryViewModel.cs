@@ -1,11 +1,17 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Text.Json;
 using Avalonia.Styling;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Models;
 using Blazejewicz.A2Ui.Avalonia.Gallery.Services;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Gallery.Shared.KitchenSink;
+using Blazejewicz.A2Ui.Gallery.Shared.Payloads;
+using Blazejewicz.A2Ui.Gallery.Shared.Snippets;
+using Blazejewicz.A2Ui.Gallery.Shared.Telemetry;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
@@ -18,24 +24,35 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     private readonly SurfaceManager _manager;
     private readonly GalleryDataLoader _dataLoader;
     private readonly ILogger<GalleryViewModel> _logger;
+    private readonly GalleryTelemetryCollector? _telemetryCollector;
     private readonly List<DemoItem> _allItems = [];
 
-    public GalleryViewModel(SurfaceManager manager, GalleryDataLoader dataLoader, ILogger<GalleryViewModel> logger)
+    public GalleryViewModel(
+        SurfaceManager manager,
+        GalleryDataLoader dataLoader,
+        ILogger<GalleryViewModel> logger,
+        GalleryTelemetryCollector? telemetryCollector = null
+    )
     {
         this._manager = manager;
         this._dataLoader = dataLoader;
         this._logger = logger;
+        this._telemetryCollector = telemetryCollector;
 
         this._manager.SurfaceCreated += this.OnSurfaceCreated;
         this._manager.SurfaceDeleted += this.OnSurfaceDeleted;
         this._manager.ComponentsUpdated += this.OnComponentsUpdated;
         this._manager.DataModelUpdated += this.OnDataModelUpdated;
+        this._manager.DiagnosticReported += this.OnDiagnosticReported;
     }
 
     // ── State ──────────────────────────────────────────────
 
     [ObservableProperty]
     private string _selectedProtocolVersion = "v1.0";
+
+    [ObservableProperty]
+    private string _searchText = string.Empty;
 
     public ObservableCollection<string> AvailableProtocolVersions { get; } = ["v1.0", "v0.9.1"];
 
@@ -56,6 +73,18 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     private string _currentDataModelJson = "{}";
 
     [ObservableProperty]
+    private string _liveJsonText = string.Empty;
+
+    [ObservableProperty]
+    private string _payloadLinkInput = string.Empty;
+
+    [ObservableProperty]
+    private string? _payloadErrorMessage;
+
+    [ObservableProperty]
+    private string? _shareStatusMessage;
+
+    [ObservableProperty]
     private bool _isLoading;
 
     [ObservableProperty]
@@ -64,9 +93,24 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     private bool _isDarkTheme;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PresetToggleLabel))]
+    private bool _useComposerPreset;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FluentThemeToggleLabel))]
+    private bool _useClassicFluentTheme;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CustomCatalogToggleLabel))]
+    private bool _useCustomCatalog;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SurfacePlaceholder))]
     [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     private Surface? _activeSurface;
+
+    [ObservableProperty]
+    private GalleryTelemetrySnapshot _telemetrySnapshot = new([], 0, 0, 0);
 
     /// <summary>
     /// Tracks whether the active surface has renderable components.
@@ -78,29 +122,36 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<DemoItem> DemoItems { get; } = [];
     public ObservableCollection<string> ActionLogs { get; } = [];
+    public ObservableCollection<string> TelemetryLogs { get; } = [];
 
     // ── Computed ───────────────────────────────────────────
 
     public int TotalMessageCount => this.SelectedItem?.MessageCount ?? 0;
 
-    /// <summary>Gets the action label describing the next theme mode.</summary>
     public string ThemeToggleLabel => this.IsDarkTheme ? "Light mode" : "Dark mode";
 
-    /// <summary>Gets the active Avalonia theme variant corresponding to <see cref="IsDarkTheme"/>.</summary>
+    public string PresetToggleLabel => this.UseComposerPreset ? "Preset: Composer" : "Preset: Fluent 2";
+
+    public string FluentThemeToggleLabel => this.UseClassicFluentTheme ? "Theme: Fluent" : "Theme: Fluent 2";
+
+    public string CustomCatalogToggleLabel => this.UseCustomCatalog ? "Custom Catalog: On" : "Custom Catalog: Off";
+
     public ThemeVariant ActiveThemeVariant => this.IsDarkTheme ? ThemeVariant.Dark : ThemeVariant.Light;
+
+    public string BlazorHostCode =>
+        GalleryHostCodeSamples.BlazorQuickstartCSharp + "\n\n" + GalleryHostCodeSamples.BlazorQuickstartRazor;
+
+    public string AvaloniaHostCode =>
+        GalleryHostCodeSamples.AvaloniaQuickstartCSharp + "\n\n" + GalleryHostCodeSamples.AvaloniaQuickstartAxaml;
+
+    public string TelemetrySummary =>
+        $"Errors: {this.TelemetrySnapshot.ErrorCount}  |  Ops: {this.TelemetrySnapshot.SurfaceOperationCount}  |  Active: {this.TelemetrySnapshot.ActiveSurfaces}  |  Spans: {this.TelemetrySnapshot.Entries.Count}/{GalleryTelemetryCollector.MaxEntries}";
+
     public bool CanAdvance =>
         this.SelectedItem is not null && this.ProcessedMessageCount < this.SelectedItem.MessageCount;
 
-    /// <summary>
-    /// True when the placeholder text should be visible instead of the rendered surface.
-    /// Covers three states: no messages processed yet, surface created but no components
-    /// received yet (between createSurface and first updateComponents), and no surface at all.
-    /// </summary>
     public bool ShowPlaceholder => this.ActiveSurface is null || !this.HasComponents;
 
-    /// <summary>
-    /// Placeholder text shown in the surface area.
-    /// </summary>
     public string SurfacePlaceholder =>
         this.ProcessedMessageCount == 0
             ? "Surface not initialized. Click '+1 Message' to begin."
@@ -120,9 +171,119 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleTheme() => this.IsDarkTheme = !this.IsDarkTheme;
 
+    [RelayCommand]
+    private void TogglePreset() => this.UseComposerPreset = !this.UseComposerPreset;
+
+    [RelayCommand]
+    private void ToggleFluentTheme() => this.UseClassicFluentTheme = !this.UseClassicFluentTheme;
+
+    [RelayCommand]
+    private void ToggleCustomCatalog()
+    {
+        this.UseCustomCatalog = !this.UseCustomCatalog;
+        if (this.UseCustomCatalog)
+        {
+            this.LoadMessagesItem(
+                id: "sample-metrics",
+                title: "Custom Catalog Sample (MetricCard & RatingBar)",
+                description: "Mixed Basic Catalog v1 and custom @catalogId components.",
+                messages: GalleryKitchenSink.CreateCustomCatalogDemoMessages());
+        }
+        else if (this.DemoItems.Count > 0)
+        {
+            this.SelectedItem = this.DemoItems[0];
+        }
+    }
+
+    [RelayCommand]
+    private void LoadKitchenSink()
+    {
+        this.UseCustomCatalog = false;
+        IReadOnlyList<string> messages = GalleryKitchenSink.CreateBasicCatalogMessages();
+        int componentCount = GalleryKitchenSink.LoadBasicCatalogComponentNames().Count;
+        this.LoadMessagesItem(
+            id: "kitchen-sink-basic",
+            title: "Kitchen Sink — All Basic Catalog v1 Components",
+            description: $"Dynamically derived from catalogs/basic/v1/catalog.json ({componentCount} components).",
+            messages: messages);
+    }
+
+    [RelayCommand]
+    private void ApplyLiveJson()
+    {
+        this.ShareStatusMessage = null;
+        if (!GalleryPayloadCodec.TryParseMessages(this.LiveJsonText, out IReadOnlyList<string> messages, out string? error))
+        {
+            this.PayloadErrorMessage = error;
+            return;
+        }
+
+        this.PayloadErrorMessage = null;
+        this.UseCustomCatalog = false;
+        this.LoadMessagesItem(
+            id: "live-json",
+            title: "Live JSON Playground",
+            description: $"{messages.Count} message(s) loaded from editor.",
+            messages: messages);
+    }
+
+    [RelayCommand]
+    private void LoadPayloadLink()
+    {
+        this.ShareStatusMessage = null;
+        GalleryPayloadDecodeResult result = GalleryPayloadCodec.Decode(this.PayloadLinkInput);
+        if (!result.IsSuccess || result.PayloadJson is null)
+        {
+            this.PayloadErrorMessage = result.ErrorMessage ?? "Invalid #payload= link.";
+            return;
+        }
+
+        this.LiveJsonText = result.PayloadJson;
+        this.ApplyLiveJson();
+    }
+
+    public string BuildShareablePlaygroundUrl()
+    {
+        string url = GalleryPayloadCodec.BuildPlaygroundUrl(this.LiveJsonText);
+        this.PayloadLinkInput = url;
+        this.ShareStatusMessage = "Shareable /playground/#payload= URL generated.";
+        return url;
+    }
+
+    [RelayCommand]
+    private void RefreshTelemetry()
+    {
+        if (this._telemetryCollector is null)
+        {
+            return;
+        }
+
+        this.TelemetrySnapshot = this._telemetryCollector.GetSnapshot();
+        this.OnPropertyChanged(nameof(this.TelemetrySummary));
+        this.TelemetryLogs.Clear();
+        foreach (GalleryTelemetryEntry entry in this.TelemetrySnapshot.Entries)
+        {
+            this.TelemetryLogs.Add(
+                $"[{entry.SourceName}] {entry.Name} ({entry.DurationMs.ToString("F2", CultureInfo.InvariantCulture)} ms) surface={entry.SurfaceId ?? "-"} status={entry.Status}");
+        }
+    }
+
+    [RelayCommand]
+    private void ClearTelemetry()
+    {
+        this._telemetryCollector?.Clear();
+        this.RefreshTelemetry();
+    }
+
     // ── Initialization ────────────────────────────────────
 
     partial void OnSelectedProtocolVersionChanged(string value)
+    {
+        _ = value;
+        this.FilterDemoItems();
+    }
+
+    partial void OnSearchTextChanged(string value)
     {
         _ = value;
         this.FilterDemoItems();
@@ -137,6 +298,7 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
             this._allItems.Clear();
             this._allItems.AddRange(items);
             this.FilterDemoItems();
+            this.RefreshTelemetry();
         }
         finally
         {
@@ -150,7 +312,13 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         this.SelectedItem = null;
         this.DemoItems.Clear();
 
-        var matched = this._allItems.Where(item => item.ProtocolVersion == this.SelectedProtocolVersion).ToList();
+        var matched = this._allItems
+            .Where(item =>
+                item.ProtocolVersion == this.SelectedProtocolVersion
+                && (string.IsNullOrWhiteSpace(this.SearchText)
+                    || item.Title.Contains(this.SearchText, StringComparison.OrdinalIgnoreCase)
+                    || item.Filename.Contains(this.SearchText, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
 
         for (int i = 0; i < matched.Count; i++)
         {
@@ -158,6 +326,21 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         }
 
         this.SelectedItem = this.DemoItems.Count > 0 ? this.DemoItems[0] : null;
+    }
+
+    private void LoadMessagesItem(string id, string title, string description, IReadOnlyList<string> messages)
+    {
+        this.PayloadErrorMessage = null;
+        this.LiveJsonText = "[\n" + string.Join(",\n", messages) + "\n]";
+        this.SelectedItem = new DemoItem(
+            Id: id,
+            Title: title,
+            Filename: $"{id}.json",
+            Description: description,
+            Messages: [],
+            IsBasic: true,
+            ProtocolVersion: "v1.0",
+            RawJsonMessages: messages);
     }
 
     private static string StripLeadingNumber(string title)
@@ -178,6 +361,16 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         if (value is null)
         {
             return;
+        }
+
+        if (!string.Equals(value.Id, "sample-metrics", StringComparison.Ordinal))
+        {
+            this.UseCustomCatalog = false;
+        }
+
+        if (value.RawJsonMessages is { Count: > 0 } raw)
+        {
+            this.LiveJsonText = "[\n" + string.Join(",\n", raw) + "\n]";
         }
 
         this.ResetSurface();
@@ -225,6 +418,7 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         }
 
         this.ProcessedMessageCount = end;
+        this.RefreshTelemetry();
     }
 
     private void ResetSurface()
@@ -238,23 +432,26 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         this.ActiveSurface = null;
     }
 
-    /// <summary>
-    /// Refresh the data model JSON display from the active surface.
-    /// Called when client-side two-way bindings update the data model.
-    /// </summary>
-    public void RefreshDataModelJson()
+    public void RefreshDataModelJson(DataModelChangedEventArgs? change = null)
     {
+        if (change is not null)
+        {
+            this.ActionLogs.Insert(0, $"DATA: {change.SurfaceId} {change.Path}");
+        }
+
         if (this.ActiveSurface is { } surface)
         {
             this.UpdateDataModelJson(surface);
         }
+
+        this.RefreshTelemetry();
     }
 
     // ── Action logging ────────────────────────────────────
 
     public void LogAction(CoreUserActionEventArgs e)
     {
-        string time = DateTime.Now.ToString("HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        string time = DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
         Surface? surface = this._manager.GetSurface(e.SurfaceId) ?? this.ActiveSurface;
 
         string entry;
@@ -304,6 +501,7 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         }
 
         this.ActionLogs.Insert(0, entry);
+        this.RefreshTelemetry();
     }
 
     // ── SurfaceManager event handlers ─────────────────────
@@ -333,10 +531,11 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
     private void OnDataModelUpdated(object? sender, DataModelUpdatedEventArgs e) =>
         this.UpdateDataModelJson(e.Surface);
 
+    private void OnDiagnosticReported(object? sender, A2UiDiagnostic diagnostic) =>
+        this.ActionLogs.Insert(0, $"DIAGNOSTIC [{diagnostic.Code}]: {diagnostic.Message}");
+
     private void UpdateDataModelJson(Surface surface) =>
         this.CurrentDataModelJson = surface.DataModel.ToJson(indented: true);
-
-    // ── Dispose ───────────────────────────────────────────
 
     public void Dispose()
     {
@@ -344,6 +543,7 @@ public sealed partial class GalleryViewModel : ObservableObject, IDisposable
         this._manager.SurfaceDeleted -= this.OnSurfaceDeleted;
         this._manager.ComponentsUpdated -= this.OnComponentsUpdated;
         this._manager.DataModelUpdated -= this.OnDataModelUpdated;
+        this._manager.DiagnosticReported -= this.OnDiagnosticReported;
     }
 }
 

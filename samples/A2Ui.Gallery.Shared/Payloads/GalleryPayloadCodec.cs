@@ -147,6 +147,55 @@ public static class GalleryPayloadCodec
         return GalleryPayloadDecodeResult.Success(json);
     }
 
+    /// <summary>
+    /// Parses a single JSON message object or a non-empty JSON array of message objects into raw JSON strings.
+    /// </summary>
+    public static bool TryParseMessages(string? rawJson, out IReadOnlyList<string> messages, out string? error)
+    {
+        List<string> parsed = [];
+        messages = parsed;
+        error = null;
+        if (string.IsNullOrWhiteSpace(rawJson))
+        {
+            error = "JSON payload is empty.";
+            return false;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(rawJson);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (JsonElement el in doc.RootElement.EnumerateArray())
+                {
+                    parsed.Add(el.GetRawText());
+                }
+            }
+            else if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                parsed.Add(doc.RootElement.GetRawText());
+            }
+            else
+            {
+                error = "Expected a JSON object message or array of messages.";
+                return false;
+            }
+
+            if (parsed.Count == 0)
+            {
+                error = "JSON array contains no messages.";
+                return false;
+            }
+
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            error = $"Invalid JSON: {ex.Message}";
+            return false;
+        }
+    }
+
     private static string ExtractToken(string trimmed)
     {
         int markerIndex = trimmed.IndexOf(FragmentPrefix, StringComparison.OrdinalIgnoreCase);

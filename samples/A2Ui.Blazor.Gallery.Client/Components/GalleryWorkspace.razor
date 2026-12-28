@@ -1,4 +1,10 @@
 @using Blazejewicz.A2Ui.Core.Rendering
+@using Blazejewicz.A2Ui.Gallery.Shared.Corpus
+@using Blazejewicz.A2Ui.Gallery.Shared.KitchenSink
+@using Blazejewicz.A2Ui.Gallery.Shared.Payloads
+@using Blazejewicz.A2Ui.Gallery.Shared.Snippets
+@using Blazejewicz.A2Ui.Gallery.Shared.Telemetry
+@using Microsoft.Extensions.DependencyInjection
 @using Microsoft.JSInterop
 @implements IDisposable
 @implements IAsyncDisposable
@@ -6,29 +12,54 @@
 @inject SurfaceManager SurfaceManager
 @inject PersistentComponentState ApplicationState
 @inject IJSRuntime JsRuntime
+@inject IServiceProvider Services
 
-<div class="gallery-shell" data-a2ui-theme="@(_isDarkTheme ? "dark" : "light")">
+<div class="gallery-shell"
+     data-a2ui-theme="@(_isDarkTheme ? "dark" : "light")"
+     data-a2ui-preset="@(_useComposerPreset ? "composer" : "fluent2")">
     <header class="gallery-header">
         <h1>A2UI Blazor Gallery</h1>
-        <nav aria-label="Render modes" class="gallery-nav">
-            <a href="/server">Server</a>
-            <a href="/wasm">WebAssembly</a>
-            <a href="/auto">Auto</a>
-        </nav>
-        <span class="gallery-mode-badge" data-a2ui-render-mode="@RendererInfo.Name">
-            @ModeLabel (@RendererInfo.Name@(RendererInfo.IsInteractive ? " · interactive" : " · prerender"))
-        </span>
-        <button type="button"
-                class="gallery-theme-toggle"
-                aria-pressed="@(_isDarkTheme ? "true" : "false")"
-                @onclick="ToggleThemeAsync">
-            @(_isDarkTheme ? "Light mode" : "Dark mode")
-        </button>
+        @if (!IsStandalonePlayground)
+        {
+            <nav aria-label="Render modes" class="gallery-nav">
+                <a href="/server">Server</a>
+                <a href="/wasm">WebAssembly</a>
+                <a href="/auto">Auto</a>
+            </nav>
+        }
+        <div class="gallery-header-controls">
+            <span class="gallery-mode-badge" data-a2ui-render-mode="@RendererInfo.Name">
+                @ModeLabel (@RendererInfo.Name@(RendererInfo.IsInteractive ? " · interactive" : " · prerender"))
+            </span>
+            <button type="button"
+                    class="gallery-preset-toggle"
+                    aria-pressed="@(_useComposerPreset ? "true" : "false")"
+                    @onclick="TogglePresetAsync">
+                @(_useComposerPreset ? "Preset: Composer" : "Preset: Fluent 2")
+            </button>
+            <button type="button"
+                    class="gallery-custom-catalog-toggle"
+                    aria-pressed="@(_useCustomCatalog ? "true" : "false")"
+                    @onclick="ToggleCustomCatalog">
+                @(_useCustomCatalog ? "Custom Catalog: On" : "Custom Catalog: Off")
+            </button>
+            <button type="button"
+                    class="gallery-theme-toggle"
+                    aria-pressed="@(_isDarkTheme ? "true" : "false")"
+                    @onclick="ToggleThemeAsync">
+                @(_isDarkTheme ? "Light mode" : "Dark mode")
+            </button>
+        </div>
     </header>
 
     <div class="gallery-layout">
         <aside class="gallery-sidebar" aria-label="Example selector">
             <div class="gallery-filters">
+                <button type="button"
+                        class="gallery-kitchen-sink-btn"
+                        @onclick="LoadKitchenSink">
+                    Kitchen Sink (All Basic Components)
+                </button>
                 <label for="gallery-version-filter">Version</label>
                 <select id="gallery-version-filter" @bind="_versionFilter">
                     <option value="all">All (@_examples.Count)</option>
@@ -42,7 +73,7 @@
                 @foreach (GalleryExampleItem item in FilteredExamples)
                 {
                     string key = ExampleKey(item);
-                    bool isSelected = string.Equals(key, _selectedKey, StringComparison.Ordinal);
+                    bool isSelected = !_isCustomPayloadActive && string.Equals(key, _selectedKey, StringComparison.Ordinal);
                     <li @key="key">
                         <button type="button"
                                 class="@(isSelected ? "selected" : null)"
@@ -57,15 +88,28 @@
         </aside>
 
         <main class="gallery-main">
-            @if (_activeExample is not null && _activeSurfaceId is not null)
-            {
-                <section class="gallery-preview-header">
-                    <h2>@_activeExample.Title</h2>
-                    <p>@_activeExample.Description</p>
-                </section>
+            <section class="gallery-preview-header">
+                <div>
+                    <h2>@_activeTitle</h2>
+                    <p>@_activeDescription</p>
+                </div>
+                <div class="gallery-stepper" aria-label="Message stepper">
+                    <span class="gallery-step-count">@_processedCount / @_activeMessages.Count</span>
+                    <button type="button" class="gallery-action-btn" data-action="step-reset" @onclick="ResetStepper">Reset</button>
+                    <button type="button" class="gallery-action-btn" data-action="step-one" disabled="@(!CanStep)" @onclick="StepOne">+1 Message</button>
+                    <button type="button" class="gallery-action-btn" data-action="step-all" disabled="@(!CanStep)" @onclick="StepAll">All</button>
+                </div>
+            </section>
 
+            @if (_payloadError is not null)
+            {
+                <p class="gallery-payload-error" role="alert">@_payloadError</p>
+            }
+
+            @if (_activeSurfaceId is not null && _processedCount > 0)
+            {
                 <section class="gallery-surface-frame">
-                    <A2UiSurface @key="ExampleKey(_activeExample)"
+                    <A2UiSurface @key="_surfaceRenderKey"
                                  SurfaceId="@_activeSurfaceId"
                                  OnUserAction="HandleUserAction"
                                  OnErrorReported="HandleErrorReported"
@@ -74,22 +118,134 @@
             }
             else if (_loadError is not null)
             {
-                <p role="alert">Failed to load gallery examples: @_loadError</p>
+                <p class="gallery-payload-error" role="alert">Failed to load gallery examples: @_loadError</p>
+            }
+            else if (_activeMessages.Count > 0)
+            {
+                <section class="gallery-surface-frame">
+                    <p>Surface reset. Click <strong>+1 Message</strong> or <strong>All</strong> to render.</p>
+                </section>
             }
             else
             {
                 <p>No examples loaded.</p>
             }
 
-            <section class="gallery-log" aria-label="Event log">
-                <h3>Event Log (@_eventLog.Count)</h3>
-                <ul>
-                    @foreach (string entry in _eventLog)
+            <div class="gallery-tabs" role="tablist" aria-label="Workbench inspector tabs">
+                <button type="button" role="tab" data-tab="log" class="gallery-tab" aria-selected="@(_activeTab == "log" ? "true" : "false")" @onclick='() => _activeTab = "log"'>
+                    Events &amp; DataModel (@_eventLog.Count)
+                </button>
+                <button type="button" role="tab" data-tab="live-json" class="gallery-tab" aria-selected="@(_activeTab == "live-json" ? "true" : "false")" @onclick='() => _activeTab = "live-json"'>
+                    Live JSON &amp; #payload=
+                </button>
+                <button type="button" role="tab" data-tab="telemetry" class="gallery-tab" aria-selected="@(_activeTab == "telemetry" ? "true" : "false")" @onclick="OpenTelemetryTab">
+                    Telemetry (@_telemetrySnapshot.Entries.Count)
+                </button>
+                <button type="button" role="tab" data-tab="host-code" class="gallery-tab" aria-selected="@(_activeTab == "host-code" ? "true" : "false")" @onclick='() => _activeTab = "host-code"'>
+                    Host Code
+                </button>
+            </div>
+
+            @if (_activeTab == "log")
+            {
+                <section class="gallery-panel" aria-label="DataModel JSON inspector">
+                    <h3>DataModel JSON</h3>
+                    <pre class="gallery-data-model-json">@_dataModelJson</pre>
+                </section>
+
+                <section class="gallery-log" aria-label="Event log">
+                    <h3>Event Log (@_eventLog.Count)</h3>
+                    <ul>
+                        @foreach (string entry in _eventLog)
+                        {
+                            <li><code>@entry</code></li>
+                        }
+                    </ul>
+                </section>
+            }
+            else if (_activeTab == "live-json")
+            {
+                <section class="gallery-panel" aria-label="Live JSON Playground">
+                    <h3>Live JSON Payload (v0.9 / v0.9.1 / v1.0)</h3>
+                    <label for="gallery-json-textarea">Paste a single A2UI message object or JSON array:</label>
+                    <textarea id="gallery-json-textarea"
+                              class="gallery-json-input"
+                              @bind="_liveJsonText"
+                              @bind:event="oninput"></textarea>
+                    <div class="gallery-payload-row">
+                        <button type="button" class="gallery-action-btn gallery-json-render" @onclick="ApplyLiveJson">Render JSON</button>
+                        <button type="button" class="gallery-action-btn" @onclick="CopyShareLinkAsync">Copy #payload= Link</button>
+                    </div>
+                    <div class="gallery-payload-row">
+                        <label for="gallery-payload-field">Load link:</label>
+                        <input id="gallery-payload-field"
+                               type="text"
+                               class="gallery-payload-input"
+                               placeholder="#payload=..."
+                               @bind="_payloadLinkInput"
+                               @bind:event="oninput" />
+                        <button type="button" class="gallery-action-btn gallery-payload-load" @onclick="LoadFromPayloadInput">Load #payload=</button>
+                    </div>
+                    @if (_shareStatus is not null)
                     {
-                        <li><code>@entry</code></li>
+                        <p class="gallery-status-note">@_shareStatus</p>
                     }
-                </ul>
-            </section>
+                </section>
+            }
+            else if (_activeTab == "telemetry")
+            {
+                <section class="gallery-panel gallery-telemetry-panel" aria-label="In-app telemetry panel">
+                    <div class="gallery-preview-header">
+                        <h3>In-Process Telemetry (ActivityListener &amp; MeterListener)</h3>
+                        <div class="gallery-stepper">
+                            <button type="button" class="gallery-action-btn" @onclick="RefreshTelemetry">Refresh</button>
+                            <button type="button" class="gallery-action-btn" @onclick="ClearTelemetry">Clear</button>
+                        </div>
+                    </div>
+                    <div class="gallery-telemetry-metrics">
+                        <span><strong>Errors (a2ui.errors):</strong> @_telemetrySnapshot.ErrorCount</span>
+                        <span><strong>Ops (a2ui.surface.operations):</strong> @_telemetrySnapshot.SurfaceOperationCount</span>
+                        <span><strong>Active (a2ui.surfaces.active):</strong> @_telemetrySnapshot.ActiveSurfaces</span>
+                        <span><strong>Recent spans:</strong> @_telemetrySnapshot.Entries.Count / @GalleryTelemetryCollector.MaxEntries</span>
+                    </div>
+                    <table class="gallery-telemetry-table">
+                        <thead>
+                            <tr>
+                                <th>Source</th>
+                                <th>Span</th>
+                                <th>Surface</th>
+                                <th>Duration (ms)</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (GalleryTelemetryEntry entry in _telemetrySnapshot.Entries)
+                            {
+                                <tr>
+                                    <td>@entry.SourceName</td>
+                                    <td>@entry.Name</td>
+                                    <td>@(entry.SurfaceId ?? "-")</td>
+                                    <td>@entry.DurationMs.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)</td>
+                                    <td>@entry.Status</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </section>
+            }
+            else if (_activeTab == "host-code")
+            {
+                <section class="gallery-panel gallery-host-code" aria-label="Host integration code snippets">
+                    <h3>Blazor DI Registration (Program.cs)</h3>
+                    <pre class="gallery-code-block"><code>@GalleryHostCodeSamples.BlazorQuickstartCSharp</code></pre>
+                    <h3>Blazor Component (Hello.razor)</h3>
+                    <pre class="gallery-code-block"><code>@GalleryHostCodeSamples.BlazorQuickstartRazor</code></pre>
+                    <h3>Avalonia DI &amp; Surface Setup (C#)</h3>
+                    <pre class="gallery-code-block"><code>@GalleryHostCodeSamples.AvaloniaQuickstartCSharp</code></pre>
+                    <h3>Avalonia Hosting (AXAML)</h3>
+                    <pre class="gallery-code-block"><code>@GalleryHostCodeSamples.AvaloniaQuickstartAxaml</code></pre>
+                </section>
+            }
         </main>
     </div>
 </div>
@@ -99,20 +255,43 @@
     private const string PersistedSelectedKey = "a2ui-gallery-selected-key";
 
     private IReadOnlyList<GalleryExampleItem> _examples = [];
+    private IReadOnlyList<string> _activeMessages = [];
     private GalleryExampleItem? _activeExample;
+    private string _activeTitle = "Select an example";
+    private string _activeDescription = string.Empty;
     private string? _activeSurfaceId;
     private string? _selectedKey;
+    private int _surfaceRenderKey;
+    private int _processedCount;
+    private bool _isCustomPayloadActive;
     private string _versionFilter = "all";
     private string _searchText = string.Empty;
+    private string _activeTab = "log";
+    private string _liveJsonText = string.Empty;
+    private string _payloadLinkInput = string.Empty;
+    private string _dataModelJson = "{}";
     private string? _loadError;
+    private string? _payloadError;
+    private string? _shareStatus;
     private readonly List<string> _eventLog = [];
+    private GalleryTelemetryCollector? _telemetryCollector;
+    private GalleryTelemetrySnapshot _telemetrySnapshot = new([], 0, 0, 0);
     private PersistingComponentStateSubscription _persistingSubscription;
     private Task<IJSObjectReference>? _themeModuleTask;
+    private DotNetObjectReference<GalleryWorkspace>? _dotNetRef;
     private bool _isDarkTheme;
+    private bool _useComposerPreset;
+    private bool _useCustomCatalog;
 
     /// <summary>Gets or sets the human-readable render mode label shown in the header badge.</summary>
     [Parameter]
     public string ModeLabel { get; set; } = "Blazor";
+
+    /// <summary>Gets or sets whether the workspace is running as the standalone static Playground.</summary>
+    [Parameter]
+    public bool IsStandalonePlayground { get; set; }
+
+    private bool CanStep => this._processedCount < this._activeMessages.Count;
 
     private IEnumerable<GalleryExampleItem> FilteredExamples =>
         this._examples.Where(e =>
@@ -127,6 +306,7 @@
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
+        this._telemetryCollector = this.Services.GetService<GalleryTelemetryCollector>();
         this._persistingSubscription = this.ApplicationState.RegisterOnPersisting(this.PersistState);
 
         try
@@ -150,10 +330,22 @@
             {
                 this.SelectExample(initial);
             }
+
+            this.RefreshTelemetry();
         }
         catch (Exception ex)
         {
             this._loadError = ex.Message;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await this.SyncRootThemeAsync();
+            await this.SubscribeHashChangeAndLoadAsync();
         }
     }
 
@@ -166,29 +358,224 @@
 
     private void SelectExample(GalleryExampleItem item)
     {
+        this._isCustomPayloadActive = false;
+        this._useCustomCatalog = false;
+        this._payloadError = null;
+        this._shareStatus = null;
         this._activeExample = item;
         this._selectedKey = ExampleKey(item);
-        this._eventLog.Clear();
+        this._activeTitle = item.Title;
+        this._activeDescription = item.Description;
+        this._activeMessages = item.RawJsonMessages;
+        this._liveJsonText = "[\n" + string.Join(",\n", item.RawJsonMessages) + "\n]";
+        this.LoadAndProcessAllMessages(item.Id);
+    }
 
-        this.SurfaceManager.Clear();
-        string? lastSurfaceId = null;
-        foreach (string rawMessage in item.RawJsonMessages)
+    private void LoadKitchenSink()
+    {
+        this._isCustomPayloadActive = true;
+        this._useCustomCatalog = false;
+        this._payloadError = null;
+        this._shareStatus = null;
+        this._activeExample = null;
+        this._activeTitle = "Kitchen Sink — All Basic Catalog v1 Components";
+        this._activeDescription = $"Dynamically derived from catalogs/basic/v1/catalog.json ({GalleryKitchenSink.LoadBasicCatalogComponentNames().Count} components).";
+        this._activeMessages = GalleryKitchenSink.CreateBasicCatalogMessages();
+        this._liveJsonText = "[\n" + string.Join(",\n", this._activeMessages) + "\n]";
+        this.LoadAndProcessAllMessages("kitchen-sink-basic");
+    }
+
+    private void ToggleCustomCatalog()
+    {
+        this._useCustomCatalog = !this._useCustomCatalog;
+        if (this._useCustomCatalog)
         {
-            A2UiProcessResult result = this.SurfaceManager.TryProcess(rawMessage);
+            this._isCustomPayloadActive = true;
+            this._payloadError = null;
+            this._shareStatus = null;
+            this._activeTitle = "Custom Catalog Sample (MetricCard & RatingBar)";
+            this._activeDescription = "Mixed Basic Catalog v1 and custom @catalogId components.";
+            this._activeMessages = GalleryKitchenSink.CreateCustomCatalogDemoMessages();
+            this._liveJsonText = "[\n" + string.Join(",\n", this._activeMessages) + "\n]";
+            this.LoadAndProcessAllMessages("sample-metrics");
+        }
+        else if (this._activeExample is not null)
+        {
+            this.SelectExample(this._activeExample);
+        }
+    }
+
+    private void ApplyLiveJson()
+    {
+        this._shareStatus = null;
+        if (!GalleryPayloadCodec.TryParseMessages(this._liveJsonText, out IReadOnlyList<string> messages, out string? error))
+        {
+            this._payloadError = error;
+            return;
+        }
+
+        this._payloadError = null;
+        this._isCustomPayloadActive = true;
+        this._useCustomCatalog = false;
+        this._activeTitle = "Live JSON Playground";
+        this._activeDescription = $"{messages.Count} message(s) parsed from editor.";
+        this._activeMessages = messages;
+        this.LoadAndProcessAllMessages("live-json");
+    }
+
+    private void LoadFromPayloadInput()
+    {
+        this._shareStatus = null;
+        GalleryPayloadDecodeResult result = GalleryPayloadCodec.Decode(this._payloadLinkInput);
+        if (!result.IsSuccess || result.PayloadJson is null)
+        {
+            this._payloadError = result.ErrorMessage ?? "Invalid #payload= link.";
+            return;
+        }
+
+        this._liveJsonText = result.PayloadJson;
+        this.ApplyLiveJson();
+    }
+
+    private async Task CopyShareLinkAsync()
+    {
+        this._payloadError = null;
+        try
+        {
+            IJSObjectReference module = await this.GetThemeModuleAsync();
+            LocationInfo info = await module.InvokeAsync<LocationInfo>("getLocationInfo");
+            string token = GalleryPayloadCodec.Encode(this._liveJsonText);
+            string fragment = GalleryPayloadCodec.FragmentPrefix + token;
+            string shareUrl = $"{info.BaseUrl}{fragment}";
+            await module.InvokeVoidAsync("setLocationHash", fragment);
+            bool copied = await module.InvokeAsync<bool>("copyText", shareUrl);
+            this._payloadLinkInput = fragment;
+            this._shareStatus = copied ? "Copied shareable #payload= link." : $"Updated URL hash: {shareUrl}";
+        }
+        catch (ArgumentException ex)
+        {
+            this._payloadError = ex.Message;
+        }
+        catch (JSException)
+        {
+            this._shareStatus = "Unable to access clipboard in this environment.";
+        }
+    }
+
+    private async Task SubscribeHashChangeAndLoadAsync()
+    {
+        try
+        {
+            IJSObjectReference module = await this.GetThemeModuleAsync();
+            this._dotNetRef = DotNetObjectReference.Create(this);
+            await module.InvokeVoidAsync("subscribeHashChange", this._dotNetRef);
+
+            LocationInfo? info = await module.InvokeAsync<LocationInfo?>("getLocationInfo");
+            if (info is not null)
+            {
+                await this.OnHashChangedAsync(info.Hash);
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // Ignore disconnects during teardown.
+        }
+        catch (JSException)
+        {
+            // Ignore unavailable JS modules in non-browser tests.
+        }
+    }
+
+    /// <summary>Re-decodes and renders payload state when the browser URL hash changes.</summary>
+    [JSInvokable]
+    public Task OnHashChangedAsync(string hash)
+    {
+        if (!string.IsNullOrEmpty(hash)
+            && hash.Contains(GalleryPayloadCodec.FragmentPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            this._payloadLinkInput = hash;
+            this.LoadFromPayloadInput();
+            this.StateHasChanged();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void LoadAndProcessAllMessages(string fallbackSurfaceId)
+    {
+        this.ResetStepper();
+        this.AdvanceMessages(this._activeMessages.Count, fallbackSurfaceId);
+    }
+
+    private void ResetStepper()
+    {
+        this._eventLog.Clear();
+        this._processedCount = 0;
+        this._dataModelJson = "{}";
+        this._activeSurfaceId = null;
+        this._surfaceRenderKey++;
+        this.SurfaceManager.Clear();
+    }
+
+    private void StepOne() => this.AdvanceMessages(1, this._activeExample?.Id ?? "surface");
+
+    private void StepAll() => this.AdvanceMessages(this._activeMessages.Count - this._processedCount, this._activeExample?.Id ?? "surface");
+
+    private void AdvanceMessages(int count, string fallbackSurfaceId)
+    {
+        int start = this._processedCount;
+        int end = Math.Min(start + count, this._activeMessages.Count);
+        for (int i = start; i < end; i++)
+        {
+            A2UiProcessResult result = this.SurfaceManager.TryProcess(this._activeMessages[i]);
             if (!result.Succeeded)
             {
                 foreach (A2UiDiagnostic diagnostic in result.Diagnostics)
                 {
-                    this._eventLog.Add($"DIAGNOSTIC [{diagnostic.Code}]: {diagnostic.Message}");
+                    this._eventLog.Insert(0, $"DIAGNOSTIC [{diagnostic.Code}]: {diagnostic.Message}");
                 }
             }
             else
             {
-                lastSurfaceId ??= this.SurfaceManager.GetSurfaces().FirstOrDefault()?.SurfaceId;
+                this._activeSurfaceId ??= this.SurfaceManager.GetSurfaces().FirstOrDefault()?.SurfaceId;
             }
         }
 
-        this._activeSurfaceId = lastSurfaceId ?? item.Id;
+        this._processedCount = end;
+        if (this._activeSurfaceId is null && end > start)
+        {
+            this._activeSurfaceId = this.SurfaceManager.GetSurface(fallbackSurfaceId)?.SurfaceId;
+        }
+
+        this.RefreshDataModelJson();
+        this.RefreshTelemetry();
+        this.TrimLog();
+    }
+
+    private void RefreshDataModelJson()
+    {
+        Surface? surface = this._activeSurfaceId is not null ? this.SurfaceManager.GetSurface(this._activeSurfaceId) : null;
+        this._dataModelJson = surface?.DataModel.ToJson(indented: true) ?? "{}";
+    }
+
+    private void OpenTelemetryTab()
+    {
+        this._activeTab = "telemetry";
+        this.RefreshTelemetry();
+    }
+
+    private void RefreshTelemetry()
+    {
+        if (this._telemetryCollector is not null)
+        {
+            this._telemetrySnapshot = this._telemetryCollector.GetSnapshot();
+        }
+    }
+
+    private void ClearTelemetry()
+    {
+        this._telemetryCollector?.Clear();
+        this.RefreshTelemetry();
     }
 
     private void HandleUserAction(UserActionEventArgs args)
@@ -198,18 +585,22 @@
             ? A2UiActionSerializer.Serialize(args, surface)
             : $"{args.ActionName} ({args.ComponentId})";
         this._eventLog.Insert(0, $"ACTION: {payload}");
+        this.RefreshTelemetry();
         this.TrimLog();
     }
 
     private void HandleErrorReported(RendererToAgentMessage error)
     {
         this._eventLog.Insert(0, $"ERROR [{error.Error?.Code}]: {error.Error?.Message}");
+        this.RefreshTelemetry();
         this.TrimLog();
     }
 
     private void HandleDataModelChanged(DataModelChangedEventArgs args)
     {
         this._eventLog.Insert(0, $"DATA: {args.SurfaceId} {args.Path}");
+        this.RefreshDataModelJson();
+        this.RefreshTelemetry();
         this.TrimLog();
     }
 
@@ -224,28 +615,31 @@
     private static string ExampleKey(GalleryExampleItem item) =>
         $"{item.ProtocolVersion}:{(item.IsBasic ? "basic" : "minimal")}:{item.Filename}";
 
-    /// <inheritdoc />
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await this.SyncRootThemeAsync();
-        }
-    }
-
     private async Task ToggleThemeAsync()
     {
         this._isDarkTheme = !this._isDarkTheme;
         await this.SyncRootThemeAsync();
     }
 
+    private async Task TogglePresetAsync()
+    {
+        this._useComposerPreset = !this._useComposerPreset;
+        try
+        {
+            IJSObjectReference module = await this.GetThemeModuleAsync();
+            await module.InvokeVoidAsync("setGalleryPreset", this._useComposerPreset ? "composer" : "fluent2");
+        }
+        catch (JSDisconnectedException)
+        {
+            // Ignore disconnects during circuit teardown.
+        }
+    }
+
     private async Task SyncRootThemeAsync()
     {
         try
         {
-            IJSObjectReference module = await (
-                this._themeModuleTask ??= this.JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/gallery-theme.js").AsTask()
-            );
+            IJSObjectReference module = await this.GetThemeModuleAsync();
             await module.InvokeVoidAsync("setGalleryTheme", this._isDarkTheme ? "dark" : "light");
         }
         catch (JSDisconnectedException)
@@ -254,8 +648,16 @@
         }
     }
 
+    private Task<IJSObjectReference> GetThemeModuleAsync() =>
+        this._themeModuleTask ??= this.JsRuntime.InvokeAsync<IJSObjectReference>("import", "./js/gallery-theme.js").AsTask();
+
     /// <inheritdoc />
-    public void Dispose() => this._persistingSubscription.Dispose();
+    public void Dispose()
+    {
+        this._persistingSubscription.Dispose();
+        this._dotNetRef?.Dispose();
+        this._dotNetRef = null;
+    }
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -267,12 +669,22 @@
             try
             {
                 IJSObjectReference module = await moduleTask;
+                await module.InvokeVoidAsync("unsubscribeHashChange");
                 await module.DisposeAsync();
             }
             catch (JSDisconnectedException)
             {
                 // Ignore disconnects during circuit teardown.
             }
+            catch (JSException)
+            {
+                // Ignore cleanup errors when JS module was not loaded.
+            }
         }
+
+        this._dotNetRef?.Dispose();
+        this._dotNetRef = null;
     }
+
+    private sealed record LocationInfo(string Hash, string BaseUrl);
 }
