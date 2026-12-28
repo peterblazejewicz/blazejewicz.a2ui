@@ -32,9 +32,9 @@ description: "Task list for Milestone 8: Theming Parity, Token-Driven Tests, and
 
 **Purpose**: Package management, gitignore rules, and solution wiring required across subsequent phases.
 
-- [ ] T001 Add CPM entries `Avalonia.Skia` (`12.2.2`), `SkiaSharp` (`3.119.4`), and `SkiaSharp.NativeAssets.Linux` (`3.119.4`) to `Directory.Packages.props` (matching transitive graph of `Avalonia.Skia 12.2.2`; zero inline versions in `.csproj` files)
-- [ ] T002 [P] Add `/.visual-cache/` ignore entry to `.gitignore` alongside `/_site/` and `/.composer-src/`
-- [ ] T003 [P] Add `<ProjectReference Include="../../tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj" />` to `tests/A2Ui.TestHelpers/A2Ui.TestHelpers.csproj` and register `tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj` under `<Folder Name="/tools/">` in `A2Ui.Wasm.slnx`
+- [X] T001 Add CPM entries `Avalonia.Skia` (`12.2.2`), `SkiaSharp` (`3.119.4`), and `SkiaSharp.NativeAssets.Linux` (`3.119.4`) to `Directory.Packages.props` (matching transitive graph of `Avalonia.Skia 12.2.2`; zero inline versions in `.csproj` files)
+- [X] T002 [P] Add `/.visual-cache/` ignore entry to `.gitignore` alongside `/_site/` and `/.composer-src/`
+- [X] T003 [P] Add `<ProjectReference Include="../../tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj" />` to `tests/A2Ui.TestHelpers/A2Ui.TestHelpers.csproj` and register `tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj` under `<Folder Name="/tools/">` in `A2Ui.Wasm.slnx`
 
 ---
 
@@ -44,12 +44,12 @@ description: "Task list for Milestone 8: Theming Parity, Token-Driven Tests, and
 
 **⚠️ CRITICAL**: No user story work begins until Setup + Foundational passes verification, review, and commit.
 
-- [ ] T004 Create `tests/A2Ui.TestHelpers/DesignTokenTestHelper.cs` loading `tokens/fluent2.tokens.json` and `tokens/composer.tokens.json` via public `TokenParser.ParseFile` and `TokenParser.Resolve` with independent primitive formatting (`GetHexRgb`, `GetHexArgb`, `GetCssRgb`, `GetCssValue`, `GetDimensionPx`, `GetFontWeight`; zero Avalonia dependency)
-- [ ] T005 [P] Create `samples/A2Ui.Gallery.Shared/VisualShowcase/ThemeShowcaseMatrix.cs` defining the 4 deterministic showcase scenarios (`kitchen-sink` reusing `GalleryKitchenSink.CreateBasicCatalogMessages()`, `nested-cards`, `button-variants`, `validation-callouts`) and canonical `<renderer>-<host>-<preset>-<mode>-<scenario>.png` naming (`1024×900` baseline) per `data-model.md` (`ThemeShowcaseMatrix.ScenarioId`)
-- [ ] T006 Add unit tests for `DesignTokenTestHelper` and `ThemeShowcaseMatrix` in `tests/A2Ui.Core.Tests/DesignTokenTestHelperTests.cs` (depends on `T004` and `T005`; verifying alias/mode resolution, independent formatting, and canonical scenario IDs per `data-model.md` `ThemeShowcaseMatrix.ScenarioId`)
-- [ ] T007 Verification gate (Setup + Foundational): `tools/verify.ps1` (or `bash tools/verify.sh`) and `dotnet format A2Ui.Wasm.slnx --verify-no-changes` pass with zero warnings
-- [ ] T008 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` running `code-review-and-quality` + `cupid-reviewer`) of the phase diff against `T001`–`T006`, `plan.md`, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or helper already exists in `src/`; fix blocking findings and re-run verification
-- [ ] T009 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only Phase 1–2 files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T004 Create `tests/A2Ui.TestHelpers/DesignTokenTestHelper.cs` loading `tokens/fluent2.tokens.json` and `tokens/composer.tokens.json` via public `TokenParser.ParseFile` and `TokenParser.Resolve` with independent primitive formatting (`GetHexRgb`, `GetHexArgb`, `GetCssRgb`, `GetCssValue`, `GetDimensionPx`, `GetFontWeight`; zero Avalonia dependency)
+- [X] T005 [P] Create `samples/A2Ui.Gallery.Shared/VisualShowcase/ThemeShowcaseMatrix.cs` defining the 4 deterministic showcase scenarios (`kitchen-sink` reusing `GalleryKitchenSink.CreateBasicCatalogMessages()`, `nested-cards`, `button-variants`, `validation-callouts`) and canonical `<renderer>-<host>-<preset>-<mode>-<scenario>.png` naming (`1024×900` baseline) per `data-model.md` (`ThemeShowcaseMatrix.ScenarioId`)
+- [X] T006 Add unit tests for `DesignTokenTestHelper` and `ThemeShowcaseMatrix` in `tests/A2Ui.Core.Tests/DesignTokenTestHelperTests.cs` (depends on `T004` and `T005`; verifying alias/mode resolution, independent formatting, and canonical scenario IDs per `data-model.md` `ThemeShowcaseMatrix.ScenarioId`)
+- [X] T007 Verification gate (Setup + Foundational): `tools/verify.ps1` (or `bash tools/verify.sh`) and `dotnet format A2Ui.Wasm.slnx --verify-no-changes` pass with zero warnings
+- [X] T008 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` running `code-review-and-quality` + `cupid-reviewer`) of the phase diff against `T001`–`T006`, `plan.md`, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or helper already exists in `src/`; fix blocking findings and re-run verification
+- [X] T009 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only Phase 1–2 files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 **Checkpoint**: Foundation ready — user story implementation proceeds in priority order (P1 → P5).
 

@@ -51,7 +51,7 @@ public static class BasicCatalogSchemaLoader
         return new LoadedSchema(catalogPath, names.AsReadOnly(), nameSet);
     }
 
-    private static string FindRepoRoot()
+    internal static string FindRepoRoot()
     {
         DirectoryInfo? dir = new(AppContext.BaseDirectory);
         while (dir is not null)

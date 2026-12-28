@@ -410,6 +410,9 @@ $RECYCLE.BIN/
 # Locally cached pinned a2ui-project/composer clone
 /.composer-src/
 
+# Local visual diff cache and warm worktree
+/.visual-cache/
+
 # Spec Kit & Python script runtime artifacts
 __pycache__/
 *.pyc
