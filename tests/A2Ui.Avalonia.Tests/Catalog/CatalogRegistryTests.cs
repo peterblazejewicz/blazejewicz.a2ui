@@ -4,6 +4,7 @@ using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
+using Blazejewicz.A2Ui.TestHelpers;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
@@ -11,38 +12,28 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
 public sealed class CatalogRegistryTests
 {
     [Fact]
-    public void CreateDefault_Registers18Types()
+    public void CreateDefault_RegistersExactBasicCatalogSchemaTypes()
     {
         var registry = CatalogRegistry.CreateDefault();
 
-        Assert.Equal(18, registry.RegisteredTypes.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, registry.RegisteredTypes.Count);
+        Assert.Equal(
+            BasicCatalogSchemaLoader.ComponentNames,
+            registry.RegisteredTypes.OrderBy(static t => t, StringComparer.Ordinal).ToArray()
+        );
+        Assert.All(registry.RegisteredTypes, static t => Assert.Contains(t, BasicCatalogSchemaLoader.ComponentNameSet));
     }
 
-    [Theory]
-    [InlineData("Text")]
-    [InlineData("Image")]
-    [InlineData("Icon")]
-    [InlineData("Video")]
-    [InlineData("AudioPlayer")]
-    [InlineData("Divider")]
-    [InlineData("Row")]
-    [InlineData("Column")]
-    [InlineData("List")]
-    [InlineData("Card")]
-    [InlineData("Tabs")]
-    [InlineData("Modal")]
-    [InlineData("Button")]
-    [InlineData("TextField")]
-    [InlineData("CheckBox")]
-    [InlineData("ChoicePicker")]
-    [InlineData("DateTimeInput")]
-    [InlineData("Slider")]
-    public void CreateDefault_ContainsSpecType(string componentType)
+    [Fact]
+    public void CreateDefault_ContainsEveryBasicCatalogSchemaType()
     {
         var registry = CatalogRegistry.CreateDefault();
 
-        Assert.True(registry.TryGetEntry(componentType, out var entry));
-        Assert.Equal(componentType, entry!.ComponentType);
+        foreach (string componentType in BasicCatalogSchemaLoader.ComponentNames)
+        {
+            Assert.True(registry.TryGetEntry(componentType, out var entry));
+            Assert.Equal(componentType, entry!.ComponentType);
+        }
     }
 
     [Fact]
