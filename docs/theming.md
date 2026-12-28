@@ -11,7 +11,7 @@ Canonical source files live under `tokens/`:
 - `tokens/fluent2.tokens.json` — base Fluent 2 semantic theme (35 mode-aware color tokens + 39 mode-invariant structural, spacing, radius, and typography tokens = 74 tokens total).
 - `tokens/composer.tokens.json` — sparse overlay overriding selected Fluent 2 token paths for upstream A2UI Composer parity.
 
-The pure-.NET generator `tools/A2Ui.TokenGen` validates both JSON files (type checking, alias resolution, cycle detection, and strict `light`/`dark` mode pairs) and emits four deterministic, UTF-8 (no BOM), LF-terminated artifacts:
+The pure-.NET generator `tools/A2Ui.TokenGen` validates both JSON files (type checking, alias resolution, cycle detection, and strict `light`/`dark` mode pairs) and emits four deterministic, UTF-8 (no BOM), LF-terminated artifacts (`74` Blazor CSS custom properties = `72` wired + `2` palette-only allowlisted; `70` Avalonia XAML resource keys = `60` wired + `10` allowlisted, omitting unitless `font.lineHeight.*`):
 
 | Target | Base Output | Composer Overlay Output |
 |--------|-------------|-------------------------|
@@ -26,9 +26,20 @@ dotnet run --project tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj
 
 # Verify committed artifacts match tokens/*.tokens.json byte-for-byte (exit code 1 on drift)
 dotnet run --project tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj -- --check
+
+# Optional inner-loop watcher (re-emits atomically on tokens/ edits; cannot be combined with --check)
+dotnet run --project tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj -- --watch
 ```
 
 Pass `--root <repo-root>` to override repository root discovery (defaults to walking upward from the current directory or `AppContext.BaseDirectory` to `A2Ui.slnx`).
+
+---
+
+## 1a. Visual Verification and Cached Before/After Diff
+
+- **Unused-token invariant (`tests/A2Ui.Core.Tests/UnusedTokenInvariantTests.cs`):** Fails Tier 0 if any emitted Avalonia (`70` keys: `60` wired + `10` allowlisted) or Blazor (`74` keys: `72` wired + `2` allowlisted) token is unused without an explicit allowlist entry or if any allowlist entry goes stale.
+- **Isolated Avalonia Skia visual suite (`tests/A2Ui.Avalonia.VisualTests/`):** Runs real Skia rasterization (`UseSkia()`, `UseHeadlessDrawing = false`, `WithInterFont()`) tagged `[Trait("Category", "Visual")]`, excluded from default Tier 0/1 runs and invoked via `tools/verify.ps1 -Visual` / `bash tools/verify.sh --visual`.
+- **Cached same-OS visual diff (`tools/visual-diff.ps1` / `tools/visual-diff.sh` + `tools/A2Ui.VisualDiff/`):** Pure-.NET SkiaSharp PNG comparator emitting a self-contained HTML report (`.visual-cache/report/index.html`) using a single warm reusable git worktree at `.visual-cache/worktree/`. Supports `--base` / `-Base <ref>`, `--renderer` / `-Renderer auto|avalonia|blazor|all` (auto-scoped by default), `--filter` / `-Filter <pattern>`, `--fail-on-diff` / `-FailOnDiff`, `--refresh-base` / `-RefreshBase`, and `--out` / `-Out <path>`.
 
 ---
 
@@ -207,7 +218,15 @@ services.AddA2UiAvalonia(options =>
 
 ### Workflow (c): Full Theme Replacement
 
-Set `A2UiAvaloniaOptions.UseDefaultStyles = false` and do not register `<themes:A2UiDefaultStyles />`. All built-in controls remain rendered with their logical classes (`TextBlock.Heading1`–`Heading5`, `TextBlock.Body`, `TextBlock.Caption`, `Border.Card`, `Border.ModalCard`, `Button.accent`, `Button.borderless`, `Button.danger`, `Button.ModalClose`, `ToggleButton.chip`, `TextBlock.ValidationError`, `TextBlock.ValidationWarning`, `TextBlock.ValidationInfo`) so you can supply a complete custom stylesheet.
+Set `A2UiAvaloniaOptions.UseDefaultStyles = false` and do not register `<themes:A2UiDefaultStyles />`. All built-in controls remain rendered with their logical classes (`TextBlock.Heading1`–`Heading5`, `TextBlock.Body`, `TextBlock.Caption`, `Border.Card`, `Border.ModalCard`, `Border.ValidationError`, `Border.ValidationWarning`, `Border.ValidationInfo`, `Button.accent`, `Button.borderless`, `Button.danger`, `Button.ModalClose`, `ToggleButton.chip`, `TextBlock.ValidationError`, `TextBlock.ValidationWarning`, `TextBlock.ValidationInfo`) so you can supply a complete custom stylesheet.
+
+### Avalonia Token Parity Notes
+
+All 13 cross-renderer spacing, sizing, corner-radius, and validation callout tokens (`A2UiControlDividerSpacing`, `A2UiSpaceXs`, `A2UiSpaceS`, `A2UiSpaceM`, `A2UiSpaceL`, `A2UiRadiusControl`, `A2UiControlMinHeight`, `A2UiColorDangerSurfaceBrush`, `A2UiColorDangerBorderBrush`, `A2UiColorWarningSurfaceBrush`, `A2UiColorWarningBorderBrush`, `A2UiColorInfoSurfaceBrush`, `A2UiColorInfoBorderBrush`) are wired in `A2UiDefaultStyles.axaml`, `A2UiComposerStyles.axaml`, and the catalog entries:
+
+- The first failing validation check wraps its `TextBlock.Validation*` inside a `Border.ValidationError`, `Border.ValidationWarning`, or `Border.ValidationInfo` callout styled with the matching surface/border brushes and `A2UiRadiusControl`.
+- Internal attached-property helper `A2UiSpacing` (`UniformPadding`, `VerticalMargin`, `HorizontalMargin`) applies `x:Double` spacing resources as `Thickness` values at `BindingPriority.Style` (storing/disposing the style handle so consumer `LocalValue` assignments are never cleared).
+- Unitless `font.lineHeight.heading` and `font.lineHeight.body` are intentionally omitted from Avalonia XAML emission (CSS-only) because Avalonia `TextBlock.LineHeight` expects device-independent pixels rather than unitless multipliers.
 
 ### Light and Dark Switching
 
@@ -307,7 +326,7 @@ All color tokens emit `<SolidColorBrush x:Key="..." Color="..." />` inside the `
 
 ### Structural, Spacing, Radius, and Typography Tokens (39, Mode-Invariant)
 
-Avalonia XAML resource types emitted by `tools/A2Ui.TokenGen`: `CornerRadius` for `A2UiRadius*`; `Thickness` for `A2UiStrokeWidth*`, `A2UiControlCardPadding`, `A2UiControlModalPadding`, and composite `A2UiControlButtonPadding` / `A2UiControlInputPadding` (from `padding-x,padding-y`); `x:Double` for `A2UiSpace*`, `A2UiFontSize*`, `A2UiControlDividerSpacing`, `A2UiControlMinHeight`, `A2UiFocusOffset`, and `A2UiFontLineHeight*`; `FontFamily` for `A2UiFontFamily*`; `FontWeight` for `A2UiFontWeight*`.
+Avalonia XAML resource types emitted by `tools/A2Ui.TokenGen` (70 keys total; unitless `font.lineHeight.*` are CSS-only and omitted from XAML): `CornerRadius` for `A2UiRadius*`; `Thickness` for `A2UiStrokeWidth*`, `A2UiControlCardPadding`, `A2UiControlModalPadding`, and composite `A2UiControlButtonPadding` / `A2UiControlInputPadding` (from `padding-x,padding-y`); `x:Double` for `A2UiSpace*`, `A2UiFontSize*`, `A2UiControlDividerSpacing`, `A2UiControlMinHeight`, and `A2UiFocusOffset`; `FontFamily` for `A2UiFontFamily*`; `FontWeight` for `A2UiFontWeight*`.
 
 | DTCG Path | `$type` | Fluent 2 Value | Composer Override | Blazor CSS Property | Avalonia Resource Key |
 |-----------|---------|----------------|-------------------|---------------------|-----------------------|
@@ -339,8 +358,8 @@ Avalonia XAML resource types emitted by `tools/A2Ui.TokenGen`: `CornerRadius` fo
 | `font.weight.semibold` | `fontWeight` | `600` | — | `--a2ui-font-weight-semibold` | `A2UiFontWeightSemibold` (`FontWeight`) |
 | `font.weight.bold` | `fontWeight` | `700` | — | `--a2ui-font-weight-bold` | `A2UiFontWeightBold` (`FontWeight`) |
 | `font.weight.button` | `fontWeight` | `{font.weight.semibold}` | `{font.weight.medium}` | `--a2ui-font-weight-button` | `A2UiFontWeightButton` (`FontWeight`) |
-| `font.lineHeight.heading` | `number` | `1.25` | `1.25` | `--a2ui-font-line-height-heading` | `A2UiFontLineHeightHeading` (`x:Double`) |
-| `font.lineHeight.body` | `number` | `1.5` | `1.5` | `--a2ui-font-line-height-body` | `A2UiFontLineHeightBody` (`x:Double`) |
+| `font.lineHeight.heading` | `number` | `1.25` | `1.25` | `--a2ui-font-line-height-heading` | *(CSS-only; omitted from Avalonia XAML)* |
+| `font.lineHeight.body` | `number` | `1.5` | `1.5` | `--a2ui-font-line-height-body` | *(CSS-only; omitted from Avalonia XAML)* |
 | `control.card.padding` | `dimension` | `16px` | `24px` | `--a2ui-control-card-padding` | `A2UiControlCardPadding` (`Thickness`) |
 | `control.button.padding-x` | `dimension` | `16px` | `18px` | `--a2ui-control-button-padding-x` | *(composed into `A2UiControlButtonPadding` `Thickness`)* |
 | `control.button.padding-y` | `dimension` | `8px` | `10px` | `--a2ui-control-button-padding-y` | *(composed into `A2UiControlButtonPadding` `Thickness`)* |

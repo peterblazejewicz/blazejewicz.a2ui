@@ -8,9 +8,9 @@ Build declarative, streaming [A2UI](https://github.com/google/A2UI) (`v0.9`, `v0
 
 | Goal | Single Package to Install | Transitive Note | Train / Version |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.6.0`) |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.6.0`) |
-| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` (`0.6.0`) |
+| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.7.0`) |
+| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.7.0`) |
+| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` (`0.7.0`) |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | Preview (`0.2.0-preview.1`) |
 
 Until public NuGet.org publishing starts, pack a local feed directly from the repository:
@@ -77,8 +77,8 @@ Host the surface in AXAML:
 
 * `src/` — 8 AOT-compatible `net10.0` libraries (`lock-step:a2ui` train + preview `A2Ui.Composer*` bridge packages).
 * `samples/` — Symmetric Blazor & Avalonia Galleries (`A2Ui.Gallery.Shared`), `A2Ui.Avalonia.Shell`, split `A2Ui.CustomCatalog.Sample*`, and standalone WASM Composer hosts (`A2Ui.Wasm.slnx`).
-* `tests/` — Tier 0/1 unit & contract tests (`A2Ui.Renderer.ContractTests`), Tier 2 Playwright + AxeCore (`A2Ui.Blazor.E2E.Tests`), and Tier 3 WASM / Pages E2E (`A2Ui.Wasm.E2E.Tests`).
-* `tools/` — Cross-platform verification (`verify.ps1` / `verify.sh`), packing (`pack.ps1` / `pack.sh`), local real Composer proxy (`composer-dev.mjs`), and GitHub Pages assembler (`assemble-pages.ps1` / `assemble-pages.sh`).
+* `tests/` — Tier 0/1 unit & contract tests (`A2Ui.Renderer.ContractTests`), isolated Avalonia Skia visual tests (`A2Ui.Avalonia.VisualTests`), Tier 2 Playwright + AxeCore (`A2Ui.Blazor.E2E.Tests`), and Tier 3 WASM / Pages E2E (`A2Ui.Wasm.E2E.Tests`).
+* `tools/` — Cross-platform verification (`verify.ps1` / `verify.sh`), packing (`pack.ps1` / `pack.sh`), DTCG token generator (`A2Ui.TokenGen`), pure `.NET` PNG visual diff (`A2Ui.VisualDiff`, `visual-diff.ps1` / `visual-diff.sh`), local real Composer proxy (`composer-dev.mjs`), and GitHub Pages assembler (`assemble-pages.ps1` / `assemble-pages.sh`).
 * `docs/` — [`theming.md`](theming.md), [`composer-dx.md`](composer-dx.md), and [`custom-catalogs.md`](custom-catalogs.md).
 * `specification/`, `catalogs/basic/v1/`, `conformance/` — Read-only upstream A2UI reference schemas and conformance suites.
 

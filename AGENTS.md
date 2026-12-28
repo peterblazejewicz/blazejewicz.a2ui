@@ -46,6 +46,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
   * `AgUi.Protocol.Tests/`: Unit tests for AG-UI streaming and accumulator logic (`net10.0`).
   * `A2Ui.AgUi.Tests/`: Unit, lifecycle, and telemetry tests for `AgentEventBridge` using a deterministic fake `IUiDispatcher` (`net10.0`).
   * `A2Ui.Avalonia.Tests/`: Headless Avalonia UI tests and specification integration suites (`net10.0`).
+  * `A2Ui.Avalonia.VisualTests/`: Isolated real-Skia headless Avalonia visual tests, Theme Showcase capture hooks, and `A2Ui.VisualDiff` unit tests (`net10.0`, `[Trait("Category", "Visual")]`).
   * `A2Ui.Blazor.Tests/`: bUnit component, security, DI, reactivity, telemetry, and shared contract tests (`net10.0`).
   * `A2Ui.Composer.Tests/`: Unit, bUnit, and headless Avalonia tests for the Composer bridge packages (`net10.0`).
   * `A2Ui.Blazor.E2E.Tests/`: Tier 2 real-browser Playwright + AxeCore E2E tests (`net10.0`, `[Trait("Category", "E2E")]`).
@@ -61,8 +62,10 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
   * `A2Ui.Blazor.Composer.Host/`: Standalone static Blazor WebAssembly host for A2UI Composer (`net10.0`, in `A2Ui.Wasm.slnx`).
   * `A2Ui.Avalonia.Composer.Host/`: Standalone static Avalonia WebAssembly host for A2UI Composer (`net10.0-browser`, in `A2Ui.Wasm.slnx`; requires `wasm-tools-net10`).
 * `A2Ui.slnx` / `A2Ui.Wasm.slnx`: Authoritative plain-XML project inventories and counts for the main solution and the isolated WASM host/E2E solution.
+* `tools/A2Ui.TokenGen/`: Zero-dependency pure-.NET DTCG `2025.10` token generator (`--check`, `--watch`, `--root`).
+* `tools/A2Ui.VisualDiff/` & `tools/visual-diff.{ps1,sh}`: Pure `.NET` SkiaSharp PNG pixel-diff CLI, self-contained HTML report generator, and warm-worktree cached before/after visual diff wrapper scripts (`.visual-cache/`).
 * `tools/pack.sh` & `tools/pack.ps1`: Lockstep NuGet packaging scripts for the `lock-step:a2ui` train supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local` / `-Local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
-* `tools/verify.ps1` & `tools/verify.sh`: Single-command verification gates running format verification, Release build, and Tier 0/1 tests (with optional `-E2E`/`--e2e` and `-Wasm`/`--wasm` flags).
+* `tools/verify.ps1` & `tools/verify.sh`: Single-command verification gates running format verification, Release build, and Tier 0/1 tests (with optional `-E2E`/`--e2e`, `-Visual`/`--visual`, and `-Wasm`/`--wasm` flags).
 * `.githooks/pre-commit`: Opt-in staged-copy check blocking commits when a staged build input also has unstaged working-tree edits (enable per clone via `git config core.hooksPath .githooks`).
 * `README.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Architecture overview, changelog, observability reference, and guides (`docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`).
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
@@ -83,16 +86,21 @@ All projects in this repository build on the .NET 11 SDK (`11.0.101` via `global
 * Testing platform: Tests run on the Microsoft Testing Platform (MTP) with xUnit v3.
 * Static analysis: Managed by Roslyn analyzers (`Microsoft.CodeAnalysis.NetAnalyzers` and `Roslynator.Analyzers`).
 
-Canonical verification commands (wrapped by `tools/verify.ps1` and `tools/verify.sh`, with optional `-E2E`/`--e2e` and `-Wasm`/`--wasm` flags):
+Canonical verification commands (wrapped by `tools/verify.ps1` and `tools/verify.sh`, with optional `-E2E`/`--e2e`, `-Visual`/`--visual`, and `-Wasm`/`--wasm` flags):
 
 ```bash
 dotnet format A2Ui.slnx --verify-no-changes
 dotnet build A2Ui.slnx --configuration Release
-# Tier 0 + Tier 1 (browser-free)
-dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+# Tier 0 + Tier 1 (browser-free, excludes Category=E2E and Category=Visual)
+dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8
+# Tier 2 (Avalonia Skia visual tests)
+dotnet test tests/A2Ui.Avalonia.VisualTests/A2Ui.Avalonia.VisualTests.csproj --configuration Release --no-build -- --filter-trait Category=Visual
 # Tier 2 (real-browser Playwright E2E; install Chromium once)
 pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
 dotnet test tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
+# Cached same-OS before/after visual diff (pure .NET SkiaSharp, self-contained HTML report)
+pwsh tools/visual-diff.ps1 -Base HEAD -Renderer all -FailOnDiff
+bash tools/visual-diff.sh --base HEAD --renderer all --fail-on-diff
 # Standalone WASM Composer hosts and Playwright E2E (requires `dotnet workload install wasm-tools-net10`)
 dotnet format A2Ui.Wasm.slnx --verify-no-changes
 dotnet publish samples/A2Ui.Blazor.Composer.Host/A2Ui.Blazor.Composer.Host.csproj --configuration Release
@@ -136,7 +144,7 @@ The repository uses SpecKit (`v1.5.0`) with project governance in `.specify/memo
   * `cupid` `review` via `cupid-reviewer` (mandatory): runs on `after_implement` and `after_bug_fix`; verify every finding against code, tests, and spec/assessment (`confirmed` or `refuted` with `file:line`) before applying or recommending changes.
   * `code-review-and-quality` (optional): offered on `after_implement`.
 * **Vertical-slice delivery cadence (`/speckit-implement`)**: Each standalone phase (Setup + Foundational, each User Story, and Polish) completes three steps before the next begins:
-  1. Verification gate: `tools/verify.ps1` / `tools/verify.sh` passes with zero warnings (add `-E2E`/`--e2e` and/or `-Wasm`/`--wasm` when Blazor UI/interop or WASM/Composer paths change).
+  1. Verification gate: `tools/verify.ps1` / `tools/verify.sh` passes with zero warnings (add `-E2E`/`--e2e`, `-Visual`/`--visual`, and/or `-Wasm`/`--wasm` when Blazor UI/interop, Avalonia Skia visual, or WASM/Composer paths change).
   2. Fresh-context review gate: read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against its tasks, cited spec/contract sections, and `.specify/memory/constitution.md`, checking (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run the verification gate.
   3. Auto-commit: stage only that phase's files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), never use `--no-verify`, never push, and create no branch unless requested. Skip auto-commit only when the plan, tasks, or user prompt explicitly disables commits.
 * **Template overrides**: Custom templates live under `.specify/templates/overrides/` (`spec-template.md`, `tasks-template.md`; do not edit vendored base templates in `.specify/templates/`).
