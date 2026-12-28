@@ -101,18 +101,34 @@ public sealed class AvaloniaSkiaFrameSmokeTests
         }
     }
 
-    private static bool HasNonUniformPixels(WriteableBitmap bitmap)
+    internal static bool HasNonUniformPixels(WriteableBitmap bitmap)
     {
         using var fb = bitmap.Lock();
-        int totalBytes = fb.RowBytes * fb.Size.Height;
-        byte[] buffer = new byte[totalBytes];
-        Marshal.Copy(fb.Address, buffer, 0, totalBytes);
-        ReadOnlySpan<byte> firstPixel = buffer.AsSpan(0, 4);
-        for (int i = 4; i + 4 <= totalBytes; i += 4)
+        int widthBytes = fb.Size.Width * 4;
+        if (widthBytes < 4 || fb.Size.Height <= 0 || fb.RowBytes < widthBytes)
         {
-            if (!buffer.AsSpan(i, 4).SequenceEqual(firstPixel))
+            return false;
+        }
+
+        byte[] row = new byte[widthBytes];
+        byte[] firstPixel = new byte[4];
+        for (int y = 0; y < fb.Size.Height; y++)
+        {
+            Marshal.Copy(fb.Address + (y * fb.RowBytes), row, 0, widthBytes);
+            if (y == 0)
             {
-                return true;
+                Array.Copy(row, 0, firstPixel, 0, 4);
+            }
+
+            for (int x = 0; x < widthBytes; x += 4)
+            {
+                if (row[x] != firstPixel[0]
+                    || row[x + 1] != firstPixel[1]
+                    || row[x + 2] != firstPixel[2]
+                    || row[x + 3] != firstPixel[3])
+                {
+                    return true;
+                }
             }
         }
 

@@ -635,7 +635,7 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             .ConfigureAwait(true);
         try
         {
-            bool loaded = await LoadStylesheetAsync(scope.Page, "/_custom/brand-override.css").ConfigureAwait(true);
+            bool loaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(scope.Page, "/_custom/brand-override.css").ConfigureAwait(true);
             Assert.True(loaded);
 
             string primaryBg = await scope.Page.EvaluateAsync<string>(
@@ -684,9 +684,9 @@ public sealed class CspAndAccessibilityAxeE2eTests(
                 theme
             ).ConfigureAwait(true);
 
-            bool loaded = await LoadStylesheetAsync(
+            bool loaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(
                 scope.Page,
-                "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css"
+                PlaywrightRendererTestDriver.ComposerCssHref
             ).ConfigureAwait(true);
             Assert.True(loaded);
 
@@ -797,9 +797,9 @@ public sealed class CspAndAccessibilityAxeE2eTests(
                 "t => { document.documentElement.dataset.a2uiTheme = t; }",
                 theme
             ).ConfigureAwait(true);
-            bool loaded = await LoadStylesheetAsync(
+            bool loaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(
                 scope.Page,
-                "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css"
+                PlaywrightRendererTestDriver.ComposerCssHref
             ).ConfigureAwait(true);
             Assert.True(loaded);
 
@@ -924,9 +924,9 @@ public sealed class CspAndAccessibilityAxeE2eTests(
 
             if (string.Equals(preset, "composer", StringComparison.Ordinal))
             {
-                bool loaded = await LoadStylesheetAsync(
+                bool loaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(
                     scope.Page,
-                    "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css"
+                    PlaywrightRendererTestDriver.ComposerCssHref
                 ).ConfigureAwait(true);
                 Assert.True(loaded);
             }
@@ -1047,26 +1047,6 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         {
             this._factory.HarnessStore.Remove(session.SessionId);
         }
-    }
-
-    private static async Task<bool> LoadStylesheetAsync(IPage page, string href)
-    {
-        bool loaded = await page.EvaluateAsync<bool>(
-            """
-            url => new Promise((resolve, reject) => {
-                const link = document.createElement('link');
-                link.rel = 'stylesheet';
-                link.href = url;
-                link.onload = () => resolve(Boolean(link.sheet));
-                link.onerror = () => reject(new Error(`Failed to load stylesheet: ${url}`));
-                document.head.appendChild(link);
-            })
-            """,
-            href
-        ).ConfigureAwait(true);
-
-        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(page).ConfigureAwait(true);
-        return loaded;
     }
 
     private static Task<IAsyncDisposable> AttachCspViolationListenerAsync(IPage page) =>

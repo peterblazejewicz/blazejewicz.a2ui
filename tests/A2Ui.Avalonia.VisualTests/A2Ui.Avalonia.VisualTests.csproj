@@ -31,6 +31,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Avalonia/A2Ui.Avalonia.csproj" />
     <ProjectReference Include="../../samples/A2Ui.Gallery.Shared/A2Ui.Gallery.Shared.csproj" />
+    <ProjectReference Include="../../tools/A2Ui.VisualDiff/A2Ui.VisualDiff.csproj" />
     <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
   </ItemGroup>
 </Project>
