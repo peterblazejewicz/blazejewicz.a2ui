@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj" />
+    <ProjectReference Include="../A2Ui.CustomCatalog.Sample.Avalonia/A2Ui.CustomCatalog.Sample.Avalonia.csproj" />
   </ItemGroup>
 
   <ItemGroup>

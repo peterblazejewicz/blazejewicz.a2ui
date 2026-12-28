@@ -4,6 +4,9 @@ using System.Text.Json.Serialization;
 using Avalonia;
 using Avalonia.Browser;
 using Blazejewicz.A2Ui.Composer;
+using Blazejewicz.A2Ui.CustomCatalog.Sample;
+using Blazejewicz.A2Ui.CustomCatalog.Sample.Avalonia;
+using Blazejewicz.A2Ui.CustomCatalog.Sample.Composer;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Blazejewicz.A2Ui.Avalonia.Composer.Host;
@@ -27,6 +30,7 @@ internal static class Program
         ComposerThemePreset preset = args.Length > 0
             ? ComposerThemePresetParser.ParseFromUri(args[0])
             : ComposerThemePreset.Fluent2;
+        bool useSampleCatalog = args.Length > 0 && SampleCustomCatalog.IsSampleCatalogRequested(args[0]);
         using var http = baseUri is not null ? new HttpClient { BaseAddress = baseUri } : new HttpClient();
 
         string[] allowedOrigins = await LoadAllowedOriginsAsync(http).ConfigureAwait(false);
@@ -42,6 +46,10 @@ internal static class Program
                 }
 
                 options.PopulateBasicCatalogDefaults(catalogSchema);
+                if (useSampleCatalog)
+                {
+                    options.MergeSampleCustomCatalog();
+                }
             },
             configureAvalonia: avaloniaOptions =>
             {
@@ -49,6 +57,11 @@ internal static class Program
                 if (baseUri?.Scheme is "http" or "https")
                 {
                     avaloniaOptions.ImageBaseUri = baseUri;
+                }
+
+                if (useSampleCatalog)
+                {
+                    avaloniaOptions.AddSampleCustomCatalog();
                 }
             }
         );

@@ -48,10 +48,23 @@ public sealed class WasmStaticHostServer : IAsyncDisposable
 
     public string HarnessUrl => $"{this.HarnessOrigin}/harness.html";
 
-    public string GetHarnessUrl(string? preset = null) =>
-        string.IsNullOrEmpty(preset)
+    public string GetHarnessUrl(string? preset = null, string? catalog = null)
+    {
+        var query = new List<string>();
+        if (!string.IsNullOrEmpty(preset))
+        {
+            query.Add($"preset={Uri.EscapeDataString(preset)}");
+        }
+
+        if (!string.IsNullOrEmpty(catalog))
+        {
+            query.Add($"catalog={Uri.EscapeDataString(catalog)}");
+        }
+
+        return query.Count == 0
             ? this.HarnessUrl
-            : $"{this.HarnessUrl}?preset={Uri.EscapeDataString(preset)}";
+            : $"{this.HarnessUrl}?{string.Join('&', query)}";
+    }
 
     public string OffscreenHarnessUrl => $"{this.HarnessOrigin}/offscreen.html";
 
@@ -84,8 +97,11 @@ public sealed class WasmStaticHostServer : IAsyncDisposable
             string presetQuery = req.Query.TryGetValue("preset", out Microsoft.Extensions.Primitives.StringValues presetValues)
                 ? string.Concat(presetValues.Select(v => $"&preset={Uri.EscapeDataString(v ?? string.Empty)}"))
                 : string.Empty;
+            string catalogQuery = req.Query.TryGetValue("catalog", out Microsoft.Extensions.Primitives.StringValues catalogValues)
+                ? string.Concat(catalogValues.Select(v => $"&catalog={Uri.EscapeDataString(v ?? string.Empty)}"))
+                : string.Empty;
             return Results.Content(
-                BuildHarnessHtml($"{hostOrigin}{normalizedSubPath}?origin={Uri.EscapeDataString(harnessOrigin)}{presetQuery}", offscreen: false),
+                BuildHarnessHtml($"{hostOrigin}{normalizedSubPath}?origin={Uri.EscapeDataString(harnessOrigin)}{presetQuery}{catalogQuery}", offscreen: false),
                 "text/html"
             );
         });

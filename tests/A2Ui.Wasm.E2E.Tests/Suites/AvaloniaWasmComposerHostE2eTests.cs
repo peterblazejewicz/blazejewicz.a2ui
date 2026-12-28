@@ -100,6 +100,8 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
                 JsonElement usagesPayload = usages.GetProperty("payload");
                 Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, usagesPayload.EnumerateObject().Count());
+                Assert.False(usagesPayload.TryGetProperty("MetricCard", out _), "Default catalog must not advertise MetricCard.");
+                Assert.False(usagesPayload.TryGetProperty("RatingBar", out _), "Default catalog must not advertise RatingBar.");
                 foreach (string component in BasicCatalogSchemaLoader.ComponentNames)
                 {
                     Assert.True(usagesPayload.TryGetProperty(component, out _), $"Missing component usage '{component}' in COMPONENT_USAGES.");
@@ -162,6 +164,58 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 await page.GotoAsync(server.GetHarnessUrl("unknown"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
                 await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
                 await Assertions.Expect(page.FrameLocator("#renderer").Locator("html")).ToHaveAttributeAsync("data-a2ui-preset", "fluent2").ConfigureAwait(true);
+
+                // Opt-in ?catalog=sample advertises and renders MetricCard + RatingBar; unknown falls back to Basic Catalog v1.
+                await page.GotoAsync(server.GetHarnessUrl(catalog: " Sample "), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_DEMOS"})""").ConfigureAwait(true);
+                JsonElement sampleDemos = (await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true)).GetProperty("payload");
+                Assert.Equal(6, sampleDemos.GetArrayLength());
+                Assert.Contains("Custom Metrics Catalog", sampleDemos.EnumerateArray().Select(d => d.GetProperty("name").GetString()!));
+
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_COMPONENT_USAGES"})""").ConfigureAwait(true);
+                JsonElement sampleUsages = (await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true)).GetProperty("payload");
+                Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count + 2, sampleUsages.EnumerateObject().Count());
+                Assert.True(sampleUsages.TryGetProperty("MetricCard", out _));
+                Assert.True(sampleUsages.TryGetProperty("RatingBar", out _));
+
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync($$$$"""
+                    () => window.__composerHarness.send({
+                      "type": "RENDER_A2UI",
+                      "renderId": "av-sample-metrics",
+                      "payload": [
+                        {"version":"1.0","createSurface":{"surfaceId":"sample-e2e","catalogId":"{{{{A2UiProtocol.BasicCatalogIdV10}}}}"}},
+                        {"version":"1.0","updateDataModel":{"surfaceId":"sample-e2e","path":"/","value":{"latency":"42","rating":4}}},
+                        {"version":"1.0","updateComponents":{"surfaceId":"sample-e2e","components":[
+                          {"id":"root","component":"Column","children":["card","rating"]},
+                          {"id":"card","component":"MetricCard","@catalogId":"https://blazejewicz.dev/a2ui/samples/metrics/v1/catalog.json","title":"Latency","value":{"@path":"/latency"},"unit":"ms","trend":"down"},
+                          {"id":"rating","component":"RatingBar","@catalogId":"https://blazejewicz.dev/a2ui/samples/metrics/v1/catalog.json","label":"Satisfaction","value":{"@path":"/rating"},"max":5}
+                        ]}}
+                      ]
+                    })
+                    """).ConfigureAwait(true);
+                JsonElement sampleOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                Assert.Equal("av-sample-metrics", sampleOk.GetProperty("renderId").GetString());
+                JsonElement sampleResize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
+                Assert.True(sampleResize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
+
+                await page.GotoAsync(server.GetHarnessUrl(catalog: "unknown"), new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+                await WaitForMessageTypeAsync(page, ComposerMessageTypes.RendererReady, TimeSpan.FromSeconds(45)).ConfigureAwait(true);
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_DEMOS"})""").ConfigureAwait(true);
+                JsonElement unknownDemos = (await WaitForMessageTypeAsync(page, ComposerMessageTypes.Demos, TimeSpan.FromSeconds(5)).ConfigureAwait(true)).GetProperty("payload");
+                Assert.Equal(5, unknownDemos.GetArrayLength());
+
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"GET_COMPONENT_USAGES"})""").ConfigureAwait(true);
+                JsonElement unknownUsages = (await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true)).GetProperty("payload");
+                Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, unknownUsages.EnumerateObject().Count());
+                Assert.False(unknownUsages.TryGetProperty("MetricCard", out _));
+                Assert.False(unknownUsages.TryGetProperty("RatingBar", out _));
 
                 // Off-screen below-the-fold iframe still emits RENDER_SUCCESS + SURFACE_RESIZE within 8s (REQ-BRG-2..3).
                 await page.GotoAsync(server.OffscreenHarnessUrl, new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);

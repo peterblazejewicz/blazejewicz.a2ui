@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj" />
+    <ProjectReference Include="../A2Ui.CustomCatalog.Sample.Blazor/A2Ui.CustomCatalog.Sample.Blazor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
