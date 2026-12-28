@@ -122,6 +122,7 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                     () => {
                         for (const video of document.querySelectorAll('video')) {
                             video.pause();
+                            video.removeAttribute('controls');
                             video.preload = 'none';
                             video.removeAttribute('src');
                             video.load();
@@ -129,6 +130,7 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                     }
                     """
                 ).ConfigureAwait(true);
+                await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(page).ConfigureAwait(true);
 
                 bool composerLoaded = false;
                 foreach ((string preset, string mode, string key) in activeCells)
