@@ -186,11 +186,11 @@ description: "Task list for DX Inner Loop, Symmetric Galleries, Local Composer, 
 
 **Purpose**: Final documentation sync, full end-to-end validation across all tiers, and final review
 
-- [ ] T059 [P] Update `docs/composer-dx.md` and `CHANGELOG.md` (`Unreleased`) to document `tools/composer-dev.mjs`, `tools/pack.ps1`, static `/playground/`, same-origin `/composer/`, and native gzip WASM loading
-- [ ] T060 Run all validation scenarios in `specs/007-dx-inner-loop-composer-and-pages/quickstart.md` including `node tools/verify-real-composer.mjs` against the cached `.composer-src/` and published WASM Composer hosts
-- [ ] T061 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) and `Layer=PagesStaticSite` pass with zero warnings and zero edits to read-only upstream files (`specification/`, `catalogs/basic/v1/`, `conformance/`)
-- [ ] T062 Review gate (Polish): fresh-context read-only review (`code-reviewer` running `code-review-and-quality` plus `cupid-reviewer`) of the Phase 8 diff against `T059`–`T061` and `.specify/memory/constitution.md`; fix blocking findings and re-run `T061`
-- [ ] T063 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only Phase 8 files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T059 [P] Update `docs/composer-dx.md` and `CHANGELOG.md` (`Unreleased`) to document `tools/composer-dev.mjs`, `tools/pack.ps1`, static `/playground/`, same-origin `/composer/`, and native gzip WASM loading
+- [X] T060 Run all validation scenarios in `specs/007-dx-inner-loop-composer-and-pages/quickstart.md` including `node tools/verify-real-composer.mjs` against the cached `.composer-src/` and published WASM Composer hosts
+- [X] T061 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) and `Layer=PagesStaticSite` pass with zero warnings and zero edits to read-only upstream files (`specification/`, `catalogs/basic/v1/`, `conformance/`)
+- [X] T062 Review gate (Polish): fresh-context read-only review (`code-reviewer` running `code-review-and-quality` plus `cupid-reviewer`) of the Phase 8 diff against `T059`–`T061` and `.specify/memory/constitution.md`; fix blocking findings and re-run `T061`
+- [X] T063 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only Phase 8 files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 ---
 

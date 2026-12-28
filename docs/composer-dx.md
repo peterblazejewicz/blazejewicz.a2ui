@@ -2,7 +2,7 @@
 
 This guide covers optional local setup for previewing the standalone Blazor and Avalonia WebAssembly hosts (`samples/A2Ui.Blazor.Composer.Host` and `samples/A2Ui.Avalonia.Composer.Host`) inside [A2UI Composer](https://github.com/a2ui-project/composer).
 
-> **Pure-.NET core builds:** Building `A2Ui.slnx`, running `tools/A2Ui.TokenGen`, and running Tier 0/1 verification (`tools/verify.ps1` / `tools/verify.sh`) require **zero Node.js dependency**. Node.js is needed only for optional Layer 4 verification against upstream `a2ui-project/composer`.
+> **Pure-.NET core builds:** Building `A2Ui.slnx`, running `tools/A2Ui.TokenGen`, and running Tier 0/1 verification (`tools/verify.ps1` / `tools/verify.sh`) require **zero Node.js dependency**. Node.js `24` + Corepack is needed only for optional local real Composer (`tools/composer-dev.mjs`), Pages Composer bundling (`--build-composer` / `-BuildComposer`), and Layer 4 verification against upstream `a2ui-project/composer`.
 
 ---
 
@@ -40,22 +40,43 @@ Serve with `application/wasm` MIME type, Brotli `.br` sidecars, and strict CSP (
 
 ---
 
-## 3. Theme Presets (`?preset=`) and Custom Theme Swapping
+## 3. Theme Presets (`?preset=`), Opt-In Custom Catalog (`?catalog=sample`), and Custom Theme Swapping
 
-Append `?preset=` alongside `?origin=` (query key is exact-case `preset`; value is case-insensitive):
+Append `?preset=` and/or `?catalog=` alongside `?origin=` (query keys are exact-case; values are trimmed and case-insensitive):
 
-| URL Query | Active Preset | Behavior |
-|-----------|---------------|----------|
+| URL Query | Active Setting | Behavior |
+|-----------|----------------|----------|
 | *(omitted)*, `?preset=fluent2`, or unrecognized | `fluent2` *(default)* | Fluent 2 default tokens only (`a2ui-composer.css` is not downloaded on Blazor) |
 | `?preset=composer` | `composer` | Applies A2UI Composer parity overlay (`@layer a2ui.composer` on Blazor; `A2UiComposerStyles` on Avalonia) |
+| `?catalog=sample` | Sample custom catalog | Opt-in registration of `A2Ui.CustomCatalog.Sample` (`MetricCard`, `RatingBar`, plus `"Custom Metrics Catalog"` demo; Blazor also injects `sample-custom-catalog.css`) |
+| *(omitted)* or unrecognized `?catalog=` | Basic Catalog `v1` *(default)* | Strictly Basic Catalog `v1` (18 components, 5 demos) within Layer 3 Brotli budgets |
 
-`?preset=` is orthogonal to Composer's runtime `SET_THEME` (`light`/`dark`) toggle and preserves `?origin=...`.
+`?preset=` and `?catalog=` are orthogonal to Composer's runtime `SET_THEME` (`light`/`dark`) toggle and preserve `?origin=...`.
 
 For swapping in a consumer-specific Blazor CSS stylesheet or Avalonia `ResourceDictionary` (`UseDefaultStyles = false`) when previewing inside Composer, see [`docs/theming.md`](theming.md).
 
 ---
 
-## 4. Chrome 142+ Local Network Access Prompts
+## 4. One-Command Local Real A2UI Composer (`tools/composer-dev.mjs`)
+
+For inner-loop development against the real pinned `a2ui-project/composer` on one loopback origin (`http://127.0.0.1:4200`, zero Chrome Local Network Access prompts, zero `#allow-origin-btn` dialogs, zero API keys):
+
+```bash
+# Live dotnet watch proxy for both hosts (ports 5121 Blazor / 5122 Avalonia behind 4200)
+node tools/composer-dev.mjs --route /demos
+
+# Opt-in sample custom catalog (MetricCard + RatingBar)
+node tools/composer-dev.mjs --custom-catalog --route /gallery
+
+# Trimmed Release publish verification
+node tools/composer-dev.mjs --published --route /demos
+```
+
+Flags: `--renderer blazor|avalonia|both` (default `both`), `--port <n>` (default `4200`), `--published`, `--custom-catalog`, `--route /demos|/gallery` (default `/demos`), `--no-open`, and `--help`/`-h`. On first run the script clones and builds pinned `a2ui-project/composer` into gitignored `.composer-src/` using Node `24` + Corepack (`yarn 4.5.0`) and stamps `.composer-src/.a2ui-built-sha`; repeat startups skip Composer clone/build (starting in under 1 second with `--published`; watch mode additionally waits for `dotnet watch` to bind ports `5121`/`5122`).
+
+---
+
+## 5. Chrome 142+ Local Network Access Prompts
 
 Chrome 142+ enforces Local Network Access (`loopback-network`) permission checks when a public HTTPS origin (`https://a2ui-project.github.io/composer/`) connects to or embeds a local loopback renderer host (`http://localhost` / `http://127.0.0.1`):
 
@@ -64,9 +85,9 @@ Chrome 142+ enforces Local Network Access (`loopback-network`) permission checks
 
 ---
 
-## 5. Layer 4 Verification Against Pinned `a2ui-project/composer`
+## 6. Layer 4 Verification Against Pinned `a2ui-project/composer`
 
-Clone and build the pinned commit (`00a78e471b002deb2c9fa6a4e3e8fdc3db7deeee`, Yarn `4.5.0`) recorded in `tests/composer-pin.json`, then run:
+Clone and build the pinned commit (`00a78e471b002deb2c9fa6a4e3e8fdc3db7deeee`, Yarn `4.5.0`) recorded in `tests/composer-pin.json` (or reuse `.composer-src/` created by `node tools/composer-dev.mjs` above), then run:
 
 ```bash
 nvm use
@@ -82,45 +103,49 @@ The script verifies both Blazor and Avalonia renderers in headless Chromium acro
 
 ---
 
-## 6. Hosted GitHub Pages Showcase
+## 7. Hosted GitHub Pages Showcase
 
-A zero-install static showcase is assembled by `tools/assemble-pages.sh` / `tools/assemble-pages.ps1` (zero Node.js dependency) and deployed via `.github/workflows/pages.yml` on pushes to `main` and manual `workflow_dispatch` runs:
+A zero-install static showcase is assembled by `tools/assemble-pages.sh` / `tools/assemble-pages.ps1` and deployed via `.github/workflows/pages.yml` on pushes to `main` and manual `workflow_dispatch` runs. Pure-.NET local assembly works without Node.js on a clean checkout (`tools/assemble-pages.ps1` stays Node-free even with a cached Composer build; `tools/assemble-pages.sh` uses `node -e` for GA4 stripping when a Composer dist is included). Pass `--build-composer` / `-BuildComposer` (or `--composer-dist <dir>` / `-ComposerDist <dir>`) to include same-origin `/composer/` (built with `--base-href=<base_path>/composer/ --output-path=dist/a2ui-composer-pages` so local `.composer-src/shell/dist/a2ui-composer/browser` stays untouched). Additional flags: `--output`/`-Output`, `--base-url`/`-BaseUrl`, and `--skip-publish`/`-SkipPublish`.
 
 - **Landing page:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/)
-- **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
-- **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
-- **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
-- **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
+- **Same-origin A2UI Composer:** [`/composer/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/) (GA4-stripped, `404.html` SPA fallback)
+- **Standalone Blazor Playground:** [`/playground/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/playground/) (strict `<meta>` CSP, static `examples.json`, `#payload=` repro links)
+- **Blazor WASM — Fluent 2 (default):** [Open in same-origin Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
+- **Blazor WASM — Composer parity:** [Open in same-origin Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
+- **Avalonia WASM — Fluent 2 (default):** [Open in same-origin Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
+- **Avalonia WASM — Composer parity:** [Open in same-origin Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
 - **Basic Catalog v1 schema:** [`catalogs/basic/v1/catalog.json`](https://peterblazejewicz.github.io/blazejewicz.a2ui/catalogs/basic/v1/catalog.json)
 
 ### GitHub Pages static-hosting constraints
 
 - **No custom HTTP response headers:** GitHub Pages cannot emit HTTP `Content-Security-Policy`, `frame-ancestors`, `Cross-Origin-Opener-Policy` (`COOP`), or `Cross-Origin-Embedder-Policy` (`COEP`). Both hosts stay single-threaded (no `SharedArrayBuffer`) and enforce strict CSP via a `<meta http-equiv="Content-Security-Policy">` tag that omits `frame-ancestors` (invalid in `<meta>` tags).
-- **Origin isolation without `frame-ancestors`:** The assembly step overwrites published `_site/{blazor,avalonia}-composer/composer-config.json` to `{"allowedOrigins":["https://a2ui-project.github.io"]}` (and removes stale `.br`/`.gz` sidecars for that file), while source `wwwroot/composer-config.json` files keep loopback origins for local development. `a2ui-composer-bridge.js` rejects non-allowlisted parent origins with zero outbound responses.
-- **No server-side `.br` header rewriting:** Plain static files are served without rewriting requests to `.br` sidecars with `Content-Encoding: br`. Milestone 4 ships plain uncompressed static delivery (relying on GitHub Pages CDN transport compression where provided) and defers any custom client-side ES module Brotli loader to a follow-up if live load times warrant it.
-- **`.nojekyll` required:** An empty `.nojekyll` file is placed at `_site/` root so Jekyll does not strip underscore-prefixed `_framework/` and `_content/` directories.
+- **Origin isolation without `frame-ancestors`:** The assembly step writes published `_site/{blazor,avalonia}-composer/composer-config.json` with both the Pages origin and `https://a2ui-project.github.io` (and removes stale `.br`/`.gz` sidecars for that file), while source `wwwroot/composer-config.json` files keep loopback origins for local development. `a2ui-composer-bridge.js` rejects non-allowlisted parent origins with zero outbound responses.
+- **Native `DecompressionStream("gzip")` boot loader:** Both hosts detect direct top-level navigation (`globalThis.parent === globalThis`) to show a lightweight `#a2ui-standalone-notice` linking to `../composer/` and `../playground/` without booting WASM. When framed on a plain static host that does not negotiate `br`/`gzip`, external boot modules (`js/host-boot.js` on Blazor, `main.js` on Avalonia) fetch existing `.gz` framework assets through browser-native `DecompressionStream("gzip")` (zero third-party decoder JS, preserving `"application/wasm"` for `WebAssembly.instantiateStreaming()` and keeping script/config entries as URL strings). Assembly purges `.br` sidecars and stale `dotnet.native.*.wasm` files so each host ships exactly one fingerprint set.
+- **Auto-stamped version & `.nojekyll`:** `tools/assemble-pages.{ps1,sh}` stamps `<VersionPrefix>` from `Directory.Build.props` into `{{VERSION}}` in `_site/index.html` and emits an empty `.nojekyll` file at `_site/` root.
 
 ### Measured cold-start payload sizes
 
-Uncompressed totals are measured under plain static serving (`PlainStaticSiteServer`, `0` custom headers, `0` Brotli responses) by `GitHubPagesStaticSiteE2eTests` (`Layer=PagesStaticSite`). Existing Layer 3 Brotli-compressed budgets remain enforced separately:
+Plain-static gzip transfer totals are measured under `PlainStaticSiteServer` (`0` custom headers, `0` Brotli responses) by `GitHubPagesStaticSiteE2eTests` (`Layer=PagesStaticSite`). Layer 3 Brotli-compressed budgets remain enforced separately:
 
-| Host | Route | Uncompressed Cold-Start (Plain Static) | Existing Layer 3 Brotli Budget |
-|------|-------|----------------------------------------|--------------------------------|
-| `A2Ui.Blazor.Composer.Host` | `/blazor-composer/` | `6,485,796` bytes (~6.19 MiB, `0` `.br` responses) | `< 2,240,049` bytes |
-| `A2Ui.Avalonia.Composer.Host` | `/avalonia-composer/` | `18,131,591` bytes (~17.29 MiB, `0` `.br` responses) | `< 5,423,711` bytes |
+| Host | Route | `_framework/` Gzip Cold-Start (Plain Static) | Existing Layer 3 Brotli Budget |
+|------|-------|----------------------------------------------|--------------------------------|
+| `A2Ui.Blazor.Composer.Host` | `/blazor-composer/` | `~2.75 MiB` (`55.5%` reduction vs. `~6.18 MiB` raw, `0` `.br`) | `< 2,240,049` bytes |
+| `A2Ui.Avalonia.Composer.Host` | `/avalonia-composer/` | `~6.92 MiB` (`59.9%` reduction vs. `~17.27 MiB` raw, `0` `.br`) | `< 5,423,711` bytes |
 
 ### Local assembly and smoke test
 
 ```powershell
-# PowerShell
-pwsh tools/assemble-pages.ps1 -Output _site
+# PowerShell (build tests & install Playwright Chromium once before --no-build)
+dotnet build tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release
+pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
+pwsh tools/assemble-pages.ps1 -Output _site -BuildComposer
 $env:A2UI_PAGES_SITE_DIR = (Resolve-Path _site).Path
 dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
 Remove-Item Env:A2UI_PAGES_SITE_DIR
 ```
 
 ```bash
-# Bash
-bash tools/assemble-pages.sh --output _site
+# Bash (omit --build-composer to assemble pure-.NET without Node.js)
+bash tools/assemble-pages.sh --output _site --build-composer
 A2UI_PAGES_SITE_DIR="$PWD/_site" dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
 ```
