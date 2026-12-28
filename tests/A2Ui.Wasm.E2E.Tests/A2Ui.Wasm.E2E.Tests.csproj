@@ -26,5 +26,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Composer/A2Ui.Composer.csproj" />
     <ProjectReference Include="../../src/A2Ui.Core/A2Ui.Core.csproj" />
+    <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
   </ItemGroup>
 </Project>

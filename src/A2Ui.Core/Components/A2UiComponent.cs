@@ -8,6 +8,11 @@ using Blazejewicz.A2Ui.Core.Validation;
 namespace Blazejewicz.A2Ui.Core.Components;
 
 /// <summary>
+/// Represents a component-specific child reference outside the standard <c>child</c> and <c>children</c> properties.
+/// </summary>
+internal readonly record struct AdditionalChildReference(string ChildId, string RelativePointerSegment);
+
+/// <summary>
 /// A2UI component in the flat adjacency list.
 /// Deserialized via <see cref="A2UiComponentConverter"/> supporting known Basic Catalog types
 /// plus <see cref="GenericComponent"/> for custom/multi-catalog components.
@@ -81,4 +86,68 @@ public abstract record A2UiComponent
     /// <summary>Captures any unrecognized JSON properties for forward compatibility.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? ExtensionData { get; init; }
+
+    // ── Polymorphic traversal hooks ───────────────────────────────────────
+
+    /// <summary>
+    /// Enumerates all <see cref="DynamicValue"/> instances owned by this component, including
+    /// common fields (<see cref="Text"/>, <see cref="Label"/>, <see cref="Checks"/>, <see cref="Accessibility"/>)
+    /// and component-specific dynamic values.
+    /// </summary>
+    internal IEnumerable<DynamicValue> EnumerateDynamicValues()
+    {
+        if (this.Text is not null)
+        {
+            yield return this.Text;
+        }
+
+        if (this.Label is not null)
+        {
+            yield return this.Label;
+        }
+
+        if (this.Checks is { } checks)
+        {
+            foreach (CheckRule check in checks)
+            {
+                if (check.Condition is not null)
+                {
+                    yield return check.Condition;
+                }
+            }
+        }
+
+        if (this.Accessibility is { } accessibility)
+        {
+            if (accessibility.Label is not null)
+            {
+                yield return accessibility.Label;
+            }
+
+            if (accessibility.Description is not null)
+            {
+                yield return accessibility.Description;
+            }
+
+            if (accessibility.Hidden is not null)
+            {
+                yield return accessibility.Hidden;
+            }
+        }
+
+        foreach (DynamicValue value in this.EnumerateComponentDynamicValues())
+        {
+            yield return value;
+        }
+    }
+
+    /// <summary>
+    /// Enumerates component-specific <see cref="DynamicValue"/> instances for validation.
+    /// </summary>
+    private protected virtual IEnumerable<DynamicValue> EnumerateComponentDynamicValues() => [];
+
+    /// <summary>
+    /// Enumerates component-specific child component references outside <see cref="Child"/> and <see cref="Children"/>.
+    /// </summary>
+    internal virtual IEnumerable<AdditionalChildReference> EnumerateAdditionalChildIds() => [];
 }
