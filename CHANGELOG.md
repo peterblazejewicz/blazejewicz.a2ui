@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+Lock-step release for `lock-step:a2ui` (`AgUi.Protocol`, `A2Ui.Core`, `A2Ui.AgUi`, `A2Ui.Avalonia`, `A2Ui.Blazor`). Preview Composer packages (`A2Ui.Composer`, `A2Ui.Composer.Blazor`, `A2Ui.Composer.Avalonia`) remain independent at `0.2.0-preview.1` outside `lock-step:a2ui`.
+
+### Added
+- **30/30 upstream core conformance closure & completeness guard:** Executed all remaining core suites via YAML-driven `ConformanceYamlLoader` (`YamlDotNet`, `MaxDepth = 128`) — `data_model.yaml` (52 cases in `ConformanceDataModelTests`) and `adapter_conformance.yaml` (22 cases in `ConformanceAdapterTests`) — added `ArchitectureInvariantTests.ConformanceCoreSuites_AllYamlFilesAreWiredToTestRunners` to ensure every `conformance/core/*.yaml` file stays wired, and added cross-renderer `AdapterConformanceParityContractSuite` across Avalonia and Blazor.
+- **Opt-in permissive `v1.0` adapter mode:** Added `V10VersionAdapter(bool strictMode)` / `StrictMode` (default `true`; `false` drops `createSurface.theme`), `VersionAdapterFactory.GetAdapter(..., bool strictMode)`, and `SurfaceManagerOptions.StrictMode` routing through instance `SurfaceManager.Process` / `TryProcess`.
+- **`DataModel` reactivity & safety:** Implemented `IDisposable`, `Subscribe(string path, Action<JsonElement?> listener)`, `TryGetValue(string path, out JsonElement value)` (treating absent and `null`-padded sparse slots as absent), canonical pointer normalization (`internal static DataModel.NormalizePointer`), segment-boundary structural diffing, and rejection of forbidden segments (`__proto__`, `constructor`, `prototype`) with `JsonException` across `Apply`, `Delete`, `TryGetValue`, `Subscribe`, and internal `ResolvePath`.
+- **Custom `@catalogId` authoring DX & dogfood sample:** Added version-aware AOT-safe `GenericComponent.TryGetDynamicValue` / `TryGetAction` / `TryGetString` / `TryGetDouble` / `TryGetInt32` / `TryGetBoolean` and `DynamicValue.BindingPath`; added Avalonia `IRenderContext.ProtocolVersion`, `EvaluationContext`, and `DispatchAction(A2UiComponent, ComponentAction)` (preserving `component.CatalogId`); added `CatalogRegistryBuilder<TEntry>.Register(catalogId, entry, protocolVersion)` and `A2UiBlazorCatalogBuilderExtensions` (`Register<TComponent>`, `RegisterOrReplace<TComponent>`, `Register(string, RenderFragment<A2UiComponentContext>)`); added the non-packable zero-`InternalsVisibleTo` sample `samples/A2Ui.CustomCatalog.Sample/` (`MetricCard`, `RatingBar`) with `CustomCatalogContractSuite` and `CustomCatalogComposerTests`; and published [`docs/custom-catalogs.md`](docs/custom-catalogs.md).
+- **Shared error codes:** Added `A2UiErrorCodes.UnknownComponentType` and `A2UiErrorCodes.CyclicReference`.
+
+### Changed
+- **Additive multi-catalog merging with frozen snapshots:** Repeated `RegisterCatalog` calls for the same `catalogId` on `CatalogRegistryBuilder<TEntry>`, `A2UiAvaloniaOptions`, and `A2UiBlazorOptions` now merge entries additively (throwing on protocol-version mismatch or duplicate component type without partial mutation on collision), and `Populate` copies and freezes each sub-catalog snapshot so post-`Build()` reuse cannot mutate built registries.
+- **Adapter conformance refinements:** `BuiltInFunctions.OpenUrl` emits `A2UiErrorCodes.ExpressionError` on denied user activation with `userActivation` propagated through `ActionDispatcher.Dispatch`, `IA2UiEvaluationContext.InvokeActionFunction`, and nested `SurfaceEvaluationSession` argument evaluation; `CheckEvaluationResult` preserves `Code`; and `AccessibilityProjection` falls back to a direct single-child `TextComponent`'s text label.
+- **Upstream sync audit (clean no-op):** Audited all 9 curated upstream paths against `a2ui-project/a2ui` `main` at commit `929c45e` (past `dcc9f182`) with zero diffs under `specification/`, `catalogs/basic/v1/`, and `conformance/`.
+- **Central Package Management alignment:** Aligned `Microsoft.Extensions.DependencyInjection` from `10.0.14` to `10.0.16` in `Directory.Packages.props` to match `Microsoft.AspNetCore.Components.Web 10.0.16` when referencing both renderers from the same project.
+
+### Fixed
+- **Avalonia `A2UiComposerHost.SyncSurfaces` attachment ordering:** Added newly created `A2UiSurface` instances to `this._surfacePanel.Children` before assigning `host.Surface = surface` so inherited `HostServices` is available when custom catalogs initialize.
+
 ## [0.2.0-preview.1] - 2026-12-27 *(preview Composer packages only)*
 
 Independent preview release for `Blazejewicz.A2Ui.Composer`, `Blazejewicz.A2Ui.Composer.Blazor`, and `Blazejewicz.A2Ui.Composer.Avalonia` (outside `lock-step:a2ui`; core `lock-step:a2ui` packages remain at `0.5.0`).

@@ -41,7 +41,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
     * `A2Ui.Composer/` (`Blazejewicz.A2Ui.Composer`): Iframe bridge contract, `ComposerBridgeSession`, `A2UiComposerOptions`, and origin-checked JS transport (`Js/a2ui-composer-bridge.js`) (`net10.0`).
     * `A2Ui.Composer.Blazor/` (`Blazejewicz.A2Ui.Composer.Blazor`): Blazor `IJSRuntime` transport and `<A2UiComposerHost>` component (`net10.0`).
     * `A2Ui.Composer.Avalonia/` (`Blazejewicz.A2Ui.Composer.Avalonia`): Avalonia WASM `[JSImport]` transport and `A2UiComposerHost` view (`net10.0`).
-* `tests/`: Automated test projects (7 runnable in `A2Ui.slnx`, 1 runnable in `A2Ui.Wasm.slnx`) and shared non-test libraries (2).
+* `tests/`: Automated test projects and shared non-test libraries (see `A2Ui.slnx` and `A2Ui.Wasm.slnx` for live inventories and counts).
   * `A2Ui.Core.Tests/`: Unit tests and telemetry scenario tests for core functionality (`net10.0`).
   * `AgUi.Protocol.Tests/`: Unit tests for AG-UI streaming and accumulator logic (`net10.0`).
   * `A2Ui.AgUi.Tests/`: Unit, lifecycle, and telemetry tests for `AgentEventBridge` using a deterministic fake `IUiDispatcher` (`net10.0`).
@@ -56,13 +56,14 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
   * `A2Ui.Avalonia.Gallery/`: Offline specification replay gallery with 79 examples across `v0.9`, `v0.9.1`, and `v1.0` (`net10.0`).
   * `A2Ui.Avalonia.Shell/`: Connected desktop client communicating with A2A agents over JSON-RPC via `A2A.V0_3` (`1.0.0-preview4`) (`net10.0`).
   * `A2Ui.Blazor.Gallery/` & `A2Ui.Blazor.Gallery.Client/`: Blazor Web App gallery sample supporting `/server` (`InteractiveServer`), `/wasm` (`InteractiveWebAssembly`), `/auto` (`InteractiveAuto`), and `/wasm-stream` over the 79 golden examples with strict CSP headers (`net10.0`).
+  * `A2Ui.CustomCatalog.Sample/`: Non-packable (`<IsPackable>false</IsPackable>`), zero-`InternalsVisibleTo` 2-component custom `@catalogId` dogfood sample (`MetricCard`, `RatingBar`) for Avalonia, Blazor, and Composer (`net10.0`, in `A2Ui.slnx`).
   * `A2Ui.Blazor.Composer.Host/`: Standalone static Blazor WebAssembly host for A2UI Composer (`net10.0`, in `A2Ui.Wasm.slnx`).
   * `A2Ui.Avalonia.Composer.Host/`: Standalone static Avalonia WebAssembly host for A2UI Composer (`net10.0-browser`, in `A2Ui.Wasm.slnx`; requires `wasm-tools-net10`).
-* `A2Ui.slnx` / `A2Ui.Wasm.slnx`: Main solution (21 projects) and isolated WASM host/E2E solution (3 WASM-specific projects plus referenced libraries).
+* `A2Ui.slnx` / `A2Ui.Wasm.slnx`: Authoritative plain-XML project inventories and counts for the main solution and the isolated WASM host/E2E solution.
 * `tools/pack.sh`: Lockstep NuGet packaging script for the `lock-step:a2ui` train supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
 * `tools/verify.ps1` & `tools/verify.sh`: Single-command verification gates running format verification, Release build, and Tier 0/1 tests (with optional `-E2E`/`--e2e` and `-Wasm`/`--wasm` flags).
 * `.githooks/pre-commit`: Opt-in staged-copy check blocking commits when a staged build input also has unstaged working-tree edits (enable per clone via `git config core.hooksPath .githooks`).
-* `README.md`, `CHANGELOG.md`, `TELEMETRY.md`: Architecture overview, changelog, and observability reference.
+* `README.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Architecture overview, changelog, observability reference, and guides (`docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`).
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
 * `catalogs/basic/v1/`: v1.0 Basic Catalog specification and golden example payloads.
 * `conformance/`: Upstream conformance schema and test suites (`core/`, `e2e/`, `adapter/markdown_subset.yaml`).
@@ -75,7 +76,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 All projects in this repository build on the .NET 11 SDK (`11.0.101` via `global.json`) and target .NET 10 LTS exclusively:
 
 * Solution format: Microsoft Solution File (`A2Ui.slnx` and `A2Ui.Wasm.slnx`).
-* Target frameworks: `A2Ui.slnx` contains 21 projects (`8 src/`, `9 tests/` [7 runnable + 2 shared non-test libraries], `4 samples/`) targeting .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs). `A2Ui.Wasm.slnx` isolates the standalone WASM Composer host projects (`A2Ui.Blazor.Composer.Host` on `net10.0`, `A2Ui.Avalonia.Composer.Host` on `net10.0-browser`, requiring `wasm-tools-net10`) and `A2Ui.Wasm.E2E.Tests` (`net10.0`) alongside their referenced `src/` libraries.
+* Target frameworks: Defer live project counts and inventories to `A2Ui.slnx` and `A2Ui.Wasm.slnx`. Projects in `A2Ui.slnx` target .NET 10 (`net10.0`) exclusively using C# 14 language version (built and tested with the .NET 11.0.101 SDK; no `.NET 11`-only runtime APIs). `A2Ui.Wasm.slnx` isolates the standalone WASM Composer host projects (`A2Ui.Blazor.Composer.Host` on `net10.0`, `A2Ui.Avalonia.Composer.Host` on `net10.0-browser`, requiring `wasm-tools-net10`) and `A2Ui.Wasm.E2E.Tests` (`net10.0`) alongside their referenced `src/` libraries.
 * Central Package Management (CPM): Dependencies and package versions are managed centrally in `Directory.Packages.props`. Do not declare package versions in individual `.csproj` files.
 * Build and packaging settings: Shared build configuration in `Directory.Build.props` enforces `Nullable` reference types, `TreatWarningsAsErrors=true`, `EnforceCodeStyleInBuild=true`, and lockstep `0.x` versioning (`VersionPrefix` + `VersionSuffix`). `Directory.Build.targets` applies `lock-step:<train>` tagging and exact `[version]` intra-repository `<ProjectReference>` pinning in generated `.nuspec` files only when `<LockStepTrain>` is set (`a2ui`); preview Composer packages omit `<LockStepTrain>`.
 * Testing platform: Tests run on the Microsoft Testing Platform (MTP) with xUnit v3.
