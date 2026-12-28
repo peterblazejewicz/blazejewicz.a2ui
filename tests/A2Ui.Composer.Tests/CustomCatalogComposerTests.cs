@@ -90,7 +90,7 @@ public sealed class CustomCatalogComposerTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)
         {
-            string candidate = Path.Combine(dir.FullName, "samples", "A2Ui.CustomCatalog.Sample", "Blazor");
+            string candidate = Path.Combine(dir.FullName, "samples", "A2Ui.CustomCatalog.Sample.Blazor", "Blazor");
             if (Directory.Exists(candidate))
             {
                 return candidate;
@@ -99,7 +99,7 @@ public sealed class CustomCatalogComposerTests
             dir = dir.Parent;
         }
 
-        throw new InvalidOperationException("Could not locate samples/A2Ui.CustomCatalog.Sample/Blazor directory.");
+        throw new InvalidOperationException("Could not locate samples/A2Ui.CustomCatalog.Sample.Blazor/Blazor directory.");
     }
 
     [AvaloniaFact]

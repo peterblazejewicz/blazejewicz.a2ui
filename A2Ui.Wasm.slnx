@@ -10,6 +10,9 @@
   <Folder Name="/samples/">
     <Project Path="samples/A2Ui.Avalonia.Composer.Host/A2Ui.Avalonia.Composer.Host.csproj" />
     <Project Path="samples/A2Ui.Blazor.Composer.Host/A2Ui.Blazor.Composer.Host.csproj" />
+    <Project Path="samples/A2Ui.CustomCatalog.Sample/A2Ui.CustomCatalog.Sample.csproj" />
+    <Project Path="samples/A2Ui.CustomCatalog.Sample.Avalonia/A2Ui.CustomCatalog.Sample.Avalonia.csproj" />
+    <Project Path="samples/A2Ui.CustomCatalog.Sample.Blazor/A2Ui.CustomCatalog.Sample.Blazor.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />

@@ -2,7 +2,10 @@
 
 `Blazejewicz.A2Ui` supports extending the 18 Basic Catalog `v1` components with domain-specific custom components on mixed `v1.0` surfaces using strictly public, AOT-compatible APIs (zero `InternalsVisibleTo` shortcuts, zero reflection, zero inline styles or `MarkupString` on Blazor).
 
-See the complete runnable 2-component dogfood sample in [samples/A2Ui.CustomCatalog.Sample/](../samples/A2Ui.CustomCatalog.Sample/).
+See the complete runnable 2-component dogfood sample split by renderer boundary:
+- Core schema, models, and Composer metadata: [samples/A2Ui.CustomCatalog.Sample/](../samples/A2Ui.CustomCatalog.Sample/)
+- Avalonia adapter: [samples/A2Ui.CustomCatalog.Sample.Avalonia/](../samples/A2Ui.CustomCatalog.Sample.Avalonia/)
+- Blazor adapter: [samples/A2Ui.CustomCatalog.Sample.Blazor/](../samples/A2Ui.CustomCatalog.Sample.Blazor/)
 
 ## 1. Author `catalog.json`
 
@@ -91,7 +94,7 @@ Keep Razor components strictly CSP-safe:
 - Zero `MarkupString`
 - Zero inline `style="..."` attributes
 - Zero inline `<script>` tags
-- Style numeric/stateful visuals (such as active rating stars) with semantic HTML (`<button aria-pressed="...">`) and external CSS classes (`wwwroot/css/sample-custom-catalog.css`).
+- Style numeric/stateful visuals (such as active rating stars) with semantic HTML (`<button aria-pressed="...">`) and external CSS classes (`_content/A2Ui.CustomCatalog.Sample.Blazor/css/sample-custom-catalog.css`).
 
 Register using `A2UiBlazorCatalogBuilderExtensions` (`Register<TComponent>`, `RegisterOrReplace<TComponent>`, `Register(string, RenderFragment<A2UiComponentContext>)`):
 

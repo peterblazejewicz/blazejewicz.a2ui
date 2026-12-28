@@ -32,5 +32,6 @@
     <ProjectReference Include="../../src/A2Ui.Core/A2Ui.Core.csproj" />
     <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
     <ProjectReference Include="../../tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj" />
+    <ProjectReference Include="../../samples/A2Ui.Gallery.Shared/A2Ui.Gallery.Shared.csproj" />
   </ItemGroup>
 </Project>

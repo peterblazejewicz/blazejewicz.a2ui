@@ -31,7 +31,7 @@
     <ProjectReference Include="../../src/A2Ui.AgUi/A2Ui.AgUi.csproj" />
     <ProjectReference Include="../../samples/A2Ui.Avalonia.Gallery/A2Ui.Avalonia.Gallery.csproj" />
     <ProjectReference Include="../../samples/A2Ui.Avalonia.Shell/A2Ui.Avalonia.Shell.csproj" />
-    <ProjectReference Include="../../samples/A2Ui.CustomCatalog.Sample/A2Ui.CustomCatalog.Sample.csproj" />
+    <ProjectReference Include="../../samples/A2Ui.CustomCatalog.Sample.Avalonia/A2Ui.CustomCatalog.Sample.Avalonia.csproj" />
     <ProjectReference Include="../A2Ui.Renderer.ContractTests/A2Ui.Renderer.ContractTests.csproj" />
     <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
   </ItemGroup>

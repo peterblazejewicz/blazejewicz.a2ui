@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Blazejewicz.A2Ui.Gallery.Shared</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/A2Ui.Core/A2Ui.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource
+      Include="../../catalogs/basic/v1/catalog.json"
+      LogicalName="Blazejewicz.A2Ui.Gallery.Shared.catalog.v1.json"
+    />
+  </ItemGroup>
+  <!-- Spec JSON files: legacy v0.9/v0.9.1 preserved locally; v1.0 linked from catalogs/basic/v1 -->
+  <ItemGroup>
+    <Content
+      Include="../../tests/fixtures/legacy-examples/v0_9/minimal/*.json"
+      Link="Specs/minimal/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../tests/fixtures/legacy-examples/v0_9_1/basic/*.json"
+      Exclude="../../tests/fixtures/legacy-examples/v0_9_1/basic/00_*.json"
+      Link="Specs/basic/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../catalogs/basic/v1/examples/*.json"
+      Exclude="../../catalogs/basic/v1/examples/scaffold-*.json"
+      Link="Specs/v1_0/basic/%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+</Project>

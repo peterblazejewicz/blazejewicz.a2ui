@@ -407,6 +407,9 @@ $RECYCLE.BIN/
 # Assembled static GitHub Pages showcase
 /_site/
 
+# Locally cached pinned a2ui-project/composer clone
+/.composer-src/
+
 # Spec Kit & Python script runtime artifacts
 __pycache__/
 *.pyc
