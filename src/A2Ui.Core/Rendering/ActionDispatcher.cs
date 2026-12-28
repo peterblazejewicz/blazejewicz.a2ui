@@ -24,7 +24,15 @@ public static class ActionDispatcher
     /// <param name="component">The component that triggered the action.</param>
     /// <param name="action">The action descriptor to validate and dispatch.</param>
     /// <param name="context">The evaluation context supplying resolution, dispatch, logging, and error reporting.</param>
-    public static void Dispatch(A2UiComponent component, ComponentAction action, IA2UiEvaluationContext context)
+    /// <param name="userActivation">
+    /// <see langword="true"/> when triggered by a user gesture; <see langword="false"/> when invoked programmatically.
+    /// </param>
+    public static void Dispatch(
+        A2UiComponent component,
+        ComponentAction action,
+        IA2UiEvaluationContext context,
+        bool userActivation = true
+    )
     {
         try
         {
@@ -84,7 +92,7 @@ public static class ActionDispatcher
             }
             else if (action.FunctionCall is { } fnCall)
             {
-                context.InvokeActionFunction(fnCall);
+                context.InvokeActionFunction(fnCall, userActivation);
             }
             else
             {

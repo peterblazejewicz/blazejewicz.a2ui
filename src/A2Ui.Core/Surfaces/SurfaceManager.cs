@@ -124,21 +124,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         string json,
         [NotNullWhen(true)] out A2UiOperation? operation,
         [NotNullWhen(false)] out A2UiDiagnostic? error
-    )
-    {
-        ArgumentNullException.ThrowIfNull(json);
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            return TryParse(doc.RootElement, out operation, out error);
-        }
-        catch (JsonException ex)
-        {
-            operation = null;
-            error = CreateValidationDiagnostic(ex, "", A2UiProtocolVersion.V10);
-            return false;
-        }
-    }
+    ) => TryParseWithStrictMode(json, strictMode: true, out operation, out error);
 
     /// <summary>
     /// Attempts to validate and adapt a JSON element envelope into an <see cref="A2UiOperation"/>
@@ -148,28 +134,14 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         JsonElement element,
         [NotNullWhen(true)] out A2UiOperation? operation,
         [NotNullWhen(false)] out A2UiDiagnostic? error
-    )
-    {
-        try
-        {
-            operation = Parse(element);
-            error = null;
-            return true;
-        }
-        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
-        {
-            operation = null;
-            error = CreateValidationDiagnostic(ex, element);
-            return false;
-        }
-    }
+    ) => TryParseWithStrictMode(element, strictMode: true, out operation, out error);
 
     /// <summary>
     /// Attempts to parse and process a raw JSON envelope string without throwing protocol or JSON exceptions.
     /// </summary>
     public A2UiProcessResult TryProcess(string json)
     {
-        if (!TryParse(json, out A2UiOperation? op, out A2UiDiagnostic? error))
+        if (!TryParseWithStrictMode(json, this._options.StrictMode, out A2UiOperation? op, out A2UiDiagnostic? error))
         {
             RecordActivityError(Activity.Current, error.Message, error.Cause);
             this.EmitDiagnostic(error);
@@ -184,7 +156,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
     /// </summary>
     public A2UiProcessResult TryProcess(JsonElement element)
     {
-        if (!TryParse(element, out A2UiOperation? op, out A2UiDiagnostic? error))
+        if (!TryParseWithStrictMode(element, this._options.StrictMode, out A2UiOperation? op, out A2UiDiagnostic? error))
         {
             RecordActivityError(Activity.Current, error.Message, error.Cause);
             this.EmitDiagnostic(error);
@@ -192,6 +164,48 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         }
 
         return this.TryProcess(op);
+    }
+
+    private static bool TryParseWithStrictMode(
+        string json,
+        bool strictMode,
+        [NotNullWhen(true)] out A2UiOperation? operation,
+        [NotNullWhen(false)] out A2UiDiagnostic? error
+    )
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return TryParseWithStrictMode(doc.RootElement, strictMode, out operation, out error);
+        }
+        catch (JsonException ex)
+        {
+            operation = null;
+            error = CreateValidationDiagnostic(ex, "", A2UiProtocolVersion.V10);
+            return false;
+        }
+    }
+
+    private static bool TryParseWithStrictMode(
+        JsonElement element,
+        bool strictMode,
+        [NotNullWhen(true)] out A2UiOperation? operation,
+        [NotNullWhen(false)] out A2UiDiagnostic? error
+    )
+    {
+        try
+        {
+            operation = VersionAdapterFactory.GetAdapter(element, strictMode).Adapt(element);
+            error = null;
+            return true;
+        }
+        catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
+        {
+            operation = null;
+            error = CreateValidationDiagnostic(ex, element);
+            return false;
+        }
     }
 
     /// <summary>
@@ -211,7 +225,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         A2UiOperation op;
         try
         {
-            var adapter = (V10VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.Version10);
+            var adapter = (V10VersionAdapter)VersionAdapterFactory.GetAdapter(A2UiProtocol.Version10, this._options.StrictMode);
             op = adapter.Adapt(message);
         }
         catch (A2UiMessageValidationException ex)
@@ -267,7 +281,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
         A2UiOperation op;
         try
         {
-            op = Parse(element);
+            op = VersionAdapterFactory.GetAdapter(element, this._options.StrictMode).Adapt(element);
         }
         catch (Exception ex) when (ex is A2UiMessageValidationException or JsonException)
         {

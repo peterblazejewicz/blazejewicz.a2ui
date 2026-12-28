@@ -239,6 +239,9 @@ public abstract record DynamicValue
     /// <summary>Casts to <see cref="PathValue"/> or returns null.</summary>
     public PathValue? AsPath => this as PathValue;
 
+    /// <summary>Gets the RFC 6901 JSON Pointer path when this value is a <see cref="PathValue"/>; otherwise <see langword="null"/>.</summary>
+    public string? BindingPath => this is PathValue p ? p.DataPath : null;
+
     /// <summary>Casts to <see cref="FunctionValue"/> or returns null.</summary>
     public FunctionValue? AsFunction => this as FunctionValue;
 

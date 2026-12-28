@@ -31,10 +31,19 @@ internal sealed class RenderContext(
     internal Control? UpdatingContainer { get; set; }
     internal string? ScopePrefix { get; } = scopePrefix;
     public Surface Surface => session.Surface;
+    public A2UiProtocolVersion ProtocolVersion => session.Surface.Version;
+    public IA2UiEvaluationContext? EvaluationContext => this;
     public ILogger? Logger => this._evaluationSession.Logger;
     public CancellationToken SurfaceCancellation => this._evaluationSession.SurfaceCancellation;
     public int? CollectionIndex => this._evaluationSession.CollectionIndex;
     public RpcHandler? RpcHandler => this._evaluationSession.RpcHandler;
+
+    public void DispatchAction(A2UiComponent component, ComponentAction action)
+    {
+        ArgumentNullException.ThrowIfNull(component);
+        ArgumentNullException.ThrowIfNull(action);
+        ActionDispatcher.Dispatch(component, action, this);
+    }
 
     public IRenderContext WithIndex(int index) =>
         new RenderContext(session, this._evaluationSession.WithIndex(index), cache, this.ScopePrefix, this.ActiveAncestors);

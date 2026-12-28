@@ -9,8 +9,19 @@ namespace Blazejewicz.A2Ui.Core.Versioning;
 /// <summary>
 /// Version adapter for A2UI v1.0 protocol payloads.
 /// </summary>
-public sealed class V10VersionAdapter : IVersionAdapter
+/// <param name="strictMode">
+/// When <see langword="true"/> (default), <c>createSurface.theme</c> is rejected with <c>VALIDATION_FAILED</c>.
+/// When <see langword="false"/>, <c>createSurface.theme</c> is accepted and dropped (<c>Theme = null</c>).
+/// </param>
+public sealed class V10VersionAdapter(bool strictMode) : IVersionAdapter
 {
+    /// <summary>Initializes a strict v1.0 version adapter (<see cref="StrictMode"/> = <see langword="true"/>).</summary>
+    public V10VersionAdapter()
+        : this(strictMode: true) { }
+
+    /// <summary>Gets whether strict v1.0 validation rejects <c>createSurface.theme</c>.</summary>
+    public bool StrictMode { get; } = strictMode;
+
     /// <inheritdoc />
     public string Version => A2UiProtocol.Version10;
 
@@ -32,7 +43,7 @@ public sealed class V10VersionAdapter : IVersionAdapter
 
         if (message.CreateSurface is { } cs)
         {
-            return MapCreateSurfaceOp(cs);
+            return this.MapCreateSurfaceOp(cs);
         }
 
         if (message.UpdateComponents is { } uc)
@@ -102,7 +113,7 @@ public sealed class V10VersionAdapter : IVersionAdapter
 
         if (root.TryGetProperty("createSurface", out var csElement) && csElement.ValueKind == JsonValueKind.Object)
         {
-            return MapCreateSurfaceOp(message.CreateSurface!, csElement);
+            return this.MapCreateSurfaceOp(message.CreateSurface!, csElement);
         }
 
         if (root.TryGetProperty("updateComponents", out var ucElement) && ucElement.ValueKind == JsonValueKind.Object)
@@ -144,9 +155,9 @@ public sealed class V10VersionAdapter : IVersionAdapter
         throw new A2UiMessageValidationException("No valid operation found in AgentToRendererMessage.");
     }
 
-    private static A2UiOperation.CreateSurface MapCreateSurfaceOp(CreateSurface cs, JsonElement csElement = default)
+    private A2UiOperation.CreateSurface MapCreateSurfaceOp(CreateSurface cs, JsonElement csElement = default)
     {
-        if (cs.Theme is { } themeEl && themeEl.ValueKind != JsonValueKind.Null)
+        if (this.StrictMode && cs.Theme is { } themeEl && themeEl.ValueKind != JsonValueKind.Null)
         {
             throw new A2UiMessageValidationException(
                 $"Property 'theme' is forbidden in v1.0 createSurface. [{A2UiErrorCodes.ValidationFailed}]"
@@ -155,7 +166,7 @@ public sealed class V10VersionAdapter : IVersionAdapter
 
         if (csElement.ValueKind == JsonValueKind.Object)
         {
-            if (csElement.TryGetProperty("theme", out var rawThemeEl) && rawThemeEl.ValueKind != JsonValueKind.Null)
+            if (this.StrictMode && csElement.TryGetProperty("theme", out var rawThemeEl) && rawThemeEl.ValueKind != JsonValueKind.Null)
             {
                 throw new A2UiMessageValidationException(
                     $"Property 'theme' is forbidden in v1.0 createSurface. [{A2UiErrorCodes.ValidationFailed}]"
@@ -164,17 +175,15 @@ public sealed class V10VersionAdapter : IVersionAdapter
 
             foreach (var prop in csElement.EnumerateObject())
             {
-                if (
-                    prop.Name
-                    is not (
-                        "surfaceId"
+                bool allowed = prop.Name
+                    is "surfaceId"
                         or "catalogId"
                         or "sendDataModel"
                         or "components"
                         or "dataModel"
                         or "metadata"
-                    )
-                )
+                    || (!this.StrictMode && prop.Name == "theme");
+                if (!allowed)
                 {
                     throw new A2UiMessageValidationException(
                         $"Unexpected property '{prop.Name}' in v1.0 createSurface."

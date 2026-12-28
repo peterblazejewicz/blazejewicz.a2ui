@@ -1,0 +1,25 @@
+@implements Blazejewicz.A2Ui.Blazor.IA2UiComponent
+@using Blazejewicz.A2Ui.Blazor.Components
+@using Blazejewicz.A2Ui.Core.Components
+
+@if (this.Model is { } model)
+{
+    <article class="sample-metric-card" data-trend="@model.Trend">
+        <h3 class="sample-metric-title">@(this.Context.Resolve(model.Title) ?? string.Empty)</h3>
+        <div class="sample-metric-value-row">
+            <span class="sample-metric-value">@(this.Context.Resolve(model.Value) ?? string.Empty)</span>
+            @if (model.Unit is not null && this.Context.Resolve(model.Unit) is { Length: > 0 } unit)
+            {
+                <span class="sample-metric-unit">@unit</span>
+            }
+        </div>
+        <span class="sample-metric-trend sample-metric-trend--@model.Trend">@model.Trend</span>
+        @if (!string.IsNullOrEmpty(model.ChildId) && this.Context.TryGetComponent(model.ChildId, out A2UiComponent? child) && child is not null)
+        {
+            var childCtx = this.Context.WithChild(child);
+            <div class="sample-metric-child">
+                <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+            </div>
+        }
+    </article>
+}

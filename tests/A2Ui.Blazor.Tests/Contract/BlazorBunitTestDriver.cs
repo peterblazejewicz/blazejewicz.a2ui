@@ -26,7 +26,7 @@ namespace Blazejewicz.A2Ui.Blazor.Tests.Contract;
 /// <see cref="IA2UiRendererTestDriver"/> implementation hosting <see cref="A2UiSurface"/>
 /// inside <c>bUnit</c> v2 <see cref="BunitContext"/>.
 /// </summary>
-public sealed class BlazorBunitTestDriver : IA2UiRendererTestDriver
+public sealed class BlazorBunitTestDriver(Action<A2UiBlazorOptions>? configureBlazor = null) : IA2UiRendererTestDriver
 {
     private const string InteropModulePath = "./_content/Blazejewicz.A2Ui.Blazor/js/a2ui-interop.js";
 
@@ -103,6 +103,8 @@ public sealed class BlazorBunitTestDriver : IA2UiRendererTestDriver
                 {
                     blazorOptions.MediaUrlPolicy = options.MediaUrlPolicy;
                 }
+
+                configureBlazor?.Invoke(blazorOptions);
             });
 
             SurfaceManager surfaceManager = bunitContext.Services.GetRequiredService<SurfaceManager>();

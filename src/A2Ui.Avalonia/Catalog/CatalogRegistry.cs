@@ -166,7 +166,18 @@ public sealed class CatalogRegistryBuilder(ILogger<CatalogRegistry>? logger = nu
         );
     }
 
-    /// <summary>Register a separate sub-catalog by catalog ID.</summary>
+    /// <summary>Register a catalog entry under a specific sub-catalog ID, creating or merging into that sub-catalog.</summary>
+    public CatalogRegistryBuilder Register(
+        string catalogId,
+        ICatalogEntry entry,
+        string? protocolVersion = null
+    )
+    {
+        this._inner.Register(catalogId, entry, protocolVersion);
+        return this;
+    }
+
+    /// <summary>Register or additively merge a separate sub-catalog by catalog ID.</summary>
     public CatalogRegistryBuilder RegisterCatalog(
         string catalogId,
         CatalogRegistry catalog,

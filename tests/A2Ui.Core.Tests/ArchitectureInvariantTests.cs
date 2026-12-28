@@ -476,6 +476,46 @@ public sealed partial class ArchitectureInvariantTests
             "Source Composer host configs must retain hosted and local loopback origins:\n" + string.Join('\n', violations));
     }
 
+    [Fact]
+    public void ConformanceCoreSuites_AllYamlFilesAreWiredToTestRunners()
+    {
+        string coreDir = Path.Combine(s_repoRoot, "conformance", "core");
+        Assert.True(Directory.Exists(coreDir), "Missing conformance/core directory.");
+
+        HashSet<string> diskSuites = Directory.EnumerateFiles(coreDir, "*.yaml", SearchOption.TopDirectoryOnly)
+            .Select(Path.GetFileName)
+            .Where(static name => !string.IsNullOrEmpty(name))
+            .ToHashSet(StringComparer.Ordinal)!;
+
+        Assert.NotEmpty(diskSuites);
+
+        string coreTestsDir = Path.Combine(s_repoRoot, "tests", "A2Ui.Core.Tests");
+        HashSet<string> wiredSuites = new(StringComparer.Ordinal);
+        Regex loaderCallRegex = ConformanceYamlLoaderCallRegex();
+
+        foreach (string testFile in Directory.EnumerateFiles(coreTestsDir, "*.cs", SearchOption.AllDirectories))
+        {
+            if (IsInsideBuildOutput(testFile) || testFile.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string codeOnly = StripComments(File.ReadAllText(testFile), isRazor: false);
+            foreach (Match match in loaderCallRegex.Matches(codeOnly))
+            {
+                wiredSuites.Add(match.Groups[1].Value);
+            }
+        }
+
+        List<string> unwired = [.. diskSuites.Except(wiredSuites, StringComparer.Ordinal).OrderBy(static s => s, StringComparer.Ordinal)];
+        List<string> stale = [.. wiredSuites.Except(diskSuites, StringComparer.Ordinal).OrderBy(static s => s, StringComparer.Ordinal)];
+
+        Assert.True(
+            unwired.Count == 0 && stale.Count == 0,
+            $"conformance/core/*.yaml wiring mismatch.\nUnwired on disk: [{string.Join(", ", unwired)}]\nStale in runners: [{string.Join(", ", stale)}]"
+        );
+    }
+
     private static void ValidateStaticHtmlCsp(
         string relativePath,
         string expectedCsp,
@@ -1049,4 +1089,7 @@ public sealed partial class ArchitectureInvariantTests
 
     [GeneratedRegex(@"(?<=\s)src\s*=\s*(?:""[^""]+""|'[^']+')", RegexOptions.IgnoreCase)]
     private static partial Regex HtmlSrcAttrRegex();
+
+    [GeneratedRegex(@"(?:LoadYamlTheoryData|LoadConformanceYamlCases|ConformanceYamlLoader\.(?:LoadCoreSuite|LoadCoreTheoryData))\s*\(\s*""([^""]+\.yaml)""")]
+    private static partial Regex ConformanceYamlLoaderCallRegex();
 }

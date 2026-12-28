@@ -29,5 +29,6 @@
     <ProjectReference Include="../../src/A2Ui.Composer/A2Ui.Composer.csproj" />
     <ProjectReference Include="../../src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj" />
     <ProjectReference Include="../../src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj" />
+    <ProjectReference Include="../../samples/A2Ui.CustomCatalog.Sample/A2Ui.CustomCatalog.Sample.csproj" />
   </ItemGroup>
 </Project>

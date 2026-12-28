@@ -1,4 +1,7 @@
 using Avalonia.Headless.XUnit;
+using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.CustomCatalog.Sample;
+using Blazejewicz.A2Ui.CustomCatalog.Sample.Avalonia;
 using Blazejewicz.A2Ui.Renderer.ContractTests.Contracts;
 using Blazejewicz.A2Ui.Renderer.ContractTests.E2e;
 using Blazejewicz.A2Ui.Renderer.ContractTests.Suites;
@@ -13,6 +16,14 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Contract;
 public sealed class AvaloniaContractTests
 {
     private static readonly AvaloniaHeadlessTestDriver s_driver = new();
+    private static readonly AvaloniaHeadlessTestDriver s_customCatalogDriver = new(static o => o.AddSampleCustomCatalog());
+    private static readonly AvaloniaHeadlessTestDriver s_mismatchedCatalogDriver = new(static o =>
+        o.RegisterCatalog(
+            SampleCustomCatalog.CatalogId,
+            static sub => sub.Register(new MetricCardCatalogEntry()),
+            A2UiProtocol.Version09
+        )
+    );
 
     public static TheoryData<RendererContractCase> BasicControlsCases =>
         ToTheoryData(BasicControlsContractSuite.All);
@@ -28,6 +39,12 @@ public sealed class AvaloniaContractTests
 
     public static TheoryData<RendererContractCase> E2eCases =>
         ToTheoryData(E2eScenarioRunner.LoadAll());
+
+    public static TheoryData<RendererContractCase> AdapterParityCases =>
+        ToTheoryData(AdapterConformanceParityContractSuite.All);
+
+    public static TheoryData<RendererContractCase> CustomCatalogCases =>
+        ToTheoryData(CustomCatalogContractSuite.All);
 
     [AvaloniaTheory]
     [MemberData(nameof(BasicControlsCases))]
@@ -68,6 +85,29 @@ public sealed class AvaloniaContractTests
         CancellationToken ct = TestContext.Current.CancellationToken;
         await testCase.Run(s_driver, ct).ConfigureAwait(false);
     }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AdapterParityCases))]
+    public async Task AdapterParity_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(CustomCatalogCases))]
+    public async Task CustomCatalog_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_customCatalogDriver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaFact]
+    public Task CustomCatalog_MismatchedProtocolVersion_RejectedAsync() =>
+        CustomCatalogContractSuite.VerifyVersionMismatchRejectedAsync(
+            s_mismatchedCatalogDriver,
+            TestContext.Current.CancellationToken
+        );
 
     private static TheoryData<RendererContractCase> ToTheoryData(IReadOnlyList<RendererContractCase> cases)
     {

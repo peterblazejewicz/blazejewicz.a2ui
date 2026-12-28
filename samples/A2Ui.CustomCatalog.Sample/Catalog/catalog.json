@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blazejewicz.dev/a2ui/samples/metrics/v1/catalog.json",
+  "title": "A2UI Sample Metrics Custom Catalog v1",
+  "description": "Minimal 2-component custom @catalogId example demonstrating MetricCard and RatingBar alongside Basic Catalog v1.",
+  "protocolVersion": "1.0",
+  "components": {
+    "MetricCard": {
+      "type": "object",
+      "description": "Displays a metric title, value, optional unit, trend indicator, and optional child component slot.",
+      "properties": {
+        "component": { "const": "MetricCard" },
+        "title": { "type": ["string", "object"] },
+        "value": { "type": ["string", "number", "object"] },
+        "unit": { "type": ["string", "object"] },
+        "trend": { "type": "string", "enum": ["up", "down", "neutral"] },
+        "child": { "type": "string" }
+      },
+      "required": ["component", "title", "value"]
+    },
+    "RatingBar": {
+      "type": "object",
+      "description": "Interactive rating selector supporting two-way numeric @path binding, validation checks, and action dispatch.",
+      "properties": {
+        "component": { "const": "RatingBar" },
+        "label": { "type": ["string", "object"] },
+        "value": { "type": ["number", "object"] },
+        "max": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 },
+        "action": { "type": "object" }
+      },
+      "required": ["component", "label", "value"]
+    }
+  }
+}

@@ -8,7 +8,8 @@ A2UI is a declarative protocol that allows autonomous agents and large language 
 
 ## Capabilities
 
-* Multi-version A2UI protocol support (`v1.0`, `v0.9.1`, `v0.9`) via `IVersionAdapter`, `SurfaceManager`, RFC 6901 JSON Pointer `DataModel`, `DynamicValue` bindings (`@path`, `@call`, `@index`, `ObjectValue`), strict Basic Catalog `v1` default (18 components, 14 functions + `@index`, with 12 opt-in extended helpers via `RegisterExtendedHelpers()`), bidirectional `RpcHandler`, and UAX 31 / composition validation.
+* Multi-version A2UI protocol support (`v1.0`, `v0.9.1`, `v0.9`) via `IVersionAdapter`, `SurfaceManager`, RFC 6901 JSON Pointer `DataModel` (with reactive `Subscribe` and forbidden-segment protection), `DynamicValue` bindings (`@path`, `@call`, `@index`, `ObjectValue`), strict Basic Catalog `v1` default (18 components, 14 functions + `@index`, with 12 opt-in extended helpers via `RegisterExtendedHelpers()`), bidirectional `RpcHandler`, UAX 31 / composition validation, and 30/30 upstream core conformance suites guarded by `ArchitectureInvariantTests.ConformanceCoreSuites_AllYamlFilesAreWiredToTestRunners`.
+* Extensible custom `@catalogId` authoring using strictly public, AOT-compatible APIs (`GenericComponent.TryGet*`, `DynamicValue.BindingPath`, additive `RegisterCatalog` merging, `A2UiBlazorCatalogBuilderExtensions`, and Avalonia `IRenderContext.DispatchAction`), demonstrated by `samples/A2Ui.CustomCatalog.Sample/` and documented in [`docs/custom-catalogs.md`](docs/custom-catalogs.md).
 * Shared renderer-agnostic engine (`Blazejewicz.A2Ui.Core.Rendering`) providing `IUiDispatcher`, `IUrlLauncher`, `CatalogRegistry<TEntry>`, `SurfaceEvaluationSession`, `SurfaceRpcCache`, `CheckEvaluator`, `ActionDispatcher`, `AccessibilityProjection`, `MediaUrlPolicy`, `IconResolver`, and `InputValueCodec`.
 * Native Avalonia `12.2.2` renderer (`Blazejewicz.A2Ui.Avalonia`, `<IsAotCompatible>true</IsAotCompatible>`, `<SupportedPlatform Include="browser" />`) with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`, `AvaloniaUiDispatcher`), compiled `A2UiDefaultStyles`, platform-safe `IA2UiImageLoader` (`HttpA2UiImageLoader`), built-in 59 Basic Catalog `v1` SVG icons (`IconResolver`), `AvaloniaUrlLauncher`, render-time version scoping, media URL security filtering, `AutomationId` node markers, and in-place control updates.
 * ASP.NET Core Blazor renderer (`Blazejewicz.A2Ui.Blazor`, `Microsoft.NET.Sdk.Razor`, `<IsAotCompatible>true</IsAotCompatible>`) with 18 Basic Catalog `v1` controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), CSP-safe ES module (`wwwroot/js/a2ui-interop.js` for `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight`), opt-in `@layer a2ui.base, a2ui.composer;` stylesheet, and scoped `AddA2UiBlazor()` DI.
@@ -99,7 +100,7 @@ Applications can opt into **12** additional non-Basic helper functions via `Func
 
 ## Solution structure
 
-The main solution (`A2Ui.slnx`) contains **21 projects** (all targeting `net10.0` LTS, built with the `.NET 11.0.101` SDK): 5 lockstep NuGet packages (`lock-step:a2ui`) + 3 preview Composer bridge packages (`0.2.0-preview.1`, outside `lock-step:a2ui`) under `src/`, 9 projects under `tests/` (7 runnable test projects + 2 shared non-test libraries), and 4 sample applications under `samples/`. The separate `A2Ui.Wasm.slnx` solution isolates the standalone WASM Composer hosts (`A2Ui.Blazor.Composer.Host`, `A2Ui.Avalonia.Composer.Host`) and multi-origin Playwright E2E suite (`A2Ui.Wasm.E2E.Tests`) so `A2Ui.slnx` does not require `wasm-tools-net10`.
+The main solution (`A2Ui.slnx`) and isolated WASM host/E2E solution (`A2Ui.Wasm.slnx`) are the authoritative live project inventories and counts (all library and main-solution projects target `net10.0` LTS, built with the `.NET 11.0.101` SDK). `A2Ui.Wasm.slnx` isolates the standalone WASM Composer hosts (`A2Ui.Blazor.Composer.Host`, `A2Ui.Avalonia.Composer.Host`) and multi-origin Playwright E2E suite (`A2Ui.Wasm.E2E.Tests`) so `A2Ui.slnx` does not require `wasm-tools-net10`.
 
 | Project / Package ID | Group | Path | Notes |
 |----------------------|-------|------|-------|
@@ -125,6 +126,7 @@ The main solution (`A2Ui.slnx`) contains **21 projects** (all targeting `net10.0
 | `A2Ui.Avalonia.Shell` | `samples/` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
 | `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`) with strict CSP headers |
 | `A2Ui.Blazor.Gallery.Client` | `samples/` | `samples/A2Ui.Blazor.Gallery.Client/` | Blazor WebAssembly client project for `A2Ui.Blazor.Gallery` |
+| `A2Ui.CustomCatalog.Sample` | `samples/` | `samples/A2Ui.CustomCatalog.Sample/` | Non-packable (`<IsPackable>false</IsPackable>`), zero-`InternalsVisibleTo` 2-component custom `@catalogId` dogfood sample (`MetricCard`, `RatingBar`) for Avalonia, Blazor, and Composer |
 | `A2Ui.Blazor.Composer.Host` | `samples/` | `samples/A2Ui.Blazor.Composer.Host/` | Standalone static Blazor WASM host for A2UI Composer (`A2Ui.Wasm.slnx`) |
 | `A2Ui.Avalonia.Composer.Host` | `samples/` | `samples/A2Ui.Avalonia.Composer.Host/` | Standalone static Avalonia WASM host (`net10.0-browser`, `A2Ui.Wasm.slnx`) |
 
@@ -150,7 +152,7 @@ Try both trimmed WebAssembly Composer hosts in one click with zero cloning, zero
 ## Build, test, pack, and run
 
 ```bash
-# Verify formatting and build all 21 projects in A2Ui.slnx
+# Verify formatting and build all projects in A2Ui.slnx
 dotnet format A2Ui.slnx --verify-no-changes
 dotnet build A2Ui.slnx --configuration Release
 
@@ -187,6 +189,7 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 * [`TELEMETRY.md`](TELEMETRY.md)
 * [`docs/theming.md`](docs/theming.md)
 * [`docs/composer-dx.md`](docs/composer-dx.md)
+* [`docs/custom-catalogs.md`](docs/custom-catalogs.md)
 * [`samples/A2Ui.Avalonia.Gallery/README.md`](samples/A2Ui.Avalonia.Gallery/README.md)
 * [`samples/A2Ui.Avalonia.Shell/README.md`](samples/A2Ui.Avalonia.Shell/README.md)
 * [`samples/A2Ui.Blazor.Gallery/README.md`](samples/A2Ui.Blazor.Gallery/README.md)
