@@ -197,6 +197,57 @@ public sealed class V04WasmReadinessTests : BunitContext
     }
 
     [Fact]
+    public void DefaultStylesheet_SetsCurrentColorFillOnDirectSvgIcon()
+    {
+        string cssPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "A2Ui.Blazor", "wwwroot", "css", "a2ui-default.css")
+        );
+        string css = File.ReadAllText(cssPath);
+
+        int layerStart = css.IndexOf("@layer a2ui.base {", StringComparison.Ordinal);
+        Assert.True(layerStart >= 0, "Expected '@layer a2ui.base {' block in a2ui-default.css.");
+
+        int depth = 0;
+        int layerEnd = -1;
+        for (int i = css.IndexOf('{', layerStart); i < css.Length; i++)
+        {
+            if (css[i] == '{')
+            {
+                depth++;
+            }
+            else if (css[i] == '}' && --depth == 0)
+            {
+                layerEnd = i;
+                break;
+            }
+        }
+
+        Assert.True(layerEnd > layerStart, "Expected closing brace for '@layer a2ui.base' block.");
+        string baseLayer = css[layerStart..layerEnd];
+
+        // A2UiIcon emits class="a2ui-icon" directly on <svg>, so fill must not rely on the descendant selector.
+        int directRuleStart = baseLayer.IndexOf("svg.a2ui-icon {", StringComparison.Ordinal);
+        Assert.True(directRuleStart >= 0, "Expected 'svg.a2ui-icon {' rule inside '@layer a2ui.base'.");
+        int directBodyStart = baseLayer.IndexOf('{', directRuleStart) + 1;
+        int directBodyEnd = baseLayer.IndexOf('}', directBodyStart);
+        Assert.True(directBodyEnd > directBodyStart);
+        string directBody = baseLayer[directBodyStart..directBodyEnd];
+
+        Assert.Contains("fill: currentColor;", directBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("width: 100%", directBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("height: 100%", directBody, StringComparison.Ordinal);
+
+        int descendantRuleStart = baseLayer.IndexOf(".a2ui-icon svg {", StringComparison.Ordinal);
+        Assert.True(descendantRuleStart >= 0, "Expected '.a2ui-icon svg {' rule inside '@layer a2ui.base'.");
+        int descendantBodyStart = baseLayer.IndexOf('{', descendantRuleStart) + 1;
+        int descendantBodyEnd = baseLayer.IndexOf('}', descendantBodyStart);
+        Assert.True(descendantBodyEnd > descendantBodyStart);
+        string descendantBody = baseLayer[descendantBodyStart..descendantBodyEnd];
+
+        Assert.Contains("fill: currentColor;", descendantBody, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task BlazorUiDispatcher_BindAndUnbind_TransfersOwnershipAndReleasesDisposedOwnersAsync()
     {
         var dispatcher = new BlazorUiDispatcher();

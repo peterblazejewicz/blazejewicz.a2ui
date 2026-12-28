@@ -316,6 +316,10 @@
     vertical-align: middle;
   }
 
+  svg.a2ui-icon {
+    fill: currentColor;
+  }
+
   .a2ui-icon svg {
     display: block;
     width: 100%;

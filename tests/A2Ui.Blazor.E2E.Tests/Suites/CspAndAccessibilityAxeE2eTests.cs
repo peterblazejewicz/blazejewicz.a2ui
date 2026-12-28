@@ -976,6 +976,134 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         }
     }
 
+    [Theory]
+    [InlineData("fluent2")]
+    [InlineData("composer")]
+    public async Task DarkMode_SvgIcons_InheritForegroundFillAndPreserveSizingAsync(string preset)
+    {
+        string surfaceId = NewSurfaceId($"dark-svg-icons-{preset}");
+        const string ComponentsJson = """
+            [
+              { "id": "root", "component": "Card", "child": "layout" },
+              { "id": "layout", "component": "Column", "children": ["caption", "iconRow", "btnRow"] },
+              { "id": "caption", "component": "Text", "text": "Icons" },
+              { "id": "iconRow", "component": "Row", "children": ["sendIcon", "starIcon"] },
+              { "id": "sendIcon", "component": "Icon", "name": "send" },
+              { "id": "starIcon", "component": "Icon", "name": "star" },
+              { "id": "btnRow", "component": "Row", "children": ["defaultBtn", "primaryBtn", "borderlessBtn", "dangerBtn"] },
+              { "id": "defaultBtn", "component": "Button", "child": "defaultBtnRow", "action": { "event": { "name": "default_act" } } },
+              { "id": "defaultBtnRow", "component": "Row", "children": ["defaultBtnIcon", "defaultBtnLbl"] },
+              { "id": "defaultBtnIcon", "component": "Icon", "name": "send" },
+              { "id": "defaultBtnLbl", "component": "Text", "text": "Default" },
+              { "id": "primaryBtn", "component": "Button", "variant": "primary", "child": "primaryBtnRow", "action": { "event": { "name": "primary_act" } } },
+              { "id": "primaryBtnRow", "component": "Row", "children": ["primaryBtnIcon", "primaryBtnLbl"] },
+              { "id": "primaryBtnIcon", "component": "Icon", "name": "star" },
+              { "id": "primaryBtnLbl", "component": "Text", "text": "Primary" },
+              { "id": "borderlessBtn", "component": "Button", "variant": "borderless", "child": "borderlessBtnRow", "action": { "event": { "name": "borderless_act" } } },
+              { "id": "borderlessBtnRow", "component": "Row", "children": ["borderlessBtnIcon", "borderlessBtnLbl"] },
+              { "id": "borderlessBtnIcon", "component": "Icon", "name": "send" },
+              { "id": "borderlessBtnLbl", "component": "Text", "text": "Borderless" },
+              { "id": "dangerBtn", "component": "Button", "variant": "danger", "child": "dangerBtnRow", "action": { "event": { "name": "danger_act" } } },
+              { "id": "dangerBtnRow", "component": "Row", "children": ["dangerBtnIcon", "dangerBtnLbl"] },
+              { "id": "dangerBtnIcon", "component": "Icon", "name": "star" },
+              { "id": "dangerBtnLbl", "component": "Text", "text": "Danger" }
+            ]
+            """;
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"DarkSvgIcons-{preset}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce })
+            .ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, ComponentsJson)
+            .ConfigureAwait(true);
+        try
+        {
+            await scope.Page.EvaluateAsync("() => { document.documentElement.dataset.a2uiTheme = 'dark'; }")
+                .ConfigureAwait(true);
+
+            bool isComposer = string.Equals(preset, "composer", StringComparison.Ordinal);
+            if (isComposer)
+            {
+                bool loaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(
+                    scope.Page,
+                    PlaywrightRendererTestDriver.ComposerCssHref
+                ).ConfigureAwait(true);
+                Assert.True(loaded);
+            }
+
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+            string fgDefault = tokens.GetCssRgb("color.fg.default", dark: true, composer: isComposer);
+            string brandFg = tokens.GetCssRgb("color.brand.fg", dark: true, composer: isComposer);
+            string brandText = tokens.GetCssRgb("color.brand.text", dark: true, composer: isComposer);
+            string dangerFg = tokens.GetCssRgb("color.danger.fg", dark: true, composer: isComposer);
+
+            (string Id, string ExpectedColor)[] expectedIcons =
+            [
+                ("sendIcon", fgDefault),
+                ("starIcon", fgDefault),
+                ("defaultBtnIcon", fgDefault),
+                ("primaryBtnIcon", brandFg),
+                ("borderlessBtnIcon", brandText),
+                ("dangerBtnIcon", dangerFg),
+            ];
+
+            string[][] actualIcons = await scope.Page.EvaluateAsync<string[][]>(
+                """
+                ids => ids.map(id => {
+                    const svg = document.querySelector(`[data-a2ui-id="${id}"] svg.a2ui-icon`);
+                    if (!svg) {
+                        return [id, '', '', '', '', ''];
+                    }
+                    const path = svg.querySelector('path');
+                    const svgStyle = getComputedStyle(svg);
+                    const pathStyle = path ? getComputedStyle(path) : null;
+                    return [
+                        id,
+                        svgStyle.fill,
+                        svgStyle.color,
+                        pathStyle ? pathStyle.fill : '',
+                        svgStyle.width,
+                        svgStyle.height
+                    ];
+                })
+                """,
+                expectedIcons.Select(item => item.Id).ToArray()
+            ).ConfigureAwait(true);
+
+            Assert.Equal(expectedIcons.Length, actualIcons.Length);
+            for (int i = 0; i < expectedIcons.Length; i++)
+            {
+                (string id, string expectedRgb) = expectedIcons[i];
+                string[] entry = actualIcons[i];
+                Assert.Equal(id, entry[0]);
+                Assert.NotEqual("rgb(0, 0, 0)", entry[1]);
+                Assert.Equal(expectedRgb, entry[1]);
+                Assert.Equal(entry[2], entry[1]);
+                Assert.Equal(expectedRgb, entry[3]);
+                Assert.Equal("24px", entry[4]);
+                Assert.Equal("24px", entry[5]);
+            }
+
+            Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
+            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AssertNoAxeViolations(result, $"Dark mode SVG icons ({preset})");
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
     [Fact]
     public async Task OmittedDefaultStylesheet_RendersFunctionalAndAccessibleSurfaceAsync()
     {
