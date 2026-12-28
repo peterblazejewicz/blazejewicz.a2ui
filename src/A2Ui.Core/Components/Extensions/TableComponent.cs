@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -11,6 +12,25 @@ namespace Blazejewicz.A2Ui.Core.Components.Extensions;
 /// </summary>
 public sealed record TableComponent : A2UiComponent
 {
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Table",
+        ClrType = typeof(TableComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["columns", "rows"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new TableComponent
+        {
+            Id = id,
+            Columns = ComponentCodecHelpers.ReadOptional<TableColumn[]>(root, "columns", options),
+            Rows = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "rows", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            var component = (TableComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "columns", component.Columns, options);
+            ComponentCodecHelpers.WriteOptional(writer, "rows", component.Rows, options);
+        },
+    };
+
     /// <inheritdoc />
     [JsonIgnore]
     public override string Component => "Table";

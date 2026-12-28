@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -25,4 +26,27 @@ public sealed record ImageComponent : A2UiComponent
     /// <summary>Image variant: icon, avatar, smallFeature, etc.</summary>
     [JsonPropertyName("variant")]
     public string? Variant { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Image",
+        ClrType = typeof(ImageComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["url", "description", "fit", "variant"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new ImageComponent
+        {
+            Id = id,
+            Url = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "url", options),
+            Description = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "description", options),
+            Fit = ComponentCodecHelpers.GetOptionalString(root, "fit", id),
+            Variant = ComponentCodecHelpers.GetOptionalString(root, "variant", id),
+        },
+        Write = static (writer, value, options) =>
+        {
+            ImageComponent component = (ImageComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "url", component.Url, options);
+            ComponentCodecHelpers.WriteOptional(writer, "description", component.Description, options);
+            ComponentCodecHelpers.WriteOptionalString(writer, "fit", component.Fit);
+            ComponentCodecHelpers.WriteOptionalString(writer, "variant", component.Variant);
+        },
+    };
 }

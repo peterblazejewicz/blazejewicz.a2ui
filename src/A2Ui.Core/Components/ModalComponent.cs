@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 
 namespace Blazejewicz.A2Ui.Core.Components;
@@ -5,6 +6,25 @@ namespace Blazejewicz.A2Ui.Core.Components;
 /// <summary>Modal dialog component.</summary>
 public sealed record ModalComponent : A2UiComponent
 {
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Modal",
+        ClrType = typeof(ModalComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["trigger", "content"], StringComparer.Ordinal),
+        Read = static (root, id, _) => new ModalComponent
+        {
+            Id = id,
+            Trigger = ComponentCodecHelpers.GetOptionalString(root, "trigger", id),
+            Content = ComponentCodecHelpers.GetOptionalString(root, "content", id),
+        },
+        Write = static (writer, value, _) =>
+        {
+            var component = (ModalComponent)value;
+            ComponentCodecHelpers.WriteOptionalString(writer, "trigger", component.Trigger);
+            ComponentCodecHelpers.WriteOptionalString(writer, "content", component.Content);
+        },
+    };
+
     /// <inheritdoc />
     [JsonIgnore]
     public override string Component => "Modal";

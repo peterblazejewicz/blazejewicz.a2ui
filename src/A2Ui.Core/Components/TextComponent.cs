@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -17,4 +18,23 @@ public sealed record TextComponent : A2UiComponent
     /// <summary>Descriptive text for the component.</summary>
     [JsonPropertyName("description")]
     public DynamicValue? Description { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Text",
+        ClrType = typeof(TextComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["variant", "description"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new TextComponent
+        {
+            Id = id,
+            Variant = ComponentCodecHelpers.GetOptionalString(root, "variant", id),
+            Description = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "description", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            TextComponent component = (TextComponent)value;
+            ComponentCodecHelpers.WriteOptionalString(writer, "variant", component.Variant);
+            ComponentCodecHelpers.WriteOptional(writer, "description", component.Description, options);
+        },
+    };
 }

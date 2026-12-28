@@ -8,7 +8,7 @@ namespace Blazejewicz.A2Ui.Core.Components;
 
 /// <summary>
 /// Custom polymorphic JSON converter for <see cref="A2UiComponent"/>.
-/// Dispatches known Basic Catalog types and project extensions to their concrete types,
+/// Dispatches known Basic Catalog types and project extensions via <see cref="ComponentCodecRegistry"/>,
 /// and deserializes any other valid component type into <see cref="GenericComponent"/>.
 /// </summary>
 /// <param name="fixedProtocolVersion">Optional fixed protocol version overriding options and ambient context.</param>
@@ -93,64 +93,6 @@ public sealed partial class A2UiComponentConverter(string? fixedProtocolVersion)
         }
     }
 
-    private static string? GetOptionalString(JsonElement root, string propertyName, string componentId)
-    {
-        if (!root.TryGetProperty(propertyName, out var prop) || prop.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        if (prop.ValueKind != JsonValueKind.String)
-        {
-            throw new JsonException(
-                $"Component '{componentId}': Property '{propertyName}' must be a string, got {prop.ValueKind}."
-            );
-        }
-
-        return prop.GetString();
-    }
-
-    private static double? GetOptionalDouble(JsonElement root, string propertyName, string componentId)
-    {
-        if (!root.TryGetProperty(propertyName, out var prop) || prop.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        if (prop.ValueKind != JsonValueKind.Number)
-        {
-            throw new JsonException(
-                $"Component '{componentId}': Property '{propertyName}' must be a number, got {prop.ValueKind}."
-            );
-        }
-
-        if (!prop.TryGetDouble(out var value) || !double.IsFinite(value))
-        {
-            throw new JsonException(
-                $"Component '{componentId}': Property '{propertyName}' is not a valid finite double."
-            );
-        }
-
-        return value;
-    }
-
-    private static bool? GetOptionalBoolean(JsonElement root, string propertyName, string componentId)
-    {
-        if (!root.TryGetProperty(propertyName, out var prop) || prop.ValueKind == JsonValueKind.Null)
-        {
-            return null;
-        }
-
-        if (prop.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-        {
-            throw new JsonException(
-                $"Component '{componentId}': Property '{propertyName}' must be a boolean, got {prop.ValueKind}."
-            );
-        }
-
-        return prop.GetBoolean();
-    }
-
     private static bool TryGetMixinProperty(
         JsonElement root,
         string atName,
@@ -161,8 +103,8 @@ public sealed partial class A2UiComponentConverter(string? fixedProtocolVersion)
         out string matchedName
     )
     {
-        bool hasAt = root.TryGetProperty(atName, out var atProp);
-        bool hasBare = root.TryGetProperty(bareName, out var bareProp);
+        bool hasAt = root.TryGetProperty(atName, out JsonElement atProp);
+        bool hasBare = root.TryGetProperty(bareName, out JsonElement bareProp);
 
         if (!isV10)
         {
@@ -195,104 +137,5 @@ public sealed partial class A2UiComponentConverter(string? fixedProtocolVersion)
         value = default;
         matchedName = atName;
         return false;
-    }
-
-    private static HashSet<string> GetConsumedProperties(string componentType, bool isV10)
-    {
-        var set = new HashSet<string>(isV10 ? s_v10CommonProperties : s_v09CommonProperties, StringComparer.Ordinal);
-        switch (componentType)
-        {
-            case "Text":
-                set.Add("variant");
-                set.Add("description");
-                break;
-            case "Button":
-                set.Add("variant");
-                set.Add("action");
-                break;
-            case "Column":
-            case "Row":
-                set.Add("justify");
-                set.Add("align");
-                set.Add("direction");
-                break;
-            case "List":
-                set.Add("justify");
-                set.Add("align");
-                set.Add("direction");
-                set.Add("listStyle");
-                break;
-            case "Icon":
-                set.Add("name");
-                break;
-            case "Divider":
-                set.Add("axis");
-                break;
-            case "Image":
-                set.Add("url");
-                set.Add("description");
-                set.Add("fit");
-                set.Add("variant");
-                break;
-            case "Video":
-                set.Add("url");
-                set.Add("posterUrl");
-                set.Add("description");
-                break;
-            case "AudioPlayer":
-                set.Add("url");
-                set.Add("description");
-                break;
-            case "Tabs":
-                set.Add("tabs");
-                set.Add("activeTab");
-                break;
-            case "Modal":
-                set.Add("trigger");
-                set.Add("content");
-                set.Add("isOpen");
-                break;
-            case "TextField":
-                set.Add("value");
-                set.Add("placeholder");
-                set.Add("variant");
-                set.Add("action");
-                set.Add("description");
-                set.Add("validationRegexp");
-                break;
-            case "DateTimeInput":
-                set.Add("value");
-                set.Add("min");
-                set.Add("max");
-                set.Add("enableTime");
-                set.Add("enableDate");
-                set.Add("variant");
-                break;
-            case "ChoicePicker":
-                set.Add("choices");
-                set.Add("selectedId");
-                set.Add("multiSelect");
-                set.Add("variant");
-                set.Add("value");
-                set.Add("options");
-                set.Add("displayStyle");
-                set.Add("filterable");
-                break;
-            case "CheckBox":
-                set.Add("value");
-                break;
-            case "Slider":
-                set.Add("value");
-                set.Add("min");
-                set.Add("max");
-                set.Add("steps");
-                break;
-            case "Table":
-                set.Add("columns");
-                set.Add("rows");
-                break;
-        }
-
-        return set;
     }
 }

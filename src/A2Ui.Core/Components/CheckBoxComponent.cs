@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -13,4 +14,21 @@ public sealed record CheckBoxComponent : A2UiComponent
     /// <summary>Current checked state (bound to data model).</summary>
     [JsonPropertyName("value")]
     public DynamicValue? Value { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "CheckBox",
+        ClrType = typeof(CheckBoxComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["value"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new CheckBoxComponent
+        {
+            Id = id,
+            Value = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "value", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            var component = (CheckBoxComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "value", component.Value, options);
+        },
+    };
 }

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -17,4 +18,23 @@ public sealed record VideoComponent : A2UiComponent
     /// <summary>Poster image URL displayed before the video plays (v1.0).</summary>
     [JsonPropertyName("posterUrl")]
     public DynamicValue? PosterUrl { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Video",
+        ClrType = typeof(VideoComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["url", "posterUrl"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new VideoComponent
+        {
+            Id = id,
+            Url = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "url", options),
+            PosterUrl = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "posterUrl", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            VideoComponent component = (VideoComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "url", component.Url, options);
+            ComponentCodecHelpers.WriteOptional(writer, "posterUrl", component.PosterUrl, options);
+        },
+    };
 }

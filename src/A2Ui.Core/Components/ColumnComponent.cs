@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 
 namespace Blazejewicz.A2Ui.Core.Components;
@@ -5,6 +6,27 @@ namespace Blazejewicz.A2Ui.Core.Components;
 /// <summary>Vertical layout container.</summary>
 public sealed record ColumnComponent : A2UiComponent
 {
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Column",
+        ClrType = typeof(ColumnComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["justify", "align", "direction"], StringComparer.Ordinal),
+        Read = static (root, id, _) => new ColumnComponent
+        {
+            Id = id,
+            Justify = ComponentCodecHelpers.GetOptionalString(root, "justify", id),
+            Align = ComponentCodecHelpers.GetOptionalString(root, "align", id),
+            Direction = ComponentCodecHelpers.GetOptionalString(root, "direction", id),
+        },
+        Write = static (writer, value, _) =>
+        {
+            var component = (ColumnComponent)value;
+            ComponentCodecHelpers.WriteOptionalString(writer, "justify", component.Justify);
+            ComponentCodecHelpers.WriteOptionalString(writer, "align", component.Align);
+            ComponentCodecHelpers.WriteOptionalString(writer, "direction", component.Direction);
+        },
+    };
+
     /// <inheritdoc />
     [JsonIgnore]
     public override string Component => "Column";

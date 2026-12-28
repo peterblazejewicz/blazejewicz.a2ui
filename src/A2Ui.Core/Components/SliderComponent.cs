@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -25,4 +26,27 @@ public sealed record SliderComponent : A2UiComponent
     /// <summary>Number of discrete intervals/steps between min and max (v1.0).</summary>
     [JsonPropertyName("steps")]
     public DynamicValue? Steps { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Slider",
+        ClrType = typeof(SliderComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["value", "min", "max", "steps"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new SliderComponent
+        {
+            Id = id,
+            Value = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "value", options),
+            Min = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "min", options),
+            Max = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "max", options),
+            Steps = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "steps", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            var component = (SliderComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "value", component.Value, options);
+            ComponentCodecHelpers.WriteOptional(writer, "min", component.Min, options);
+            ComponentCodecHelpers.WriteOptional(writer, "max", component.Max, options);
+            ComponentCodecHelpers.WriteOptional(writer, "steps", component.Steps, options);
+        },
+    };
 }

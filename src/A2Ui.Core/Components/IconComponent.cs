@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -13,4 +14,21 @@ public sealed record IconComponent : A2UiComponent
     /// <summary>Icon name (mapped to a Unicode symbol).</summary>
     [JsonPropertyName("name")]
     public DynamicValue? Name { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "Icon",
+        ClrType = typeof(IconComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["name"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new IconComponent
+        {
+            Id = id,
+            Name = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "name", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            IconComponent component = (IconComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "name", component.Name, options);
+        },
+    };
 }

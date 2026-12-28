@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -17,4 +18,23 @@ public sealed record AudioPlayerComponent : A2UiComponent
     /// <summary>Descriptive text for the audio content.</summary>
     [JsonPropertyName("description")]
     public DynamicValue? Description { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "AudioPlayer",
+        ClrType = typeof(AudioPlayerComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(["url", "description"], StringComparer.Ordinal),
+        Read = static (root, id, options) => new AudioPlayerComponent
+        {
+            Id = id,
+            Url = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "url", options),
+            Description = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "description", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            AudioPlayerComponent component = (AudioPlayerComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "url", component.Url, options);
+            ComponentCodecHelpers.WriteOptional(writer, "description", component.Description, options);
+        },
+    };
 }
