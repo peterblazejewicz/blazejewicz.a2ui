@@ -144,6 +144,11 @@ public sealed class A2UiRenderer(
                 {
                     if (this.UserAction is { } userActionHandler)
                     {
+                        string? catalogId =
+                            componentId is not null
+                            && surface.Components.TryGetValue(componentId, out var component)
+                                ? component.CatalogId ?? surface.CatalogId
+                                : surface.CatalogId;
                         userActionHandler.Invoke(
                             this,
                             BuildCoreUserActionEventArgs(
@@ -152,7 +157,7 @@ public sealed class A2UiRenderer(
                                 payload,
                                 componentId,
                                 userMessage,
-                                surface.CatalogId
+                                catalogId
                             )
                         );
                     }

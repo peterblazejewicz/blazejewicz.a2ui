@@ -10,12 +10,7 @@ namespace Blazejewicz.A2Ui.Core.Rendering;
 /// <param name="Message">Optional validation message associated with the check result.</param>
 /// <param name="Severity">Severity level (for example, <c>"error"</c>, <c>"warning"</c>, or <c>"info"</c>).</param>
 /// <param name="Code">Optional machine-readable validation code reported by a <c>ValidationResult</c> object.</param>
-public readonly record struct CheckEvaluationResult(bool IsValid, string? Message, string Severity, string? Code = null)
-{
-    /// <summary>Initializes a <see cref="CheckEvaluationResult"/> without a machine-readable code.</summary>
-    public CheckEvaluationResult(bool isValid, string? message, string severity)
-        : this(isValid, message, severity, null) { }
-}
+public readonly record struct CheckEvaluationResult(bool IsValid, string? Message, string Severity, string? Code = null);
 
 /// <summary>
 /// Evaluates <see cref="CheckRule"/> validation conditions on an <see cref="A2UiComponent"/>

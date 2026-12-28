@@ -38,6 +38,8 @@ public sealed class DataModel : IDisposable
         public Action<JsonElement?> Listener { get; } = listener;
         public bool IsActive { get; private set; } = true;
 
+        public void Deactivate() => this.IsActive = false;
+
         public void Dispose()
         {
             if (this.IsActive)
@@ -51,6 +53,11 @@ public sealed class DataModel : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        foreach (Subscription sub in this._subscriptions)
+        {
+            sub.Deactivate();
+        }
+
         this._subscriptions.Clear();
     }
 

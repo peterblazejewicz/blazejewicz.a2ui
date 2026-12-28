@@ -259,4 +259,20 @@ public sealed class ConformanceDataModelTests
         model.Delete("/");
         Assert.Equal(["/name", "/"], notifications);
     }
+
+    [Fact]
+    public void Dispose_CalledInsideListener_StopsRemainingListenersFromFiring()
+    {
+        using DataModel model = new();
+        List<string> notifications = [];
+        using IDisposable first = model.Subscribe("/name", _ =>
+        {
+            notifications.Add("first");
+            model.Dispose();
+        });
+        using IDisposable second = model.Subscribe("/name", _ => notifications.Add("second"));
+
+        model.SetSnapshot(ParseElement("""{"name":"Ada"}"""));
+        Assert.Equal(["first"], notifications);
+    }
 }
