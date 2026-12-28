@@ -149,7 +149,25 @@ build_and_capture() {
 
   local build_args=(build "$proj" --configuration Release --tl:off)
   if [[ "$disable_servers" == true ]]; then
-    build_args+=(--disable-build-servers -p:UseSharedCompilation=false)
+    # Isolate the nested worktree build from the parent repository's .globalconfig so Roslyn does not report MultipleGlobalAnalyzerKeys.
+    local isolate_targets="$cache_root/worktree-isolate.targets"
+    local parent_global_config="$repo_root/.globalconfig"
+    cat > "$isolate_targets" <<'EOF'
+<Project>
+  <Target Name="_ExcludeParentGlobalConfig" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <GlobalAnalyzerConfigFiles Remove="$(A2UiVisualDiffParentGlobalConfig)" />
+      <EditorConfigFiles Remove="$(A2UiVisualDiffParentGlobalConfig)" />
+    </ItemGroup>
+  </Target>
+</Project>
+EOF
+    build_args+=(
+      --disable-build-servers
+      -p:UseSharedCompilation=false
+      "-p:CustomAfterMicrosoftCommonTargets=$isolate_targets"
+      "-p:A2UiVisualDiffParentGlobalConfig=$parent_global_config"
+    )
   fi
   dotnet "${build_args[@]}"
 

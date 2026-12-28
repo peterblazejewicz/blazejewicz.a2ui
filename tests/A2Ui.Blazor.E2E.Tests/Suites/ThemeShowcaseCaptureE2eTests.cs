@@ -94,9 +94,9 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                 "https://example.com/**",
                 route => route.FulfillAsync(new RouteFulfillOptions
                 {
-                    Status = 200,
-                    ContentType = "video/mp4",
-                    BodyBytes = [],
+                    Status = 404,
+                    ContentType = "text/plain",
+                    Body = string.Empty,
                 })
             ).ConfigureAwait(true);
 
@@ -117,6 +117,34 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                     .ConfigureAwait(true);
 
                 await page.EvaluateAsync("() => document.fonts.ready").ConfigureAwait(true);
+                await page.EvaluateAsync(
+                    """
+                    () => Promise.all(
+                        Array.from(document.querySelectorAll('video, audio')).map(el => {
+                            if (el.error !== null
+                                || el.readyState >= 1
+                                || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+                                || el.networkState === HTMLMediaElement.NETWORK_EMPTY) {
+                                return Promise.resolve();
+                            }
+
+                            return new Promise(resolve => {
+                                const done = () => {
+                                    el.removeEventListener('error', done);
+                                    el.removeEventListener('loadedmetadata', done);
+                                    el.removeEventListener('abort', done);
+                                    clearTimeout(timer);
+                                    resolve();
+                                };
+                                const timer = setTimeout(done, 2000);
+                                el.addEventListener('error', done, { once: true });
+                                el.addEventListener('loadedmetadata', done, { once: true });
+                                el.addEventListener('abort', done, { once: true });
+                            });
+                        })
+                    )
+                    """
+                ).ConfigureAwait(true);
 
                 bool composerLoaded = false;
                 foreach ((string preset, string mode, string key) in activeCells)

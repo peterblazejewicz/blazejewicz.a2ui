@@ -64,7 +64,26 @@ function Invoke-BuildAndCapture {
 
         $buildArgs = @('build', $proj, '--configuration', 'Release', '--tl:off')
         if ($DisableBuildServers) {
-            $buildArgs += @('--disable-build-servers', '-p:UseSharedCompilation=false')
+            # Isolate the nested worktree build from the parent repository's .globalconfig so Roslyn does not report MultipleGlobalAnalyzerKeys.
+            $isolateTargets = Join-Path $cacheRoot 'worktree-isolate.targets'
+            $parentGlobalConfig = Join-Path $repoRoot '.globalconfig'
+            $targetsXml = @'
+<Project>
+  <Target Name="_ExcludeParentGlobalConfig" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <GlobalAnalyzerConfigFiles Remove="$(A2UiVisualDiffParentGlobalConfig)" />
+      <EditorConfigFiles Remove="$(A2UiVisualDiffParentGlobalConfig)" />
+    </ItemGroup>
+  </Target>
+</Project>
+'@
+            Set-Content -Path $isolateTargets -Value $targetsXml -Encoding utf8
+            $buildArgs += @(
+                '--disable-build-servers',
+                '-p:UseSharedCompilation=false',
+                "-p:CustomAfterMicrosoftCommonTargets=$isolateTargets",
+                "-p:A2UiVisualDiffParentGlobalConfig=$parentGlobalConfig"
+            )
         }
         Invoke-Checked 'dotnet' $buildArgs
         Invoke-Checked 'dotnet' @('test', $proj, '--configuration', 'Release', '--no-build', '--', '--filter-trait', 'Layer=VisualCapture')
