@@ -70,7 +70,7 @@ jobs:
             echo "run_wasm_e2e=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if echo "$changed" | grep -qE '^(src|samples|tests|catalogs)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|A2Ui\.Wasm\.slnx|\.github/workflows/ci\.yml)$'; then
+          if echo "$changed" | grep -qE '^(src|samples|tests|catalogs|site|tools)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|A2Ui\.Wasm\.slnx|\.github/workflows/(ci|pages)\.yml)$'; then
             echo "run_wasm_e2e=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_wasm_e2e=false" >> "$GITHUB_OUTPUT"
