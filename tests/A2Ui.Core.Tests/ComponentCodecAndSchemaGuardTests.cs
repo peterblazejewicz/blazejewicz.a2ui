@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Components.Extensions;
@@ -9,6 +13,7 @@ using Blazejewicz.A2Ui.Core.Messages;
 using Blazejewicz.A2Ui.Core.Rpc;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
+using Blazejewicz.A2Ui.TestHelpers;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
 
@@ -112,7 +117,11 @@ public sealed class ComponentCodecAndSchemaGuardTests
             Rows = CreateAgentOnlyDynamicValue(),
         };
 
-        Assert.Throws<A2UiMessageValidationException>(() => rpc.ValidateComponentBindings([table]));
+        A2UiMessageValidationException ex = Assert.Throws<A2UiMessageValidationException>(
+            () => rpc.ValidateComponentBindings([table])
+        );
+        Assert.Contains(A2UiErrorCodes.InvalidFunctionCall, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("secretAgentOp", ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -138,7 +147,201 @@ public sealed class ComponentCodecAndSchemaGuardTests
             Accessibility = accessibility,
         };
 
-        Assert.Throws<A2UiMessageValidationException>(() => rpc.ValidateComponentBindings([text]));
+        A2UiMessageValidationException ex = Assert.Throws<A2UiMessageValidationException>(
+            () => rpc.ValidateComponentBindings([text])
+        );
+        Assert.Contains(A2UiErrorCodes.InvalidFunctionCall, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("secretAgentOp", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ComponentCodecRegistry_RegistersEveryConcreteNonGenericSubtype()
+    {
+        Type[] concreteSubtypes = GetConcreteNonGenericComponentSubtypes();
+        HashSet<Type> registeredTypes = ComponentCodecRegistry.ByWireName.Values
+            .Select(static c => c.ClrType)
+            .ToHashSet();
+
+        Assert.Equal(concreteSubtypes.Length, ComponentCodecRegistry.ByWireName.Count);
+        foreach (Type subtype in concreteSubtypes)
+        {
+            Assert.Contains(subtype, registeredTypes);
+        }
+    }
+
+    [Fact]
+    public void ComponentCodecRegistry_CoversEveryBasicCatalogSchemaComponent()
+    {
+        foreach (string componentName in BasicCatalogSchemaLoader.ComponentNames)
+        {
+            Assert.True(
+                ComponentCodecRegistry.ByWireName.ContainsKey(componentName),
+                $"Basic Catalog component '{componentName}' is missing from ComponentCodecRegistry.ByWireName."
+            );
+        }
+    }
+
+    [Fact]
+    public void ComponentCodec_ConsumedProperties_MatchDeclaredJsonPropertyNames()
+    {
+        foreach (ComponentCodec codec in ComponentCodecRegistry.ByWireName.Values)
+        {
+            HashSet<string> declaredJsonNames = new(StringComparer.Ordinal);
+            PropertyInfo[] declaredProperties = codec.ClrType.GetProperties(
+                BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly
+            );
+
+            foreach (PropertyInfo property in declaredProperties)
+            {
+                if (property.GetCustomAttribute<JsonIgnoreAttribute>() is not null)
+                {
+                    continue;
+                }
+
+                JsonPropertyNameAttribute? attr = property.GetCustomAttribute<JsonPropertyNameAttribute>();
+                Assert.NotNull(attr);
+                declaredJsonNames.Add(attr.Name);
+            }
+
+            Assert.True(
+                declaredJsonNames.SetEquals(codec.ConsumedProperties),
+                $"Codec '{codec.ComponentType}' ConsumedProperties [{string.Join(", ", codec.ConsumedProperties)}] "
+                    + $"does not match declared [JsonPropertyName] set [{string.Join(", ", declaredJsonNames)}]."
+            );
+        }
+    }
+
+    [Fact]
+    public void A2UiJsonSerializerContext_IncludesEveryConcreteNonGenericSubtype()
+    {
+        Assert.NotNull(A2UiJsonSerializerContext.Default.GetTypeInfo(typeof(A2UiComponent)));
+
+        // Inspect generated JsonTypeInfo<T> properties directly because concrete subtypes inherit
+        // init-only [JsonExtensionData] from A2UiComponent without inheriting its custom converter.
+        HashSet<Type> generatedTypes = typeof(A2UiJsonSerializerContext)
+            .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(static p => p.PropertyType.IsGenericType && p.PropertyType.GetGenericTypeDefinition() == typeof(JsonTypeInfo<>))
+            .Select(static p => p.PropertyType.GetGenericArguments()[0])
+            .ToHashSet();
+
+        foreach (Type subtype in GetConcreteNonGenericComponentSubtypes())
+        {
+            Assert.True(
+                generatedTypes.Contains(subtype),
+                $"A2UiJsonSerializerContext is missing [JsonSerializable(typeof({subtype.Name}))]."
+            );
+        }
+    }
+
+    [Fact]
+    public void ValidateComponentBindings_RejectsAgentOnlyCallsInEveryDynamicValuePropertyAndNestedContainer()
+    {
+        using RpcHandler rpc = CreateRpcWithAgentOnlyFunction();
+        DynamicValue agentCall = CreateAgentOnlyDynamicValue();
+        PropertyInfo? idProperty = typeof(A2UiComponent).GetProperty(nameof(A2UiComponent.Id));
+        Assert.NotNull(idProperty);
+
+        foreach (Type subtype in GetConcreteNonGenericComponentSubtypes())
+        {
+            PropertyInfo[] dynamicValueProperties =
+            [
+                .. subtype
+                    .GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(static p => p.CanWrite && p.PropertyType == typeof(DynamicValue)),
+            ];
+
+            foreach (PropertyInfo property in dynamicValueProperties)
+            {
+                object? rawInstance = Activator.CreateInstance(subtype);
+                A2UiComponent instance = Assert.IsAssignableFrom<A2UiComponent>(rawInstance);
+                idProperty.SetValue(instance, "comp-1");
+                property.SetValue(instance, agentCall);
+
+                AssertAgentOnlyBindingRejected(rpc, instance, $"{subtype.Name}.{property.Name}");
+            }
+        }
+
+        AssertAgentOnlyBindingRejected(
+            rpc,
+            new ChoicePickerComponent
+            {
+                Id = "cp1",
+                Options = [new ChoiceOption { Label = agentCall, Value = "a" }],
+            },
+            "ChoicePickerComponent.Options[].Label"
+        );
+
+        AssertAgentOnlyBindingRejected(
+            rpc,
+            new TabsComponent
+            {
+                Id = "tabs1",
+                Tabs = [new TabDefinition { Title = agentCall, Child = "panel1" }],
+            },
+            "TabsComponent.Tabs[].Title"
+        );
+
+        AssertAgentOnlyBindingRejected(
+            rpc,
+            new ButtonComponent
+            {
+                Id = "btn1",
+                Action = ComponentAction.FromFunctionCall(new FunctionCallValue { Call = "secretAgentOp" }),
+            },
+            "ButtonComponent.Action.FunctionCall"
+        );
+
+        AssertAgentOnlyBindingRejected(
+            rpc,
+            new ButtonComponent
+            {
+                Id = "btn2",
+                Action = ComponentAction.FromEvent(
+                    new ActionEvent { Name = "submit", UserMessage = agentCall }
+                ),
+            },
+            "ButtonComponent.Action.Event.UserMessage"
+        );
+
+        AssertAgentOnlyBindingRejected(
+            rpc,
+            new ButtonComponent
+            {
+                Id = "btn3",
+                Action = ComponentAction.FromEvent(
+                    new ActionEvent
+                    {
+                        Name = "submit",
+                        Context = new Dictionary<string, DynamicValue>(StringComparer.Ordinal)
+                        {
+                            ["payload"] = agentCall,
+                        },
+                    }
+                ),
+            },
+            "ButtonComponent.Action.Event.Context.Values"
+        );
+
+        AssertAgentOnlyBindingRejected(
+            rpc,
+            new TextComponent
+            {
+                Id = "chk1",
+                Checks = [new CheckRule { Condition = agentCall, Message = "fail" }],
+            },
+            "A2UiComponent.Checks[].Condition"
+        );
+
+        using JsonDocument extensionDoc = JsonDocument.Parse("""{"@call":"secretAgentOp"}""");
+        var extensionComponent = new TextComponent
+        {
+            Id = "ext1",
+            ExtensionData = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+            {
+                ["custom"] = extensionDoc.RootElement.Clone(),
+            },
+        };
+        AssertAgentOnlyBindingRejected(rpc, extensionComponent, "A2UiComponent.ExtensionData");
     }
 
     [Fact]
@@ -211,6 +414,31 @@ public sealed class ComponentCodecAndSchemaGuardTests
         Assert.Single(tabsErrors);
         Assert.Equal(A2UiErrorCodes.UnallowedChild, tabsErrors[0].Code);
         Assert.Equal("/components/0/tabs/1/child", tabsErrors[0].Path);
+    }
+
+    private static Type[] GetConcreteNonGenericComponentSubtypes() =>
+        [
+            .. typeof(A2UiComponent).Assembly
+                .GetTypes()
+                .Where(static t =>
+                    t is { IsClass: true, IsAbstract: false }
+                    && t.IsSubclassOf(typeof(A2UiComponent))
+                    && t != typeof(GenericComponent)),
+        ];
+
+    private static void AssertAgentOnlyBindingRejected(RpcHandler rpc, A2UiComponent component, string caseName)
+    {
+        Exception? recorded = Record.Exception(() => rpc.ValidateComponentBindings([component]));
+        if (recorded is not A2UiMessageValidationException ex)
+        {
+            Assert.Fail(
+                $"Expected A2UiMessageValidationException for '{caseName}', got {recorded?.GetType().Name ?? "no exception"}."
+            );
+            return;
+        }
+
+        Assert.Contains(A2UiErrorCodes.InvalidFunctionCall, ex.Message, StringComparison.Ordinal);
+        Assert.Contains("secretAgentOp", ex.Message, StringComparison.Ordinal);
     }
 
     private static RpcHandler CreateRpcWithAgentOnlyFunction()
