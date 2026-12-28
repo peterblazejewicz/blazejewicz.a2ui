@@ -721,6 +721,261 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         }
     }
 
+    [Theory]
+    [InlineData("light")]
+    [InlineData("dark")]
+    public async Task AxeWcag22Aa_ComposerOverlay_NestedCardsButtonsAndValidation_HasNoViolationsAsync(string theme)
+    {
+        string surfaceId = NewSurfaceId($"axe-composer-{theme}");
+        const string ComponentsJson = """
+            [
+              { "id": "outerCard", "component": "Card", "child": "outerColumn" },
+              { "id": "outerColumn", "component": "Column", "children": ["innerCard", "btnRow", "errorField", "warningField", "infoField"] },
+              { "id": "innerCard", "component": "Card", "child": "innerText" },
+              { "id": "innerText", "component": "Text", "text": "Nested card content under Composer" },
+              { "id": "btnRow", "component": "Row", "children": ["defaultBtn", "primaryBtn", "borderlessBtn", "dangerBtn"] },
+              { "id": "defaultBtn", "component": "Button", "child": "defaultLbl", "action": { "event": { "name": "default_act" } } },
+              { "id": "defaultLbl", "component": "Text", "text": "Default" },
+              { "id": "primaryBtn", "component": "Button", "variant": "primary", "child": "primaryLbl", "action": { "event": { "name": "primary_act" } } },
+              { "id": "primaryLbl", "component": "Text", "text": "Primary" },
+              { "id": "borderlessBtn", "component": "Button", "variant": "borderless", "child": "borderlessLbl", "action": { "event": { "name": "borderless_act" } } },
+              { "id": "borderlessLbl", "component": "Text", "text": "Borderless" },
+              { "id": "dangerBtn", "component": "Button", "variant": "danger", "child": "dangerLbl", "action": { "event": { "name": "danger_act" } } },
+              { "id": "dangerLbl", "component": "Text", "text": "Danger" },
+              {
+                "id": "errorField",
+                "component": "TextField",
+                "label": "Error field",
+                "variant": "shortText",
+                "value": { "@path": "/form/errorValue" },
+                "@checks": [{ "condition": { "@path": "/checks/error" }, "message": "Required value missing." }]
+              },
+              {
+                "id": "warningField",
+                "component": "TextField",
+                "label": "Warning field",
+                "variant": "shortText",
+                "value": { "@path": "/form/warningValue" },
+                "@checks": [{ "condition": { "@path": "/checks/warning" }, "message": "Verify this value before submitting." }]
+              },
+              {
+                "id": "infoField",
+                "component": "TextField",
+                "label": "Info field",
+                "variant": "shortText",
+                "value": { "@path": "/form/infoValue" },
+                "@checks": [{ "condition": { "@path": "/checks/info" }, "message": "Optional metadata improves searchability." }]
+              }
+            ]
+            """;
+        const string DataModelJson = """
+            {
+              "form": { "errorValue": "", "warningValue": "draft", "infoValue": "sample" },
+              "checks": {
+                "error": { "valid": false, "severity": "error", "message": "Required value missing." },
+                "warning": { "valid": false, "severity": "warning", "message": "Verify this value before submitting." },
+                "info": { "valid": false, "severity": "info", "message": "Optional metadata improves searchability." }
+              }
+            }
+            """;
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"AxeComposer-{theme}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce })
+            .ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, ComponentsJson, DataModelJson)
+            .ConfigureAwait(true);
+        try
+        {
+            await scope.Page.EvaluateAsync(
+                "t => { document.documentElement.dataset.a2uiTheme = t; }",
+                theme
+            ).ConfigureAwait(true);
+            bool loaded = await LoadStylesheetAsync(
+                scope.Page,
+                "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css"
+            ).ConfigureAwait(true);
+            Assert.True(loaded);
+
+            string[] cspViolations = await GetCspViolationsAsync(scope.Page).ConfigureAwait(true);
+            Assert.Empty(cspViolations);
+
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+            bool isDark = string.Equals(theme, "dark", StringComparison.Ordinal);
+            string primaryBg = await scope.Page.EvaluateAsync<string>(
+                "() => getComputedStyle(document.querySelector('.a2ui-button[data-variant=\"primary\"]')).backgroundColor"
+            ).ConfigureAwait(true);
+            Assert.Equal(tokens.GetCssRgb("color.brand.bg", dark: isDark, composer: true), primaryBg);
+
+            Assert.Equal(1, await scope.Page.Locator("[data-a2ui-id='errorField'] .a2ui-validation-error[data-severity='error']").CountAsync().ConfigureAwait(true));
+            Assert.Equal(1, await scope.Page.Locator("[data-a2ui-id='warningField'] .a2ui-validation-error[data-severity='warning']").CountAsync().ConfigureAwait(true));
+            Assert.Equal(1, await scope.Page.Locator("[data-a2ui-id='infoField'] .a2ui-validation-error[data-severity='info']").CountAsync().ConfigureAwait(true));
+
+            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AssertNoAxeViolations(result, $"Composer overlay nested cards + buttons + validation ({theme})");
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
+    [Theory]
+    [InlineData("fluent2", "light")]
+    [InlineData("fluent2", "dark")]
+    [InlineData("composer", "light")]
+    [InlineData("composer", "dark")]
+    public async Task AxeWcag22Aa_InteractiveStates_TabsModalChipsAndValidation_HasNoViolationsAsync(
+        string preset,
+        string theme
+    )
+    {
+        string surfaceId = NewSurfaceId($"axe-interactive-{preset}-{theme}");
+        const string ComponentsJson = """
+            [
+              { "id": "root", "component": "Column", "children": ["tabs", "chips", "errorField", "warningField", "infoField", "modal"] },
+              {
+                "id": "tabs",
+                "component": "Tabs",
+                "tabs": [
+                  { "title": "Overview", "child": "tab1Text" },
+                  { "title": "Details", "child": "tab2Text" }
+                ]
+              },
+              { "id": "tab1Text", "component": "Text", "text": "Overview panel text" },
+              { "id": "tab2Text", "component": "Text", "text": "Details panel text" },
+              {
+                "id": "chips",
+                "component": "ChoicePicker",
+                "label": "Filter tags",
+                "variant": "multipleSelection",
+                "displayStyle": "chips",
+                "options": [
+                  { "label": "Alpha", "value": "alpha" },
+                  { "label": "Beta", "value": "beta" }
+                ],
+                "value": { "@path": "/tags" }
+              },
+              {
+                "id": "errorField",
+                "component": "TextField",
+                "label": "Error field",
+                "value": { "@path": "/form/error" },
+                "@checks": [{ "condition": { "@path": "/checks/error" }, "message": "Enter a valid value." }]
+              },
+              {
+                "id": "warningField",
+                "component": "TextField",
+                "label": "Warning field",
+                "value": { "@path": "/form/warning" },
+                "@checks": [{ "condition": { "@path": "/checks/warning" }, "message": "Double-check this value." }]
+              },
+              {
+                "id": "infoField",
+                "component": "TextField",
+                "label": "Info field",
+                "value": { "@path": "/form/info" },
+                "@checks": [{ "condition": { "@path": "/checks/info" }, "message": "Helpful context message." }]
+              },
+              { "id": "modal", "component": "Modal", "trigger": "openBtn", "content": "modalBody" },
+              { "id": "openBtn", "component": "Button", "variant": "primary", "child": "openLbl", "action": { "event": { "name": "open_modal" } } },
+              { "id": "openLbl", "component": "Text", "text": "Open Dialog" },
+              { "id": "modalBody", "component": "Text", "text": "Accessible dialog content." }
+            ]
+            """;
+        const string DataModelJson = """
+            {
+              "tags": ["alpha"],
+              "form": { "error": "", "warning": "draft", "info": "ok" },
+              "checks": {
+                "error": { "valid": false, "severity": "error", "message": "Enter a valid value." },
+                "warning": { "valid": false, "severity": "warning", "message": "Double-check this value." },
+                "info": { "valid": false, "severity": "info", "message": "Helpful context message." }
+              }
+            }
+            """;
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"AxeInteractive-{preset}-{theme}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce })
+            .ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, ComponentsJson, DataModelJson)
+            .ConfigureAwait(true);
+        try
+        {
+            await scope.Page.EvaluateAsync(
+                "t => { document.documentElement.dataset.a2uiTheme = t; }",
+                theme
+            ).ConfigureAwait(true);
+
+            if (string.Equals(preset, "composer", StringComparison.Ordinal))
+            {
+                bool loaded = await LoadStylesheetAsync(
+                    scope.Page,
+                    "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css"
+                ).ConfigureAwait(true);
+                Assert.True(loaded);
+            }
+
+            // Activate second tab so active/inactive tab states are scanned.
+            await scope.Page.Locator("[role='tab']", new PageLocatorOptions { HasTextString = "Details" })
+                .ClickAsync()
+                .ConfigureAwait(true);
+
+            // Toggle Beta chip and verify both pressed and unpressed chip states exist after clicking Alpha off.
+            await scope.Page.Locator("button.a2ui-chip", new PageLocatorOptions { HasTextString = "Beta" })
+                .ClickAsync()
+                .ConfigureAwait(true);
+            await scope.Page.Locator("button.a2ui-chip", new PageLocatorOptions { HasTextString = "Alpha" })
+                .ClickAsync()
+                .ConfigureAwait(true);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            Assert.Equal(1, await scope.Page.Locator("button.a2ui-chip[aria-pressed='true']").CountAsync().ConfigureAwait(true));
+            Assert.Equal(1, await scope.Page.Locator("button.a2ui-chip[aria-pressed='false']").CountAsync().ConfigureAwait(true));
+            Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
+
+            AxeResult interactiveResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AssertNoAxeViolations(interactiveResult, $"Interactive states tabs+chips+validation ({preset}/{theme})");
+
+            // Clear any style-src-elem violations injected by axe-core itself before verifying modal open CSP.
+            await scope.Page.EvaluateAsync("() => { window.__cspViolations = []; }").ConfigureAwait(true);
+
+            // Open modal dialog and verify CSP + WCAG 2.2 AA with dialog open.
+            await scope.Page.Locator("[data-a2ui-id='openBtn'] button, button[data-a2ui-id='openBtn']").First
+                .ClickAsync()
+                .ConfigureAwait(true);
+            await scope.Page.Locator("dialog.a2ui-modal[open]")
+                .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Visible, Timeout = 5_000 })
+                .ConfigureAwait(true);
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
+            AxeResult modalResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AssertNoAxeViolations(modalResult, $"Open modal dialog ({preset}/{theme})");
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
     [Fact]
     public async Task OmittedDefaultStylesheet_RendersFunctionalAndAccessibleSurfaceAsync()
     {

@@ -32,8 +32,44 @@ jobs:
       - name: Build solution
         run: dotnet build A2Ui.slnx --configuration Release --tl:off
 
-      - name: Run non-E2E tests
-        run: dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+      - name: Run non-E2E, non-Visual tests
+        run: dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8
+
+  tier2-avalonia-visual:
+    name: Tier 2 (Avalonia Skia Visual Tests)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect relevant path changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! changed="$(git diff --name-only HEAD^1 HEAD 2>/dev/null)"; then
+            echo "run_visual=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if echo "$changed" | grep -qE '^(src|tokens|tests|samples/A2Ui\.Gallery\.Shared|tools/A2Ui\.TokenGen|tools/A2Ui\.VisualDiff)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|A2Ui\.slnx|\.github/workflows/ci\.yml)$'; then
+            echo "run_visual=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_visual=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup .NET SDK
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_visual == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Run Avalonia Skia visual tests
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_visual == 'true'
+        run: dotnet test tests/A2Ui.Avalonia.VisualTests/A2Ui.Avalonia.VisualTests.csproj --configuration Release --tl:off -- --filter-trait Category=Visual
 
   tier0-windows-core:
     name: Tier 0 (Windows Core Tests)

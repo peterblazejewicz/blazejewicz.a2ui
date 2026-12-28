@@ -24,6 +24,7 @@
     <Project Path="tests/AgUi.Protocol.Tests/AgUi.Protocol.Tests.csproj" />
     <Project Path="tests/A2Ui.AgUi.Tests/A2Ui.AgUi.Tests.csproj" />
     <Project Path="tests/A2Ui.Avalonia.Tests/A2Ui.Avalonia.Tests.csproj" />
+    <Project Path="tests/A2Ui.Avalonia.VisualTests/A2Ui.Avalonia.VisualTests.csproj" />
     <Project Path="tests/A2Ui.Blazor.Tests/A2Ui.Blazor.Tests.csproj" />
     <Project Path="tests/A2Ui.Composer.Tests/A2Ui.Composer.Tests.csproj" />
     <Project Path="tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj" />

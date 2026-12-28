@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Verification gate for Blazejewicz.A2Ui.
 # Runs format check, Release build, and Tier 0/1 tests by default.
-# Usage: tools/verify.sh [--e2e] [--wasm] [--no-restore]
+# Usage: tools/verify.sh [--e2e] [--visual] [--wasm] [--no-restore]
 set -euo pipefail
 
 run_e2e=false
+run_visual=false
 run_wasm=false
 no_restore=false
 
 usage() {
-  echo "Usage: tools/verify.sh [--e2e] [--wasm] [--no-restore]"
+  echo "Usage: tools/verify.sh [--e2e] [--visual] [--wasm] [--no-restore]"
 }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --e2e)
       run_e2e=true
+      ;;
+    --visual)
+      run_visual=true
       ;;
     --wasm)
       run_wasm=true
@@ -59,7 +63,12 @@ fi
 step "build (A2Ui.slnx Release)" dotnet "${build_args[@]}"
 
 step "test Tier 0/1 (A2Ui.slnx)" \
-  dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+  dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8
+
+if [[ "$run_visual" == true ]]; then
+  step "test Tier 2 Avalonia Visual" \
+    dotnet test tests/A2Ui.Avalonia.VisualTests/A2Ui.Avalonia.VisualTests.csproj --configuration Release --no-build -- --filter-trait Category=Visual
+fi
 
 if [[ "$run_e2e" == true ]]; then
   step "test Tier 2 Blazor E2E" \

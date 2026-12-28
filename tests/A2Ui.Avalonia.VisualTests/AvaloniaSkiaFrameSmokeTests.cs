@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -13,13 +14,13 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
 
-namespace Blazejewicz.A2Ui.Avalonia.Tests.E2E;
+namespace Blazejewicz.A2Ui.Avalonia.VisualTests;
 
-[Trait("Category", "NightlySkia")]
+[Trait("Category", "Visual")]
 public sealed class AvaloniaSkiaFrameSmokeTests
 {
     [AvaloniaFact]
-    public void GalleryCardFormSurface_CapturesRenderedFrame_WhenSkiaDrawingIsEnabled()
+    public void GalleryCardFormSurface_CapturesNonBlankRenderedFrame_WithSkiaDrawingEnabled()
     {
         var manager = new SurfaceManager();
         manager.Process(
@@ -89,22 +90,32 @@ public sealed class AvaloniaSkiaFrameSmokeTests
         try
         {
             using WriteableBitmap? frame = window.CaptureRenderedFrame();
-            if (frame is null)
-            {
-                Assert.Skip(
-                    "Headless Skia drawing is disabled in TestApp "
-                        + "(AvaloniaHeadlessPlatformOptions.UseHeadlessDrawing defaults to true without .UseSkia())."
-                );
-            }
-            else
-            {
-                Assert.True(frame.PixelSize.Width > 0);
-                Assert.True(frame.PixelSize.Height > 0);
-            }
+            Assert.NotNull(frame);
+            Assert.True(frame.PixelSize.Width > 0);
+            Assert.True(frame.PixelSize.Height > 0);
+            Assert.True(HasNonUniformPixels(frame), "Captured Skia frame appears blank/uniform.");
         }
         finally
         {
             window.Close();
         }
+    }
+
+    private static bool HasNonUniformPixels(WriteableBitmap bitmap)
+    {
+        using var fb = bitmap.Lock();
+        int totalBytes = fb.RowBytes * fb.Size.Height;
+        byte[] buffer = new byte[totalBytes];
+        Marshal.Copy(fb.Address, buffer, 0, totalBytes);
+        ReadOnlySpan<byte> firstPixel = buffer.AsSpan(0, 4);
+        for (int i = 4; i + 4 <= totalBytes; i += 4)
+        {
+            if (!buffer.AsSpan(i, 4).SequenceEqual(firstPixel))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
