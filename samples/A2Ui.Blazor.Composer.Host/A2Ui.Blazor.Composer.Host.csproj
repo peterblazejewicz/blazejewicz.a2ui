@@ -5,13 +5,11 @@
     <AssemblyName>A2Ui.Blazor.Composer.Host</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.Blazor.Composer.Host</RootNamespace>
     <IsPackable>false</IsPackable>
-    <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>full</TrimMode>
     <InvariantGlobalization>true</InvariantGlobalization>
     <InvariantTimezone>true</InvariantTimezone>
     <RunAOTCompilation>false</RunAOTCompilation>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>

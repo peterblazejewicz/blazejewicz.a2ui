@@ -4,7 +4,6 @@
     <RootNamespace>Blazejewicz.A2Ui.CustomCatalog.Sample</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Blazor/A2Ui.Blazor.csproj" />

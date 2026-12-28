@@ -1,5 +1,14 @@
 <Project>
   <!--
+    Non-packable projects omit XML doc generation; suppress Roslyn's EnableGenerateDocumentationFile
+    meta-diagnostic (https://github.com/dotnet/roslyn/issues/41640) while src/ libraries keep IDE0005
+    and XML doc checks enabled via src/Directory.Build.props and dotnet format enforces unused usings repo-wide.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'false'">
+    <NoWarn>$(NoWarn);EnableGenerateDocumentationFile</NoWarn>
+  </PropertyGroup>
+
+  <!--
     A package of this repository depends on another package of this repository at the exact
     version of the same pack run, written [x] in the generated .nuspec. Because the five
     Blazejewicz.AgUi.Protocol, Blazejewicz.A2Ui.Core, Blazejewicz.A2Ui.AgUi,
