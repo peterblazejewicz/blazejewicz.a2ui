@@ -16,6 +16,13 @@ public static class TokenEmitters
 
     private static readonly UTF8Encoding s_utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
+    // Unitless CSS line-height multipliers are unsafe as Avalonia DIPs; Avalonia relies on native NaN (Auto).
+    private static readonly HashSet<string> s_avaloniaOmittedPaths = new(StringComparer.Ordinal)
+    {
+        "font.lineHeight.heading",
+        "font.lineHeight.body",
+    };
+
     private static readonly (string Prefix, string CompositeKey)[] s_compositePaddingPairs =
     [
         ("control.button", "A2UiControlButtonPadding"),
@@ -136,7 +143,7 @@ public static class TokenEmitters
         sb.Append("                    xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"\n");
         sb.Append("                    x:Class=\"").Append(xClass).Append("\">\n");
 
-        List<ResolvedToken> modeAware = [.. tokens.Where(t => t.IsModeAware)];
+        List<ResolvedToken> modeAware = [.. tokens.Where(t => t.IsModeAware && !s_avaloniaOmittedPaths.Contains(t.Path))];
         if (modeAware.Count > 0)
         {
             sb.Append("  <ResourceDictionary.ThemeDictionaries>\n");
@@ -157,7 +164,7 @@ public static class TokenEmitters
             sb.Append("  </ResourceDictionary.ThemeDictionaries>\n");
         }
 
-        List<ResolvedToken> invariants = [.. tokens.Where(t => !t.IsModeAware && !compositeAxes.Contains(t.Path))];
+        List<ResolvedToken> invariants = [.. tokens.Where(t => !t.IsModeAware && !compositeAxes.Contains(t.Path) && !s_avaloniaOmittedPaths.Contains(t.Path))];
         List<(string CompositeKey, string Value)> composites = [];
         foreach ((string prefix, string compositeKey) in s_compositePaddingPairs)
         {

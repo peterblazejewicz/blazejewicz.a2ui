@@ -106,7 +106,7 @@ public sealed class CardCatalogEntry : ICatalogEntry
         else
         {
             // Fall back to Children / Parent lookup when Child is not specified
-            var panel = new StackPanel { Spacing = 8 };
+            var panel = new StackPanel { Classes = { "A2UiCardContent" } };
             foreach (var child in context.RenderChildren(component.Id))
             {
                 RenderContext.DetachFromParent(child);
@@ -159,7 +159,7 @@ public sealed class CardCatalogEntry : ICatalogEntry
             return true;
         }
 
-        var newPanel = new StackPanel { Spacing = 8 };
+        var newPanel = new StackPanel { Classes = { "A2UiCardContent" } };
         foreach (var child in children)
         {
             RenderContext.DetachFromParent(child);
@@ -198,8 +198,8 @@ internal static class LayoutHelper
         }
 
         StackPanel panel = orientation == Orientation.Horizontal
-            ? new A2UiRowPanel { Orientation = Orientation.Horizontal, Spacing = 8 }
-            : new StackPanel { Orientation = Orientation.Vertical, Spacing = 8 };
+            ? new A2UiRowPanel { Orientation = Orientation.Horizontal, Classes = { "A2UiRow" } }
+            : new StackPanel { Orientation = Orientation.Vertical, Classes = { "A2UiColumn" } };
         foreach (var child in children)
         {
             RenderContext.DetachFromParent(child);

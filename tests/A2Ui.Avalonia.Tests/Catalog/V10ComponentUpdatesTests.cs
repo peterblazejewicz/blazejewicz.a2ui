@@ -424,7 +424,9 @@ public sealed class V10ComponentUpdatesTests
         var errorWrapper = CheckHelper.ApplyChecks(new TextBox(), errorComp, ctx);
         var errorPanel = Assert.IsType<StackPanel>(errorWrapper);
         Assert.Equal(2, errorPanel.Children.Count);
-        var errorTb = Assert.IsType<TextBlock>(errorPanel.Children[1]);
+        var errorCallout = Assert.IsType<Border>(errorPanel.Children[1]);
+        Assert.Contains("ValidationError", errorCallout.Classes);
+        var errorTb = Assert.IsType<TextBlock>(errorCallout.Child);
         Assert.Contains("ValidationError", errorTb.Classes);
         Assert.Equal("Required field", errorTb.Text);
 
@@ -446,7 +448,9 @@ public sealed class V10ComponentUpdatesTests
         Assert.True(CheckHelper.AllChecksPassing(warningComp, ctx));
         var warnWrapper = CheckHelper.ApplyChecks(new TextBox(), warningComp, ctx);
         var warnPanel = Assert.IsType<StackPanel>(warnWrapper);
-        var warnTb = Assert.IsType<TextBlock>(warnPanel.Children[1]);
+        var warnCallout = Assert.IsType<Border>(warnPanel.Children[1]);
+        Assert.Contains("ValidationWarning", warnCallout.Classes);
+        var warnTb = Assert.IsType<TextBlock>(warnCallout.Child);
         Assert.Contains("ValidationWarning", warnTb.Classes);
         Assert.Equal("Password is weak", warnTb.Text);
 
@@ -468,7 +472,9 @@ public sealed class V10ComponentUpdatesTests
         Assert.True(CheckHelper.AllChecksPassing(infoComp, ctx));
         var infoWrapper = CheckHelper.ApplyChecks(new TextBox(), infoComp, ctx);
         var infoPanel = Assert.IsType<StackPanel>(infoWrapper);
-        var infoTb = Assert.IsType<TextBlock>(infoPanel.Children[1]);
+        var infoCallout = Assert.IsType<Border>(infoPanel.Children[1]);
+        Assert.Contains("ValidationInfo", infoCallout.Classes);
+        var infoTb = Assert.IsType<TextBlock>(infoCallout.Child);
         Assert.Contains("ValidationInfo", infoTb.Classes);
         Assert.Equal("Format: YYYY-MM-DD", infoTb.Text);
     }

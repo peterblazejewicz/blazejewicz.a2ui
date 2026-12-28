@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -13,13 +14,13 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
 using Xunit;
 
-namespace Blazejewicz.A2Ui.Avalonia.Tests.E2E;
+namespace Blazejewicz.A2Ui.Avalonia.VisualTests;
 
-[Trait("Category", "NightlySkia")]
+[Trait("Category", "Visual")]
 public sealed class AvaloniaSkiaFrameSmokeTests
 {
     [AvaloniaFact]
-    public void GalleryCardFormSurface_CapturesRenderedFrame_WhenSkiaDrawingIsEnabled()
+    public void GalleryCardFormSurface_CapturesNonBlankRenderedFrame_WithSkiaDrawingEnabled()
     {
         var manager = new SurfaceManager();
         manager.Process(
@@ -89,22 +90,48 @@ public sealed class AvaloniaSkiaFrameSmokeTests
         try
         {
             using WriteableBitmap? frame = window.CaptureRenderedFrame();
-            if (frame is null)
-            {
-                Assert.Skip(
-                    "Headless Skia drawing is disabled in TestApp "
-                        + "(AvaloniaHeadlessPlatformOptions.UseHeadlessDrawing defaults to true without .UseSkia())."
-                );
-            }
-            else
-            {
-                Assert.True(frame.PixelSize.Width > 0);
-                Assert.True(frame.PixelSize.Height > 0);
-            }
+            Assert.NotNull(frame);
+            Assert.True(frame.PixelSize.Width > 0);
+            Assert.True(frame.PixelSize.Height > 0);
+            Assert.True(HasNonUniformPixels(frame), "Captured Skia frame appears blank/uniform.");
         }
         finally
         {
             window.Close();
         }
+    }
+
+    internal static bool HasNonUniformPixels(WriteableBitmap bitmap)
+    {
+        using var fb = bitmap.Lock();
+        int widthBytes = fb.Size.Width * 4;
+        if (widthBytes < 4 || fb.Size.Height <= 0 || fb.RowBytes < widthBytes)
+        {
+            return false;
+        }
+
+        byte[] row = new byte[widthBytes];
+        byte[] firstPixel = new byte[4];
+        for (int y = 0; y < fb.Size.Height; y++)
+        {
+            Marshal.Copy(fb.Address + (y * fb.RowBytes), row, 0, widthBytes);
+            if (y == 0)
+            {
+                Array.Copy(row, 0, firstPixel, 0, 4);
+            }
+
+            for (int x = 0; x < widthBytes; x += 4)
+            {
+                if (row[x] != firstPixel[0]
+                    || row[x + 1] != firstPixel[1]
+                    || row[x + 2] != firstPixel[2]
+                    || row[x + 3] != firstPixel[3])
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

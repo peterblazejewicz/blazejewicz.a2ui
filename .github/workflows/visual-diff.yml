@@ -1,0 +1,82 @@
+name: Visual Diff
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Git ref or commit to compare against'
+        required: false
+        default: 'main'
+        type: string
+      renderer:
+        description: 'Renderer scope'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - avalonia
+          - blazor
+      filter:
+        description: 'Optional case-insensitive scenario substring filter'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  visual-diff:
+    name: Same-OS Visual Diff Report
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Cache Playwright browsers
+        if: ${{ inputs.renderer != 'avalonia' }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Build Blazor E2E test project for Playwright installer
+        if: ${{ inputs.renderer != 'avalonia' }}
+        run: dotnet build tests/A2Ui.Blazor.E2E.Tests/A2Ui.Blazor.E2E.Tests.csproj --configuration Release --tl:off
+
+      - name: Install Playwright Chromium and OS dependencies
+        if: ${{ inputs.renderer != 'avalonia' }}
+        run: pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium --with-deps
+
+      - name: Run visual diff
+        shell: bash
+        env:
+          INPUT_BASE_REF: ${{ inputs.base_ref }}
+          INPUT_RENDERER: ${{ inputs.renderer }}
+          INPUT_FILTER: ${{ inputs.filter }}
+        run: |
+          set -euo pipefail
+          args=(--base "$INPUT_BASE_REF" --renderer "$INPUT_RENDERER" --out ".visual-cache/report/index.html")
+          if [[ -n "$INPUT_FILTER" ]]; then
+            args+=(--filter "$INPUT_FILTER")
+          fi
+          bash tools/visual-diff.sh "${args[@]}"
+
+      - name: Upload visual diff HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diff-report
+          path: .visual-cache/report/index.html
+          retention-days: 14
+          if-no-files-found: ignore

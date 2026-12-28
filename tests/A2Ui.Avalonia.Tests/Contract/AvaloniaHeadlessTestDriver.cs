@@ -1044,7 +1044,7 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
 
             for (int i = 1; i < panel.Children.Count; i++)
             {
-                if (panel.Children[i] is not TextBlock tb)
+                if (panel.Children[i] is not Border { Child: TextBlock tb })
                 {
                     continue;
                 }

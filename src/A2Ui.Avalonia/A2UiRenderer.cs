@@ -173,7 +173,7 @@ public sealed class A2UiRenderer(
                 return this.RenderComponent(roots[0], surface, context);
             }
 
-            var container = new StackPanel { Spacing = 8 };
+            var container = new StackPanel { Classes = { "A2UiSurfaceStack" } };
             foreach (var root in roots)
             {
                 var renderedRoot = this.RenderComponent(root, surface, context);

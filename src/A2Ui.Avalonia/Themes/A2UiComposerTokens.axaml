@@ -74,8 +74,6 @@
   <x:Double x:Key="A2UiFontSizeXl">28</x:Double>
   <x:Double x:Key="A2UiFontSize2Xl">32</x:Double>
   <FontWeight x:Key="A2UiFontWeightButton">Medium</FontWeight>
-  <x:Double x:Key="A2UiFontLineHeightHeading">1.25</x:Double>
-  <x:Double x:Key="A2UiFontLineHeightBody">1.5</x:Double>
   <Thickness x:Key="A2UiControlCardPadding">24</Thickness>
   <Thickness x:Key="A2UiControlModalPadding">24</Thickness>
   <x:Double x:Key="A2UiControlDividerSpacing">0</x:Double>

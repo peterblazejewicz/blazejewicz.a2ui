@@ -8,9 +8,9 @@
 
 | Goal | Single Package to Install | Transitive Note | Train / Version |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.6.0`) |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.6.0`) |
-| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` (`0.6.0`) |
+| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.7.0`) |
+| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.7.0`) |
+| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` (`0.7.0`) |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | Preview (`0.2.0-preview.1`) |
 
 See [`docs/getting-started.md`](docs/getting-started.md) for local-feed packing (`tools/pack.ps1 -Local` / `bash tools/pack.sh --local`) and next steps.
@@ -67,8 +67,8 @@ Host the surface in AXAML:
 
 * `src/` — 8 AOT-compatible `net10.0` libraries (`lock-step:a2ui` train + preview `A2Ui.Composer*` bridge packages).
 * `samples/` — Symmetric Blazor & Avalonia Galleries (`A2Ui.Gallery.Shared`), `A2Ui.Avalonia.Shell`, split `A2Ui.CustomCatalog.Sample*`, and standalone WASM Composer hosts (`A2Ui.Wasm.slnx`).
-* `tests/` — Tier 0/1 unit & contract tests (`A2Ui.Renderer.ContractTests`), Tier 2 Playwright + AxeCore (`A2Ui.Blazor.E2E.Tests`), and Tier 3 WASM / Pages E2E (`A2Ui.Wasm.E2E.Tests`).
-* `tools/` — Verification (`verify.ps1` / `verify.sh`), packing (`pack.ps1` / `pack.sh`), local real Composer proxy (`composer-dev.mjs`), and GitHub Pages assembler (`assemble-pages.ps1` / `assemble-pages.sh`).
+* `tests/` — Tier 0/1 unit & contract tests (`A2Ui.Renderer.ContractTests`), isolated Avalonia Skia visual tests (`A2Ui.Avalonia.VisualTests`), Tier 2 Playwright + AxeCore (`A2Ui.Blazor.E2E.Tests`), and Tier 3 WASM / Pages E2E (`A2Ui.Wasm.E2E.Tests`).
+* `tools/` — Verification (`verify.ps1` / `verify.sh`), packing (`pack.ps1` / `pack.sh`), DTCG token generator (`A2Ui.TokenGen`), pure `.NET` PNG visual diff (`A2Ui.VisualDiff`, `visual-diff.ps1` / `visual-diff.sh`), local real Composer proxy (`composer-dev.mjs`), and GitHub Pages assembler (`assemble-pages.ps1` / `assemble-pages.sh`).
 * `docs/` — [`getting-started.md`](docs/getting-started.md), [`theming.md`](docs/theming.md), [`composer-dx.md`](docs/composer-dx.md), and [`custom-catalogs.md`](docs/custom-catalogs.md).
 * `specification/`, `catalogs/basic/v1/`, `conformance/` — Read-only upstream A2UI reference schemas and conformance suites.
 
@@ -186,6 +186,7 @@ The main solution (`A2Ui.slnx`) and isolated WASM host/E2E solution (`A2Ui.Wasm.
 | `AgUi.Protocol.Tests` | `tests/` | `tests/AgUi.Protocol.Tests/` | Unit tests for AG-UI event parsing and accumulator logic |
 | `A2Ui.AgUi.Tests` | `tests/` | `tests/A2Ui.AgUi.Tests/` | Unit, lifecycle, and telemetry tests for `AgentEventBridge` using a deterministic fake `IUiDispatcher` |
 | `A2Ui.Avalonia.Tests` | `tests/` | `tests/A2Ui.Avalonia.Tests/` | Headless Avalonia UI tests, telemetry scenarios, and specification suites |
+| `A2Ui.Avalonia.VisualTests` | `tests/` | `tests/A2Ui.Avalonia.VisualTests/` | Isolated real-Skia Avalonia visual tests, Theme Showcase capture hooks, and `A2Ui.VisualDiff` tests (`[Trait("Category", "Visual")]`) |
 | `A2Ui.Blazor.Tests` | `tests/` | `tests/A2Ui.Blazor.Tests/` | bUnit component, security, DI, reactivity, telemetry, and shared contract tests |
 | `A2Ui.Composer.Tests` | `tests/` | `tests/A2Ui.Composer.Tests/` | Unit, bUnit, and headless Avalonia tests for the Composer bridge packages |
 | `A2Ui.Blazor.E2E.Tests` | `tests/` | `tests/A2Ui.Blazor.E2E.Tests/` | Tier 2 real-browser Playwright + AxeCore E2E tests (`[Trait("Category", "E2E")]`) |
@@ -230,8 +231,15 @@ Try both trimmed WebAssembly Composer hosts in one click with zero cloning, zero
 dotnet format A2Ui.slnx --verify-no-changes
 dotnet build A2Ui.slnx --configuration Release
 
-# Tier 0 + Tier 1 tests (browser-free)
-dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8
+# Tier 0 + Tier 1 tests (browser-free, excludes Category=E2E and Category=Visual)
+dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8
+
+# Tier 2 Avalonia Skia visual tests
+dotnet test tests/A2Ui.Avalonia.VisualTests/A2Ui.Avalonia.VisualTests.csproj --configuration Release --no-build -- --filter-trait Category=Visual
+
+# Cached same-OS before/after visual diff (pure .NET SkiaSharp, self-contained HTML report)
+pwsh tools/visual-diff.ps1 -Base HEAD -Renderer all -FailOnDiff
+bash tools/visual-diff.sh --base HEAD --renderer all --fail-on-diff
 
 # Tier 2 tests (real-browser Playwright E2E; install Chromium once)
 pwsh tests/A2Ui.Blazor.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium

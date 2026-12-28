@@ -107,8 +107,6 @@
   <FontWeight x:Key="A2UiFontWeightSemibold">SemiBold</FontWeight>
   <FontWeight x:Key="A2UiFontWeightBold">Bold</FontWeight>
   <FontWeight x:Key="A2UiFontWeightButton">SemiBold</FontWeight>
-  <x:Double x:Key="A2UiFontLineHeightHeading">1.25</x:Double>
-  <x:Double x:Key="A2UiFontLineHeightBody">1.5</x:Double>
   <Thickness x:Key="A2UiControlCardPadding">16</Thickness>
   <Thickness x:Key="A2UiControlModalPadding">24</Thickness>
   <x:Double x:Key="A2UiControlDividerSpacing">12</x:Double>

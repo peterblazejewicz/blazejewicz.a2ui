@@ -23,7 +23,11 @@ public sealed class ListCatalogEntry : ICatalogEntry
         var typed = (ListComponent)component;
         var orientation = typed.Direction == "horizontal" ? Orientation.Horizontal : Orientation.Vertical;
 
-        var panel = new StackPanel { Orientation = orientation, Spacing = 4 };
+        var panel = new StackPanel
+        {
+            Orientation = orientation,
+            Classes = { orientation == Orientation.Horizontal ? "A2UiListHorizontal" : "A2UiListVertical" },
+        };
         bool allowListStyle = context is RenderContext rc
             && rc.Surface.GetProtocolVersion() == A2UiProtocol.Version09;
         PopulateChildren(panel, typed, orientation, context.RenderChildren(typed.Id), allowListStyle);
@@ -203,7 +207,7 @@ public sealed class ModalCatalogEntry : ICatalogEntry
             closeBtn.Classes.Add("ModalClose");
 
             // Stack: close button above the rendered content
-            var contentColumn = new StackPanel { Spacing = 8 };
+            var contentColumn = new StackPanel { Classes = { "ModalContent" } };
             contentColumn.Children.Add(closeBtn);
 
             bool isLazy = context is RenderContext rc && rc.Surface.Version == A2UiProtocolVersion.V10;

@@ -709,7 +709,7 @@ public sealed partial class ArchitectureInvariantTests
             foreach (string subDir in Directory.EnumerateDirectories(dir))
             {
                 string name = Path.GetFileName(subDir);
-                if (name is ".git" or "node_modules" or "bin" or "obj" or ".composer-src" or "artifacts")
+                if (name is ".git" or "node_modules" or "bin" or "obj" or ".composer-src" or "artifacts" or ".visual-cache")
                 {
                     continue;
                 }

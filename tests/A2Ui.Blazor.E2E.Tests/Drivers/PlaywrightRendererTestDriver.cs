@@ -98,10 +98,32 @@ public sealed class PlaywrightRendererTestDriver(
         }
     }
 
+    internal const string ComposerCssHref = "/_content/Blazejewicz.A2Ui.Blazor/css/a2ui-composer.css";
+
     internal static async Task WaitForRenderSettleAsync(IPage page) =>
         await page.EvaluateAsync(
             "() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))"
         ).ConfigureAwait(false);
+
+    internal static async Task<bool> LoadStylesheetAsync(IPage page, string href)
+    {
+        bool loaded = await page.EvaluateAsync<bool>(
+            """
+            url => new Promise((resolve, reject) => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = url;
+                link.onload = () => resolve(Boolean(link.sheet));
+                link.onerror = () => reject(new Error(`Failed to load stylesheet: ${url}`));
+                document.head.appendChild(link);
+            })
+            """,
+            href
+        ).ConfigureAwait(false);
+
+        await WaitForRenderSettleAsync(page).ConfigureAwait(false);
+        return loaded;
+    }
 
     private sealed class PlaywrightSurfaceHandle(
         InMemoryE2eHarnessStore store,

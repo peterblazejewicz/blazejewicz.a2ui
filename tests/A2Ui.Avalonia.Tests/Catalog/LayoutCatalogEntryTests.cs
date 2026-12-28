@@ -5,12 +5,14 @@ using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
+using Blazejewicz.A2Ui.Avalonia.Themes;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Children;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Versioning;
+using Blazejewicz.A2Ui.TestHelpers;
 using Microsoft.Extensions.Logging;
 using Xunit;
 
@@ -433,15 +435,18 @@ public sealed class LayoutCatalogEntryTests
 
         var window = new Window { Width = 500, Height = 200, Content = row };
         window.Styles.Add(new FluentTheme());
+        window.Styles.Add(new A2UiDefaultStyles());
         window.Show();
         try
         {
             window.UpdateLayout();
 
+            Assert.Contains("A2UiRow", row.Classes);
             Assert.True(left.Bounds.Width < 150, $"Expected compact left width, got {left.Bounds.Width}.");
             Assert.True(right.Bounds.Width < 200, $"Expected compact right width, got {right.Bounds.Width}.");
             Assert.True(left.Bounds.Width < right.Bounds.Width, $"Expected natural width sizing, got left={left.Bounds.Width}, right={right.Bounds.Width}.");
-            Assert.Equal(left.Bounds.Right + 8, right.Bounds.Left, precision: 1);
+            double expectedSpacing = DesignTokenTestHelper.Default.GetDimensionPx("space.m");
+            Assert.Equal(left.Bounds.Right + expectedSpacing, right.Bounds.Left, precision: 1);
         }
         finally
         {

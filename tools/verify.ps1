@@ -1,8 +1,9 @@
 # Verification gate for Blazejewicz.A2Ui.
 # Runs format check, Release build, and Tier 0/1 tests by default.
-# Pass -E2E for Tier 2 Blazor browser E2E tests and -Wasm for standalone WASM Composer host checks.
+# Pass -E2E for Tier 2 Blazor browser E2E tests, -Visual for Avalonia Skia visual tests, and -Wasm for standalone WASM Composer host checks.
 param(
     [switch]$E2E,
+    [switch]$Visual,
     [switch]$Wasm,
     [switch]$NoRestore
 )
@@ -39,8 +40,16 @@ try {
 
     Invoke-Step 'test Tier 0/1 (A2Ui.slnx)' @(
         'test', 'A2Ui.slnx', '--configuration', 'Release', '--no-build',
-        '--', '--filter-not-trait', 'Category=E2E', '--ignore-exit-code', '8'
+        '--', '--filter-not-trait', 'Category=E2E', '--filter-not-trait', 'Category=Visual', '--ignore-exit-code', '8'
     )
+
+    if ($Visual) {
+        Invoke-Step 'test Tier 2 Avalonia Visual' @(
+            'test', 'tests/A2Ui.Avalonia.VisualTests/A2Ui.Avalonia.VisualTests.csproj',
+            '--configuration', 'Release', '--no-build',
+            '--', '--filter-trait', 'Category=Visual'
+        )
+    }
 
     if ($E2E) {
         Invoke-Step 'test Tier 2 Blazor E2E' @(

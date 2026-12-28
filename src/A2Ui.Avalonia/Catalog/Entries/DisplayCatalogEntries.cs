@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -109,11 +108,13 @@ public sealed class DividerCatalogEntry : ICatalogEntry
 
     private static void ApplyAxis(Separator separator, string? axis)
     {
-        if (axis is "vertical")
+        bool isVertical = axis is "vertical";
+        separator.Classes.Set("DividerVertical", isVertical);
+        separator.Classes.Set("DividerHorizontal", !isVertical);
+        if (isVertical)
         {
             separator.Width = 1;
             separator.Height = double.NaN;
-            separator.Margin = new Thickness(4, 0);
             separator.HorizontalAlignment = HorizontalAlignment.Center;
             separator.VerticalAlignment = VerticalAlignment.Stretch;
         }
@@ -121,7 +122,6 @@ public sealed class DividerCatalogEntry : ICatalogEntry
         {
             separator.Width = double.NaN;
             separator.Height = double.NaN;
-            separator.Margin = new Thickness(0, 4);
             separator.HorizontalAlignment = HorizontalAlignment.Stretch;
             separator.VerticalAlignment = VerticalAlignment.Center;
         }
