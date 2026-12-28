@@ -95,26 +95,34 @@
       <h2 id="quickstart-heading">Quick-Start Package Installation</h2>
       <p class="availability-note">
         <strong>Package availability:</strong> Until public NuGet.org publishing starts, packages
-        are consumed from local feeds or tagged releases. Run <code>tools/pack.sh</code> (or
-        <code>tools/pack.ps1</code>) to pack the 5 <code>lock-step:a2ui</code> packages (emitting
-        <code>{{VERSION}}-dev.*</code> / <code>{{VERSION}}-local.*</code> locally; plain
-        <code>{{VERSION}}</code> is reserved for tagged releases) and <code>dotnet pack</code> to
-        pack the 3 preview <code>Blazejewicz.A2Ui.Composer*</code> packages
-        (<code>0.2.0-preview.1</code>).
+        are consumed from local feeds or tagged releases. Run <code>tools/pack.sh --local</code>
+        (or <code>tools/pack.ps1 -Local</code>) to pack the 5 <code>lock-step:a2ui</code> packages
+        into <code>./artifacts/local-feed</code> as <code>{{VERSION}}-local.&lt;stamp&gt;</code>
+        (non-local mode emits <code>{{VERSION}}-dev.*</code> into <code>artifacts/packages</code>;
+        plain <code>{{VERSION}}</code> is reserved for tagged releases), and run
+        <code>dotnet pack -o ./artifacts/local-feed</code> on the 3 preview
+        <code>Blazejewicz.A2Ui.Composer*</code> packages (<code>0.2.0-preview.1</code>).
       </p>
 
       <div class="code-grid">
         <div class="code-panel">
-          <h3>Core &amp; Renderers (<code>lock-step:a2ui</code> {{VERSION}})</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Core --version {{VERSION}}
-dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}
-dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}</code></pre>
+          <h3>Web UI &mdash; Blazor (<code>Core</code> included transitively)</h3>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}-local.&lt;stamp&gt; --source ./artifacts/local-feed</code></pre>
         </div>
 
         <div class="code-panel">
-          <h3>Composer Bridge (preview 0.2.0-preview.1)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Blazor --version 0.2.0-preview.1
-dotnet add package Blazejewicz.A2Ui.Composer.Avalonia --version 0.2.0-preview.1</code></pre>
+          <h3>Desktop UI &mdash; Avalonia (<code>Core</code> included transitively)</h3>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}-local.&lt;stamp&gt; --source ./artifacts/local-feed</code></pre>
+        </div>
+
+        <div class="code-panel">
+          <h3>Composer Bridge &mdash; Blazor (preview 0.2.0-preview.1)</h3>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Blazor --version 0.2.0-preview.1 --source ./artifacts/local-feed</code></pre>
+        </div>
+
+        <div class="code-panel">
+          <h3>Composer Bridge &mdash; Avalonia (preview 0.2.0-preview.1)</h3>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Avalonia --version 0.2.0-preview.1 --source ./artifacts/local-feed</code></pre>
         </div>
       </div>
     </section>
@@ -125,6 +133,14 @@ dotnet add package Blazejewicz.A2Ui.Composer.Avalonia --version 0.2.0-preview.1<
         <li>
           <a href="./catalogs/basic/v1/catalog.json">Basic Catalog v1 Schema (<code>catalog.json</code>)</a>
           &mdash; verbatim copy of the canonical Basic Catalog v1 JSON schema served from this site.
+        </li>
+        <li>
+          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/getting-started.md">Getting Started (<code>docs/getting-started.md</code>)</a>
+          &mdash; package-selection matrix, compile-checked Blazor &amp; Avalonia Hello World snippets, and local-feed setup.
+        </li>
+        <li>
+          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/custom-catalogs.md">Custom Catalogs Guide (<code>docs/custom-catalogs.md</code>)</a>
+          &mdash; author custom <code>@catalogId</code> components using strictly public, AOT-compatible APIs.
         </li>
         <li>
           <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/theming.md">Theming Guide (<code>docs/theming.md</code>)</a>

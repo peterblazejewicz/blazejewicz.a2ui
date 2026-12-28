@@ -194,14 +194,30 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
                 Assert.Equal(200, linkResp.Status);
             }
 
+            Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/getting-started.md", hrefs);
+            Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/custom-catalogs.md", hrefs);
             Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/theming.md", hrefs);
             Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/composer-dx.md", hrefs);
 
             string bodyText = await page.Locator("body").InnerTextAsync().ConfigureAwait(true);
-            foreach (string expectedToken in new[] { expectedVersion, "0.2.0-preview.1", "tools/pack.sh", "dotnet pack", "canvas", "ARIA", "WCAG 2.2 AA" })
+            foreach (string expectedToken in new[]
+            {
+                expectedVersion,
+                "0.2.0-preview.1",
+                "tools/pack.sh --local",
+                "tools/pack.ps1 -Local",
+                "dotnet pack -o ./artifacts/local-feed",
+                $"dotnet add package Blazejewicz.A2Ui.Blazor --version {expectedVersion}-local.",
+                $"dotnet add package Blazejewicz.A2Ui.Avalonia --version {expectedVersion}-local.",
+                "Core included transitively",
+                "canvas",
+                "ARIA",
+                "WCAG 2.2 AA",
+            })
             {
                 Assert.Contains(expectedToken, bodyText, StringComparison.Ordinal);
             }
+            Assert.DoesNotContain("dotnet add package Blazejewicz.A2Ui.Core", bodyText, StringComparison.Ordinal);
 
             Assert.Empty(externalRequests);
             Assert.Empty(cspViolations);
