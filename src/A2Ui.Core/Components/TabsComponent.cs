@@ -7,6 +7,14 @@ namespace Blazejewicz.A2Ui.Core.Components;
 /// <summary>Tabbed container component.</summary>
 public sealed record TabsComponent : A2UiComponent
 {
+    /// <inheritdoc />
+    [JsonIgnore]
+    public override string Component => "Tabs";
+
+    /// <summary>Tab definitions with title and child reference.</summary>
+    [JsonPropertyName("tabs")]
+    public TabDefinition[]? Tabs { get; init; }
+
     internal static ComponentCodec Codec { get; } = new()
     {
         ComponentType = "Tabs",
@@ -53,12 +61,4 @@ public sealed record TabsComponent : A2UiComponent
             }
         }
     }
-
-    /// <inheritdoc />
-    [JsonIgnore]
-    public override string Component => "Tabs";
-
-    /// <summary>Tab definitions with title and child reference.</summary>
-    [JsonPropertyName("tabs")]
-    public TabDefinition[]? Tabs { get; init; }
 }

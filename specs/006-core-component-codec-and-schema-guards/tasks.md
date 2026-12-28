@@ -146,11 +146,11 @@ description: "Task list for Core Component Codec Consolidation and Schema Guards
 
 **Purpose**: Final cross-cutting validation, cleanup, and milestone-wide review
 
-- [ ] T039 Execute all checks in `specs/006-core-component-codec-and-schema-guards/quickstart.md` (including zero hardcoded `18`-component count assertions across `tests/`, zero upstream file diffs, unchanged `0.6.0` / `0.2.0-preview.1` versions, and zero SpecKit IDs in source comments)
-- [ ] T040 Perform final code cleanup and formatting verification across modified files without changing behavior
-- [ ] T041 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings across all tiers (Tier 0/1, Tier 2 Blazor E2E, `A2Ui.Wasm.slnx` trimmed publish, Tier 3 WASM E2E)
-- [ ] T042 Review gate (Polish): fresh-context read-only review (`code-reviewer` running `code-review-and-quality` plus `cupid-reviewer`) of the full `main...HEAD` milestone diff against `spec.md`, `plan.md`, and `.specify/memory/constitution.md`; verify every finding (`confirmed` or `refuted` with `file:line`), fix blocking findings, and re-run `T041`
-- [ ] T043 Auto-commit (Polish): verify `git status --short`, stage only Polish files (if any changed) by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit cleanly, never use `--no-verify`, never push (skip commit if Phase 7 produced zero file diffs)
+- [X] T039 Execute all checks in `specs/006-core-component-codec-and-schema-guards/quickstart.md` (including zero hardcoded `18`-component count assertions across `tests/`, zero upstream file diffs, unchanged `0.6.0` / `0.2.0-preview.1` versions, and zero SpecKit IDs in source comments)
+- [X] T040 Perform final code cleanup and formatting verification across modified files without changing behavior
+- [X] T041 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings across all tiers (Tier 0/1, Tier 2 Blazor E2E, `A2Ui.Wasm.slnx` trimmed publish, Tier 3 WASM E2E)
+- [X] T042 Review gate (Polish): fresh-context read-only review (`code-reviewer` running `code-review-and-quality` plus `cupid-reviewer`) of the full `main...HEAD` milestone diff against `spec.md`, `plan.md`, and `.specify/memory/constitution.md`; verify every finding (`confirmed` or `refuted` with `file:line`), fix blocking findings, and re-run `T041`
+- [X] T043 Auto-commit (Polish): verify `git status --short`, stage only Polish files (if any changed) by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit cleanly, never use `--no-verify`, never push (skip commit if Phase 7 produced zero file diffs)
 
 ---
 
