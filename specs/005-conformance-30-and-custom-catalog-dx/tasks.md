@@ -130,10 +130,10 @@ description: "Task list for Upstream Conformance 30/30 Closure and Custom @catal
 
 **Purpose**: End-to-end `quickstart.md` validation, comment hygiene scan across all touched files (including `samples/A2Ui.CustomCatalog.Sample/`), and final verification gate
 
-- [ ] T044 Run `specs/005-conformance-30-and-custom-catalog-dx/quickstart.md` validation scenarios end-to-end and verify zero SpecKit planning IDs in comments across all added/modified files (including `samples/A2Ui.CustomCatalog.Sample/`)
-- [ ] T045 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings (skip re-commit if no files changed)
-- [ ] T046 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any Polish diff (if files changed) against `quickstart.md`, `spec.md`, and `.specify/memory/constitution.md`; fix blocking findings and re-run verification
-- [ ] T047 Auto-commit (Polish): if Polish modified any files, verify `git status --short` has no unrelated changes, stage only those files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive message, never use `--no-verify`, never push (otherwise skip)
+- [X] T044 Run `specs/005-conformance-30-and-custom-catalog-dx/quickstart.md` validation scenarios end-to-end and verify zero SpecKit planning IDs in comments across all added/modified files (including `samples/A2Ui.CustomCatalog.Sample/`)
+- [X] T045 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm` (or `bash tools/verify.sh --e2e --wasm`) passes with zero warnings (skip re-commit if no files changed)
+- [X] T046 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any Polish diff (if files changed) against `quickstart.md`, `spec.md`, and `.specify/memory/constitution.md`; fix blocking findings and re-run verification
+- [X] T047 Auto-commit (Polish): if Polish modified any files, verify `git status --short` has no unrelated changes, stage only those files by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive message, never use `--no-verify`, never push (otherwise skip)
 
 ---
 
