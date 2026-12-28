@@ -26,7 +26,7 @@ auditable across all three supported protocol versions.
   `AgUi.Protocol`.
 - All 8 `src/` library packages MUST declare `<IsAotCompatible>true</IsAotCompatible>` and
   `<SupportedPlatform Include="browser" />` and compile with zero IL/trimming warnings under
-  `TreatWarningsAsErrors=true`.
+  `TreatWarningsAsErrors=true` in `Release`, pack, publish, and `CI` builds.
 - Shared rendering code MUST avoid `#if BROWSER` divergence. Limit `OperatingSystem.IsBrowser()`
   checks to default service creation (such as `HttpA2UiImageLoader`) and browser interop
   packages (`A2Ui.Composer.Avalonia`).
@@ -83,8 +83,9 @@ runtime failures for consumers.
   and source-generated `[LoggerMessage]` delegates per [TELEMETRY.md](../../TELEMETRY.md).
 - High-cardinality identifiers such as `a2ui.surface_id` belong only on `Activity` spans and
   structured log scopes—never on metric tags.
-- Public APIs MUST compile cleanly with `GenerateDocumentationFile=true` and zero compiler,
-  analyzer, or formatter warnings.
+- Public APIs (all packable `src/` library packages, `IsPackable != 'false'`) MUST compile
+  cleanly with `GenerateDocumentationFile=true` and zero compiler, analyzer, or formatter
+  warnings in `Release`, pack, publish, and `CI` builds.
 
 Rationale: consistent, bounded telemetry makes streaming and rendering failures diagnosable
 without unbounded metric cardinality.
@@ -99,8 +100,21 @@ without unbounded metric cardinality.
 - **Code style and analysis.** Root `.editorconfig` and composable per-project `.editorconfig`
   files without `root = true` (e.g., `src/A2Ui.Blazor/.editorconfig`) define formatting and
   analyzer rules. `Directory.Build.props` enforces `Nullable=enable`,
-  `TreatWarningsAsErrors=true`, `EnforceCodeStyleInBuild=true`,
-  `Microsoft.CodeAnalysis.NetAnalyzers`, and `Roslynator.Analyzers`.
+  `Microsoft.CodeAnalysis.NetAnalyzers`, and `Roslynator.Analyzers` on all builds; enforces
+  `TreatWarningsAsErrors=true` and `EnforceCodeStyleInBuild=true` on `Release` and `CI`
+  (`ContinuousIntegrationBuild=true`) builds; and enables `GenerateDocumentationFile=true` on
+  packable projects (`IsPackable != 'false'`, covering all 8 `src/` libraries).
+  - *Exclusions*: Local `Debug` builds (`Configuration == 'Debug'` and
+    `ContinuousIntegrationBuild != 'true'`) keep compiler and analyzer warnings visible without
+    aborting `dotnet watch` or IDE Hot Reload; non-packable sample, test, and tool projects
+    (`IsPackable=false`) omit XML documentation generation.
+  - *Example*: An unused `using` or missing XML doc comment in `src/A2Ui.Core/` warns during
+    local `Debug` `dotnet watch` and fails `tools/verify.ps1` / `tools/verify.sh` (`Release`)
+    and `.github/workflows/ci.yml` (`CI`) with a non-zero exit code.
+  - *Counter-example*: Relaxing `TreatWarningsAsErrors` in `Release` or `CI`, or disabling
+    `GenerateDocumentationFile` on any shipped `src/` library package.
+  - *Enforcement*: `tools/verify.ps1` / `tools/verify.sh`, `.github/workflows/ci.yml`,
+    `tools/pack.sh` / `tools/pack.ps1`, and `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs`.
 - **Test platform.** xUnit v3 on Microsoft Testing Platform (MTP). Pass MTP arguments
   (`--filter-query`, `--filter-not-trait`, `--ignore-exit-code 8`) after `--`.
 - **Blazor conventions.** Follow `AGENTS.md` §5: `CA2007 = none` scoped to
@@ -186,4 +200,4 @@ without unbounded metric cardinality.
   `/speckit-plan` Constitution Check, `/speckit-analyze`, per-phase `code-reviewer` gates,
   `cupid` `guard`/`review`, and CI (`.github/workflows/ci.yml`).
 
-**Version**: 1.0.1 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-27
+**Version**: 1.1.0 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-28
