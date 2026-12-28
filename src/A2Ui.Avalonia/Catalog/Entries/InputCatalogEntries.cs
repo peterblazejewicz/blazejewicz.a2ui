@@ -538,7 +538,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         return new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 8,
+            Classes = { "DateTimeComposite" },
             Tag = DateTimeTag,
             Children = { datePicker, timePicker },
         };

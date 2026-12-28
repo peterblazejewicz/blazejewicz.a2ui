@@ -11,6 +11,7 @@ using Blazejewicz.A2Ui.Avalonia.Themes;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -508,6 +509,243 @@ public sealed class DefaultStylesTests
         {
             Assert.Equal(new Thickness(18, 10), button.Padding);
             Assert.Equal(FontWeight.Medium, button.FontWeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DividerAndSpacingTokens_ReactToFluent2AndComposerPresets(bool useComposerTheme)
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseComposerTheme = useComposerTheme);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var hDivider = new Separator { Classes = { "DividerHorizontal" } };
+        var vDivider = new Separator { Classes = { "DividerVertical" } };
+        var column = new StackPanel { Classes = { "A2UiColumn" } };
+        var listVertical = new StackPanel { Classes = { "A2UiListVertical" } };
+        var validationField = new StackPanel { Classes = { "ValidationField" } };
+        var closeBtn = new Button { Content = "×", Classes = { "ModalClose" } };
+        var primaryBtn = new Button { Content = "Save" };
+        var textBox = new TextBox();
+
+        var host = new StackPanel
+        {
+            Children = { hDivider, vDivider, column, listVertical, validationField, closeBtn, primaryBtn, textBox },
+        };
+        var surface = new A2UiSurface { Content = host };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            double expectedDivider = useComposerTheme ? 0 : 12;
+            double expectedSpaceM = useComposerTheme ? 16 : 12;
+            Assert.Equal(new Thickness(0, expectedDivider), hDivider.Margin);
+            Assert.Equal(new Thickness(expectedDivider, 0), vDivider.Margin);
+            Assert.Equal(expectedSpaceM, column.Spacing);
+            Assert.Equal(8, listVertical.Spacing);
+            Assert.Equal(4, validationField.Spacing);
+            Assert.Equal(new Thickness(4), closeBtn.Padding);
+            Assert.Equal(30, closeBtn.MinHeight);
+            Assert.Equal(new CornerRadius(useComposerTheme ? 10 : 4), closeBtn.CornerRadius);
+            Assert.Equal(32, primaryBtn.MinHeight);
+            Assert.Equal(32, textBox.MinHeight);
+            Assert.Equal(new Thickness(useComposerTheme ? 16 : 0), surface.Padding);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData("ValidationError", "#FDF3F4", "#C50F1F", false)]
+    [InlineData("ValidationError", "#FDF3F4", "#D32F2F", true)]
+    [InlineData("ValidationWarning", "#FFF9F0", "#9A5B00", false)]
+    [InlineData("ValidationInfo", "#EFF6FC", "#0F6CBD", false)]
+    public void ValidationCalloutBorders_ApplySurfaceBorderRadiusAndPaddingTokens(
+        string styleClass,
+        string expectedSurfaceHex,
+        string expectedBorderHex,
+        bool useComposerTheme
+    )
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseComposerTheme = useComposerTheme);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var text = new TextBlock { Text = "Message", Classes = { styleClass } };
+        var callout = new Border { Classes = { styleClass }, Child = text };
+        var surface = new A2UiSurface { Content = callout };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(Color.Parse(expectedSurfaceHex), Assert.IsType<SolidColorBrush>(callout.Background).Color);
+            Assert.Equal(Color.Parse(expectedBorderHex), Assert.IsType<SolidColorBrush>(callout.BorderBrush).Color);
+            Assert.Equal(new Thickness(1), callout.BorderThickness);
+            Assert.Equal(new CornerRadius(useComposerTheme ? 10 : 4), callout.CornerRadius);
+            Assert.Equal(new Thickness(4), callout.Padding);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AttachedSpacingTokens_WithUseDefaultStylesFalse_HonorConsumerOverrides()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseDefaultStyles = false);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var divider = new Separator { Classes = { "DividerHorizontal" } };
+        var callout = new Border { Classes = { "ValidationError" }, Child = new TextBlock { Text = "Err" } };
+        var surface = new A2UiSurface { Content = new StackPanel { Children = { divider, callout } } };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Styles.Add(new A2UiDefaultStyles());
+        window.Resources["A2UiControlDividerSpacing"] = 20.0;
+        window.Resources["A2UiSpaceXs"] = 9.0;
+        window.Show();
+        try
+        {
+            Assert.Equal(new Thickness(0, 20), divider.Margin);
+            Assert.Equal(new Thickness(9), callout.Padding);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void A2UiSpacing_ClearsStylePriorityValue_AndCoordinatesDividerAxisSwitches()
+    {
+        var services = new ServiceCollection();
+        services.AddA2UiAvalonia(options => options.UseComposerTheme = true);
+        using ServiceProvider sp = services.BuildServiceProvider();
+
+        var localPadded = new Border { Padding = new Thickness(7) };
+        var surface = new A2UiSurface { Content = localPadded };
+        A2UiSurface.SetHostServices(surface, sp);
+
+        var entry = new DividerCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+        var separator = Assert.IsType<Separator>(
+            entry.Create(new DividerComponent { Id = "div", Axis = "horizontal" }, dm, ctx)
+        );
+        var dividerSurface = new A2UiSurface { Content = separator };
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = new StackPanel { Children = { surface, dividerSurface } },
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            // Composer applied style-priority padding; explicit local padding stays intact.
+            Assert.Equal(new Thickness(16), surface.Padding);
+            Assert.Equal(new Thickness(7), localPadded.Padding);
+
+            // Clearing UniformPadding removes only the style-priority thickness, preserving local values.
+            A2UiSpacing.SetUniformPadding(localPadded, 12);
+            Assert.Equal(new Thickness(7), localPadded.Padding);
+            A2UiSpacing.SetUniformPadding(localPadded, double.NaN);
+            Assert.Equal(new Thickness(7), localPadded.Padding);
+
+            surface.Styles.Clear();
+            surface.Styles.Add(new A2UiDefaultStyles());
+            A2UiSpacing.SetUniformPadding(surface, double.NaN);
+            Assert.Equal(new Thickness(0), surface.Padding);
+
+            // Axis switches coordinate VerticalMargin and HorizontalMargin without wiping the active axis.
+            Assert.Equal(new Thickness(0, 12), separator.Margin);
+            Assert.True(entry.Update(separator, new DividerComponent { Id = "div", Axis = "vertical" }, dm, ctx));
+            Assert.Equal(new Thickness(12, 0), separator.Margin);
+            Assert.True(entry.Update(separator, new DividerComponent { Id = "div", Axis = "horizontal" }, dm, ctx));
+            Assert.Equal(new Thickness(0, 12), separator.Margin);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AdditionalStyledControls_ApplyMinHeightSpacingAndValidationTextTokens()
+    {
+        var cardContent = new StackPanel { Classes = { "A2UiCardContent" } };
+        var surfaceStack = new StackPanel { Classes = { "A2UiSurfaceStack" } };
+        var listHorizontal = new StackPanel { Classes = { "A2UiListHorizontal" } };
+        var modalContent = new StackPanel { Classes = { "ModalContent" } };
+        var dateTimeComposite = new StackPanel { Classes = { "DateTimeComposite" } };
+        var combo = new ComboBox();
+        var autoComplete = new AutoCompleteBox();
+        var datePicker = new CalendarDatePicker();
+        var timePicker = new TimePicker();
+        var errText = new TextBlock { Text = "Error", Classes = { "ValidationError" } };
+        var warnText = new TextBlock { Text = "Warn", Classes = { "ValidationWarning" } };
+        var infoText = new TextBlock { Text = "Info", Classes = { "ValidationInfo" } };
+
+        var host = new StackPanel
+        {
+            Children =
+            {
+                cardContent, surfaceStack, listHorizontal, modalContent, dateTimeComposite,
+                combo, autoComplete, datePicker, timePicker, errText, warnText, infoText,
+            },
+        };
+        var surface = new A2UiSurface { Content = host };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(12, cardContent.Spacing);
+            Assert.Equal(12, surfaceStack.Spacing);
+            Assert.Equal(12, listHorizontal.Spacing);
+            Assert.Equal(8, modalContent.Spacing);
+            Assert.Equal(8, dateTimeComposite.Spacing);
+            Assert.Equal(32, combo.MinHeight);
+            Assert.Equal(32, autoComplete.MinHeight);
+            Assert.Equal(32, datePicker.MinHeight);
+            Assert.Equal(32, timePicker.MinHeight);
+            Assert.Equal(Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.danger.text")), Assert.IsType<SolidColorBrush>(errText.Foreground).Color);
+            Assert.Equal(Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.warning.text")), Assert.IsType<SolidColorBrush>(warnText.Foreground).Color);
+            Assert.Equal(Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.info.text")), Assert.IsType<SolidColorBrush>(infoText.Foreground).Color);
+            Assert.Equal(DesignTokenTestHelper.Default.GetDimensionPx("font.size.xs"), errText.FontSize);
+            Assert.Equal(DesignTokenTestHelper.Default.GetDimensionPx("font.size.xs"), warnText.FontSize);
+            Assert.Equal(DesignTokenTestHelper.Default.GetDimensionPx("font.size.xs"), infoText.FontSize);
         }
         finally
         {

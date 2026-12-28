@@ -82,7 +82,9 @@ public sealed class CheckHelperTests
         Assert.Equal(2, panel.Children.Count);
         Assert.Same(control, panel.Children[0]);
 
-        var tb1 = Assert.IsType<TextBlock>(panel.Children[1]);
+        var callout = Assert.IsType<Border>(panel.Children[1]);
+        Assert.Contains("ValidationError", callout.Classes);
+        var tb1 = Assert.IsType<TextBlock>(callout.Child);
         Assert.Equal("ErrorOne", tb1.Text);
         Assert.Contains("ValidationError", tb1.Classes);
     }
@@ -153,7 +155,9 @@ public sealed class CheckHelperTests
         Assert.Equal("Override message", CheckHelper.FirstFailingMessage(component, ctx));
 
         var panel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), component, ctx));
-        var tb = Assert.IsType<TextBlock>(panel.Children[1]);
+        var callout = Assert.IsType<Border>(panel.Children[1]);
+        Assert.Contains("ValidationWarning", callout.Classes);
+        var tb = Assert.IsType<TextBlock>(callout.Child);
         Assert.Equal("Override message", tb.Text);
         Assert.Contains("ValidationWarning", tb.Classes);
     }
@@ -176,7 +180,9 @@ public sealed class CheckHelperTests
         Assert.Equal("Function message", CheckHelper.FirstFailingMessage(component, ctx));
 
         var panel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), component, ctx));
-        var tb = Assert.IsType<TextBlock>(panel.Children[1]);
+        var callout = Assert.IsType<Border>(panel.Children[1]);
+        Assert.Contains("ValidationInfo", callout.Classes);
+        var tb = Assert.IsType<TextBlock>(callout.Child);
         Assert.Equal("Function message", tb.Text);
         Assert.Contains("ValidationInfo", tb.Classes);
     }
@@ -197,7 +203,9 @@ public sealed class CheckHelperTests
         ]);
         Assert.Equal("Bound message", CheckHelper.FirstFailingMessage(withMsgComponent, ctx));
         var withMsgPanel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), withMsgComponent, ctx));
-        var withMsgTb = Assert.IsType<TextBlock>(withMsgPanel.Children[1]);
+        var withMsgCallout = Assert.IsType<Border>(withMsgPanel.Children[1]);
+        Assert.Contains("ValidationWarning", withMsgCallout.Classes);
+        var withMsgTb = Assert.IsType<TextBlock>(withMsgCallout.Child);
         Assert.Contains("ValidationWarning", withMsgTb.Classes);
 
         var noMsgComponent = MakeComponent([
@@ -206,7 +214,9 @@ public sealed class CheckHelperTests
         Assert.False(CheckHelper.AllChecksPassing(noMsgComponent, ctx));
         Assert.Equal("Fallback message", CheckHelper.FirstFailingMessage(noMsgComponent, ctx));
         var noMsgPanel = Assert.IsType<StackPanel>(CheckHelper.ApplyChecks(new TextBox(), noMsgComponent, ctx));
-        var noMsgTb = Assert.IsType<TextBlock>(noMsgPanel.Children[1]);
+        var noMsgCallout = Assert.IsType<Border>(noMsgPanel.Children[1]);
+        Assert.Contains("ValidationError", noMsgCallout.Classes);
+        var noMsgTb = Assert.IsType<TextBlock>(noMsgCallout.Child);
         Assert.Contains("ValidationError", noMsgTb.Classes);
     }
 

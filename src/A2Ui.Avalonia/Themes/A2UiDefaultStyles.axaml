@@ -63,7 +63,43 @@
     <Setter Property="BorderThickness" Value="{DynamicResource A2UiStrokeWidthCard}" />
   </Style>
 
-  <!-- Validation error, warning, and info text below form controls -->
+  <!-- Layout spacing driven by semantic spacing tokens -->
+  <Style Selector=":is(StackPanel).A2UiColumn, :is(StackPanel).A2UiRow, :is(StackPanel).A2UiCardContent, :is(StackPanel).A2UiSurfaceStack, :is(StackPanel).A2UiListHorizontal">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceM}" />
+  </Style>
+  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ModalContent, :is(StackPanel).DateTimeComposite">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceS}" />
+  </Style>
+  <Style Selector=":is(StackPanel).ValidationField">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
+  </Style>
+
+  <!-- Divider axis spacing -->
+  <Style Selector="Separator.DividerHorizontal">
+    <Setter Property="themes:A2UiSpacing.VerticalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
+  </Style>
+  <Style Selector="Separator.DividerVertical">
+    <Setter Property="themes:A2UiSpacing.HorizontalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
+  </Style>
+
+  <!-- Validation callout containers and message text below form controls -->
+  <Style Selector="Border.ValidationError, Border.ValidationWarning, Border.ValidationInfo">
+    <Setter Property="BorderThickness" Value="{DynamicResource A2UiStrokeWidth}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusControl}" />
+    <Setter Property="themes:A2UiSpacing.UniformPadding" Value="{DynamicResource A2UiSpaceXs}" />
+  </Style>
+  <Style Selector="Border.ValidationError">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorDangerSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
+  </Style>
+  <Style Selector="Border.ValidationWarning">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorWarningSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorWarningBorderBrush}" />
+  </Style>
+  <Style Selector="Border.ValidationInfo">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorInfoSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorInfoBorderBrush}" />
+  </Style>
   <Style Selector="TextBlock.ValidationError">
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorDangerTextBrush}" />
     <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeXs}" />
@@ -88,6 +124,11 @@
     <Setter Property="MaxWidth" Value="600" />
   </Style>
 
+  <!-- Interactive control minimum height -->
+  <Style Selector="ComboBox, AutoCompleteBox, CalendarDatePicker, TimePicker">
+    <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
+  </Style>
+
   <!-- Button variants (Basic Catalog + local danger extension) -->
   <Style Selector="Button">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSurfaceBrush}" />
@@ -97,6 +138,7 @@
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusButton}" />
     <Setter Property="Padding" Value="{DynamicResource A2UiControlButtonPadding}" />
     <Setter Property="FontWeight" Value="{DynamicResource A2UiFontWeightButton}" />
+    <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
   </Style>
   <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleHoverBrush}" />
@@ -135,8 +177,9 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
     <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusControl}" />
     <Setter Property="FontSize" Value="18" />
-    <Setter Property="Padding" Value="4" />
+    <Setter Property="themes:A2UiSpacing.UniformPadding" Value="{DynamicResource A2UiSpaceXs}" />
     <Setter Property="MinWidth" Value="30" />
     <Setter Property="MinHeight" Value="30" />
   </Style>
@@ -149,6 +192,7 @@
     <Setter Property="BorderThickness" Value="{DynamicResource A2UiStrokeWidth}" />
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusInput}" />
     <Setter Property="Padding" Value="{DynamicResource A2UiControlInputPadding}" />
+    <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
   </Style>
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />

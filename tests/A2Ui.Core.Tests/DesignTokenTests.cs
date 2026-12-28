@@ -235,6 +235,19 @@ public sealed class DesignTokenTests
         Assert.Contains("<Thickness x:Key=\"A2UiControlButtonPadding\">18,10</Thickness>", avaloniaComposer, StringComparison.Ordinal);
         Assert.DoesNotContain("A2UiControlInputPadding", avaloniaComposer, StringComparison.Ordinal);
         Assert.Contains("<x:Double x:Key=\"A2UiControlDividerSpacing\">0</x:Double>", avaloniaComposer, StringComparison.Ordinal);
+
+        // Unitless CSS line-height multipliers are omitted from Avalonia XAML (CSS-only).
+        Assert.DoesNotContain("A2UiFontLineHeightHeading", avaloniaTokens, StringComparison.Ordinal);
+        Assert.DoesNotContain("A2UiFontLineHeightBody", avaloniaTokens, StringComparison.Ordinal);
+        Assert.DoesNotContain("A2UiFontLineHeightHeading", avaloniaComposer, StringComparison.Ordinal);
+        Assert.DoesNotContain("A2UiFontLineHeightBody", avaloniaComposer, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-font-line-height-heading:", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-font-line-height-body:", blazorTokensCss, StringComparison.Ordinal);
+        var cssPropRegex = new Regex("(--a2ui-[a-z0-9-]+):", RegexOptions.CultureInvariant);
+        var avaloniaKeyRegex = new Regex(@"x:Key=""(A2Ui[A-Za-z0-9]+)""", RegexOptions.CultureInvariant);
+        Assert.Equal(74, cssPropRegex.Matches(blazorTokensCss).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(70, avaloniaKeyRegex.Matches(avaloniaTokens).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(44, avaloniaKeyRegex.Matches(avaloniaComposer).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]

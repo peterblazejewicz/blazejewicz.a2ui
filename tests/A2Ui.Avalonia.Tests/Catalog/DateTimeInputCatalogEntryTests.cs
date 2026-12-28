@@ -188,8 +188,9 @@ public sealed class DateTimeInputCatalogEntryTests
 
         var control = entry.Create(comp, dm, ctx);
         var outerWrapper = (StackPanel)control;
-        // Create renders the initial error TextBlock beneath the inner composite panel.
-        Assert.Equal("Initial error", outerWrapper.Children.OfType<TextBlock>().Single().Text);
+        // Create renders the initial error callout beneath the inner composite panel.
+        var initialCallout = Assert.IsType<Border>(outerWrapper.Children[1]);
+        Assert.Equal("Initial error", Assert.IsType<TextBlock>(initialCallout.Child).Text);
 
         // Act — update swaps the check message. In-place Update must refresh the TextBlock.
         var comp2 = new DateTimeInputComponent
@@ -203,6 +204,7 @@ public sealed class DateTimeInputCatalogEntryTests
 
         // Assert — Update returned true and the visible error message reflects the new check.
         Assert.True(updated);
-        Assert.Equal("Updated error", outerWrapper.Children.OfType<TextBlock>().Single().Text);
+        var updatedCallout = Assert.IsType<Border>(outerWrapper.Children[1]);
+        Assert.Equal("Updated error", Assert.IsType<TextBlock>(updatedCallout.Child).Text);
     }
 }

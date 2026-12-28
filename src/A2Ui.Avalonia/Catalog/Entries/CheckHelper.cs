@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
@@ -31,7 +32,7 @@ internal static class CheckHelper
             return control;
         }
 
-        var panel = new StackPanel { Spacing = 2 };
+        var panel = new StackPanel { Classes = { "ValidationField" } };
         panel.Children.Add(control);
         AddErrorTextBlocks(panel, c, ctx);
         return panel;
@@ -120,10 +121,15 @@ internal static class CheckHelper
         };
 
         panel.Children.Add(
-            new TextBlock
+            new Border
             {
-                Text = failure.Message ?? string.Empty,
                 Classes = { styleClass },
+                Child = new TextBlock
+                {
+                    Text = failure.Message ?? string.Empty,
+                    TextWrapping = TextWrapping.Wrap,
+                    Classes = { styleClass },
+                },
             }
         );
     }

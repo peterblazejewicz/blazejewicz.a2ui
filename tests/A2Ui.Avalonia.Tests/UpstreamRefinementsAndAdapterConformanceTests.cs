@@ -350,7 +350,9 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         Assert.Equal('\u2022', tb.PasswordChar);
         Assert.Equal(2, wrapper.Children.Count);
-        var err = Assert.IsType<TextBlock>(wrapper.Children[1]);
+        var errCallout = Assert.IsType<Border>(wrapper.Children[1]);
+        Assert.Contains("ValidationError", errCallout.Classes);
+        var err = Assert.IsType<TextBlock>(errCallout.Child);
         Assert.Equal("Password too weak", err.Text);
 
         // 2. Update to plain text and clear checks
