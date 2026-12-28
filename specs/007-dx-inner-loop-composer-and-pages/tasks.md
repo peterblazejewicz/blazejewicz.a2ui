@@ -263,3 +263,12 @@ description: "Task list for DX Inner Loop, Symmetric Galleries, Local Composer, 
 
 - [X] T064 Review and remove the unused optional `string? baseUrl = null` parameter on `GalleryPayloadCodec.BuildPlaygroundUrl` in `samples/A2Ui.Gallery.Shared/Payloads/GalleryPayloadCodec.cs` (or wire `samples/A2Ui.Blazor.Gallery.Client/Components/GalleryWorkspace.razor` `CopyShareLinkAsync` through it) per Constitution V (unrequested)
 - [X] T065 Update the lower sections of `README.md` (`### Live GitHub Pages showcase` to link same-origin `/composer/` and `/playground/`, the Solution structure table to list `A2Ui.Gallery.Shared` and split `A2Ui.CustomCatalog.Sample*`, and the Build/pack snippet to include `tools/pack.ps1`) per US4/AC1, FR-014 (partial)
+
+---
+
+## Phase 10: Convergence
+
+**Purpose**: Close remaining gaps identified by `/speckit-converge` against `spec.md`, `plan.md`, `tasks.md`, and `.specify/memory/constitution.md`
+
+- [X] T066 Fix `ToggleCustomCatalog` in `samples/A2Ui.Blazor.Gallery.Client/Components/GalleryWorkspace.razor` so toggling Custom Catalog Off after Kitchen Sink (or when `_activeExample` is `null`) restores Kitchen Sink or falls back to the first example instead of leaving the Custom Catalog surface rendered, and add a regression test in `tests/A2Ui.Blazor.Tests/GalleryWorkspaceTests.cs` per US2/AC2, FR-005 (partial)
+- [X] T067 Remove the unused `Updated` event and its three `this.Updated?.Invoke()` calls from `samples/A2Ui.Gallery.Shared/Telemetry/GalleryTelemetryCollector.cs` per Constitution V (unrequested)

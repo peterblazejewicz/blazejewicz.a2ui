@@ -50,9 +50,6 @@ public sealed class GalleryTelemetryCollector : IDisposable
     private long _surfaceOperationCount;
     private long _activeSurfaces;
 
-    /// <summary>Raised whenever a new span or metric measurement is recorded.</summary>
-    public event Action? Updated;
-
     /// <summary>Starts listening to A2UI <see cref="ActivitySource"/> and <see cref="Meter"/> streams.</summary>
     public GalleryTelemetryCollector()
     {
@@ -106,8 +103,6 @@ public sealed class GalleryTelemetryCollector : IDisposable
             this._surfaceOperationCount = 0;
             this._activeSurfaces = 0;
         }
-
-        this.Updated?.Invoke();
     }
 
     /// <inheritdoc />
@@ -143,8 +138,6 @@ public sealed class GalleryTelemetryCollector : IDisposable
                 this._entries.RemoveLast();
             }
         }
-
-        this.Updated?.Invoke();
     }
 
     private void OnLongMeasurement(
@@ -171,8 +164,6 @@ public sealed class GalleryTelemetryCollector : IDisposable
                     return;
             }
         }
-
-        this.Updated?.Invoke();
     }
 
     private void OnIntMeasurement(

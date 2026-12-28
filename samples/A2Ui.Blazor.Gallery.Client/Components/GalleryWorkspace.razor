@@ -403,6 +403,10 @@
         {
             this.SelectExample(this._activeExample);
         }
+        else if (this._examples.Count > 0)
+        {
+            this.SelectExample(this._examples[0]);
+        }
     }
 
     private void ApplyLiveJson()

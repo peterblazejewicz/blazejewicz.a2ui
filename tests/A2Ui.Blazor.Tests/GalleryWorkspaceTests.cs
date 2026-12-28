@@ -114,6 +114,25 @@ public sealed class GalleryWorkspaceTests : BunitContext
         Assert.Contains("AddA2UiAvalonia", cut.Find(".gallery-host-code").TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void GalleryWorkspace_ToggleCustomCatalogOffAfterKitchenSink_FallsBackToFirstExample()
+    {
+        // Arrange
+        IRenderedComponent<GalleryWorkspace> cut = this.Render<GalleryWorkspace>();
+        cut.Find("button.gallery-kitchen-sink-btn").Click();
+
+        // Act: toggle Custom Catalog On, then Off with no prior example selected.
+        cut.Find("button.gallery-custom-catalog-toggle").Click();
+        Assert.Contains("P95 Latency", cut.Find(".gallery-surface-frame").TextContent, StringComparison.Ordinal);
+
+        cut.Find("button.gallery-custom-catalog-toggle").Click();
+
+        // Assert: falls back to the first example instead of leaving Custom Catalog rendered.
+        string surfaceText = cut.Find(".gallery-surface-frame").TextContent;
+        Assert.Contains("Initial Fake", surfaceText, StringComparison.Ordinal);
+        Assert.DoesNotContain("P95 Latency", surfaceText, StringComparison.Ordinal);
+    }
+
     private sealed class FakeExampleSource : IGalleryExampleSource
     {
         public Task<IReadOnlyList<GalleryExampleItem>> LoadAsync(CancellationToken ct = default) =>
