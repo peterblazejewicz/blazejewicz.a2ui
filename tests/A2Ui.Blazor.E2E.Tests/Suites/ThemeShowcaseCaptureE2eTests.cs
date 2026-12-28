@@ -119,30 +119,14 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                 await page.EvaluateAsync("() => document.fonts.ready").ConfigureAwait(true);
                 await page.EvaluateAsync(
                     """
-                    () => Promise.all(
-                        Array.from(document.querySelectorAll('video, audio')).map(el => {
-                            if (el.error !== null
-                                || el.readyState >= 1
-                                || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
-                                || el.networkState === HTMLMediaElement.NETWORK_EMPTY) {
-                                return Promise.resolve();
-                            }
-
-                            return new Promise(resolve => {
-                                const done = () => {
-                                    el.removeEventListener('error', done);
-                                    el.removeEventListener('loadedmetadata', done);
-                                    el.removeEventListener('abort', done);
-                                    clearTimeout(timer);
-                                    resolve();
-                                };
-                                const timer = setTimeout(done, 2000);
-                                el.addEventListener('error', done, { once: true });
-                                el.addEventListener('loadedmetadata', done, { once: true });
-                                el.addEventListener('abort', done, { once: true });
-                            });
-                        })
-                    )
+                    () => {
+                        for (const video of document.querySelectorAll('video')) {
+                            video.pause();
+                            video.preload = 'none';
+                            video.removeAttribute('src');
+                            video.load();
+                        }
+                    }
                     """
                 ).ConfigureAwait(true);
 
