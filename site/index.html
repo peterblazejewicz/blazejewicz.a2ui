@@ -13,19 +13,22 @@
       <p class="eyebrow">A2UI v1.0 &middot; .NET 10 LTS &middot; Zero-Install Evaluation</p>
       <h1>Blazejewicz.A2Ui Live Showcase</h1>
       <p class="lead">
-        Launch the trimmed Blazor or Avalonia WebAssembly renderer inside the hosted
-        <a href="https://a2ui-project.github.io/composer/">A2UI Composer</a> in one click—no
-        repository clone, no local SDK setup, and no Chrome Local Network Access prompts.
+        Launch the trimmed Blazor or Avalonia WebAssembly renderer inside the same-origin
+        <a href="./composer/">A2UI Composer</a> or open the interactive
+        <a href="./playground/">Blazor Playground</a>&mdash;no repository clone, no local SDK setup,
+        and no Chrome Local Network Access prompts.
       </p>
     </div>
   </header>
 
   <main class="container">
     <section aria-labelledby="launch-heading">
-      <h2 id="launch-heading">Open in Hosted A2UI Composer</h2>
+      <h2 id="launch-heading">Open in A2UI Composer or Playground</h2>
       <p class="section-intro">
         Each renderer ships with two theme presets: the default Fluent 2 semantic token theme and
         the opt-in A2UI Composer parity overlay. Base URL: <code>{{SITE_BASE_URL}}</code>.
+        Try the standalone <a href="./playground/">Interactive Playground</a> to edit live JSON and
+        share <code>#payload=</code> links.
       </p>
 
       <div class="card-grid">
@@ -40,10 +43,10 @@
             reader support.
           </p>
           <div class="action-group">
-            <a class="btn btn-primary" href="https://a2ui-project.github.io/composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F">
+            <a class="btn btn-primary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F">
               Blazor WASM &mdash; Fluent 2 (default)
             </a>
-            <a class="btn btn-secondary" href="https://a2ui-project.github.io/composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F%3Fpreset%3Dcomposer">
+            <a class="btn btn-secondary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F%3Fpreset%3Dcomposer">
               Blazor WASM &mdash; Composer parity
             </a>
           </div>
@@ -63,10 +66,10 @@
             styles.
           </p>
           <div class="action-group">
-            <a class="btn btn-primary" href="https://a2ui-project.github.io/composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F">
+            <a class="btn btn-primary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F">
               Avalonia WASM &mdash; Fluent 2 (default)
             </a>
-            <a class="btn btn-secondary" href="https://a2ui-project.github.io/composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F%3Fpreset%3Dcomposer">
+            <a class="btn btn-secondary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F%3Fpreset%3Dcomposer">
               Avalonia WASM &mdash; Composer parity
             </a>
           </div>
@@ -92,19 +95,20 @@
       <h2 id="quickstart-heading">Quick-Start Package Installation</h2>
       <p class="availability-note">
         <strong>Package availability:</strong> Until public NuGet.org publishing starts, packages
-        are consumed from local feeds or tagged releases. Run <code>tools/pack.sh</code> to pack the
-        5 <code>lock-step:a2ui</code> packages (emitting <code>0.5.0-dev.*</code> /
-        <code>0.5.0-local.*</code> locally; plain <code>0.5.0</code> is reserved for tagged
-        releases) and <code>dotnet pack</code> to pack the 3 preview
-        <code>Blazejewicz.A2Ui.Composer*</code> packages (<code>0.2.0-preview.1</code>).
+        are consumed from local feeds or tagged releases. Run <code>tools/pack.sh</code> (or
+        <code>tools/pack.ps1</code>) to pack the 5 <code>lock-step:a2ui</code> packages (emitting
+        <code>{{VERSION}}-dev.*</code> / <code>{{VERSION}}-local.*</code> locally; plain
+        <code>{{VERSION}}</code> is reserved for tagged releases) and <code>dotnet pack</code> to
+        pack the 3 preview <code>Blazejewicz.A2Ui.Composer*</code> packages
+        (<code>0.2.0-preview.1</code>).
       </p>
 
       <div class="code-grid">
         <div class="code-panel">
-          <h3>Core &amp; Renderers (<code>lock-step:a2ui</code> 0.5.0)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Core --version 0.5.0
-dotnet add package Blazejewicz.A2Ui.Blazor --version 0.5.0
-dotnet add package Blazejewicz.A2Ui.Avalonia --version 0.5.0</code></pre>
+          <h3>Core &amp; Renderers (<code>lock-step:a2ui</code> {{VERSION}})</h3>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Core --version {{VERSION}}
+dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}
+dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}</code></pre>
         </div>
 
         <div class="code-panel">

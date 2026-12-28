@@ -119,6 +119,22 @@ public sealed class PlainStaticSiteServer : IAsyncDisposable
             },
         });
 
+        string composerPrefix = $"{normalizedBasePath}composer/";
+        string composerFallbackPath = Path.Combine(siteDirectory, "composer", "404.html");
+        siteApp.Use(async (context, next) =>
+        {
+            await next().ConfigureAwait(false);
+            if (context.Response.StatusCode == StatusCodes.Status404NotFound
+                && !context.Response.HasStarted
+                && context.Request.Path.StartsWithSegments(composerPrefix.TrimEnd('/'), StringComparison.Ordinal)
+                && File.Exists(composerFallbackPath))
+            {
+                context.Response.StatusCode = StatusCodes.Status200OK;
+                context.Response.ContentType = "text/html; charset=utf-8";
+                await context.Response.SendFileAsync(composerFallbackPath, context.RequestAborted).ConfigureAwait(false);
+            }
+        });
+
         harnessApp.MapGet("/harness.html", (HttpRequest req) =>
         {
             string hostSlug = req.Query["host"].ToString();

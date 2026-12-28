@@ -10,7 +10,7 @@
 | `--output <dir>` | `-Output <dir>` | `_site` | Destination bundle directory (rejects root, repo root, ancestors) |
 | `--base-url <url>` | `-BaseUrl <url>` | `https://peterblazejewicz.github.io/blazejewicz.a2ui` | Base URL with optional subpath (no query/fragment) |
 | `--skip-publish` | `-SkipPublish` | `false` | Reuse existing Release publish outputs |
-| `--composer-dist <dir>` | `-ComposerDist <dir>` | *(auto-detect `.composer-src/shell/dist/a2ui-composer/browser`)* | Explicit pre-built `a2ui-project/composer` browser dist directory |
+| `--composer-dist <dir>` | `-ComposerDist <dir>` | *(auto-detect `.composer-src/shell/dist/a2ui-composer-pages/browser`)* | Explicit pre-built `a2ui-project/composer` browser dist directory |
 | `--build-composer` | `-BuildComposer` | `false` | Opt-in local build of pinned Composer (`tests/composer-pin.json`) using Node `24` + Corepack |
 
 ### Required Assembly Steps
@@ -46,9 +46,9 @@
 
 - Uses `actions/setup-node@v4` with **`node-version-file: .nvmrc`** (enforced by `ArchitectureInvariantTests.NodeToolingPin_MatchesNvmrcComposerPinAndWorkflows`).
 - Checks out `a2ui-project/composer` at the exact `commit` from `tests/composer-pin.json` into `.composer-src`.
-- Caches `.composer-src/shell/dist/a2ui-composer/browser` and `.composer-src/.yarn/cache` keyed by OS + Composer SHA + base-href.
-- Builds with `--base-href "${base_path}/composer/"` (where `base_path` is the path portion of `base_url`, e.g., `/blazejewicz.a2ui`).
-- Passes `--composer-dist .composer-src/shell/dist/a2ui-composer/browser` to `tools/assemble-pages.sh`.
+- Caches `.composer-src/shell/dist/a2ui-composer-pages/browser` and `.composer-src/.yarn/cache` keyed by OS + Composer SHA + base-href.
+- Builds with `--base-href "${base_path}/composer/"` and `--output-path=dist/a2ui-composer-pages` (keeping `.composer-src/shell/dist/a2ui-composer/browser` untouched for local dev) where `base_path` is the path portion of `base_url`, e.g., `/blazejewicz.a2ui`.
+- Passes `--composer-dist .composer-src/shell/dist/a2ui-composer-pages/browser` to `tools/assemble-pages.sh`.
 - Runs `Layer=PagesStaticSite` smoke tests with `A2UI_PAGES_SITE_DIR` and `A2UI_PAGES_BASE_URL` before uploading `_site`.
 
 ## 3. `tools/pack.ps1` & `tools/pack.sh` Contract

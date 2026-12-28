@@ -31,12 +31,28 @@ jobs:
       - name: Install wasm-tools-net10 workload
         run: dotnet workload install wasm-tools-net10
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Read Composer pin metadata
+        id: pin
+        shell: bash
+        run: |
+          set -euo pipefail
+          commit="$(jq -r '.commit' tests/composer-pin.json)"
+          echo "commit=${commit}" >> "$GITHUB_OUTPUT"
+
       - name: Configure GitHub Pages
         id: pages
         uses: actions/configure-pages@v5
 
-      - name: Assemble static showcase bundle
-        id: assemble
+      - name: Resolve Pages base URL and path
+        id: pages_url
         env:
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
         shell: bash
@@ -49,8 +65,56 @@ jobs:
           if [[ -z "$base_url" ]]; then
             base_url="https://peterblazejewicz.github.io/blazejewicz.a2ui"
           fi
+          host_and_rest="${base_url#*://}"
+          if [[ "$host_and_rest" == */* ]]; then
+            base_path="/${host_and_rest#*/}"
+            while [[ "$base_path" == */ ]]; do
+              base_path="${base_path%/}"
+            done
+          else
+            base_path=""
+          fi
           echo "base_url=${base_url}" >> "$GITHUB_OUTPUT"
-          bash tools/assemble-pages.sh --output _site --base-url "${base_url}"
+          echo "base_path=${base_path}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout pinned a2ui-project/composer
+        uses: actions/checkout@v4
+        with:
+          repository: a2ui-project/composer
+          ref: ${{ steps.pin.outputs.commit }}
+          path: .composer-src
+
+      - name: Cache Composer Pages build and Yarn store
+        id: composer_cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .composer-src/shell/dist/a2ui-composer-pages/browser
+            .composer-src/.yarn/cache
+          key: composer-pages-v1-${{ runner.os }}-${{ steps.pin.outputs.commit }}-${{ steps.pages_url.outputs.base_path }}
+
+      - name: Build same-origin Composer bundle
+        if: steps.composer_cache.outputs.cache-hit != 'true'
+        working-directory: .composer-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          corepack yarn install --immutable
+          corepack yarn workspace a2ui-bridge build
+          for ws in ng-basic-catalog lit-basic-catalog react-basic-catalog react-slack-catalog; do
+            corepack yarn workspace "$ws" build
+          done
+          corepack yarn --cwd shell ng build "--base-href=${{ steps.pages_url.outputs.base_path }}/composer/" --output-path=dist/a2ui-composer-pages
+
+      - name: Assemble static showcase bundle
+        id: assemble
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash tools/assemble-pages.sh \
+            --output _site \
+            --base-url "${{ steps.pages_url.outputs.base_url }}" \
+            --composer-dist .composer-src/shell/dist/a2ui-composer-pages/browser
 
       - name: Cache Playwright browsers
         uses: actions/cache@v4
@@ -69,7 +133,7 @@ jobs:
       - name: Run plain-static-server smoke tests
         env:
           A2UI_PAGES_SITE_DIR: ${{ github.workspace }}/_site
-          A2UI_PAGES_BASE_URL: ${{ steps.assemble.outputs.base_url }}
+          A2UI_PAGES_BASE_URL: ${{ steps.pages_url.outputs.base_url }}
         run: dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
 
       - name: Upload Pages artifact
