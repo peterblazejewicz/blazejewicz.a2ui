@@ -37,7 +37,9 @@ Pass `--root <repo-root>` to override repository root discovery (defaults to wal
 
 ## 1a. Visual Verification and Cached Before/After Diff
 
-- **Unused-token invariant (`tests/A2Ui.Core.Tests/UnusedTokenInvariantTests.cs`):** Fails Tier 0 if any emitted Avalonia (`70` keys: `60` wired + `10` allowlisted) or Blazor (`74` keys: `72` wired + `2` allowlisted) token is unused without an explicit allowlist entry or if any allowlist entry goes stale.
+- **Unused-token invariant (`tests/A2Ui.Core.Tests/UnusedTokenInvariantTests.cs`):** Fails Tier 0 if any emitted Avalonia (`70` keys: `60` wired + `10` allowlisted) or Blazor (`74` keys: `72` wired + `2` allowlisted) token is unused without an explicit allowlist entry or if any allowlist entry goes stale:
+  - Avalonia allowlisted (`10` keys): `A2UiColorShadowCardBrush`, `A2UiColorShadowModalBrush`, `A2UiColorOverlayBackdropBrush`, `A2UiFontFamilyBase`, `A2UiStrokeWidthFocus`, `A2UiFocusOffset`, `A2UiSpaceXl`, `A2UiColorFgSecondaryBrush`, `A2UiFontWeightMedium`, `A2UiFontWeightRegular`.
+  - Blazor palette-only allowlisted (`2` keys): `--a2ui-color-fg-secondary`, `--a2ui-space-xl`.
 - **Isolated Avalonia Skia visual suite (`tests/A2Ui.Avalonia.VisualTests/`):** Runs real Skia rasterization (`UseSkia()`, `UseHeadlessDrawing = false`, `WithInterFont()`) tagged `[Trait("Category", "Visual")]`, excluded from default Tier 0/1 runs and invoked via `tools/verify.ps1 -Visual` / `bash tools/verify.sh --visual`.
 - **Cached same-OS visual diff (`tools/visual-diff.ps1` / `tools/visual-diff.sh` + `tools/A2Ui.VisualDiff/`):** Pure-.NET SkiaSharp PNG comparator emitting a self-contained HTML report (`.visual-cache/report/index.html`) using a single warm reusable git worktree at `.visual-cache/worktree/`. Supports `--base` / `-Base <ref>`, `--renderer` / `-Renderer auto|avalonia|blazor|all` (auto-scoped by default), `--filter` / `-Filter <pattern>`, `--fail-on-diff` / `-FailOnDiff`, `--refresh-base` / `-RefreshBase`, and `--out` / `-Out <path>`.
 

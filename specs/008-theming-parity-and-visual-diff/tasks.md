@@ -166,10 +166,10 @@ description: "Task list for Milestone 8: Theming Parity, Token-Driven Tests, and
 
 **Purpose**: Full quickstart validation, repository hygiene sweep, and final post-implementation `cupid` review over `main...HEAD`.
 
-- [ ] T052 Run all validation scenarios in `specs/008-theming-parity-and-visual-diff/quickstart.md` and verify 0 edits to read-only upstream files (`specification/`, `catalogs/basic/v1/`, `conformance/`), 0 SpecKit IDs in source comments, and 0 PNG binaries tracked by git
-- [ ] T053 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm -Visual` passes with zero warnings
-- [ ] T054 Final review gate (Polish): fresh-context read-only `code-reviewer` (`code-review-and-quality`) + mandatory `after_implement` `cupid-reviewer` over `main...HEAD`, verifying every finding (`confirmed`/`refuted` with `file:line`) and fixing any blocking issues (re-running verification if modified)
-- [ ] T055 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only Polish files (if any) by explicit path, commit with a descriptive message, never use `--no-verify`, never push
+- [X] T052 Run all validation scenarios in `specs/008-theming-parity-and-visual-diff/quickstart.md` and verify 0 edits to read-only upstream files (`specification/`, `catalogs/basic/v1/`, `conformance/`), 0 SpecKit IDs in source comments, and 0 PNG binaries tracked by git
+- [X] T053 Verification gate (Polish): `tools/verify.ps1 -E2E -Wasm -Visual` passes with zero warnings
+- [X] T054 Final review gate (Polish): fresh-context read-only `code-reviewer` (`code-review-and-quality`) + mandatory `after_implement` `cupid-reviewer` over `main...HEAD`, verifying every finding (`confirmed`/`refuted` with `file:line`) and fixing any blocking issues (re-running verification if modified)
+- [X] T055 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only Polish files (if any) by explicit path, commit with a descriptive message, never use `--no-verify`, never push
 
 ---
 
