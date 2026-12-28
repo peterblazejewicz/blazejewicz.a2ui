@@ -46,4 +46,10 @@ public static class A2UiErrorCodes
 
     /// <summary>Unrecognized or misplaced <c>@</c>-prefixed reserved key in a component or <c>DynamicValue</c> object.</summary>
     public const string InvalidReservedKey = "INVALID_RESERVED_KEY";
+
+    /// <summary>Referenced component type is not registered in the active catalog.</summary>
+    public const string UnknownComponentType = "UNKNOWN_COMPONENT_TYPE";
+
+    /// <summary>Component graph contains a cyclic ancestor/descendant reference.</summary>
+    public const string CyclicReference = "CYCLIC_REFERENCE";
 }
