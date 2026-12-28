@@ -29,6 +29,9 @@ public sealed class AvaloniaContractTests
     public static TheoryData<RendererContractCase> E2eCases =>
         ToTheoryData(E2eScenarioRunner.LoadAll());
 
+    public static TheoryData<RendererContractCase> AdapterParityCases =>
+        ToTheoryData(AdapterConformanceParityContractSuite.All);
+
     [AvaloniaTheory]
     [MemberData(nameof(BasicControlsCases))]
     public async Task BasicControls_ContractAsync(RendererContractCase testCase)
@@ -64,6 +67,14 @@ public sealed class AvaloniaContractTests
     [AvaloniaTheory]
     [MemberData(nameof(E2eCases))]
     public async Task E2e_ConformanceAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(AdapterParityCases))]
+    public async Task AdapterParity_ContractAsync(RendererContractCase testCase)
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         await testCase.Run(s_driver, ct).ConfigureAwait(false);

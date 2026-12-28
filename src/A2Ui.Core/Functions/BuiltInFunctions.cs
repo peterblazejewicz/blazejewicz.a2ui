@@ -425,7 +425,10 @@ public static partial class BuiltInFunctions
     {
         if (context?.IsUserActivated == false)
         {
-            throw new A2UiEvaluationException("openUrl requires user activation and cannot be called in a non-action context.");
+            throw new A2UiEvaluationException("openUrl requires user activation and cannot be called in a non-action context.")
+            {
+                ErrorCode = A2UiErrorCodes.ExpressionError,
+            };
         }
 
         string? url = GetArg(args, "url");

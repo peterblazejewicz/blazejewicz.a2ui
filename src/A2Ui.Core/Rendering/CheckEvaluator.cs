@@ -9,7 +9,13 @@ namespace Blazejewicz.A2Ui.Core.Rendering;
 /// <param name="IsValid"><see langword="true"/> when the check passed; otherwise, <see langword="false"/>.</param>
 /// <param name="Message">Optional validation message associated with the check result.</param>
 /// <param name="Severity">Severity level (for example, <c>"error"</c>, <c>"warning"</c>, or <c>"info"</c>).</param>
-public readonly record struct CheckEvaluationResult(bool IsValid, string? Message, string Severity);
+/// <param name="Code">Optional machine-readable validation code reported by a <c>ValidationResult</c> object.</param>
+public readonly record struct CheckEvaluationResult(bool IsValid, string? Message, string Severity, string? Code = null)
+{
+    /// <summary>Initializes a <see cref="CheckEvaluationResult"/> without a machine-readable code.</summary>
+    public CheckEvaluationResult(bool isValid, string? message, string severity)
+        : this(isValid, message, severity, null) { }
+}
 
 /// <summary>
 /// Evaluates <see cref="CheckRule"/> validation conditions on an <see cref="A2UiComponent"/>
@@ -140,7 +146,10 @@ public static partial class CheckEvaluator
                     string sev = root.TryGetProperty("severity", out JsonElement sEl)
                         ? sEl.GetString() ?? "error"
                         : "error";
-                    return new(valid, msg, sev);
+                    string? code = root.TryGetProperty("code", out JsonElement cEl) && cEl.ValueKind == JsonValueKind.String
+                        ? cEl.GetString()
+                        : null;
+                    return new(valid, msg, sev, code);
                 }
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException)

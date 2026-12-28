@@ -4,7 +4,7 @@ using Blazejewicz.A2Ui.Core.Functions;
 namespace Blazejewicz.A2Ui.Core.Rendering;
 
 /// <summary>Projected accessibility metadata resolved for a rendered component.</summary>
-/// <param name="Label">The resolved accessible label (falling back to <see cref="ImageComponent.Description"/> when empty), or <see langword="null"/>.</param>
+/// <param name="Label">The resolved accessible label (falling back to <see cref="ImageComponent.Description"/> or a direct child <see cref="TextComponent"/>'s text when empty), or <see langword="null"/>.</param>
 /// <param name="Description">The resolved accessible description, or <see langword="null"/>.</param>
 /// <param name="Live">The normalized live region mode (<c>"polite"</c>, <c>"assertive"</c>, or <c>"off"</c>).</param>
 /// <param name="IsHidden">Whether the component is explicitly hidden from assistive technologies (v1.0 only).</param>
@@ -37,6 +37,17 @@ public static class AccessibilityProjection
         if (string.IsNullOrEmpty(label) && component is ImageComponent img && img.Description is not null)
         {
             label = context.Resolve(img.Description);
+        }
+
+        if (
+            string.IsNullOrEmpty(label)
+            && !string.IsNullOrEmpty(component.Child)
+            && context.Surface.Components.TryGetValue(component.Child, out A2UiComponent? childComp)
+            && childComp is TextComponent childText
+            && childText.Text is not null
+        )
+        {
+            label = context.Resolve(childText.Text);
         }
 
         string? normalizedLabel = string.IsNullOrEmpty(label) ? null : label;

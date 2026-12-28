@@ -144,7 +144,11 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
 
     /// <inheritdoc />
     public void InvokeActionFunction(FunctionCallValue functionCall) =>
-        this.ResolveFunction(functionCall, depth: 0, FunctionCallerRole.RendererAction, out _);
+        this.InvokeActionFunction(functionCall, userActivation: true);
+
+    /// <inheritdoc />
+    public void InvokeActionFunction(FunctionCallValue functionCall, bool userActivation) =>
+        this.ResolveFunction(functionCall, depth: 0, FunctionCallerRole.RendererAction, out _, userActivation);
 
     /// <inheritdoc />
     public void FireUserAction(UserActionEventArgs action)
@@ -446,17 +450,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         };
     }
 
-    internal static string NormalizePointer(string path, string? basePath)
-    {
-        string scoped = ScopePath(path, basePath);
-        if (string.IsNullOrEmpty(scoped) || scoped == "/")
-        {
-            return "/";
-        }
-
-        string[] segments = scoped.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return segments.Length == 0 ? "/" : "/" + string.Join('/', segments);
-    }
+    internal static string NormalizePointer(string path, string? basePath) =>
+        DataModel.NormalizePointer(ScopePath(path, basePath));
 
     private static string ScopePath(string path, string? basePath)
     {
@@ -480,7 +475,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         DynamicValue? value,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -501,19 +497,22 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 fc,
                 depth,
                 callerRole,
-                out hasPendingOrFailedRpc
+                out hasPendingOrFailedRpc,
+                userActivation
             ),
             DynamicValue.ArrayValue { Value: var arrayEl } => this.ResolveArrayLiteralToElement(
                 arrayEl,
                 depth,
                 callerRole,
-                out hasPendingOrFailedRpc
+                out hasPendingOrFailedRpc,
+                userActivation
             ),
             DynamicValue.ObjectValue { Value: var dict } => this.ResolveObjectLiteralToElement(
                 dict,
                 depth,
                 callerRole,
-                out hasPendingOrFailedRpc
+                out hasPendingOrFailedRpc,
+                userActivation
             ),
             _ => this.Surface.DataModel.ResolveJsonElement(value, this.BasePath),
         };
@@ -523,7 +522,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         FunctionCallValue fc,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         if (fc.Call == "@index")
@@ -533,7 +533,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
             return JsonSerializer.SerializeToElement(idx, A2UiJsonSerializerContext.Default.Int32);
         }
 
-        string? result = this.ResolveFunction(fc, depth, callerRole, out hasPendingOrFailedRpc);
+        string? result = this.ResolveFunction(fc, depth, callerRole, out hasPendingOrFailedRpc, userActivation);
         if (result is null)
         {
             return DataModel.NullElement;
@@ -591,7 +591,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         JsonElement arrayEl,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -613,7 +614,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                         itemDv,
                         depth + 1,
                         callerRole,
-                        out bool itemPendingOrFailed
+                        out bool itemPendingOrFailed,
+                        userActivation
                     );
                     hasPendingOrFailedRpc |= itemPendingOrFailed;
                     if (resolved is { } je)
@@ -642,14 +644,15 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         IReadOnlyDictionary<string, object?> dict,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
         using MemoryStream stream = new();
         using (Utf8JsonWriter writer = new(stream))
         {
-            this.WriteResolvedObjectValue(writer, dict, depth + 1, callerRole, out hasPendingOrFailedRpc);
+            this.WriteResolvedObjectValue(writer, dict, depth + 1, callerRole, out hasPendingOrFailedRpc, userActivation);
         }
 
         using JsonDocument doc = JsonDocument.Parse(stream.GetBuffer().AsMemory(0, (int)stream.Length));
@@ -661,7 +664,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         object? val,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -681,7 +685,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                     dv,
                     depth,
                     callerRole,
-                    out hasPendingOrFailedRpc
+                    out hasPendingOrFailedRpc,
+                    userActivation
                 );
                 if (resolved is { } je)
                 {
@@ -698,7 +703,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 foreach ((string k, object? v) in nestedDict)
                 {
                     writer.WritePropertyName(k);
-                    this.WriteResolvedObjectValue(writer, v, depth + 1, callerRole, out bool childPendingOrFailed);
+                    this.WriteResolvedObjectValue(writer, v, depth + 1, callerRole, out bool childPendingOrFailed, userActivation);
                     hasPendingOrFailedRpc |= childPendingOrFailed;
                 }
 
@@ -708,7 +713,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 writer.WriteStartArray();
                 foreach (object? item in seq)
                 {
-                    this.WriteResolvedObjectValue(writer, item, depth + 1, callerRole, out bool itemPendingOrFailed);
+                    this.WriteResolvedObjectValue(writer, item, depth + 1, callerRole, out bool itemPendingOrFailed, userActivation);
                     hasPendingOrFailedRpc |= itemPendingOrFailed;
                 }
 
@@ -771,7 +776,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         DynamicValue? value,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -782,7 +788,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
 
         if (value is DynamicValue.FunctionValue { Call: var fc })
         {
-            return this.ResolveFunction(fc, depth, callerRole, out hasPendingOrFailedRpc);
+            return this.ResolveFunction(fc, depth, callerRole, out hasPendingOrFailedRpc, userActivation);
         }
 
         if (value is DynamicValue.ArrayValue { Value: var arrayEl })
@@ -791,12 +797,12 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 callerRole == FunctionCallerRole.RendererAction
                     ? FunctionCallerRole.RendererAction
                     : FunctionCallerRole.RendererPropertyBinding;
-            return this.ResolveArrayLiteral(arrayEl, depth, elementRole, out hasPendingOrFailedRpc);
+            return this.ResolveArrayLiteral(arrayEl, depth, elementRole, out hasPendingOrFailedRpc, userActivation);
         }
 
         if (value is DynamicValue.ObjectValue { Value: var dict })
         {
-            return this.ResolveObjectLiteralToElement(dict, depth, callerRole, out hasPendingOrFailedRpc).GetRawText();
+            return this.ResolveObjectLiteralToElement(dict, depth, callerRole, out hasPendingOrFailedRpc, userActivation).GetRawText();
         }
 
         if (value is DynamicValue.PathValue { DataPath: var dataPath })
@@ -811,7 +817,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         JsonElement arrayEl,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -829,7 +836,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 try
                 {
                     DynamicValue? itemDv = JsonSerializer.Deserialize(item, this.VersionContext.DynamicValue);
-                    string? resolved = this.ResolveCore(itemDv, depth + 1, callerRole, out bool itemPendingOrFailed);
+                    string? resolved = this.ResolveCore(itemDv, depth + 1, callerRole, out bool itemPendingOrFailed, userActivation);
                     hasPendingOrFailedRpc |= itemPendingOrFailed;
                     if (resolved is null)
                     {
@@ -861,7 +868,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         FunctionCallValue fc,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -884,6 +892,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
             return this.ResolveFormatString(fc, depth);
         }
 
+        bool isActivated = callerRole == FunctionCallerRole.RendererAction && userActivation;
         FunctionCallerRole argRole =
             callerRole == FunctionCallerRole.RendererAction
                 ? FunctionCallerRole.RendererAction
@@ -905,7 +914,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                 };
             }
 
-            if (def.RequiresUserActivation && callerRole != FunctionCallerRole.RendererAction)
+            if (def.RequiresUserActivation && !isActivated)
             {
                 throw new A2UiEvaluationException(
                     $"Function '{fc.Call}' requires user activation and cannot be called in a non-action context."
@@ -917,7 +926,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
 
             if (def.Implementation is null)
             {
-                return this.RouteToRpcHandler(fc, depth, callerRole, out hasPendingOrFailedRpc);
+                return this.RouteToRpcHandler(fc, depth, callerRole, out hasPendingOrFailedRpc, userActivation);
             }
         }
 
@@ -929,14 +938,15 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                     depth,
                     argRole,
                     out Dictionary<string, string?> resolvedArgs,
-                    out hasPendingOrFailedRpc
+                    out hasPendingOrFailedRpc,
+                    userActivation
                 )
             )
             {
                 return null;
             }
 
-            return this._state.FunctionRegistry.Evaluate(fc.Call, resolvedArgs, this.CreateEvaluationContext(callerRole));
+            return this._state.FunctionRegistry.Evaluate(fc.Call, resolvedArgs, this.CreateEvaluationContext(callerRole, isActivated));
         }
 
         if (def?.Implementation is not null)
@@ -947,7 +957,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                     depth,
                     argRole,
                     out Dictionary<string, string?> resolvedArgs,
-                    out hasPendingOrFailedRpc
+                    out hasPendingOrFailedRpc,
+                    userActivation
                 )
             )
             {
@@ -965,14 +976,15 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
                     depth,
                     argRole,
                     out Dictionary<string, string?> resolvedArgs,
-                    out hasPendingOrFailedRpc
+                    out hasPendingOrFailedRpc,
+                    userActivation
                 )
             )
             {
                 return null;
             }
 
-            FunctionEvaluationContext evalContext = this.CreateEvaluationContext(callerRole);
+            FunctionEvaluationContext evalContext = this.CreateEvaluationContext(callerRole, isActivated);
 
             try
             {
@@ -998,7 +1010,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
 
         if (this._state.RpcHandler is not null)
         {
-            return this.RouteToRpcHandler(fc, depth, callerRole, out hasPendingOrFailedRpc);
+            return this.RouteToRpcHandler(fc, depth, callerRole, out hasPendingOrFailedRpc, userActivation);
         }
 
         if (callerRole == FunctionCallerRole.RendererAction)
@@ -1022,24 +1034,26 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         int depth,
         FunctionCallerRole argRole,
         out Dictionary<string, string?> resolvedArgs,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         resolvedArgs = this.EvaluateFunctionArgs(
             fc.Call,
             fc.Args,
             argRole,
-            (dv, out pending) => this.ResolveCore(dv, depth + 1, argRole, out pending),
+            (dv, out pending) => this.ResolveCore(dv, depth + 1, argRole, out pending, userActivation),
             fallbackValue: null,
             out hasPendingOrFailedRpc
         );
         return !hasPendingOrFailedRpc;
     }
 
-    private FunctionEvaluationContext CreateEvaluationContext(FunctionCallerRole callerRole) =>
+    private FunctionEvaluationContext CreateEvaluationContext(FunctionCallerRole callerRole, bool? isUserActivated = null) =>
         new()
         {
             CallerRole = callerRole,
+            IsUserActivated = isUserActivated ?? (callerRole == FunctionCallerRole.RendererAction),
             UrlLauncher = this._state.UrlLauncher,
             CollectionIndex = this.CollectionIndex,
             ProtocolVersion = this.Surface.Version.ToWireString(),
@@ -1094,7 +1108,8 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
         FunctionCallValue fc,
         int depth,
         FunctionCallerRole callerRole,
-        out bool hasPendingOrFailedRpc
+        out bool hasPendingOrFailedRpc,
+        bool userActivation = true
     )
     {
         hasPendingOrFailedRpc = false;
@@ -1148,7 +1163,7 @@ public sealed partial class SurfaceEvaluationSession : IA2UiEvaluationContext
             fc.Args,
             argRole,
             (dv, out pending) =>
-                this.ResolveJsonElementCore(dv, depth + 1, argRole, out pending) ?? DataModel.NullElement,
+                this.ResolveJsonElementCore(dv, depth + 1, argRole, out pending, userActivation) ?? DataModel.NullElement,
             fallbackValue: DataModel.NullElement,
             out bool argsPendingOrFailed
         );

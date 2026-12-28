@@ -25,6 +25,8 @@ public enum FunctionCallerRole
 /// </summary>
 public sealed record FunctionEvaluationContext
 {
+    private readonly bool? _isUserActivated;
+
     /// <summary>Default evaluation context for passive property bindings.</summary>
     public static FunctionEvaluationContext Default { get; } = new();
 
@@ -32,7 +34,11 @@ public sealed record FunctionEvaluationContext
     public FunctionCallerRole CallerRole { get; init; } = FunctionCallerRole.RendererPropertyBinding;
 
     /// <summary>Whether the invocation originated from an active user gesture.</summary>
-    public bool IsUserActivated => this.CallerRole == FunctionCallerRole.RendererAction;
+    public bool IsUserActivated
+    {
+        get => this._isUserActivated ?? (this.CallerRole == FunctionCallerRole.RendererAction);
+        init => this._isUserActivated = value;
+    }
 
     /// <summary>Optional asynchronous URL launcher for <c>openUrl</c> invocations.</summary>
     public Rendering.IUrlLauncher? UrlLauncher { get; init; }

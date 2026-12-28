@@ -50,6 +50,14 @@ public interface IA2UiEvaluationContext
     /// <param name="functionCall">The function call descriptor to execute.</param>
     void InvokeActionFunction(FunctionCallValue functionCall);
 
+    /// <summary>Invokes a client-side function call triggered by a component action with explicit user-activation state.</summary>
+    /// <param name="functionCall">The function call descriptor to execute.</param>
+    /// <param name="userActivation">
+    /// <see langword="true"/> when triggered by a user gesture; <see langword="false"/> when invoked programmatically.
+    /// </param>
+    void InvokeActionFunction(FunctionCallValue functionCall, bool userActivation) =>
+        this.InvokeActionFunction(functionCall);
+
     /// <summary>Emits a validated user action event to the host or agent bridge.</summary>
     /// <param name="action">The resolved user action event arguments.</param>
     void FireUserAction(UserActionEventArgs action);

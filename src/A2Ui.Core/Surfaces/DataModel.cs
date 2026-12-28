@@ -18,17 +18,41 @@ namespace Blazejewicz.A2Ui.Core.Surfaces;
 /// must be serialized onto the owning host/UI thread (for example, Avalonia <c>Dispatcher.UIThread</c> or Blazor
 /// <c>InvokeAsync</c>).
 /// </remarks>
-public sealed class DataModel
+public sealed class DataModel : IDisposable
 {
     private const int MaxArrayIndex = 10000;
 
+    private static readonly string[] s_forbiddenSegments = ["__proto__", "constructor", "prototype"];
     private static readonly JsonSerializerOptions s_compactOptions = new();
     private static readonly JsonSerializerOptions s_indentedOptions = new() { WriteIndented = true };
 
     /// <summary>Cached <see cref="JsonElement"/> representing JSON <c>null</c>.</summary>
     public static JsonElement NullElement { get; } = CreateNullElement();
 
+    private readonly List<Subscription> _subscriptions = [];
     private JsonNode _root = new JsonObject();
+
+    private sealed class Subscription(string normalizedPath, Action<JsonElement?> listener, List<Subscription> owner) : IDisposable
+    {
+        public string NormalizedPath { get; } = normalizedPath;
+        public Action<JsonElement?> Listener { get; } = listener;
+        public bool IsActive { get; private set; } = true;
+
+        public void Dispose()
+        {
+            if (this.IsActive)
+            {
+                this.IsActive = false;
+                owner.Remove(this);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        this._subscriptions.Clear();
+    }
 
     private static JsonElement CreateNullElement()
     {
@@ -53,6 +77,112 @@ public sealed class DataModel
     /// </summary>
     private static string[] SplitPath(string path) =>
         [.. path.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(UnescapeSegment)];
+
+    private static void ValidateSegments(string[] segments)
+    {
+        foreach (string segment in segments)
+        {
+            if (Array.IndexOf(s_forbiddenSegments, segment) >= 0)
+            {
+                throw new JsonException($"Forbidden path segment '{segment}' in JSON Pointer path.");
+            }
+        }
+    }
+
+    internal static string NormalizePointer(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return "/";
+        }
+
+        string[] rawSegments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return rawSegments.Length == 0 ? "/" : "/" + string.Join('/', rawSegments);
+    }
+
+    private static bool PathsOverlapAtSegmentBoundary(string watchedNormalized, string mutatedNormalized)
+    {
+        if (watchedNormalized == "/" || mutatedNormalized == "/")
+        {
+            return true;
+        }
+
+        if (string.Equals(watchedNormalized, mutatedNormalized, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (
+            watchedNormalized.Length > mutatedNormalized.Length
+            && watchedNormalized.StartsWith(mutatedNormalized, StringComparison.Ordinal)
+            && watchedNormalized[mutatedNormalized.Length] == '/'
+        )
+        {
+            return true;
+        }
+
+        return mutatedNormalized.Length > watchedNormalized.Length
+            && mutatedNormalized.StartsWith(watchedNormalized, StringComparison.Ordinal)
+            && mutatedNormalized[watchedNormalized.Length] == '/';
+    }
+
+    private List<(Subscription Sub, bool WasPresent, JsonNode? Before)> CaptureAffectedSubscriptions(string mutatedNormalized)
+    {
+        List<(Subscription, bool, JsonNode?)> captured = [];
+        for (int i = 0; i < this._subscriptions.Count; i++)
+        {
+            Subscription sub = this._subscriptions[i];
+            if (!sub.IsActive || !PathsOverlapAtSegmentBoundary(sub.NormalizedPath, mutatedNormalized))
+            {
+                continue;
+            }
+
+            string[] segs = sub.NormalizedPath == "/" ? [] : SplitPath(sub.NormalizedPath);
+            bool wasPresent = this.TryResolveNode(segs, out JsonNode? node);
+            captured.Add((sub, wasPresent, wasPresent ? node?.DeepClone() : null));
+        }
+
+        return captured;
+    }
+
+    private void NotifyAffectedSubscriptions(List<(Subscription Sub, bool WasPresent, JsonNode? Before)> captured)
+    {
+        foreach ((Subscription sub, bool wasPresent, JsonNode? before) in captured)
+        {
+            if (!sub.IsActive)
+            {
+                continue;
+            }
+
+            string[] segs = sub.NormalizedPath == "/" ? [] : SplitPath(sub.NormalizedPath);
+            bool isPresent = this.TryResolveNode(segs, out JsonNode? after);
+
+            bool changed = wasPresent != isPresent || (isPresent && !JsonNode.DeepEquals(before, after));
+            if (!changed)
+            {
+                continue;
+            }
+
+            sub.Listener(isPresent ? JsonNodeToElement(after) : null);
+        }
+    }
+
+    private static JsonElement JsonNodeToElement(JsonNode? node)
+    {
+        if (node is null)
+        {
+            return NullElement;
+        }
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            node.WriteTo(writer);
+        }
+
+        using var doc = JsonDocument.Parse(stream.GetBuffer().AsMemory(0, (int)stream.Length));
+        return doc.RootElement.Clone();
+    }
 
     /// <summary>
     /// Returns true if <paramref name="segment"/> matches RFC 6901 §4 array index grammar:
@@ -152,6 +282,47 @@ public sealed class DataModel
     public string ToJson(bool indented = false) => this._root.ToJsonString(indented ? s_indentedOptions : s_compactOptions);
 
     /// <summary>
+    /// Subscribes to changes affecting <paramref name="path"/> (exact match, ancestors, and descendants
+    /// at segment boundaries). Duplicate subscriptions on the same path each fire independently.
+    /// </summary>
+    /// <param name="path">The RFC 6901 JSON Pointer path to watch.</param>
+    /// <param name="listener">Callback invoked with the new JSON value, or <see langword="null"/> when deleted/absent.</param>
+    /// <returns>An <see cref="IDisposable"/> handle that removes only this subscription.</returns>
+    public IDisposable Subscribe(string path, Action<JsonElement?> listener)
+    {
+        ArgumentNullException.ThrowIfNull(listener);
+        string[] segments = string.IsNullOrEmpty(path) ? [] : SplitPath(path);
+        ValidateSegments(segments);
+
+        string normalized = NormalizePointer(path);
+        var subscription = new Subscription(normalized, listener, this._subscriptions);
+        this._subscriptions.Add(subscription);
+        return subscription;
+    }
+
+    /// <summary>
+    /// Attempts to read the value at the specified RFC 6901 JSON Pointer path.
+    /// Absent paths and JSON <c>null</c> placeholders (such as sparse-padded list slots) return <see langword="false"/>.
+    /// </summary>
+    /// <param name="path">The RFC 6901 JSON Pointer path to read.</param>
+    /// <param name="value">When present and non-null, the cloned JSON value; otherwise, <see langword="default"/>.</param>
+    /// <returns><see langword="true"/> if the path resolves to a non-null JSON value; otherwise, <see langword="false"/>.</returns>
+    public bool TryGetValue(string path, out JsonElement value)
+    {
+        string[] segments = string.IsNullOrEmpty(path) ? [] : SplitPath(path);
+        ValidateSegments(segments);
+
+        if (this.TryResolveNode(segments, out JsonNode? node) && node is not null)
+        {
+            value = JsonNodeToElement(node);
+            return true;
+        }
+
+        value = default;
+        return false;
+    }
+
+    /// <summary>
     /// Replace the entire data model with the given JSON object.
     /// Throws <see cref="JsonException"/> if the snapshot is not a JSON object.
     /// </summary>
@@ -162,7 +333,14 @@ public sealed class DataModel
             throw new JsonException($"Cannot set data model snapshot: expected JSON object, got {snapshot.ValueKind}.");
         }
 
+        List<(Subscription, bool, JsonNode?)>? affected = this._subscriptions.Count > 0
+            ? this.CaptureAffectedSubscriptions("/")
+            : null;
         this._root = JsonObject.Create(snapshot.Clone()) ?? new JsonObject();
+        if (affected is not null)
+        {
+            this.NotifyAffectedSubscriptions(affected);
+        }
     }
 
     /// <summary>
@@ -171,20 +349,26 @@ public sealed class DataModel
     /// </summary>
     public void Delete(string? jsonPointer)
     {
-        if (string.IsNullOrEmpty(jsonPointer))
-        {
-            this._root = new JsonObject();
-            return;
-        }
+        string[] segments = string.IsNullOrEmpty(jsonPointer) ? [] : SplitPath(jsonPointer);
+        ValidateSegments(segments);
 
-        var segments = SplitPath(jsonPointer);
+        List<(Subscription, bool, JsonNode?)>? affected = this._subscriptions.Count > 0
+            ? this.CaptureAffectedSubscriptions(NormalizePointer(jsonPointer ?? "/"))
+            : null;
+
         if (segments.Length == 0)
         {
             this._root = new JsonObject();
-            return;
+        }
+        else
+        {
+            this.DeleteAtPath(segments, removeFromArray: true);
         }
 
-        this.DeleteAtPath(segments, removeFromArray: true);
+        if (affected is not null)
+        {
+            this.NotifyAffectedSubscriptions(affected);
+        }
     }
 
     /// <summary>
@@ -204,11 +388,11 @@ public sealed class DataModel
         bool isNullValue = value is null || (deleteOnNull && value.Value.ValueKind == JsonValueKind.Null);
 
         var segments = string.IsNullOrEmpty(path) ? [] : SplitPath(path);
+        ValidateSegments(segments);
 
-        if (Array.Exists(segments, static s => string.Equals(s, "__proto__", StringComparison.Ordinal)))
-        {
-            throw new JsonException("Invalid JSON Pointer path: segment '__proto__' is forbidden.");
-        }
+        List<(Subscription, bool, JsonNode?)>? affected = this._subscriptions.Count > 0
+            ? this.CaptureAffectedSubscriptions(NormalizePointer(path ?? "/"))
+            : null;
 
         // Null or root path → replace entire model with any JSON value, or reset to {}
         if (segments.Length == 0)
@@ -216,6 +400,10 @@ public sealed class DataModel
             this._root = value is { } val && val.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined)
                 ? JsonElementToJsonNode(val) ?? new JsonObject()
                 : new JsonObject();
+            if (affected is not null)
+            {
+                this.NotifyAffectedSubscriptions(affected);
+            }
             return;
         }
 
@@ -223,6 +411,10 @@ public sealed class DataModel
         if (isNullValue)
         {
             this.DeleteAtPath(segments, removeFromArray: value is null && deleteOnNull);
+            if (affected is not null)
+            {
+                this.NotifyAffectedSubscriptions(affected);
+            }
             return;
         }
 
@@ -284,6 +476,11 @@ public sealed class DataModel
             throw new JsonException(
                 $"Cannot set path: final segment '{lastSeg}' is not a valid index for a {container.GetType().Name} parent."
             );
+        }
+
+        if (affected is not null)
+        {
+            this.NotifyAffectedSubscriptions(affected);
         }
     }
 
@@ -623,30 +820,13 @@ public sealed class DataModel
         return NodeToString(node);
     }
 
-    private JsonElement ResolvePathToElement(string path)
+    private JsonElement ResolvePathToElement(string path) => JsonNodeToElement(this.ResolvePath(path));
+
+    private bool TryResolveNode(string[] segments, out JsonNode? node)
     {
-        JsonNode? node = this.ResolvePath(path);
-        if (node is null)
-        {
-            return NullElement;
-        }
+        node = this._root;
 
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream))
-        {
-            node.WriteTo(writer);
-        }
-
-        using var doc = JsonDocument.Parse(stream.GetBuffer().AsMemory(0, (int)stream.Length));
-        return doc.RootElement.Clone();
-    }
-
-    private JsonNode? ResolvePath(string path)
-    {
-        var segments = SplitPath(path);
-        JsonNode? node = this._root;
-
-        foreach (var seg in segments)
+        foreach (string seg in segments)
         {
             if (node is JsonObject obj && obj.ContainsKey(seg))
             {
@@ -658,11 +838,19 @@ public sealed class DataModel
             }
             else
             {
-                return null;
+                node = null;
+                return false;
             }
         }
 
-        return node;
+        return true;
+    }
+
+    private JsonNode? ResolvePath(string path)
+    {
+        var segments = SplitPath(path);
+        ValidateSegments(segments);
+        return this.TryResolveNode(segments, out JsonNode? node) ? node : null;
     }
 
     private static JsonNode NavigateOrCreate(JsonNode parent, string segment, bool createArray)
@@ -737,7 +925,7 @@ public sealed class DataModel
     private void DeleteAtPath(string[] segments, bool removeFromArray = false)
     {
         // Navigate to parent of the target — supports both object and array nodes
-        JsonNode current = this._root;
+        JsonNode? current = this._root;
         for (int i = 0; i < segments.Length - 1; i++)
         {
             string seg = segments[i];

@@ -13,6 +13,14 @@ public sealed class SurfaceManagerOptions
     public A2UiErrorHandlingMode ErrorHandlingMode { get; set; } = A2UiErrorHandlingMode.ThrowOnError;
 
     /// <summary>
+    /// Controls whether strict v1.0 schema checks are enforced by the version adapter
+    /// (for example, rejecting <c>createSurface.theme</c>). Defaults to <see langword="true"/>.
+    /// When <see langword="false"/>, <c>createSurface.theme</c> is dropped instead of rejected.
+    /// Orthogonal to <see cref="ErrorHandlingMode"/>.
+    /// </summary>
+    public bool StrictMode { get; set; } = true;
+
+    /// <summary>
     /// Optional set of registered catalog identifiers. When non-null, <c>createSurface</c>
     /// validates that its <c>catalogId</c> is present in this set and fails with
     /// <c>CATALOG_NOT_FOUND</c> otherwise.

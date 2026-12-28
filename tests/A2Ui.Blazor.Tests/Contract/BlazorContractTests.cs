@@ -28,6 +28,9 @@ public sealed class BlazorContractTests
     public static TheoryData<RendererContractCase> E2eScenarioCases =>
         ToTheoryData(E2eScenarioRunner.LoadAll());
 
+    public static TheoryData<RendererContractCase> AdapterParityCases =>
+        ToTheoryData(AdapterConformanceParityContractSuite.All);
+
     [Theory]
     [MemberData(nameof(BasicControlsCases))]
     public Task BasicControls_SatisfiesContract(RendererContractCase testCase)
@@ -63,6 +66,14 @@ public sealed class BlazorContractTests
     [Theory]
     [MemberData(nameof(E2eScenarioCases))]
     public Task E2eScenarios_SatisfiesContract(RendererContractCase testCase)
+    {
+        ArgumentNullException.ThrowIfNull(testCase);
+        return testCase.Run(s_driver, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [MemberData(nameof(AdapterParityCases))]
+    public Task AdapterParity_SatisfiesContract(RendererContractCase testCase)
     {
         ArgumentNullException.ThrowIfNull(testCase);
         return testCase.Run(s_driver, TestContext.Current.CancellationToken);
