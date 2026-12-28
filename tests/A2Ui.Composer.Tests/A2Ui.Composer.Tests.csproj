@@ -8,7 +8,7 @@
     <IsTestProject>true</IsTestProject>
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
-    <NoWarn>$(NoWarn);CS1591;MTP0001</NoWarn>
+    <NoWarn>$(NoWarn);MTP0001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.Headless.XUnit" />
@@ -30,6 +30,8 @@
     <ProjectReference Include="../../src/A2Ui.Composer.Blazor/A2Ui.Composer.Blazor.csproj" />
     <ProjectReference Include="../../src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj" />
     <ProjectReference Include="../../samples/A2Ui.CustomCatalog.Sample/A2Ui.CustomCatalog.Sample.csproj" />
+    <ProjectReference Include="../../samples/A2Ui.CustomCatalog.Sample.Avalonia/A2Ui.CustomCatalog.Sample.Avalonia.csproj" />
+    <ProjectReference Include="../../samples/A2Ui.CustomCatalog.Sample.Blazor/A2Ui.CustomCatalog.Sample.Blazor.csproj" />
     <ProjectReference Include="../A2Ui.TestHelpers/A2Ui.TestHelpers.csproj" />
   </ItemGroup>
 </Project>

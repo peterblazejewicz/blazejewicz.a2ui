@@ -12,8 +12,8 @@
 # clearing earlier local runs). The version is <VersionPrefix>-local.<count>.g<short sha>.<unix ms>.
 # The millisecond suffix guarantees every inner-loop pack is unique so NuGet's global-packages
 # cache (~/.nuget/packages) never serves stale bytes. In local mode, stdout emits one line per
-# package ("<id> <version>") and all diagnostic output goes to stderr so consumer scripts
-# (such as tools/use-local-packages.sh) can parse stdout directly.
+# package ("<id> <version>") and all diagnostic output (including copy-paste `dotnet add package`
+# commands) goes to stderr so scripts can parse stdout directly.
 #
 # Usage:
 #   tools/pack.sh [--local] [--out <folder>] [-- <msbuild args>]
@@ -310,6 +310,11 @@ fi
 echo "==> 0: $PACKED package(s) packed at $COMMIT with exact lock-step:$TRAIN dependencies."
 
 if [ "$LOCAL" -eq 1 ]; then
+    echo
+    echo "==> To consume this local feed in a .NET 10 project:"
+    for k in "${!IDS[@]}"; do
+        echo "    dotnet add package ${IDS[$k]} --version ${VERSIONS[$k]} --source \"$OUT\""
+    done
     for k in "${!IDS[@]}"; do
         printf '%s %s\n' "${IDS[$k]}" "${VERSIONS[$k]}" >&3
     done

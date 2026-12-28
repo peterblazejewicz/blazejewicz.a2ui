@@ -1,15 +1,14 @@
 <Project>
   <PropertyGroup>
     <Nullable>enable</Nullable>
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true' or '$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <TreatWarningsAsErrors Condition="'$(Configuration)' == 'Release' or '$(ContinuousIntegrationBuild)' == 'true'">true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild Condition="'$(Configuration)' == 'Release' or '$(ContinuousIntegrationBuild)' == 'true'">true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest</AnalysisLevel>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <LangVersion>14</LangVersion>
     <Deterministic>true</Deterministic>
     <VersionPrefix>0.6.0</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>
-    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true' or '$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <Authors>Piotr Błażejewicz (Peter Blazejewicz)</Authors>
     <Copyright>Copyright (c) Piotr Błażejewicz</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>

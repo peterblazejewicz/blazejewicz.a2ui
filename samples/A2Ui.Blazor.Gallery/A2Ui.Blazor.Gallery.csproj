@@ -5,7 +5,6 @@
     <AssemblyName>A2Ui.Blazor.Gallery</AssemblyName>
     <RootNamespace>Blazejewicz.A2Ui.Blazor.Gallery</RootNamespace>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -15,26 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Blazor/A2Ui.Blazor.csproj" />
     <ProjectReference Include="../A2Ui.Blazor.Gallery.Client/A2Ui.Blazor.Gallery.Client.csproj" />
-  </ItemGroup>
-
-  <!-- Spec JSON files: legacy v0.9/v0.9.1 preserved locally; v1.0 linked from catalogs/basic/v1 -->
-  <ItemGroup>
-    <Content
-      Include="../../tests/fixtures/legacy-examples/v0_9/minimal/*.json"
-      Link="Specs/minimal/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <Content
-      Include="../../tests/fixtures/legacy-examples/v0_9_1/basic/*.json"
-      Exclude="../../tests/fixtures/legacy-examples/v0_9_1/basic/00_*.json"
-      Link="Specs/basic/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <Content
-      Include="../../catalogs/basic/v1/examples/*.json"
-      Exclude="../../catalogs/basic/v1/examples/scaffold-*.json"
-      Link="Specs/v1_0/basic/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
+    <ProjectReference Include="../A2Ui.CustomCatalog.Sample.Blazor/A2Ui.CustomCatalog.Sample.Blazor.csproj" />
+    <ProjectReference Include="../A2Ui.Gallery.Shared/A2Ui.Gallery.Shared.csproj" />
   </ItemGroup>
 </Project>

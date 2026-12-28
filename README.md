@@ -1,8 +1,78 @@
 # Blazejewicz.A2Ui — .NET 10 SDK with Avalonia and Blazor renderers for A2UI
 
-## Overview
+`Blazejewicz.A2Ui` is a `.NET 10` (`net10.0` LTS) / C# 14 client SDK with native **ASP.NET Core Blazor** and **Avalonia `12.2.2`** renderers implementing the [A2UI (Agent-to-User Interface)](https://github.com/google/A2UI) protocol (`v0.9`, `v0.9.1`, and `v1.0`).
 
-`Blazejewicz.A2Ui` is a .NET 10 (`net10.0`, built on `.NET 11.0.101` SDK via `global.json`) / C# 14 client SDK with native Avalonia `12.2.2` and ASP.NET Core Blazor (`Server`, `WebAssembly`, `Auto`, and Static SSR) renderers implementing the [A2UI (Agent-to-User Interface)](https://github.com/google/A2UI) protocol (`v0.9`, `v0.9.1`, and `v1.0`).
+> **SDK requirement:** Package **consumers** only need the **.NET 10 SDK** (`net10.0`). Building this **repository** from source uses the pinned **.NET 11.0.101 SDK** via `global.json` (still targeting `net10.0` exclusively).
+
+## Which package do I install?
+
+| Goal | Single Package to Install | Transitive Note | Train / Version |
+|---|---|---|---|
+| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.6.0`) |
+| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.6.0`) |
+| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` (`0.6.0`) |
+| A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | Preview (`0.2.0-preview.1`) |
+
+See [`docs/getting-started.md`](docs/getting-started.md) for local-feed packing (`tools/pack.ps1 -Local` / `bash tools/pack.sh --local`) and next steps.
+
+### 5-minute Hello World — Blazor
+
+Register services in `Program.cs`:
+
+```csharp
+builder.Services.AddA2UiBlazor();
+```
+
+Render a `v1.0` surface in any Razor component:
+
+```razor
+@using Blazejewicz.A2Ui.Blazor.Components
+@using Blazejewicz.A2Ui.Core.Surfaces
+@inject SurfaceManager Surfaces
+<A2UiSurface SurfaceId="hello" />
+@code {
+    protected override void OnInitialized()
+    {
+        Surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
+        Surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
+    }
+}
+```
+
+### 5-minute Hello World — Avalonia
+
+Configure services and process `v1.0` messages:
+
+```csharp
+using Blazejewicz.A2Ui.Avalonia;
+using Blazejewicz.A2Ui.Core.Surfaces;
+using Microsoft.Extensions.DependencyInjection;
+
+var hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
+var surfaces = hostServices.GetRequiredService<SurfaceManager>();
+surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
+surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
+var surface = surfaces.GetSurface("hello");
+```
+
+Host the surface in AXAML:
+
+```xml
+<a2ui:A2UiSurface xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
+                  a2ui:A2UiSurface.HostServices="{Binding HostServices}"
+                  Surface="{Binding Surface}" />
+```
+
+### 30-second repository map
+
+* `src/` — 8 AOT-compatible `net10.0` libraries (`lock-step:a2ui` train + preview `A2Ui.Composer*` bridge packages).
+* `samples/` — Symmetric Blazor & Avalonia Galleries (`A2Ui.Gallery.Shared`), `A2Ui.Avalonia.Shell`, split `A2Ui.CustomCatalog.Sample*`, and standalone WASM Composer hosts (`A2Ui.Wasm.slnx`).
+* `tests/` — Tier 0/1 unit & contract tests (`A2Ui.Renderer.ContractTests`), Tier 2 Playwright + AxeCore (`A2Ui.Blazor.E2E.Tests`), and Tier 3 WASM / Pages E2E (`A2Ui.Wasm.E2E.Tests`).
+* `tools/` — Verification (`verify.ps1` / `verify.sh`), packing (`pack.ps1` / `pack.sh`), local real Composer proxy (`composer-dev.mjs`), and GitHub Pages assembler (`assemble-pages.ps1` / `assemble-pages.sh`).
+* `docs/` — [`getting-started.md`](docs/getting-started.md), [`theming.md`](docs/theming.md), [`composer-dx.md`](docs/composer-dx.md), and [`custom-catalogs.md`](docs/custom-catalogs.md).
+* `specification/`, `catalogs/basic/v1/`, `conformance/` — Read-only upstream A2UI reference schemas and conformance suites.
+
+## Overview
 
 A2UI is a declarative protocol that allows autonomous agents and large language models to send streaming, updatable user interfaces across process and network boundaries. `Blazejewicz.A2Ui` provides state management, data binding, protocol version normalization, validation, remote procedure call execution, AG-UI streaming integration, and desktop/web UI controls for .NET applications.
 
@@ -122,11 +192,14 @@ The main solution (`A2Ui.slnx`) and isolated WASM host/E2E solution (`A2Ui.Wasm.
 | `A2Ui.Wasm.E2E.Tests` | `tests/` | `tests/A2Ui.Wasm.E2E.Tests/` | Multi-origin Playwright E2E suite in `A2Ui.Wasm.slnx` for trimmed standalone WASM Composer hosts |
 | `A2Ui.Renderer.ContractTests` | `tests/` | `tests/A2Ui.Renderer.ContractTests/` | Shared non-test library (`IsTestProject=false`) containing cross-renderer contract and upstream E2E scenarios |
 | `A2Ui.TestHelpers` | `tests/` | `tests/A2Ui.TestHelpers/` | Shared non-test library (`IsTestProject=false`) providing `TestLoggerProvider` and `TestActivityListener` |
+| `A2Ui.Gallery.Shared` | `samples/` | `samples/A2Ui.Gallery.Shared/` | Non-packable shared 79-example corpus loader, `#payload=` codec, in-process telemetry collector, Kitchen Sink, and host quickstart snippets |
 | `A2Ui.Avalonia.Gallery` | `samples/` | `samples/A2Ui.Avalonia.Gallery/` | Offline desktop gallery with 79 specification examples across `v0.9`, `v0.9.1`, and `v1.0` |
 | `A2Ui.Avalonia.Shell` | `samples/` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
-| `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`) with strict CSP headers |
+| `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`, `/wasm-stream`) with strict CSP headers |
 | `A2Ui.Blazor.Gallery.Client` | `samples/` | `samples/A2Ui.Blazor.Gallery.Client/` | Blazor WebAssembly client project for `A2Ui.Blazor.Gallery` |
-| `A2Ui.CustomCatalog.Sample` | `samples/` | `samples/A2Ui.CustomCatalog.Sample/` | Non-packable (`<IsPackable>false</IsPackable>`), zero-`InternalsVisibleTo` 2-component custom `@catalogId` dogfood sample (`MetricCard`, `RatingBar`) for Avalonia, Blazor, and Composer |
+| `A2Ui.CustomCatalog.Sample` | `samples/` | `samples/A2Ui.CustomCatalog.Sample/` | Non-packable (`<IsPackable>false</IsPackable>`), zero-`InternalsVisibleTo` renderer-agnostic custom `@catalogId` constants and data models (`MetricCard`, `RatingBar`) |
+| `A2Ui.CustomCatalog.Sample.Avalonia` | `samples/` | `samples/A2Ui.CustomCatalog.Sample.Avalonia/` | Avalonia custom catalog registration and controls (`MetricCard`, `RatingBar`) |
+| `A2Ui.CustomCatalog.Sample.Blazor` | `samples/` | `samples/A2Ui.CustomCatalog.Sample.Blazor/` | Blazor custom catalog registration and components (`MetricCard`, `RatingBar`) |
 | `A2Ui.Blazor.Composer.Host` | `samples/` | `samples/A2Ui.Blazor.Composer.Host/` | Standalone static Blazor WASM host for A2UI Composer (`A2Ui.Wasm.slnx`) |
 | `A2Ui.Avalonia.Composer.Host` | `samples/` | `samples/A2Ui.Avalonia.Composer.Host/` | Standalone static Avalonia WASM host (`net10.0-browser`, `A2Ui.Wasm.slnx`) |
 
@@ -143,10 +216,11 @@ The standalone static hosts under `samples/A2Ui.Blazor.Composer.Host/` and `samp
 Try both trimmed WebAssembly Composer hosts in one click with zero cloning, zero local SDK setup, and zero Chrome Local Network Access prompts:
 
 * **Landing page:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/)
-* **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
-* **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
-* **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
-* **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
+* **Interactive Playground:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/playground/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/playground/)
+* **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
+* **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
+* **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
+* **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
 * **Basic Catalog v1 schema:** [`catalogs/basic/v1/catalog.json`](https://peterblazejewicz.github.io/blazejewicz.a2ui/catalogs/basic/v1/catalog.json)
 
 ## Build, test, pack, and run
@@ -173,6 +247,8 @@ pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromi
 dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
 
 # Lockstep NuGet packaging (all 5 src/ packages in lock-step:a2ui)
+pwsh tools/pack.ps1
+pwsh tools/pack.ps1 -Local
 bash tools/pack.sh
 bash tools/pack.sh --local
 
@@ -187,6 +263,7 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 * [`AGENTS.md`](AGENTS.md)
 * [`CHANGELOG.md`](CHANGELOG.md)
 * [`TELEMETRY.md`](TELEMETRY.md)
+* [`docs/getting-started.md`](docs/getting-started.md)
 * [`docs/theming.md`](docs/theming.md)
 * [`docs/composer-dx.md`](docs/composer-dx.md)
 * [`docs/custom-catalogs.md`](docs/custom-catalogs.md)

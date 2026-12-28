@@ -195,6 +195,91 @@ public sealed partial class ArchitectureInvariantTests
     }
 
     [Fact]
+    public void ProjectFiles_NonPackableProjectsOmitCs1591AndLibrariesKeepXmlDocs()
+    {
+        List<string> violations = [];
+
+        string srcBuildPropsPath = Path.Combine(s_repoRoot, "src", "Directory.Build.props");
+        if (!File.Exists(srcBuildPropsPath))
+        {
+            violations.Add("src/Directory.Build.props: missing (must enable GenerateDocumentationFile=true for src/ libraries)");
+        }
+        else
+        {
+            XDocument srcPropsDoc = XDocument.Load(srcBuildPropsPath);
+            bool importsRoot = srcPropsDoc.Descendants("Import").Any(
+                static el => el.Attribute("Project")?.Value.Contains("Directory.Build.props", StringComparison.OrdinalIgnoreCase) == true);
+            if (!importsRoot)
+            {
+                violations.Add("src/Directory.Build.props: must import root Directory.Build.props");
+            }
+
+            string? genDoc = GetSingleElementValue(srcPropsDoc, "GenerateDocumentationFile");
+            if (!string.Equals(genDoc, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                violations.Add($"src/Directory.Build.props: expected <GenerateDocumentationFile>true</GenerateDocumentationFile>, found '{genDoc ?? "<missing>"}'");
+            }
+        }
+
+        foreach (string relativeBuildFile in new[] { "Directory.Build.props", "Directory.Build.targets", "src/Directory.Build.props" })
+        {
+            string fullBuildFile = Path.Combine(s_repoRoot, relativeBuildFile);
+            if (!File.Exists(fullBuildFile))
+            {
+                continue;
+            }
+
+            CheckNoCs1591Suppression(XDocument.Load(fullBuildFile), relativeBuildFile, violations);
+        }
+
+        foreach (string relativeProject in s_lockStepProjects.Concat(s_previewComposerProjects))
+        {
+            XDocument doc = XDocument.Load(Path.Combine(s_repoRoot, relativeProject));
+            foreach (XElement genDoc in doc.Descendants("GenerateDocumentationFile"))
+            {
+                if (string.Equals(genDoc.Value.Trim(), "false", StringComparison.OrdinalIgnoreCase))
+                {
+                    violations.Add($"{relativeProject}: shipped library must not disable GenerateDocumentationFile");
+                }
+            }
+
+            CheckNoCs1591Suppression(doc, relativeProject, violations);
+        }
+
+        foreach (string rootName in new[] { "samples", "tests", "tools" })
+        {
+            string rootPath = Path.Combine(s_repoRoot, rootName);
+            if (!Directory.Exists(rootPath))
+            {
+                continue;
+            }
+
+            foreach (string csproj in Directory.EnumerateFiles(rootPath, "*.csproj", SearchOption.AllDirectories))
+            {
+                CheckNoCs1591Suppression(XDocument.Load(csproj), RelativePath(csproj), violations);
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "XML documentation metadata invariants violated:\n" + string.Join('\n', violations));
+    }
+
+    private static void CheckNoCs1591Suppression(XDocument doc, string relativePath, List<string> violations)
+    {
+        foreach (XElement noWarn in doc.Descendants("NoWarn"))
+        {
+            string[] tokens = noWarn.Value.Split([';', ',', ' ', '\t', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Any(static t =>
+                string.Equals(t, "CS1591", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(t, "1591", StringComparison.Ordinal)))
+            {
+                violations.Add($"{relativePath}: unexpected CS1591 suppression in <NoWarn>");
+            }
+        }
+    }
+
+    [Fact]
     public void ProjectFiles_AvaloniaLibraries_DoNotReferenceAvaloniaThemes()
     {
         List<string> violations = [];
@@ -408,6 +493,7 @@ public sealed partial class ArchitectureInvariantTests
             ("site/index.html", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:", false),
             ("samples/A2Ui.Blazor.Composer.Host/wwwroot/index.html", HostMetaCsp, true),
             ("samples/A2Ui.Avalonia.Composer.Host/wwwroot/index.html", HostMetaCsp, true),
+            ("samples/A2Ui.Blazor.Gallery.Client/wwwroot/playground.html", HostMetaCsp, true),
         ];
 
         foreach ((string relativePath, string expectedCsp, bool allowExternalScripts) in pages)

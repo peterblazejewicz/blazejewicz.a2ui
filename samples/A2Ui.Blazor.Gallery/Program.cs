@@ -1,6 +1,28 @@
+using System.Text;
+using System.Text.Json;
 using Blazejewicz.A2Ui.Blazor.Gallery.Client.Services;
 using Blazejewicz.A2Ui.Blazor.Gallery.Components;
 using Blazejewicz.A2Ui.Blazor.Gallery.Services;
+using Blazejewicz.A2Ui.CustomCatalog.Sample.Blazor;
+using Blazejewicz.A2Ui.Gallery.Shared.Corpus;
+using Blazejewicz.A2Ui.Gallery.Shared.Telemetry;
+
+if (args.Length >= 2 && string.Equals(args[0], "--export-examples", StringComparison.Ordinal))
+{
+    string outputPath = Path.GetFullPath(args[1]);
+    string? dir = Path.GetDirectoryName(outputPath);
+    if (!string.IsNullOrEmpty(dir))
+    {
+        Directory.CreateDirectory(dir);
+    }
+
+    IReadOnlyList<GalleryExampleItem> examples = GalleryCorpusLoader.LoadAll();
+    string json = JsonSerializer.Serialize(examples, GalleryJsonContext.Default.IReadOnlyListGalleryExampleItem);
+    string tempPath = outputPath + ".tmp";
+    await File.WriteAllTextAsync(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)).ConfigureAwait(false);
+    File.Move(tempPath, outputPath, overwrite: true);
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
@@ -12,7 +34,8 @@ builder.Services
 
 builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 1024 * 1024);
 builder.Services.AddScoped<HttpClient>();
-builder.Services.AddA2UiBlazor();
+builder.Services.AddA2UiBlazor(static options => options.AddSampleCustomCatalog());
+builder.Services.AddSingleton<GalleryTelemetryCollector>();
 builder.Services.AddSingleton<IGalleryExampleSource, FileGalleryExampleSource>();
 
 var app = builder.Build();

@@ -7,12 +7,12 @@
     <RootNamespace>Blazejewicz.A2Ui.Avalonia.Gallery</RootNamespace>
     <UseAvalonia>true</UseAvalonia>
     <IsPackable>false</IsPackable>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
     <PackageReference Include="Avalonia.Themes.Fluent2" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
@@ -29,26 +29,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/A2Ui.Avalonia/A2Ui.Avalonia.csproj" />
-  </ItemGroup>
-
-  <!-- Spec JSON files: legacy v0.9/v0.9.1 preserved locally; v1.0 linked from catalogs/basic/v1 -->
-  <ItemGroup>
-    <Content
-      Include="../../tests/fixtures/legacy-examples/v0_9/minimal/*.json"
-      Link="Specs/minimal/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <Content
-      Include="../../tests/fixtures/legacy-examples/v0_9_1/basic/*.json"
-      Exclude="../../tests/fixtures/legacy-examples/v0_9_1/basic/00_*.json"
-      Link="Specs/basic/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
-    <Content
-      Include="../../catalogs/basic/v1/examples/*.json"
-      Exclude="../../catalogs/basic/v1/examples/scaffold-*.json"
-      Link="Specs/v1_0/basic/%(Filename)%(Extension)"
-      CopyToOutputDirectory="PreserveNewest"
-    />
+    <ProjectReference Include="../A2Ui.CustomCatalog.Sample.Avalonia/A2Ui.CustomCatalog.Sample.Avalonia.csproj" />
+    <ProjectReference Include="../A2Ui.Gallery.Shared/A2Ui.Gallery.Shared.csproj" />
   </ItemGroup>
 </Project>
