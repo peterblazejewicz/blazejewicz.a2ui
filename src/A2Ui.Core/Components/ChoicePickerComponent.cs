@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -29,4 +30,52 @@ public sealed record ChoicePickerComponent : A2UiComponent
     /// <summary>Picker variant: multipleSelection or mutuallyExclusive.</summary>
     [JsonPropertyName("variant")]
     public string? Variant { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "ChoicePicker",
+        ClrType = typeof(ChoicePickerComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(
+            ["value", "options", "displayStyle", "filterable", "variant"],
+            StringComparer.Ordinal
+        ),
+        Read = static (root, id, options) => new ChoicePickerComponent
+        {
+            Id = id,
+            Value = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "value", options),
+            Options = ComponentCodecHelpers.ReadOptional<ChoiceOption[]>(root, "options", options),
+            DisplayStyle = ComponentCodecHelpers.GetOptionalString(root, "displayStyle", id),
+            Filterable = ComponentCodecHelpers.GetOptionalBoolean(root, "filterable", id),
+            Variant = ComponentCodecHelpers.GetOptionalString(root, "variant", id),
+        },
+        Write = static (writer, value, options) =>
+        {
+            var component = (ChoicePickerComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "value", component.Value, options);
+            ComponentCodecHelpers.WriteOptional(writer, "options", component.Options, options);
+            ComponentCodecHelpers.WriteOptionalString(writer, "displayStyle", component.DisplayStyle);
+            ComponentCodecHelpers.WriteOptionalBoolean(writer, "filterable", component.Filterable);
+            ComponentCodecHelpers.WriteOptionalString(writer, "variant", component.Variant);
+        },
+    };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+
+        if (this.Options is { } options)
+        {
+            foreach (ChoiceOption option in options)
+            {
+                if (option.Label is not null)
+                {
+                    yield return option.Label;
+                }
+            }
+        }
+    }
 }

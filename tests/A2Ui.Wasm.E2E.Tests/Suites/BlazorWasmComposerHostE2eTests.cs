@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Composer;
 using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.TestHelpers;
 using Blazejewicz.A2Ui.Wasm.E2E.Tests.Fixtures;
 using Microsoft.Playwright;
 using Xunit;
@@ -107,14 +108,8 @@ public sealed class BlazorWasmComposerHostE2eTests(WasmPlaywrightFixture fixture
                 await SendToRendererAsync(page, """{"type":"GET_COMPONENT_USAGES"}""").ConfigureAwait(true);
                 JsonElement usages = await WaitForMessageTypeAsync(page, ComposerMessageTypes.ComponentUsages, TimeSpan.FromSeconds(5)).ConfigureAwait(true);
                 JsonElement usagesPayload = usages.GetProperty("payload");
-                string[] expectedComponents =
-                [
-                    "AudioPlayer", "Button", "Card", "CheckBox", "ChoicePicker", "Column",
-                    "DateTimeInput", "Divider", "Icon", "Image", "List", "Modal",
-                    "Row", "Slider", "Tabs", "Text", "TextField", "Video",
-                ];
-                Assert.Equal(18, usagesPayload.EnumerateObject().Count());
-                foreach (string component in expectedComponents)
+                Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, usagesPayload.EnumerateObject().Count());
+                foreach (string component in BasicCatalogSchemaLoader.ComponentNames)
                 {
                     Assert.True(usagesPayload.TryGetProperty(component, out _), $"Missing component usage '{component}' in COMPONENT_USAGES.");
                 }

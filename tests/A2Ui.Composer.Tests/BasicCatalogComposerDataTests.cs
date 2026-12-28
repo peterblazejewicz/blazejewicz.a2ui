@@ -2,34 +2,13 @@ using System.Text.Json;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Composer.Tests;
 
 public sealed class BasicCatalogComposerDataTests
 {
-    private static readonly string[] s_expectedBasicCatalogComponents =
-    [
-        "AudioPlayer",
-        "Button",
-        "Card",
-        "CheckBox",
-        "ChoicePicker",
-        "Column",
-        "DateTimeInput",
-        "Divider",
-        "Icon",
-        "Image",
-        "List",
-        "Modal",
-        "Row",
-        "Slider",
-        "Tabs",
-        "Text",
-        "TextField",
-        "Video",
-    ];
-
     private static readonly (string Id, string Name)[] s_expectedDemos =
     [
         ("interactive-button", "Interactive Button"),
@@ -40,12 +19,12 @@ public sealed class BasicCatalogComposerDataTests
     ];
 
     [Fact]
-    public void CreateDefaultComponentUsages_ContainsExact18BasicCatalogComponents_AndAllProcessCleanly()
+    public void CreateDefaultComponentUsages_MatchesBasicCatalogSchema_AndAllProcessCleanly()
     {
         IReadOnlyDictionary<string, ComposerComponentUsage> usages = BasicCatalogComposerData.CreateDefaultComponentUsages();
 
-        Assert.Equal(s_expectedBasicCatalogComponents.Length, usages.Count);
-        Assert.Equal(s_expectedBasicCatalogComponents, usages.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, usages.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames, usages.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
 
         foreach ((string componentKey, ComposerComponentUsage usage) in usages)
         {
@@ -142,7 +121,7 @@ public sealed class BasicCatalogComposerDataTests
         Assert.Single(options.Catalogs);
         Assert.Equal("urn:basic", options.Catalogs[0].GetProperty("catalogId").GetString());
         Assert.Equal(5, options.Demos.Count);
-        Assert.Equal(18, options.ComponentUsages.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, options.ComponentUsages.Count);
 
         // Mutating caller options must not leak into subsequent calls.
         options.Demos.Clear();
@@ -150,7 +129,7 @@ public sealed class BasicCatalogComposerDataTests
         var other = new A2UiComposerOptions().PopulateBasicCatalogDefaults();
         Assert.Empty(other.Catalogs);
         Assert.Equal(5, other.Demos.Count);
-        Assert.Equal(18, other.ComponentUsages.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, other.ComponentUsages.Count);
     }
 
     [Fact]
@@ -171,7 +150,7 @@ public sealed class BasicCatalogComposerDataTests
         options.MergeCustomCatalog();
         Assert.Single(options.Catalogs);
         Assert.Equal(5, options.Demos.Count);
-        Assert.Equal(18, options.ComponentUsages.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, options.ComponentUsages.Count);
 
         using (JsonDocument customSchemaDoc = JsonDocument.Parse("""{"catalogId":"urn:custom","components":{"Badge":{}}}"""))
         using (JsonDocument customDemoEnv = JsonDocument.Parse(
@@ -199,7 +178,7 @@ public sealed class BasicCatalogComposerDataTests
         Assert.Equal("Custom Interactive Button", options.Demos[0].Name);
         Assert.Equal("urn:custom", options.Demos[0].A2Ui[0].GetProperty("createSurface").GetProperty("catalogId").GetString());
         Assert.Equal("Interactive-Button", options.Demos[5].Id);
-        Assert.Equal(19, options.ComponentUsages.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count + 1, options.ComponentUsages.Count);
         Assert.Equal("Badge", options.ComponentUsages["Badge"].Usage[0].GetProperty("component").GetString());
         Assert.Equal("Beta", options.ComponentUsages["Badge"].Data!.Value.GetProperty("badge").GetString());
         Assert.Equal("Badge", options.ComponentUsages["Text"].Usage[0].GetProperty("component").GetString());
@@ -209,7 +188,7 @@ public sealed class BasicCatalogComposerDataTests
         IReadOnlyDictionary<string, ComposerComponentUsage> freshUsages = BasicCatalogComposerData.CreateDefaultComponentUsages();
         Assert.Equal(5, freshDemos.Count);
         Assert.Equal("Interactive Button", freshDemos.Single(d => d.Id == "interactive-button").Name);
-        Assert.Equal(18, freshUsages.Count);
+        Assert.Equal(BasicCatalogSchemaLoader.ComponentNames.Count, freshUsages.Count);
         Assert.False(freshUsages.ContainsKey("Badge"));
         Assert.Equal("Text", freshUsages["Text"].Usage[0].GetProperty("component").GetString());
     }

@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Text.Json.Serialization;
 using Blazejewicz.A2Ui.Core.Bindings;
 
@@ -29,4 +30,51 @@ public sealed record DateTimeInputComponent : A2UiComponent
     /// <summary>Maximum allowed date/time value.</summary>
     [JsonPropertyName("max")]
     public DynamicValue? Max { get; init; }
+
+    internal static ComponentCodec Codec { get; } = new()
+    {
+        ComponentType = "DateTimeInput",
+        ClrType = typeof(DateTimeInputComponent),
+        ConsumedProperties = FrozenSet.ToFrozenSet(
+            ["value", "enableDate", "enableTime", "min", "max"],
+            StringComparer.Ordinal
+        ),
+        Read = static (root, id, options) => new DateTimeInputComponent
+        {
+            Id = id,
+            Value = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "value", options),
+            EnableDate = ComponentCodecHelpers.GetOptionalBoolean(root, "enableDate", id),
+            EnableTime = ComponentCodecHelpers.GetOptionalBoolean(root, "enableTime", id),
+            Min = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "min", options),
+            Max = ComponentCodecHelpers.ReadOptional<DynamicValue>(root, "max", options),
+        },
+        Write = static (writer, value, options) =>
+        {
+            var component = (DateTimeInputComponent)value;
+            ComponentCodecHelpers.WriteOptional(writer, "value", component.Value, options);
+            ComponentCodecHelpers.WriteOptionalBoolean(writer, "enableDate", component.EnableDate);
+            ComponentCodecHelpers.WriteOptionalBoolean(writer, "enableTime", component.EnableTime);
+            ComponentCodecHelpers.WriteOptional(writer, "min", component.Min, options);
+            ComponentCodecHelpers.WriteOptional(writer, "max", component.Max, options);
+        },
+    };
+
+    /// <inheritdoc />
+    private protected override IEnumerable<DynamicValue> EnumerateComponentDynamicValues()
+    {
+        if (this.Value is not null)
+        {
+            yield return this.Value;
+        }
+
+        if (this.Min is not null)
+        {
+            yield return this.Min;
+        }
+
+        if (this.Max is not null)
+        {
+            yield return this.Max;
+        }
+    }
 }
