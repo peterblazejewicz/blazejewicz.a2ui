@@ -88,9 +88,9 @@ public sealed class DefaultStylesTests
             Assert.NotEmpty(surface.Styles.OfType<A2UiDefaultStyles>());
             Assert.Empty(surface.Styles.OfType<A2UiComposerStyles>());
             Assert.Null(surface.Background);
-            Assert.Equal(new CornerRadius(8), card.CornerRadius);
-            Assert.Equal(new Thickness(16), card.Padding);
-            Assert.Equal(new Thickness(1), card.BorderThickness);
+            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card")), card.CornerRadius);
+            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("control.card.padding")), card.Padding);
+            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("stroke.width-card")), card.BorderThickness);
         }
         finally
         {
@@ -99,10 +99,11 @@ public sealed class DefaultStylesTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true, "#FFFFFF")]
-    [InlineData(false, "#1C1E22")]
-    public void A2UiComposerStyles_OverridesCardButtonAndSurfaceThemeTokens(bool lightTheme, string expectedBackground)
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A2UiComposerStyles_OverridesCardButtonAndSurfaceThemeTokens(bool lightTheme)
     {
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
         var services = new ServiceCollection();
         services.AddA2UiAvalonia(options => options.UseComposerTheme = true);
         using ServiceProvider sp = services.BuildServiceProvider();
@@ -123,14 +124,16 @@ public sealed class DefaultStylesTests
         try
         {
             Assert.Single(surface.Styles.OfType<A2UiComposerStyles>());
-            Assert.Equal(new CornerRadius(24), card.CornerRadius);
-            Assert.Equal(new Thickness(24), card.Padding);
-            Assert.Equal(new Thickness(0), card.BorderThickness);
-            Assert.Equal(new CornerRadius(24), button.CornerRadius);
-            Assert.Equal(new Thickness(16), surface.Padding);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.card", composer: true)), card.CornerRadius);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("control.card.padding", composer: true)), card.Padding);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width-card", composer: true)), card.BorderThickness);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.button", composer: true)), button.CornerRadius);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.l", composer: true)), surface.Padding);
 
             var bg = Assert.IsType<SolidColorBrush>(surface.Background);
-            Assert.Equal(Color.Parse(expectedBackground), bg.Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.bg.canvas", dark: !lightTheme, composer: true)), bg.Color);
+            var fg = Assert.IsType<SolidColorBrush>(surface.Foreground);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.fg.default", dark: !lightTheme, composer: true)), fg.Color);
         }
         finally
         {
@@ -162,7 +165,7 @@ public sealed class DefaultStylesTests
         {
             Assert.Equal(Brushes.Transparent, closeButton.Background);
             Assert.Equal(new Thickness(0), closeButton.BorderThickness);
-            Assert.Equal(new Thickness(4), closeButton.Padding);
+            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("space.xs", useComposerTheme)), closeButton.Padding);
         }
         finally
         {
@@ -193,7 +196,7 @@ public sealed class DefaultStylesTests
         try
         {
             Assert.Contains(manualStyles, surface.Styles);
-            Assert.Equal(new CornerRadius(24), card.CornerRadius);
+            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card", composer: true)), card.CornerRadius);
         }
         finally
         {
@@ -226,12 +229,12 @@ public sealed class DefaultStylesTests
         try
         {
             Assert.Single(surface.Styles.OfType<A2UiComposerStyles>());
-            Assert.Equal(new CornerRadius(24), card.CornerRadius);
+            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card", composer: true)), card.CornerRadius);
 
             A2UiSurface.SetHostServices(surface, defaultSp);
 
             Assert.Empty(surface.Styles.OfType<A2UiComposerStyles>());
-            Assert.Equal(new CornerRadius(8), card.CornerRadius);
+            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card")), card.CornerRadius);
         }
         finally
         {
@@ -240,16 +243,15 @@ public sealed class DefaultStylesTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true, "#FFFFFF", "#E0E0E0", "#F0F0F0", "#C7C7C7")]
-    [InlineData(false, "#292929", "#474747", "#333333", "#5C5C5C")]
-    public void DefaultStyles_NestedCards_AlternateBackgroundAndBorderColors(
-        bool lightTheme,
-        string expectedOuterBackground,
-        string expectedOuterBorder,
-        string expectedMiddleBackground,
-        string expectedMiddleBorder
-    )
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DefaultStyles_NestedCards_AlternateBackgroundAndBorderColors(bool lightTheme)
     {
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+        string expectedOuterBackground = tokens.GetHexRgb("color.bg.surface", dark: !lightTheme);
+        string expectedOuterBorder = tokens.GetHexRgb("color.stroke.card", dark: !lightTheme);
+        string expectedMiddleBackground = tokens.GetHexRgb("color.bg.surface-nested", dark: !lightTheme);
+        string expectedMiddleBorder = tokens.GetHexRgb("color.stroke.card-nested", dark: !lightTheme);
         var inner = new Border { Classes = { "Card" } };
         var middle = new Border { Classes = { "Card" }, Child = inner };
         var outer = new Border { Classes = { "Card" }, Child = middle };
@@ -278,14 +280,13 @@ public sealed class DefaultStylesTests
     }
 
     [AvaloniaTheory]
-    [InlineData(true, "#F6F7F9", "#E4E4E7")]
-    [InlineData(false, "#25282E", "#35383F")]
-    public void A2UiComposerStyles_NestedCards_ApplyNestedSurfaceBorderAndThickness(
-        bool lightTheme,
-        string expectedMiddleBackground,
-        string expectedMiddleBorder
-    )
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A2UiComposerStyles_NestedCards_ApplyNestedSurfaceBorderAndThickness(bool lightTheme)
     {
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+        string expectedMiddleBackground = tokens.GetHexRgb("color.bg.surface-nested", dark: !lightTheme, composer: true);
+        string expectedMiddleBorder = tokens.GetHexRgb("color.stroke.card-nested", dark: !lightTheme, composer: true);
         var services = new ServiceCollection();
         services.AddA2UiAvalonia(options => options.UseComposerTheme = true);
         using ServiceProvider sp = services.BuildServiceProvider();
@@ -304,8 +305,8 @@ public sealed class DefaultStylesTests
         window.Show();
         try
         {
-            Assert.Equal(new Thickness(0), outer.BorderThickness);
-            Assert.Equal(new Thickness(1), middle.BorderThickness);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width-card", composer: true)), outer.BorderThickness);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width-card-nested", composer: true)), middle.BorderThickness);
             Assert.Equal(Color.Parse(expectedMiddleBackground), Assert.IsType<SolidColorBrush>(middle.Background).Color);
             Assert.Equal(Color.Parse(expectedMiddleBorder), Assert.IsType<SolidColorBrush>(middle.BorderBrush).Color);
         }
@@ -387,7 +388,7 @@ public sealed class DefaultStylesTests
             A2UiComposerStyles composerStyle = Assert.Single(surface.Styles.OfType<A2UiComposerStyles>());
             Assert.Equal(0, surface.Styles.IndexOf(defaultStyle));
             Assert.True(surface.Styles.IndexOf(defaultStyle) < surface.Styles.IndexOf(composerStyle));
-            Assert.Equal(new CornerRadius(24), card.CornerRadius);
+            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card", composer: true)), card.CornerRadius);
         }
         finally
         {
@@ -419,7 +420,7 @@ public sealed class DefaultStylesTests
         {
             Assert.Contains(manualStyles, surface.Styles);
             Assert.Single(surface.Styles.OfType<A2UiDefaultStyles>());
-            Assert.Equal(new CornerRadius(8), card.CornerRadius);
+            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card")), card.CornerRadius);
         }
         finally
         {
@@ -505,10 +506,17 @@ public sealed class DefaultStylesTests
         };
         window.Styles.Add(new FluentTheme());
         window.Show();
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
         try
         {
-            Assert.Equal(new Thickness(18, 10), button.Padding);
-            Assert.Equal(FontWeight.Medium, button.FontWeight);
+            Assert.Equal(
+                new Thickness(
+                    tokens.GetDimensionPx("control.button.padding-x", composer: true),
+                    tokens.GetDimensionPx("control.button.padding-y", composer: true)
+                ),
+                button.Padding
+            );
+            Assert.Equal((FontWeight)tokens.GetFontWeight("font.weight.button", composer: true), button.FontWeight);
         }
         finally
         {
@@ -548,21 +556,22 @@ public sealed class DefaultStylesTests
         };
         window.Styles.Add(new FluentTheme());
         window.Show();
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
         try
         {
-            double expectedDivider = useComposerTheme ? 0 : 12;
-            double expectedSpaceM = useComposerTheme ? 16 : 12;
+            double expectedDivider = tokens.GetDimensionPx("control.divider.spacing", useComposerTheme);
+            double expectedSpaceM = tokens.GetDimensionPx("space.m", useComposerTheme);
             Assert.Equal(new Thickness(0, expectedDivider), hDivider.Margin);
             Assert.Equal(new Thickness(expectedDivider, 0), vDivider.Margin);
             Assert.Equal(expectedSpaceM, column.Spacing);
-            Assert.Equal(8, listVertical.Spacing);
-            Assert.Equal(4, validationField.Spacing);
-            Assert.Equal(new Thickness(4), closeBtn.Padding);
+            Assert.Equal(tokens.GetDimensionPx("space.s", useComposerTheme), listVertical.Spacing);
+            Assert.Equal(tokens.GetDimensionPx("space.xs", useComposerTheme), validationField.Spacing);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.xs", useComposerTheme)), closeBtn.Padding);
             Assert.Equal(30, closeBtn.MinHeight);
-            Assert.Equal(new CornerRadius(useComposerTheme ? 10 : 4), closeBtn.CornerRadius);
-            Assert.Equal(32, primaryBtn.MinHeight);
-            Assert.Equal(32, textBox.MinHeight);
-            Assert.Equal(new Thickness(useComposerTheme ? 16 : 0), surface.Padding);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.control", useComposerTheme)), closeBtn.CornerRadius);
+            Assert.Equal(tokens.GetDimensionPx("control.min-height", useComposerTheme), primaryBtn.MinHeight);
+            Assert.Equal(tokens.GetDimensionPx("control.min-height", useComposerTheme), textBox.MinHeight);
+            Assert.Equal(new Thickness(useComposerTheme ? tokens.GetDimensionPx("space.l", composer: true) : 0), surface.Padding);
         }
         finally
         {
@@ -571,17 +580,18 @@ public sealed class DefaultStylesTests
     }
 
     [AvaloniaTheory]
-    [InlineData("ValidationError", "#FDF3F4", "#C50F1F", false)]
-    [InlineData("ValidationError", "#FDF3F4", "#D32F2F", true)]
-    [InlineData("ValidationWarning", "#FFF9F0", "#9A5B00", false)]
-    [InlineData("ValidationInfo", "#EFF6FC", "#0F6CBD", false)]
+    [InlineData("ValidationError", "color.danger.surface", "color.danger.border", false)]
+    [InlineData("ValidationError", "color.danger.surface", "color.danger.border", true)]
+    [InlineData("ValidationWarning", "color.warning.surface", "color.warning.border", false)]
+    [InlineData("ValidationInfo", "color.info.surface", "color.info.border", false)]
     public void ValidationCalloutBorders_ApplySurfaceBorderRadiusAndPaddingTokens(
         string styleClass,
-        string expectedSurfaceHex,
-        string expectedBorderHex,
+        string surfaceTokenPath,
+        string borderTokenPath,
         bool useComposerTheme
     )
     {
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
         var services = new ServiceCollection();
         services.AddA2UiAvalonia(options => options.UseComposerTheme = useComposerTheme);
         using ServiceProvider sp = services.BuildServiceProvider();
@@ -600,11 +610,11 @@ public sealed class DefaultStylesTests
         window.Show();
         try
         {
-            Assert.Equal(Color.Parse(expectedSurfaceHex), Assert.IsType<SolidColorBrush>(callout.Background).Color);
-            Assert.Equal(Color.Parse(expectedBorderHex), Assert.IsType<SolidColorBrush>(callout.BorderBrush).Color);
-            Assert.Equal(new Thickness(1), callout.BorderThickness);
-            Assert.Equal(new CornerRadius(useComposerTheme ? 10 : 4), callout.CornerRadius);
-            Assert.Equal(new Thickness(4), callout.Padding);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb(surfaceTokenPath, composer: useComposerTheme)), Assert.IsType<SolidColorBrush>(callout.Background).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb(borderTokenPath, composer: useComposerTheme)), Assert.IsType<SolidColorBrush>(callout.BorderBrush).Color);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width", useComposerTheme)), callout.BorderThickness);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.control", useComposerTheme)), callout.CornerRadius);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.xs", useComposerTheme)), callout.Padding);
         }
         finally
         {
@@ -671,10 +681,13 @@ public sealed class DefaultStylesTests
         };
         window.Styles.Add(new FluentTheme());
         window.Show();
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
         try
         {
+            double expectedComposerSpaceL = tokens.GetDimensionPx("space.l", composer: true);
+            double expectedDivider = tokens.GetDimensionPx("control.divider.spacing");
             // Composer applied style-priority padding; explicit local padding stays intact.
-            Assert.Equal(new Thickness(16), surface.Padding);
+            Assert.Equal(new Thickness(expectedComposerSpaceL), surface.Padding);
             Assert.Equal(new Thickness(7), localPadded.Padding);
 
             // Clearing UniformPadding removes only the style-priority thickness, preserving local values.
@@ -689,11 +702,11 @@ public sealed class DefaultStylesTests
             Assert.Equal(new Thickness(0), surface.Padding);
 
             // Axis switches coordinate VerticalMargin and HorizontalMargin without wiping the active axis.
-            Assert.Equal(new Thickness(0, 12), separator.Margin);
+            Assert.Equal(new Thickness(0, expectedDivider), separator.Margin);
             Assert.True(entry.Update(separator, new DividerComponent { Id = "div", Axis = "vertical" }, dm, ctx));
-            Assert.Equal(new Thickness(12, 0), separator.Margin);
+            Assert.Equal(new Thickness(expectedDivider, 0), separator.Margin);
             Assert.True(entry.Update(separator, new DividerComponent { Id = "div", Axis = "horizontal" }, dm, ctx));
-            Assert.Equal(new Thickness(0, 12), separator.Margin);
+            Assert.Equal(new Thickness(0, expectedDivider), separator.Margin);
         }
         finally
         {
@@ -729,23 +742,27 @@ public sealed class DefaultStylesTests
         var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
         window.Styles.Add(new FluentTheme());
         window.Show();
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
         try
         {
-            Assert.Equal(12, cardContent.Spacing);
-            Assert.Equal(12, surfaceStack.Spacing);
-            Assert.Equal(12, listHorizontal.Spacing);
-            Assert.Equal(8, modalContent.Spacing);
-            Assert.Equal(8, dateTimeComposite.Spacing);
-            Assert.Equal(32, combo.MinHeight);
-            Assert.Equal(32, autoComplete.MinHeight);
-            Assert.Equal(32, datePicker.MinHeight);
-            Assert.Equal(32, timePicker.MinHeight);
-            Assert.Equal(Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.danger.text")), Assert.IsType<SolidColorBrush>(errText.Foreground).Color);
-            Assert.Equal(Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.warning.text")), Assert.IsType<SolidColorBrush>(warnText.Foreground).Color);
-            Assert.Equal(Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.info.text")), Assert.IsType<SolidColorBrush>(infoText.Foreground).Color);
-            Assert.Equal(DesignTokenTestHelper.Default.GetDimensionPx("font.size.xs"), errText.FontSize);
-            Assert.Equal(DesignTokenTestHelper.Default.GetDimensionPx("font.size.xs"), warnText.FontSize);
-            Assert.Equal(DesignTokenTestHelper.Default.GetDimensionPx("font.size.xs"), infoText.FontSize);
+            double expectedSpaceM = tokens.GetDimensionPx("space.m");
+            double expectedSpaceS = tokens.GetDimensionPx("space.s");
+            double expectedMinHeight = tokens.GetDimensionPx("control.min-height");
+            Assert.Equal(expectedSpaceM, cardContent.Spacing);
+            Assert.Equal(expectedSpaceM, surfaceStack.Spacing);
+            Assert.Equal(expectedSpaceM, listHorizontal.Spacing);
+            Assert.Equal(expectedSpaceS, modalContent.Spacing);
+            Assert.Equal(expectedSpaceS, dateTimeComposite.Spacing);
+            Assert.Equal(expectedMinHeight, combo.MinHeight);
+            Assert.Equal(expectedMinHeight, autoComplete.MinHeight);
+            Assert.Equal(expectedMinHeight, datePicker.MinHeight);
+            Assert.Equal(expectedMinHeight, timePicker.MinHeight);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.danger.text")), Assert.IsType<SolidColorBrush>(errText.Foreground).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.warning.text")), Assert.IsType<SolidColorBrush>(warnText.Foreground).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.info.text")), Assert.IsType<SolidColorBrush>(infoText.Foreground).Color);
+            Assert.Equal(tokens.GetDimensionPx("font.size.xs"), errText.FontSize);
+            Assert.Equal(tokens.GetDimensionPx("font.size.xs"), warnText.FontSize);
+            Assert.Equal(tokens.GetDimensionPx("font.size.xs"), infoText.FontSize);
         }
         finally
         {

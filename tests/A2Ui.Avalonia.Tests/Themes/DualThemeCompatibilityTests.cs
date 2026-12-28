@@ -12,6 +12,7 @@ using Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 using Blazejewicz.A2Ui.Avalonia.Themes;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -142,10 +143,11 @@ public sealed class DualThemeCompatibilityTests
                 List<Border> cards = [.. GalleryTestHelper.FindAll<Border>(root).Where(b => b.Classes.Contains("Card"))];
                 Assert.Equal(3, cards.Count);
 
-                Color expectedOuterBg = Color.Parse(lightTheme ? "#FFFFFF" : "#292929");
-                Color expectedOuterBorder = Color.Parse(lightTheme ? "#E0E0E0" : "#474747");
-                Color expectedMiddleBg = Color.Parse(lightTheme ? "#F0F0F0" : "#333333");
-                Color expectedMiddleBorder = Color.Parse(lightTheme ? "#C7C7C7" : "#5C5C5C");
+                DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+                Color expectedOuterBg = Color.Parse(tokens.GetHexRgb("color.bg.surface", dark: !lightTheme));
+                Color expectedOuterBorder = Color.Parse(tokens.GetHexRgb("color.stroke.card", dark: !lightTheme));
+                Color expectedMiddleBg = Color.Parse(tokens.GetHexRgb("color.bg.surface-nested", dark: !lightTheme));
+                Color expectedMiddleBorder = Color.Parse(tokens.GetHexRgb("color.stroke.card-nested", dark: !lightTheme));
 
                 Assert.Equal(expectedOuterBg, Assert.IsType<SolidColorBrush>(cards[0].Background).Color);
                 Assert.Equal(expectedOuterBorder, Assert.IsType<SolidColorBrush>(cards[0].BorderBrush).Color);
@@ -228,9 +230,9 @@ public sealed class DualThemeCompatibilityTests
                         && GalleryTestHelper.FindAll<TextBlock>(b).Any(tb => tb.Text == "Default")
                 );
 
-                Assert.Equal(Color.Parse(lightTheme ? "#0F6CBD" : "#115EA3"), Assert.IsType<SolidColorBrush>(primaryBtn.Background).Color);
+                Assert.Equal(Color.Parse(tokens.GetHexRgb("color.brand.bg", dark: !lightTheme)), Assert.IsType<SolidColorBrush>(primaryBtn.Background).Color);
                 Assert.Equal(Brushes.Transparent, borderlessBtn.Background);
-                Assert.Equal(Color.Parse("#C50F1F"), Assert.IsType<SolidColorBrush>(dangerBtn.Background).Color);
+                Assert.Equal(Color.Parse(tokens.GetHexRgb("color.danger.bg", dark: !lightTheme)), Assert.IsType<SolidColorBrush>(dangerBtn.Background).Color);
                 Assert.Equal(expectedOuterBg, Assert.IsType<SolidColorBrush>(defaultBtn.Background).Color);
 
                 // Modal (lazy under v1.0): opening renders ModalCard + ModalClose + content; close dismisses.
@@ -386,10 +388,11 @@ public sealed class DualThemeCompatibilityTests
                 Assert.Equal(new CornerRadius(0), unstyledCard.CornerRadius);
                 Assert.Contains(GalleryTestHelper.FindAll<TextBlock>(unstyledCard), tb => tb.Text == "Hello Fluent2");
 
+                DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
                 Assert.Single(composerSurface.Styles.OfType<A2UiComposerStyles>());
-                Assert.Equal(new CornerRadius(24), composerCard.CornerRadius);
+                Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.card", composer: true)), composerCard.CornerRadius);
                 Assert.Equal(
-                    Color.Parse(lightTheme ? "#FFFFFF" : "#1C1E22"),
+                    Color.Parse(tokens.GetHexRgb("color.bg.canvas", dark: !lightTheme, composer: true)),
                     Assert.IsType<SolidColorBrush>(composerSurface.Background).Color
                 );
             }

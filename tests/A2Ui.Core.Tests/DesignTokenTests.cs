@@ -5,6 +5,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Blazejewicz.A2Ui.TestHelpers;
 using Blazejewicz.A2Ui.TokenGen;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
@@ -151,7 +154,7 @@ public sealed class DesignTokenTests
         Assert.NotEmpty(overlayTokens);
 
         ResolvedToken buttonWeight = Assert.Single(baseTokens, t => t.Path == "font.weight.button");
-        Assert.Equal("600", Assert.IsType<FontWeightValue>(buttonWeight.LightValue).Weight.ToString(CultureInfo.InvariantCulture));
+        Assert.Equal(600, Assert.IsType<FontWeightValue>(buttonWeight.LightValue).Weight);
         Assert.Equal("A2UiFontWeightButton", buttonWeight.AvaloniaKey);
         Assert.Equal("--a2ui-font-weight-button", buttonWeight.CssName);
 
@@ -193,6 +196,37 @@ public sealed class DesignTokenTests
             Assert.DoesNotContain((byte)'\r', artifact.Content);
         }
 
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+        string FormatDip(double value) => (value == 0 ? 0 : value).ToString("0.####", CultureInfo.InvariantCulture);
+        string FormatWeightName(int weight) => weight switch
+        {
+            100 => "Thin",
+            200 => "ExtraLight",
+            300 => "Light",
+            400 => "Normal",
+            500 => "Medium",
+            600 => "SemiBold",
+            700 => "Bold",
+            800 => "ExtraBold",
+            900 => "Black",
+            _ => throw new ArgumentOutOfRangeException(nameof(weight), weight, "Unsupported font weight."),
+        };
+        string FormatThicknessPair(string xPath, string yPath, bool composer = false)
+        {
+            double x = tokens.GetDimensionPx(xPath, composer);
+            double y = tokens.GetDimensionPx(yPath, composer);
+            return x.Equals(y) ? FormatDip(x) : $"{FormatDip(x)},{FormatDip(y)}";
+        }
+        string FormatBrush(string path, bool dark = false, bool composer = false)
+        {
+            string argb = tokens.GetHexArgb(path, dark, composer);
+            return argb.StartsWith("#00", StringComparison.Ordinal)
+                ? "Transparent"
+                : argb.StartsWith("#FF", StringComparison.Ordinal)
+                    ? "#" + argb[3..]
+                    : argb;
+        }
+
         string blazorTokensCss = Encoding.UTF8.GetString(artifacts.Single(a => a.RelativePath == "src/A2Ui.Blazor/wwwroot/css/a2ui-tokens.css").Content);
         Assert.Contains("@layer a2ui.base, a2ui.composer;", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains("@layer a2ui.base {", blazorTokensCss, StringComparison.Ordinal);
@@ -204,37 +238,37 @@ public sealed class DesignTokenTests
         Assert.Contains(":root[data-theme=\"dark\"],", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains(":root.dark-theme,", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains(":root.a2ui-dark", blazorTokensCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-overlay-backdrop: rgb(0 0 0 / 0.4);", blazorTokensCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-bg-surface-nested: #f0f0f0;", blazorTokensCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-bg-surface-nested: #333333;", blazorTokensCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-control-divider-spacing: 12px;", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains($"--a2ui-color-overlay-backdrop: {tokens.GetCssValue("color.overlay.backdrop")};", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains($"--a2ui-color-bg-surface-nested: {tokens.GetCssValue("color.bg.surface-nested")};", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains($"--a2ui-color-bg-surface-nested: {tokens.GetCssValue("color.bg.surface-nested", dark: true)};", blazorTokensCss, StringComparison.Ordinal);
+        Assert.Contains($"--a2ui-control-divider-spacing: {tokens.GetCssValue("control.divider.spacing")};", blazorTokensCss, StringComparison.Ordinal);
 
         string composerCss = Encoding.UTF8.GetString(artifacts.Single(a => a.RelativePath == "src/A2Ui.Blazor/wwwroot/css/a2ui-composer.css").Content);
         Assert.Contains("@layer a2ui.base, a2ui.composer;", composerCss, StringComparison.Ordinal);
         Assert.Contains("@layer a2ui.composer {", composerCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-stroke-card: transparent;", composerCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-control-divider-spacing: 0px;", composerCss, StringComparison.Ordinal);
+        Assert.Contains($"--a2ui-color-stroke-card: {tokens.GetCssValue("color.stroke.card", composer: true)};", composerCss, StringComparison.Ordinal);
+        Assert.Contains($"--a2ui-control-divider-spacing: {tokens.GetCssValue("control.divider.spacing", composer: true)};", composerCss, StringComparison.Ordinal);
 
         string avaloniaTokens = Encoding.UTF8.GetString(artifacts.Single(a => a.RelativePath == "src/A2Ui.Avalonia/Themes/A2UiTokens.axaml").Content);
         int lightStart = avaloniaTokens.IndexOf("x:Key=\"Light\"", StringComparison.Ordinal);
         int darkStart = avaloniaTokens.IndexOf("x:Key=\"Dark\"", StringComparison.Ordinal);
         Assert.True(lightStart > 0 && darkStart > lightStart);
-        Assert.Contains("<SolidColorBrush x:Key=\"A2UiColorOverlayBackdropBrush\" Color=\"#66000000\" />", avaloniaTokens[lightStart..darkStart], StringComparison.Ordinal);
-        Assert.Contains("<SolidColorBrush x:Key=\"A2UiColorOverlayBackdropBrush\" Color=\"#B3000000\" />", avaloniaTokens[darkStart..], StringComparison.Ordinal);
-        Assert.Contains("<x:Double x:Key=\"A2UiFontSize2Xl\">28</x:Double>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<CornerRadius x:Key=\"A2UiRadiusCard\">8</CornerRadius>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<Thickness x:Key=\"A2UiStrokeWidthCard\">1</Thickness>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<Thickness x:Key=\"A2UiControlCardPadding\">16</Thickness>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<Thickness x:Key=\"A2UiControlButtonPadding\">16,8</Thickness>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<Thickness x:Key=\"A2UiControlInputPadding\">10,8</Thickness>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<x:Double x:Key=\"A2UiControlDividerSpacing\">12</x:Double>", avaloniaTokens, StringComparison.Ordinal);
-        Assert.Contains("<FontWeight x:Key=\"A2UiFontWeightButton\">SemiBold</FontWeight>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<SolidColorBrush x:Key=\"A2UiColorOverlayBackdropBrush\" Color=\"{FormatBrush("color.overlay.backdrop")}\" />", avaloniaTokens[lightStart..darkStart], StringComparison.Ordinal);
+        Assert.Contains($"<SolidColorBrush x:Key=\"A2UiColorOverlayBackdropBrush\" Color=\"{FormatBrush("color.overlay.backdrop", dark: true)}\" />", avaloniaTokens[darkStart..], StringComparison.Ordinal);
+        Assert.Contains($"<x:Double x:Key=\"A2UiFontSize2Xl\">{FormatDip(tokens.GetDimensionPx("font.size.2xl"))}</x:Double>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<CornerRadius x:Key=\"A2UiRadiusCard\">{FormatDip(tokens.GetDimensionPx("radius.card"))}</CornerRadius>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<Thickness x:Key=\"A2UiStrokeWidthCard\">{FormatDip(tokens.GetDimensionPx("stroke.width-card"))}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<Thickness x:Key=\"A2UiControlCardPadding\">{FormatDip(tokens.GetDimensionPx("control.card.padding"))}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<Thickness x:Key=\"A2UiControlButtonPadding\">{FormatThicknessPair("control.button.padding-x", "control.button.padding-y")}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<Thickness x:Key=\"A2UiControlInputPadding\">{FormatThicknessPair("control.input.padding-x", "control.input.padding-y")}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<x:Double x:Key=\"A2UiControlDividerSpacing\">{FormatDip(tokens.GetDimensionPx("control.divider.spacing"))}</x:Double>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains($"<FontWeight x:Key=\"A2UiFontWeightButton\">{FormatWeightName(tokens.GetFontWeight("font.weight.button"))}</FontWeight>", avaloniaTokens, StringComparison.Ordinal);
 
         string avaloniaComposer = Encoding.UTF8.GetString(artifacts.Single(a => a.RelativePath == "src/A2Ui.Avalonia/Themes/A2UiComposerTokens.axaml").Content);
-        Assert.Contains("<SolidColorBrush x:Key=\"A2UiColorStrokeCardBrush\" Color=\"Transparent\" />", avaloniaComposer, StringComparison.Ordinal);
-        Assert.Contains("<Thickness x:Key=\"A2UiControlButtonPadding\">18,10</Thickness>", avaloniaComposer, StringComparison.Ordinal);
+        Assert.Contains($"<SolidColorBrush x:Key=\"A2UiColorStrokeCardBrush\" Color=\"{FormatBrush("color.stroke.card", composer: true)}\" />", avaloniaComposer, StringComparison.Ordinal);
+        Assert.Contains($"<Thickness x:Key=\"A2UiControlButtonPadding\">{FormatThicknessPair("control.button.padding-x", "control.button.padding-y", composer: true)}</Thickness>", avaloniaComposer, StringComparison.Ordinal);
         Assert.DoesNotContain("A2UiControlInputPadding", avaloniaComposer, StringComparison.Ordinal);
-        Assert.Contains("<x:Double x:Key=\"A2UiControlDividerSpacing\">0</x:Double>", avaloniaComposer, StringComparison.Ordinal);
+        Assert.Contains($"<x:Double x:Key=\"A2UiControlDividerSpacing\">{FormatDip(tokens.GetDimensionPx("control.divider.spacing", composer: true))}</x:Double>", avaloniaComposer, StringComparison.Ordinal);
 
         // Unitless CSS line-height multipliers are omitted from Avalonia XAML (CSS-only).
         Assert.DoesNotContain("A2UiFontLineHeightHeading", avaloniaTokens, StringComparison.Ordinal);
@@ -438,6 +472,101 @@ public sealed class DesignTokenTests
     }
 
     [Fact]
+    public void ProgramMain_CheckAndWatchTogether_ReturnsOne()
+    {
+        // Act
+        int exitCode = Program.Main(["--check", "--watch", "--root", s_repoRoot]);
+
+        // Assert
+        Assert.Equal(1, exitCode);
+    }
+
+    [Fact]
+    public async Task RunWatch_RegeneratesOnValidEdit_SurvivesMalformedJson_AndExitsZeroOnCancelAsync()
+    {
+        // Arrange
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"a2ui-tokengen-watch-{Guid.NewGuid():N}");
+        string tokensDir = Path.Combine(tempRoot, "tokens");
+        Directory.CreateDirectory(tokensDir);
+        string basePath = Path.Combine(tokensDir, "fluent2.tokens.json");
+        string composerPath = Path.Combine(tokensDir, "composer.tokens.json");
+        File.Copy(Path.Combine(s_repoRoot, "tokens", "fluent2.tokens.json"), basePath);
+        File.Copy(Path.Combine(s_repoRoot, "tokens", "composer.tokens.json"), composerPath);
+
+        using var cts = new CancellationTokenSource();
+        using var stdout = new LockedStringWriter();
+        using var stderr = new LockedStringWriter();
+        string blazorCssPath = Path.Combine(tempRoot, "src", "A2Ui.Blazor", "wwwroot", "css", "a2ui-tokens.css");
+        CancellationToken testCt = TestContext.Current.CancellationToken;
+
+        Task<int> watchTask = Task.Run(
+            () => Program.RunWatch(tempRoot, cts.Token, TimeSpan.FromMilliseconds(50), stdout, stderr),
+            testCt
+        );
+        try
+        {
+            // Wait for initial emit
+            Assert.True(
+                SpinWait.SpinUntil(() => File.Exists(blazorCssPath) && stdout.Snapshot().Contains("wrote", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
+                "Initial watch emit did not complete."
+            );
+            string initialCss = await File.ReadAllTextAsync(blazorCssPath, testCt);
+
+            // Act 1 — valid edit triggers atomic regeneration
+            string originalBrandBg = DesignTokenTestHelper.Default.GetCssValue("color.brand.bg");
+            string originalJson = await File.ReadAllTextAsync(basePath, testCt);
+            string updatedJson = originalJson.Replace(originalBrandBg, "#0a5ca8", StringComparison.OrdinalIgnoreCase);
+            Assert.NotEqual(originalJson, updatedJson);
+            await File.WriteAllTextAsync(basePath, updatedJson, testCt);
+            Assert.True(
+                SpinWait.SpinUntil(() => File.ReadAllText(blazorCssPath).Contains("#0a5ca8", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
+                "Watch mode did not regenerate after valid edit."
+            );
+            string lastValidCss = await File.ReadAllTextAsync(blazorCssPath, testCt);
+            Assert.NotEqual(initialCss, lastValidCss);
+
+            // Act 2 — malformed JSON logs error, keeps prior valid output, leaves 0 .tmp files
+            await File.WriteAllTextAsync(basePath, "{ invalid json", testCt);
+            Assert.True(
+                SpinWait.SpinUntil(() => stderr.Snapshot().Length > 0, TimeSpan.FromSeconds(5)),
+                "Watch mode did not log malformed JSON error to stderr."
+            );
+            Assert.Equal(lastValidCss, await File.ReadAllTextAsync(blazorCssPath, testCt));
+            Assert.Empty(Directory.GetFiles(tempRoot, "*.tmp", SearchOption.AllDirectories));
+
+            // Act 2b — subsequent valid edit recovers and regenerates cleanly
+            string recoveredJson = originalJson.Replace(originalBrandBg, "#0b4f8c", StringComparison.OrdinalIgnoreCase);
+            await File.WriteAllTextAsync(basePath, recoveredJson, testCt);
+            Assert.True(
+                SpinWait.SpinUntil(() => File.ReadAllText(blazorCssPath).Contains("#0b4f8c", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
+                "Watch mode did not recover after malformed JSON."
+            );
+
+            // Act 3 — cancel exits 0 cleanly
+            await cts.CancelAsync();
+            int exitCode = await watchTask.WaitAsync(TimeSpan.FromSeconds(5), testCt);
+            Assert.Equal(0, exitCode);
+        }
+        finally
+        {
+            await cts.CancelAsync();
+            try
+            {
+                await watchTask.WaitAsync(TimeSpan.FromSeconds(5), testCt);
+            }
+            catch (OperationCanceledException)
+            {
+                // Ignored during test teardown.
+            }
+
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void RetiredV04TokenKeys_DoNotAppearInSourceSamplesTestsOrThemingDocs()
     {
         // Arrange
@@ -533,5 +662,42 @@ public sealed class DesignTokenTests
     {
         string trimmed = line.TrimStart();
         return trimmed.StartsWith($"Assert.DoesNotContain(\"{key}\"", StringComparison.Ordinal);
+    }
+
+    private sealed class LockedStringWriter : StringWriter
+    {
+        private readonly Lock _sync = new();
+
+        public override void Write(char value)
+        {
+            lock (this._sync)
+            {
+                base.Write(value);
+            }
+        }
+
+        public override void Write(string? value)
+        {
+            lock (this._sync)
+            {
+                base.Write(value);
+            }
+        }
+
+        public override void WriteLine(string? value)
+        {
+            lock (this._sync)
+            {
+                base.WriteLine(value);
+            }
+        }
+
+        public string Snapshot()
+        {
+            lock (this._sync)
+            {
+                return this.ToString();
+            }
+        }
     }
 }

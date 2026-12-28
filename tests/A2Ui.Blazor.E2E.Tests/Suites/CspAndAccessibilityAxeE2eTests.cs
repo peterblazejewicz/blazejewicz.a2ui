@@ -6,6 +6,7 @@ using Blazejewicz.A2Ui.Blazor.E2E.Tests.Fixtures;
 using Blazejewicz.A2Ui.Blazor.Gallery.Services;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
 using Deque.AxeCore.Commons;
 using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
@@ -543,12 +544,10 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             ).ConfigureAwait(true);
             Assert.Equal(2, cardBackgrounds.Length);
             Assert.NotEqual(cardBackgrounds[0], cardBackgrounds[1]);
-            (string expectedOuterBg, string expectedInnerBg) = theme switch
-            {
-                "light" => ("rgb(255, 255, 255)", "rgb(240, 240, 240)"),
-                "dark" => ("rgb(41, 41, 41)", "rgb(51, 51, 51)"),
-                _ => throw new ArgumentOutOfRangeException(nameof(theme), theme, "Unexpected theme value."),
-            };
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+            bool isDark = string.Equals(theme, "dark", StringComparison.Ordinal);
+            string expectedOuterBg = tokens.GetCssRgb("color.bg.surface", dark: isDark);
+            string expectedInnerBg = tokens.GetCssRgb("color.bg.surface-nested", dark: isDark);
             Assert.Equal(expectedOuterBg, cardBackgrounds[0]);
             Assert.Equal(expectedInnerBg, cardBackgrounds[1]);
 
@@ -598,7 +597,7 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             string canvasBg = await scope.Page.EvaluateAsync<string>(
                 "() => getComputedStyle(document.documentElement).getPropertyValue('--a2ui-color-bg-canvas').trim().toLowerCase()"
             ).ConfigureAwait(true);
-            Assert.Equal("#f5f5f5", canvasBg);
+            Assert.Equal(DesignTokenTestHelper.Default.GetCssValue("color.bg.canvas"), canvasBg);
 
             scope.MarkPassed();
         }
@@ -702,15 +701,13 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             ).ConfigureAwait(true);
             string[] cspViolations = await GetCspViolationsAsync(scope.Page).ConfigureAwait(true);
 
-            (string expectedOuterBg, string expectedInnerBg) = theme switch
-            {
-                "light" => ("rgb(255, 255, 255)", "rgb(246, 247, 249)"),
-                "dark" => ("rgb(28, 30, 34)", "rgb(37, 40, 46)"),
-                _ => throw new ArgumentOutOfRangeException(nameof(theme), theme, "Unexpected theme value."),
-            };
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+            bool isDark = string.Equals(theme, "dark", StringComparison.Ordinal);
+            string expectedOuterBg = tokens.GetCssRgb("color.bg.surface", dark: isDark, composer: true);
+            string expectedInnerBg = tokens.GetCssRgb("color.bg.surface-nested", dark: isDark, composer: true);
 
-            Assert.Equal("rgb(63, 81, 181)", primaryBg);
-            Assert.Equal("24px", outerCardRadius);
+            Assert.Equal(tokens.GetCssRgb("color.brand.bg", dark: isDark, composer: true), primaryBg);
+            Assert.Equal($"{tokens.GetDimensionPx("radius.card", composer: true).ToString("0.####", CultureInfo.InvariantCulture)}px", outerCardRadius);
             Assert.Equal(2, cardBackgrounds.Length);
             Assert.Equal(expectedOuterBg, cardBackgrounds[0]);
             Assert.Equal(expectedInnerBg, cardBackgrounds[1]);
