@@ -114,10 +114,23 @@ public sealed class AvaloniaWasmComposerHostE2eTests(WasmPlaywrightFixture fixtu
                 Assert.Equal("av-all18", renderOk.GetProperty("renderId").GetString());
                 JsonElement resize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
                 Assert.True(resize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
-                Assert.True(resize.GetProperty("payload").GetProperty("height").GetInt32() > 32);
+                int tallHeight = resize.GetProperty("payload").GetProperty("height").GetInt32();
+                Assert.True(tallHeight > 32);
 
                 byte[] png = await page.FrameLocator("#renderer").Locator("canvas").First.ScreenshotAsync().ConfigureAwait(true);
                 Assert.True(png.Length > 1000, $"Expected rendered canvas PNG > 1000 bytes, got {png.Length}.");
+
+                // Replacing a tall surface with a compact form in the same iframe must shrink reported height.
+                await page.EvaluateAsync("() => window.__composerHarness.clear()").ConfigureAwait(true);
+                await page.EvaluateAsync($"() => window.__composerHarness.send({ComposerE2ePayloads.BuildInteractiveFormJson("av-compact")})").ConfigureAwait(true);
+                JsonElement compactOk = await WaitForMessageTypeAsync(page, ComposerMessageTypes.RenderSuccess, TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+                Assert.Equal("av-compact", compactOk.GetProperty("renderId").GetString());
+                JsonElement compactResize = await WaitForMessageTypeAsync(page, ComposerMessageTypes.SurfaceResize, TimeSpan.FromSeconds(8)).ConfigureAwait(true);
+                Assert.True(compactResize.GetProperty("payload").GetProperty("contentReady").GetBoolean());
+                int compactHeight = compactResize.GetProperty("payload").GetProperty("height").GetInt32();
+                Assert.True(compactHeight > 32, $"Expected compact height > 32, got {compactHeight}.");
+                Assert.True(compactHeight < tallHeight, $"Expected compact height ({compactHeight}) < tall height ({tallHeight}).");
+                Assert.True(compactHeight < 220, $"Expected compact height < 220, got {compactHeight}.");
 
                 // Theme switching (dark then light).
                 await page.EvaluateAsync("""() => window.__composerHarness.send({"type":"SET_THEME","payload":{"theme":"dark"}})""").ConfigureAwait(true);

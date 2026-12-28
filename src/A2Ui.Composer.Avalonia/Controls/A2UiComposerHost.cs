@@ -28,7 +28,11 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
     private static readonly IBrush s_fallbackLabelForegroundBrush = Brushes.White;
 
     private readonly ComposerBridgeSession _session;
-    private readonly StackPanel _surfacePanel = new() { Spacing = 8 };
+    private readonly StackPanel _surfacePanel = new()
+    {
+        Spacing = 8,
+        VerticalAlignment = VerticalAlignment.Top,
+    };
     private readonly Dictionary<string, A2UiSurface> _surfaces = new(StringComparer.Ordinal);
     private Control? _highlightedTarget;
     private Surface? _highlightedSurface;
@@ -375,9 +379,12 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
         }
 
         this.SyncSurfaces();
+        // Flush ContentPresenter updates on same-surface replacement, then invalidate so Measure runs unconstrained vertically.
+        this.UpdateLayout();
         double availableWidth = this.Bounds.Width > 0 ? this.Bounds.Width : double.PositiveInfinity;
+        this._surfacePanel.InvalidateMeasure();
         this._surfacePanel.Measure(new Size(availableWidth, double.PositiveInfinity));
-        int height = Math.Max(1, (int)Math.Ceiling(Math.Max(this._surfacePanel.DesiredSize.Height, this._surfacePanel.Bounds.Height)));
+        int height = Math.Max(1, (int)Math.Ceiling(this._surfacePanel.DesiredSize.Height));
         int? width = this.Bounds.Width > 0 ? (int)Math.Ceiling(this.Bounds.Width) : null;
         _ = this._session.ReportLayoutReadyAsync(height, width);
     }

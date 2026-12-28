@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -472,6 +473,103 @@ public sealed class ComposerHostIntegrationTests
                     host.Dispose();
                     Assert.Null(host.ActiveHighlight);
                     Assert.Null(AdornerLayer.GetAdorner(newS1Title));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AvaloniaComposerHost_MeasureAndReportResize_HugsContentShrinksAndDoesNotRatchetAsync()
+    {
+        var transport = new FakeComposerTransport();
+        await using (transport.ConfigureAwait(true))
+        {
+            var services = new ServiceCollection();
+            services.AddA2UiComposerAvalonia(options => options.AllowedOrigins.Add("https://a2ui-project.github.io"));
+            services.AddSingleton<IComposerBridgeTransport>(transport);
+            ServiceProvider sp = services.BuildServiceProvider();
+            await using (sp.ConfigureAwait(true))
+            {
+                ComposerBridgeSession session = sp.GetRequiredService<ComposerBridgeSession>();
+                using var host = new Avalonia.A2UiComposerHost(session, sp);
+                var window = new Window { Width = 760, Height = 700, Content = host };
+                window.Show();
+                try
+                {
+                    window.UpdateLayout();
+                    await host.StartAsync(Xunit.TestContext.Current.CancellationToken).ConfigureAwait(true);
+
+                    string compactJson = $$"""
+                        {
+                          "type": "RENDER_A2UI",
+                          "renderId": "r-compact-1",
+                          "payload": [
+                            {"version":"1.0","createSurface":{"surfaceId":"resize1","catalogId":"{{BasicV10CatalogId}}"} },
+                            {"version":"1.0","updateComponents":{"surfaceId":"resize1","components":[
+                              {"id":"root","component":"Button","child":"btnLbl","action":{"event":{"name":"ping"} } },
+                              {"id":"btnLbl","component":"Text","text":"Click"}
+                            ]} }
+                          ]
+                        }
+                        """;
+
+                    var tallComponents = new List<object>
+                    {
+                        new { id = "root", component = "Column", children = Enumerable.Range(0, 25).Select(i => $"line{i}").ToArray() },
+                    };
+                    for (int i = 0; i < 25; i++)
+                    {
+                        tallComponents.Add(new { id = $"line{i}", component = "Text", text = $"Line {i}" });
+                    }
+
+                    string tallJson = JsonSerializer.Serialize(new
+                    {
+                        type = ComposerMessageTypes.RenderA2Ui,
+                        renderId = "r-tall",
+                        payload = new object[]
+                        {
+                            new { version = "1.0", createSurface = new { surfaceId = "resize1", catalogId = BasicV10CatalogId } },
+                            new { version = "1.0", updateComponents = new { surfaceId = "resize1", components = tallComponents } },
+                        },
+                    });
+
+                    // Compact surface inside a 700px window must hug content instead of inflating to the viewport height.
+                    await transport.SimulateInboundAsync(compactJson).ConfigureAwait(true);
+                    (bool ContentReady, int? Height, int? Width) compactReport1 = transport.ResizeReports[^1];
+                    Assert.True(compactReport1.ContentReady);
+                    Assert.NotNull(compactReport1.Height);
+                    Assert.InRange(compactReport1.Height.Value, 1, 219);
+                    Assert.Equal(VerticalAlignment.Top, Assert.IsType<StackPanel>(host.Content).VerticalAlignment);
+
+                    // Replacing with a tall surface reports height above the 700px window height; arrange afterward so the next step shrinks from a tall Bounds.Height.
+                    await transport.SimulateInboundAsync(tallJson).ConfigureAwait(true);
+                    (bool ContentReady, int? Height, int? Width) tallReport = transport.ResizeReports[^1];
+                    window.UpdateLayout();
+                    Assert.True(tallReport.ContentReady);
+                    Assert.NotNull(tallReport.Height);
+                    Assert.True(tallReport.Height.Value > compactReport1.Height.Value);
+                    Assert.True(tallReport.Height.Value > 700);
+
+                    // Replacing tall with compact must shrink back without retaining stale Bounds.Height.
+                    string compactJson2 = compactJson.Replace("r-compact-1", "r-compact-2", StringComparison.Ordinal);
+                    await transport.SimulateInboundAsync(compactJson2).ConfigureAwait(true);
+                    (bool ContentReady, int? Height, int? Width) compactReport2 = transport.ResizeReports[^1];
+                    Assert.True(compactReport2.ContentReady);
+                    Assert.NotNull(compactReport2.Height);
+                    Assert.True(compactReport2.Height.Value < tallReport.Height.Value);
+                    Assert.Equal(compactReport1.Height.Value, compactReport2.Height.Value);
+
+                    // Deleting all surfaces reports minimum positive height so JS does not fall back to DOM viewport height.
+                    await transport.SimulateInboundAsync(
+                        """{"type":"RENDER_A2UI","isStreaming":true,"payload":[{"version":"1.0","deleteSurface":{"surfaceId":"resize1"}}]}"""
+                    ).ConfigureAwait(true);
+                    (bool ContentReady, int? Height, int? Width) emptyReport = transport.ResizeReports[^1];
+                    Assert.True(emptyReport.ContentReady);
+                    Assert.Equal(1, emptyReport.Height);
                 }
                 finally
                 {
