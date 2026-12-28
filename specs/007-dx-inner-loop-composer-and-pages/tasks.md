@@ -254,3 +254,12 @@ description: "Task list for DX Inner Loop, Symmetric Galleries, Local Composer, 
 - One auto-commit per completed standalone vertical slice, staged by explicit path; never push, never use `--no-verify`.
 - Do NOT modify read-only upstream files under `specification/`, `catalogs/basic/v1/`, or `conformance/`.
 - Keep `lock-step:a2ui` at `0.6.0` and `A2Ui.Composer*` at `0.2.0-preview.1` (zero public API changes in `src/`).
+
+---
+
+## Phase 9: Convergence
+
+**Purpose**: Close remaining low-severity gaps identified by `/speckit-converge` against `spec.md`, `plan.md`, `tasks.md`, and `.specify/memory/constitution.md`
+
+- [X] T064 Review and remove the unused optional `string? baseUrl = null` parameter on `GalleryPayloadCodec.BuildPlaygroundUrl` in `samples/A2Ui.Gallery.Shared/Payloads/GalleryPayloadCodec.cs` (or wire `samples/A2Ui.Blazor.Gallery.Client/Components/GalleryWorkspace.razor` `CopyShareLinkAsync` through it) per Constitution V (unrequested)
+- [X] T065 Update the lower sections of `README.md` (`### Live GitHub Pages showcase` to link same-origin `/composer/` and `/playground/`, the Solution structure table to list `A2Ui.Gallery.Shared` and split `A2Ui.CustomCatalog.Sample*`, and the Build/pack snippet to include `tools/pack.ps1`) per US4/AC1, FR-014 (partial)

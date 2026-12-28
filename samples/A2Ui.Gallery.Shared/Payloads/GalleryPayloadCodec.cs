@@ -60,11 +60,8 @@ public static class GalleryPayloadCodec
     }
 
     /// <summary>Builds a full shareable URL with the encoded <c>#payload=</c> fragment.</summary>
-    public static string BuildPlaygroundUrl(string payloadJson, string? baseUrl = null)
-    {
-        string targetBase = string.IsNullOrWhiteSpace(baseUrl) ? DefaultPlaygroundUrl : baseUrl;
-        return $"{targetBase}{FragmentPrefix}{Encode(payloadJson)}";
-    }
+    public static string BuildPlaygroundUrl(string payloadJson) =>
+        $"{DefaultPlaygroundUrl}{FragmentPrefix}{Encode(payloadJson)}";
 
     /// <summary>
     /// Decodes a full URL containing <c>#payload=...</c>, a bare <c>#payload=...</c> fragment,

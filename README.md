@@ -192,11 +192,14 @@ The main solution (`A2Ui.slnx`) and isolated WASM host/E2E solution (`A2Ui.Wasm.
 | `A2Ui.Wasm.E2E.Tests` | `tests/` | `tests/A2Ui.Wasm.E2E.Tests/` | Multi-origin Playwright E2E suite in `A2Ui.Wasm.slnx` for trimmed standalone WASM Composer hosts |
 | `A2Ui.Renderer.ContractTests` | `tests/` | `tests/A2Ui.Renderer.ContractTests/` | Shared non-test library (`IsTestProject=false`) containing cross-renderer contract and upstream E2E scenarios |
 | `A2Ui.TestHelpers` | `tests/` | `tests/A2Ui.TestHelpers/` | Shared non-test library (`IsTestProject=false`) providing `TestLoggerProvider` and `TestActivityListener` |
+| `A2Ui.Gallery.Shared` | `samples/` | `samples/A2Ui.Gallery.Shared/` | Non-packable shared 79-example corpus loader, `#payload=` codec, in-process telemetry collector, Kitchen Sink, and host quickstart snippets |
 | `A2Ui.Avalonia.Gallery` | `samples/` | `samples/A2Ui.Avalonia.Gallery/` | Offline desktop gallery with 79 specification examples across `v0.9`, `v0.9.1`, and `v1.0` |
 | `A2Ui.Avalonia.Shell` | `samples/` | `samples/A2Ui.Avalonia.Shell/` | Connected desktop client communicating with A2A agents over JSON-RPC using `A2A.V0_3` |
-| `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`) with strict CSP headers |
+| `A2Ui.Blazor.Gallery` | `samples/` | `samples/A2Ui.Blazor.Gallery/` | Blazor Web App gallery host (`/server`, `/wasm`, `/auto`, `/wasm-stream`) with strict CSP headers |
 | `A2Ui.Blazor.Gallery.Client` | `samples/` | `samples/A2Ui.Blazor.Gallery.Client/` | Blazor WebAssembly client project for `A2Ui.Blazor.Gallery` |
-| `A2Ui.CustomCatalog.Sample` | `samples/` | `samples/A2Ui.CustomCatalog.Sample/` | Non-packable (`<IsPackable>false</IsPackable>`), zero-`InternalsVisibleTo` 2-component custom `@catalogId` dogfood sample (`MetricCard`, `RatingBar`) for Avalonia, Blazor, and Composer |
+| `A2Ui.CustomCatalog.Sample` | `samples/` | `samples/A2Ui.CustomCatalog.Sample/` | Non-packable (`<IsPackable>false</IsPackable>`), zero-`InternalsVisibleTo` renderer-agnostic custom `@catalogId` constants and data models (`MetricCard`, `RatingBar`) |
+| `A2Ui.CustomCatalog.Sample.Avalonia` | `samples/` | `samples/A2Ui.CustomCatalog.Sample.Avalonia/` | Avalonia custom catalog registration and controls (`MetricCard`, `RatingBar`) |
+| `A2Ui.CustomCatalog.Sample.Blazor` | `samples/` | `samples/A2Ui.CustomCatalog.Sample.Blazor/` | Blazor custom catalog registration and components (`MetricCard`, `RatingBar`) |
 | `A2Ui.Blazor.Composer.Host` | `samples/` | `samples/A2Ui.Blazor.Composer.Host/` | Standalone static Blazor WASM host for A2UI Composer (`A2Ui.Wasm.slnx`) |
 | `A2Ui.Avalonia.Composer.Host` | `samples/` | `samples/A2Ui.Avalonia.Composer.Host/` | Standalone static Avalonia WASM host (`net10.0-browser`, `A2Ui.Wasm.slnx`) |
 
@@ -213,10 +216,11 @@ The standalone static hosts under `samples/A2Ui.Blazor.Composer.Host/` and `samp
 Try both trimmed WebAssembly Composer hosts in one click with zero cloning, zero local SDK setup, and zero Chrome Local Network Access prompts:
 
 * **Landing page:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/)
-* **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
-* **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
-* **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
-* **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://a2ui-project.github.io/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
+* **Interactive Playground:** [`https://peterblazejewicz.github.io/blazejewicz.a2ui/playground/`](https://peterblazejewicz.github.io/blazejewicz.a2ui/playground/)
+* **Blazor WASM — Fluent 2 (default):** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F)
+* **Blazor WASM — Composer parity:** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Fblazor-composer%2F%3Fpreset%3Dcomposer)
+* **Avalonia WASM — Fluent 2 (default):** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F)
+* **Avalonia WASM — Composer parity:** [Open in A2UI Composer](https://peterblazejewicz.github.io/blazejewicz.a2ui/composer/?renderer=https%3A%2F%2Fpeterblazejewicz.github.io%2Fblazejewicz.a2ui%2Favalonia-composer%2F%3Fpreset%3Dcomposer)
 * **Basic Catalog v1 schema:** [`catalogs/basic/v1/catalog.json`](https://peterblazejewicz.github.io/blazejewicz.a2ui/catalogs/basic/v1/catalog.json)
 
 ## Build, test, pack, and run
@@ -243,6 +247,8 @@ pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromi
 dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Category=E2E
 
 # Lockstep NuGet packaging (all 5 src/ packages in lock-step:a2ui)
+pwsh tools/pack.ps1
+pwsh tools/pack.ps1 -Local
 bash tools/pack.sh
 bash tools/pack.sh --local
 
