@@ -252,6 +252,36 @@ section + section {
   font-size: 0.875rem;
 }
 
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.preview-figure {
+  margin: 0;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.preview-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.preview-figure figcaption {
+  padding: 0.65rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  border-top: 1px solid var(--color-border);
+}
+
 .callout {
   background-color: var(--color-callout-bg);
   border: 1px solid var(--color-callout-border);

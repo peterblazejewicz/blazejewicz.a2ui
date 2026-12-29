@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -112,7 +113,11 @@ public sealed class ThemeShowcaseCaptureTests
             }
 
             Surface surface = Assert.Single(manager.GetSurfaces());
-            using var surfaceHost = new A2UiSurface { Surface = surface };
+            using var surfaceHost = new A2UiSurface
+            {
+                Surface = surface,
+                VerticalContentAlignment = VerticalAlignment.Top,
+            };
             A2UiSurface.SetHostServices(surfaceHost, sp);
 
             var window = new Window
