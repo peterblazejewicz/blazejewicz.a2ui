@@ -602,6 +602,770 @@ public sealed partial class ArchitectureInvariantTests
         );
     }
 
+    [Fact]
+    public void OwnedDocsAndComments_DoNotContainDecorativeEmojis()
+    {
+        List<string> violations = [];
+
+        foreach (string fullPath in EnumerateOwnedHumanFacingFiles())
+        {
+            ScanTextForDecorativeEmojis(fullPath, File.ReadAllText(fullPath), baseLine: 1, violations);
+        }
+
+        foreach (string rootName in new[] { "src", "tests", "samples", "tools" })
+        {
+            string rootPath = Path.Combine(s_repoRoot, rootName);
+            if (!Directory.Exists(rootPath))
+            {
+                continue;
+            }
+
+            foreach (string file in EnumerateSourceFiles(rootPath, [".cs", ".razor", ".js"]))
+            {
+                if (file.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string content = File.ReadAllText(file);
+                bool isRazor = file.EndsWith(".razor", StringComparison.OrdinalIgnoreCase);
+                foreach ((int lineNumber, string comment) in ExtractComments(content, isRazor))
+                {
+                    ScanTextForDecorativeEmojis(file, comment, lineNumber, violations);
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Owned docs and source comments must not contain decorative emojis:\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void DecorativeEmojiClassifier_FlagsPictographsAndAllowsTechnicalUnicode()
+    {
+        foreach (int scalar in (int[])[0x1F300, 0x1F680, 0x1F389, 0x1FA70, 0x1FAFF, 0x1F1E6, 0x1F1FA, 0x1F1FF, 0xFE0F, 0x20E3, 0x2705, 0x274C, 0x2728, 0x26A0, 0x26A1, 0x2B50, 0x2757, 0x2753])
+        {
+            Assert.True(IsDecorativeEmoji(new Rune(scalar)), $"Expected U+{scalar:X4} to be flagged as a decorative emoji.");
+        }
+
+        foreach (int scalar in (int[])[0x1F2FF, 0x1FB00, 0x1F1E5, 0x1F200])
+        {
+            Assert.False(IsDecorativeEmoji(new Rune(scalar)), $"Expected boundary scalar U+{scalar:X4} to be allowed.");
+        }
+
+        foreach (Rune allowed in "—–→↔⇔×·§°∞€£¥¤─Błażejewicz".EnumerateRunes())
+        {
+            Assert.False(IsDecorativeEmoji(allowed), $"Expected U+{allowed.Value:X4} ('{allowed}') to be allowed.");
+        }
+    }
+
+    [Fact]
+    public void LivingDocs_MatchBuildVersionsAndUpstreamUrls()
+    {
+        List<string> violations = [];
+
+        XDocument rootProps = XDocument.Load(Path.Combine(s_repoRoot, "Directory.Build.props"));
+        string? lockStepVersion = GetSingleElementValue(rootProps, "VersionPrefix");
+        Assert.False(string.IsNullOrWhiteSpace(lockStepVersion), "Directory.Build.props must declare <VersionPrefix>.");
+
+        XDocument composerProj = XDocument.Load(Path.Combine(s_repoRoot, "src", "A2Ui.Composer", "A2Ui.Composer.csproj"));
+        string? composerPrefix = GetSingleElementValue(composerProj, "VersionPrefix");
+        string? composerSuffix = GetSingleElementValue(composerProj, "VersionSuffix");
+        Assert.False(string.IsNullOrWhiteSpace(composerPrefix), "A2Ui.Composer.csproj must declare <VersionPrefix>.");
+        string composerVersion = string.IsNullOrWhiteSpace(composerSuffix)
+            ? composerPrefix
+            : $"{composerPrefix}-{composerSuffix}";
+
+        string[] lockStepPackages = ["Blazejewicz.A2Ui.Blazor", "Blazejewicz.A2Ui.Avalonia", "Blazejewicz.A2Ui.AgUi"];
+        foreach (string relativeDoc in new[] { "README.md", "docs/getting-started.md" })
+        {
+            string fullPath = Path.Combine(s_repoRoot, relativeDoc);
+            Assert.True(File.Exists(fullPath), $"Missing living doc '{relativeDoc}'.");
+            string[] tableRows = [.. File.ReadAllLines(fullPath).Where(static l => l.TrimStart().StartsWith('|'))];
+
+            foreach (string pkg in lockStepPackages)
+            {
+                string[] matchingRows = [.. tableRows.Where(r => r.Contains(pkg, StringComparison.Ordinal))];
+                if (matchingRows.Length == 0)
+                {
+                    violations.Add($"{relativeDoc}: missing package table row for '{pkg}'");
+                    continue;
+                }
+
+                if (!matchingRows.Any(r => r.Contains(lockStepVersion, StringComparison.Ordinal)))
+                {
+                    violations.Add($"{relativeDoc}: package table row for '{pkg}' does not contain live version '{lockStepVersion}'");
+                }
+            }
+
+            string[] composerRows = [.. tableRows.Where(r => r.Contains("Blazejewicz.A2Ui.Composer", StringComparison.Ordinal))];
+            if (composerRows.Length == 0)
+            {
+                violations.Add($"{relativeDoc}: missing package table row for 'Blazejewicz.A2Ui.Composer'");
+            }
+            else if (!composerRows.Any(r => r.Contains(composerVersion, StringComparison.Ordinal)))
+            {
+                violations.Add($"{relativeDoc}: package table row for 'Blazejewicz.A2Ui.Composer' does not contain live version '{composerVersion}'");
+            }
+        }
+
+        foreach (string fullPath in EnumerateOwnedLivingDocs(includeHtml: true))
+        {
+            string[] lines = File.ReadAllLines(fullPath);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Contains("github.com/google/A2UI", StringComparison.OrdinalIgnoreCase))
+                {
+                    violations.Add($"{RelativePath(fullPath)}:{i + 1}: stale upstream URL 'github.com/google/A2UI' (use 'github.com/a2ui-project/a2ui')");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Living documentation version/URL freshness invariants violated:\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void OwnedMarkdownDocs_HaveValidRelativeLinks()
+    {
+        List<string> violations = [];
+
+        foreach (string fullPath in EnumerateOwnedLivingDocs(includeHtml: false))
+        {
+            string content = File.ReadAllText(fullPath);
+            string baseDir = Path.GetDirectoryName(fullPath)!;
+
+            foreach (MarkdownLink link in ExtractMarkdownLinks(content))
+            {
+                string rawTarget = link.Target.Trim();
+                if (string.IsNullOrEmpty(rawTarget) || rawTarget.StartsWith('#') || HasUriScheme(rawTarget))
+                {
+                    continue;
+                }
+
+                string pathPart = StripQueryAndFragment(rawTarget);
+                if (string.IsNullOrEmpty(pathPart))
+                {
+                    continue;
+                }
+
+                string unescaped = Uri.UnescapeDataString(pathPart);
+                string resolved = Path.GetFullPath(Path.Combine(baseDir, unescaped.Replace('/', Path.DirectorySeparatorChar)));
+                if (!File.Exists(resolved) && !Directory.Exists(resolved))
+                {
+                    violations.Add($"{RelativePath(fullPath)}:{link.LineNumber}: broken relative link '{rawTarget}'");
+                }
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Owned Markdown docs contain broken relative links:\n" + string.Join('\n', violations));
+    }
+
+    [Fact]
+    public void MarkdownLinkExtractor_PreservesBacktickDisplayTextAndSkipsCodeSpans()
+    {
+        const string Sample = """
+            See [`README.md`](../../README.md) and ![alt](https://raw.githubusercontent.com/org/repo/img.png).
+            [![Badge](https://img.shields.io/badge/ci-ok-green)](https://github.com/org/repo)
+            Ignore `[inline](missing-inline.md)` outside a real link.
+            ```markdown
+            [fenced](missing-fenced.md)
+            ```
+            ~~~md
+            [tilde](missing-tilde.md)
+            ~~~
+            Also skip ``[double](missing-double.md)`` code spans.
+            """;
+
+        List<MarkdownLink> links = ExtractMarkdownLinks(Sample);
+
+        Assert.Equal(4, links.Count);
+        Assert.Equal((1, "../../README.md", false), (links[0].LineNumber, links[0].Target, links[0].IsImage));
+        Assert.Equal((1, "https://raw.githubusercontent.com/org/repo/img.png", true), (links[1].LineNumber, links[1].Target, links[1].IsImage));
+        Assert.Equal((2, "https://github.com/org/repo", false), (links[2].LineNumber, links[2].Target, links[2].IsImage));
+        Assert.Equal((2, "https://img.shields.io/badge/ci-ok-green", true), (links[3].LineNumber, links[3].Target, links[3].IsImage));
+    }
+
+    [Fact]
+    public void PackageReadme_IsNuGetCommonMarkSafe()
+    {
+        List<string> violations = [];
+
+        XDocument rootProps = XDocument.Load(Path.Combine(s_repoRoot, "Directory.Build.props"));
+        if (rootProps.Descendants("PackageReadmeFile").Any())
+        {
+            violations.Add("Directory.Build.props: must not declare <PackageReadmeFile> (scoped to src/Directory.Build.props)");
+        }
+
+        foreach (XElement none in rootProps.Descendants("None"))
+        {
+            string? pack = none.Attribute("Pack")?.Value;
+            string? include = none.Attribute("Include")?.Value;
+            string? packagePath = none.Attribute("PackagePath")?.Value?.Trim('\\', '/');
+            if (string.Equals(pack, "true", StringComparison.OrdinalIgnoreCase)
+                && (string.Equals(packagePath, "README.md", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Path.GetFileName(include?.Replace('\\', '/')), "README.md", StringComparison.OrdinalIgnoreCase)))
+            {
+                violations.Add($"Directory.Build.props: must not pack root README.md ('{include}')");
+            }
+        }
+
+        string srcDir = Path.Combine(s_repoRoot, "src");
+        XDocument srcProps = XDocument.Load(Path.Combine(srcDir, "Directory.Build.props"));
+        string? packageReadmeFile = GetSingleElementValue(srcProps, "PackageReadmeFile");
+        Assert.Equal("README.md", packageReadmeFile);
+
+        XElement? packedNone = srcProps.Descendants("None").FirstOrDefault(el =>
+            string.Equals(el.Attribute("Pack")?.Value, "true", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(el.Attribute("PackagePath")?.Value?.Trim('\\', '/'), packageReadmeFile, StringComparison.OrdinalIgnoreCase));
+        Assert.NotNull(packedNone);
+
+        string? includeAttr = packedNone.Attribute("Include")?.Value;
+        Assert.False(string.IsNullOrWhiteSpace(includeAttr), "src/Directory.Build.props packed README <None> must specify Include.");
+        string resolvedPath = Path.GetFullPath(
+            includeAttr.Replace("$(MSBuildThisFileDirectory)", srcDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                .Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(resolvedPath), $"Packed package README source file not found: '{resolvedPath}'.");
+
+        string content = File.ReadAllText(resolvedPath);
+        string rel = RelativePath(resolvedPath);
+        foreach (int mermaidLine in FindMermaidFenceLines(content))
+        {
+            violations.Add($"{rel}:{mermaidLine}: must not contain Mermaid fenced blocks (unsupported on NuGet.org)");
+        }
+
+        string withoutCode = StripFencedAndInlineCode(content);
+        if (HtmlCommentRegex().IsMatch(withoutCode))
+        {
+            violations.Add($"{rel}: raw HTML comment is not allowed in NuGet CommonMark README");
+        }
+
+        foreach (Match htmlMatch in RawHtmlTagRegex().Matches(withoutCode))
+        {
+            violations.Add($"{rel}: raw HTML tag '{htmlMatch.Value}' is not allowed in NuGet CommonMark README");
+        }
+
+        const string TrustedImagePrefix = "https://raw.githubusercontent.com/peterblazejewicz/blazejewicz.a2ui/";
+        foreach (MarkdownLink link in ExtractMarkdownLinks(content))
+        {
+            string target = link.Target.Trim();
+            if (link.IsImage)
+            {
+                if (!target.StartsWith(TrustedImagePrefix, StringComparison.Ordinal))
+                {
+                    violations.Add($"{rel}:{link.LineNumber}: image URL '{target}' must start with '{TrustedImagePrefix}'");
+                }
+            }
+            else if (!target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+                && !target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                && !target.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase))
+            {
+                violations.Add($"{rel}:{link.LineNumber}: relative or non-absolute link '{target}' is not allowed in NuGet README");
+            }
+        }
+
+        Assert.True(
+            violations.Count == 0,
+            "Package README NuGet CommonMark invariants violated:\n" + string.Join('\n', violations));
+    }
+
+    private sealed record MarkdownLink(int LineNumber, string Target, bool IsImage);
+
+    private static bool IsDecorativeEmoji(Rune rune)
+    {
+        int value = rune.Value;
+        return value is (>= 0x1F300 and <= 0x1FAFF)
+            or (>= 0x1F1E6 and <= 0x1F1FF)
+            or 0xFE0F
+            or 0x20E3
+            or 0x2705
+            or 0x274C
+            or 0x2728
+            or 0x26A0
+            or 0x26A1
+            or 0x2B50
+            or 0x2757
+            or 0x2753;
+    }
+
+    private static void ScanTextForDecorativeEmojis(string fullPath, string text, int baseLine, List<string> violations)
+    {
+        int line = baseLine;
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if (rune.Value == '\n')
+            {
+                line++;
+                continue;
+            }
+
+            if (IsDecorativeEmoji(rune))
+            {
+                violations.Add($"{RelativePath(fullPath)}:{line}: decorative emoji scalar U+{rune.Value:X4}");
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateOwnedHumanFacingFiles()
+    {
+        foreach (string path in EnumerateOwnedLivingDocs(includeHtml: true))
+        {
+            yield return path;
+        }
+
+        foreach (string extra in new[] { "CHANGELOG.md", ".specify/memory/constitution.md" })
+        {
+            string full = Path.Combine(s_repoRoot, extra.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(full))
+            {
+                yield return full;
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateOwnedLivingDocs(bool includeHtml)
+    {
+        string[] fixedFiles =
+        [
+            "README.md",
+            "CONTRIBUTING.md",
+            "TELEMETRY.md",
+            "AGENTS.md",
+            "src/PackageReadme.md",
+            ".github/PULL_REQUEST_TEMPLATE.md",
+        ];
+
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string relative in fixedFiles)
+        {
+            string full = Path.Combine(s_repoRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+            if (File.Exists(full) && seen.Add(full))
+            {
+                yield return full;
+            }
+        }
+
+        if (includeHtml)
+        {
+            foreach (string relative in new[] { "NOTICE", "site/index.html" })
+            {
+                string full = Path.Combine(s_repoRoot, relative.Replace('/', Path.DirectorySeparatorChar));
+                if (File.Exists(full) && seen.Add(full))
+                {
+                    yield return full;
+                }
+            }
+        }
+
+        string issueTemplateDir = Path.Combine(s_repoRoot, ".github", "ISSUE_TEMPLATE");
+        if (Directory.Exists(issueTemplateDir))
+        {
+            foreach (string file in Directory.EnumerateFiles(issueTemplateDir, "*", SearchOption.AllDirectories))
+            {
+                if ((includeHtml || file.EndsWith(".md", StringComparison.OrdinalIgnoreCase)) && seen.Add(file))
+                {
+                    yield return file;
+                }
+            }
+        }
+
+        string docsDir = Path.Combine(s_repoRoot, "docs");
+        if (Directory.Exists(docsDir))
+        {
+            foreach (string file in Directory.EnumerateFiles(docsDir, "*.md", SearchOption.AllDirectories))
+            {
+                string rel = RelativePath(file);
+                if (rel.StartsWith("docs/ideas/", StringComparison.OrdinalIgnoreCase)
+                    || rel.StartsWith("docs/assessment/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (seen.Add(file))
+                {
+                    yield return file;
+                }
+            }
+        }
+
+        string samplesDir = Path.Combine(s_repoRoot, "samples");
+        if (Directory.Exists(samplesDir))
+        {
+            foreach (string file in Directory.EnumerateFiles(samplesDir, "README.md", SearchOption.AllDirectories))
+            {
+                if (!IsInsideBuildOutput(file) && seen.Add(file))
+                {
+                    yield return file;
+                }
+            }
+        }
+    }
+
+    private static List<MarkdownLink> ExtractMarkdownLinks(string markdown)
+    {
+        List<MarkdownLink> links = [];
+        string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        char activeFenceChar = '\0';
+        int activeFenceLen = 0;
+
+        for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        {
+            string line = lines[lineIndex];
+            if (TryMatchFenceMarker(line, out char fenceChar, out int fenceLen))
+            {
+                if (activeFenceChar == '\0')
+                {
+                    activeFenceChar = fenceChar;
+                    activeFenceLen = fenceLen;
+                    continue;
+                }
+
+                if (fenceChar == activeFenceChar && fenceLen >= activeFenceLen && line.TrimStart().TrimStart(fenceChar).Trim().Length == 0)
+                {
+                    activeFenceChar = '\0';
+                    activeFenceLen = 0;
+                    continue;
+                }
+            }
+
+            if (activeFenceChar != '\0')
+            {
+                continue;
+            }
+
+            ExtractInlineMarkdownLinks(line, lineIndex + 1, links);
+        }
+
+        return links;
+    }
+
+    private static void ExtractInlineMarkdownLinks(string line, int lineNumber, List<MarkdownLink> links)
+    {
+        int i = 0;
+        while (i < line.Length)
+        {
+            if (line[i] == '`')
+            {
+                int tickLen = CountRepeatedChar(line, i, '`');
+                int close = FindMatchingBackticks(line, i + tickLen, tickLen);
+                i = close >= 0 ? close + tickLen : i + tickLen;
+                continue;
+            }
+
+            bool isImage = line[i] == '!' && i + 1 < line.Length && line[i + 1] == '[';
+            if (isImage || line[i] == '[')
+            {
+                int labelStart = isImage ? i + 2 : i + 1;
+                int labelEnd = FindClosingBracket(line, labelStart);
+                if (labelEnd >= 0
+                    && labelEnd + 1 < line.Length
+                    && line[labelEnd + 1] == '('
+                    && TryParseLinkDestination(line, labelEnd + 2, out string destination, out int afterDest))
+                {
+                    links.Add(new MarkdownLink(lineNumber, destination, isImage));
+                    if (!isImage && labelEnd > labelStart)
+                    {
+                        ExtractInlineMarkdownLinks(line[labelStart..labelEnd], lineNumber, links);
+                    }
+
+                    i = afterDest;
+                    continue;
+                }
+            }
+
+            i++;
+        }
+    }
+
+    private static List<int> FindMermaidFenceLines(string markdown)
+    {
+        List<int> mermaidLines = [];
+        string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        char activeFenceChar = '\0';
+        int activeFenceLen = 0;
+
+        for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
+        {
+            string line = lines[lineIndex];
+            if (TryMatchFenceMarker(line, out char fenceChar, out int fenceLen))
+            {
+                if (activeFenceChar == '\0')
+                {
+                    activeFenceChar = fenceChar;
+                    activeFenceLen = fenceLen;
+                    string infoString = line.TrimStart()[fenceLen..].Trim();
+                    if (infoString.StartsWith("mermaid", StringComparison.OrdinalIgnoreCase)
+                        && (infoString.Length == 7 || char.IsWhiteSpace(infoString[7])))
+                    {
+                        mermaidLines.Add(lineIndex + 1);
+                    }
+
+                    continue;
+                }
+
+                if (fenceChar == activeFenceChar && fenceLen >= activeFenceLen && line.TrimStart().TrimStart(fenceChar).Trim().Length == 0)
+                {
+                    activeFenceChar = '\0';
+                    activeFenceLen = 0;
+                }
+            }
+        }
+
+        return mermaidLines;
+    }
+
+    private static string StripFencedAndInlineCode(string markdown)
+    {
+        StringBuilder sb = new(markdown.Length);
+        string[] lines = markdown.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        char activeFenceChar = '\0';
+        int activeFenceLen = 0;
+
+        foreach (string line in lines)
+        {
+            if (TryMatchFenceMarker(line, out char fenceChar, out int fenceLen))
+            {
+                if (activeFenceChar == '\0')
+                {
+                    activeFenceChar = fenceChar;
+                    activeFenceLen = fenceLen;
+                    continue;
+                }
+
+                if (fenceChar == activeFenceChar && fenceLen >= activeFenceLen && line.TrimStart().TrimStart(fenceChar).Trim().Length == 0)
+                {
+                    activeFenceChar = '\0';
+                    activeFenceLen = 0;
+                    continue;
+                }
+            }
+
+            if (activeFenceChar != '\0')
+            {
+                continue;
+            }
+
+            int i = 0;
+            while (i < line.Length)
+            {
+                if (line[i] == '`')
+                {
+                    int tickLen = CountRepeatedChar(line, i, '`');
+                    int close = FindMatchingBackticks(line, i + tickLen, tickLen);
+                    i = close >= 0 ? close + tickLen : i + tickLen;
+                    continue;
+                }
+
+                sb.Append(line[i]);
+                i++;
+            }
+
+            sb.Append('\n');
+        }
+
+        return sb.ToString();
+    }
+
+    private static bool TryMatchFenceMarker(string line, out char fenceChar, out int fenceLen)
+    {
+        int i = 0;
+        while (i < line.Length && i < 4 && line[i] == ' ')
+        {
+            i++;
+        }
+
+        if (i < line.Length && (line[i] is '`' or '~'))
+        {
+            char ch = line[i];
+            int count = CountRepeatedChar(line, i, ch);
+            if (count >= 3)
+            {
+                fenceChar = ch;
+                fenceLen = count;
+                return true;
+            }
+        }
+
+        fenceChar = '\0';
+        fenceLen = 0;
+        return false;
+    }
+
+    private static int CountRepeatedChar(string text, int start, char ch)
+    {
+        int i = start;
+        while (i < text.Length && text[i] == ch)
+        {
+            i++;
+        }
+
+        return i - start;
+    }
+
+    private static int FindMatchingBackticks(string text, int start, int tickLen)
+    {
+        int i = start;
+        while (i < text.Length)
+        {
+            if (text[i] == '`')
+            {
+                int runLen = CountRepeatedChar(text, i, '`');
+                if (runLen == tickLen)
+                {
+                    return i;
+                }
+
+                i += runLen;
+                continue;
+            }
+
+            i++;
+        }
+
+        return -1;
+    }
+
+    private static int FindClosingBracket(string line, int start)
+    {
+        int depth = 1;
+        int i = start;
+        while (i < line.Length)
+        {
+            if (line[i] == '\\' && i + 1 < line.Length)
+            {
+                i += 2;
+                continue;
+            }
+
+            if (line[i] == '`')
+            {
+                int tickLen = CountRepeatedChar(line, i, '`');
+                int close = FindMatchingBackticks(line, i + tickLen, tickLen);
+                i = close >= 0 ? close + tickLen : i + tickLen;
+                continue;
+            }
+
+            if (line[i] == '[')
+            {
+                depth++;
+            }
+            else if (line[i] == ']')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i;
+                }
+            }
+
+            i++;
+        }
+
+        return -1;
+    }
+
+    private static bool TryParseLinkDestination(string line, int start, out string destination, out int nextIndex)
+    {
+        int i = start;
+        while (i < line.Length && char.IsWhiteSpace(line[i]))
+        {
+            i++;
+        }
+
+        if (i < line.Length && line[i] == '<')
+        {
+            int endAngle = line.IndexOf('>', i + 1);
+            if (endAngle < 0)
+            {
+                destination = string.Empty;
+                nextIndex = start;
+                return false;
+            }
+
+            int endParen = line.IndexOf(')', endAngle + 1);
+            if (endParen < 0)
+            {
+                destination = string.Empty;
+                nextIndex = start;
+                return false;
+            }
+
+            destination = line[(i + 1)..endAngle];
+            nextIndex = endParen + 1;
+            return true;
+        }
+
+        int destStart = i;
+        int parenDepth = 0;
+        while (i < line.Length)
+        {
+            char c = line[i];
+            if (c == '\\' && i + 1 < line.Length)
+            {
+                i += 2;
+                continue;
+            }
+
+            if (c == '(')
+            {
+                parenDepth++;
+            }
+            else if (c == ')')
+            {
+                if (parenDepth == 0)
+                {
+                    destination = line[destStart..i];
+                    nextIndex = i + 1;
+                    return true;
+                }
+
+                parenDepth--;
+            }
+            else if (char.IsWhiteSpace(c))
+            {
+                int destEnd = i;
+                int closeParen = line.IndexOf(')', i);
+                if (closeParen >= 0)
+                {
+                    destination = line[destStart..destEnd];
+                    nextIndex = closeParen + 1;
+                    return true;
+                }
+
+                break;
+            }
+
+            i++;
+        }
+
+        destination = string.Empty;
+        nextIndex = start;
+        return false;
+    }
+
+    private static bool HasUriScheme(string target)
+    {
+        foreach (string scheme in new[] { "http:", "https:", "mailto:", "tel:", "data:" })
+        {
+            if (target.StartsWith(scheme, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string StripQueryAndFragment(string target)
+    {
+        int cut = target.IndexOfAny(['#', '?']);
+        return cut >= 0 ? target[..cut] : target;
+    }
+
     private static void ValidateStaticHtmlCsp(
         string relativePath,
         string expectedCsp,
@@ -1178,4 +1942,7 @@ public sealed partial class ArchitectureInvariantTests
 
     [GeneratedRegex(@"(?:LoadYamlTheoryData|LoadConformanceYamlCases|ConformanceYamlLoader\.(?:LoadCoreSuite|LoadCoreTheoryData))\s*\(\s*""([^""]+\.yaml)""")]
     private static partial Regex ConformanceYamlLoaderCallRegex();
+
+    [GeneratedRegex(@"</?[A-Za-z][A-Za-z0-9-]*(?:\s|>|/)", RegexOptions.CultureInvariant)]
+    private static partial Regex RawHtmlTagRegex();
 }
