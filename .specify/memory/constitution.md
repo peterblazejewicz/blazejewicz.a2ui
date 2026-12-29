@@ -100,10 +100,12 @@ without unbounded metric cardinality.
 - **Code style and analysis.** Root `.editorconfig` and composable per-project `.editorconfig`
   files without `root = true` (e.g., `src/A2Ui.Blazor/.editorconfig`) define formatting and
   analyzer rules. `Directory.Build.props` enforces `Nullable=enable`,
-  `Microsoft.CodeAnalysis.NetAnalyzers`, and `Roslynator.Analyzers` on all builds; enforces
+  `Microsoft.CodeAnalysis.NetAnalyzers`, and `Roslynator.Analyzers` on all builds, and enforces
   `TreatWarningsAsErrors=true` and `EnforceCodeStyleInBuild=true` on `Release` and `CI`
-  (`ContinuousIntegrationBuild=true`) builds; and enables `GenerateDocumentationFile=true` on
-  packable projects (`IsPackable != 'false'`, covering all 8 `src/` libraries).
+  (`ContinuousIntegrationBuild=true`) builds. `src/Directory.Build.props` enables
+  `GenerateDocumentationFile=true` for all 8 `src/` library packages, while
+  `Directory.Build.targets` suppresses `EnableGenerateDocumentationFile` for non-packable
+  projects (`IsPackable == 'false'`).
   - *Exclusions*: Local `Debug` builds (`Configuration == 'Debug'` and
     `ContinuousIntegrationBuild != 'true'`) keep compiler and analyzer warnings visible without
     aborting `dotnet watch` or IDE Hot Reload; non-packable sample, test, and tool projects
@@ -133,6 +135,58 @@ without unbounded metric cardinality.
   `Subject_Condition_Expected` naming and deterministic fakes, signals, or channels over
   real-time sleeps or wall-clock timing assertions in Tier 0/1 unit tests (review-only; no
   retroactive rewrite of existing tests).
+- **Human-facing documentation and communication.** Keep human-facing documentation
+  plain-language, concise, reproducible, accurate, and free of decorative clutter:
+  - *No decorative emojis*: Owned human-facing files (`README.md`, `CONTRIBUTING.md`,
+    `CHANGELOG.md`, `TELEMETRY.md`, `AGENTS.md`, `docs/**/*.md`, `src/PackageReadme.md`,
+    `samples/**/README.md`, `site/index.html`, `.specify/memory/constitution.md`,
+    `.github/ISSUE_TEMPLATE/**`, `.github/PULL_REQUEST_TEMPLATE.md`) and source/XML comments in
+    `src/`, `tests/`, `samples/`, and `tools/` MUST NOT contain decorative emoji pictographs
+    (`U+1F300..U+1FAFF`, `U+1F1E6..U+1F1FF`, `U+FE0F`, `U+20E3`, or decorative dingbats such as
+    `U+2705`, `U+274C`, `U+2728`, `U+26A0`, `U+26A1`, `U+2B50`, `U+2757`, `U+2753`).
+  - *Audience separation*: Root `README.md` MUST remain a concise, consumer-first elevator pitch
+    and link hub (plain-language purpose, highlights, real visuals, consumer installation,
+    compile-checked quick start with example output, documentation links, feedback/contributing,
+    and license). Contributor setup, reproducible verification commands, and internal
+    quality-gate details belong in `CONTRIBUTING.md`; deep architecture and catalog/function
+    reference tables belong in `docs/`.
+  - *NuGet package README readiness*: The file configured by `<PackageReadmeFile>`
+    (`src/PackageReadme.md`) MUST be valid CommonMark for NuGet.org (zero Mermaid diagrams, zero
+    raw HTML tags, zero relative links or relative images; absolute GitHub or trusted-host URLs
+    only).
+  - *Reproducibility and freshness*: Consumer guides MUST include complete copy-paste
+    prerequisites (stylesheets, host themes, render modes, and explicit shell requirements such
+    as `pwsh` vs. Windows PowerShell 5.1+ vs. Bash). Package version tables and upstream URLs
+    (`https://github.com/a2ui-project/a2ui`) MUST match build truth (`Directory.Build.props`,
+    `src/A2Ui.Composer/A2Ui.Composer.csproj`), and relative Markdown links in owned living docs
+    MUST resolve.
+  - *Deterministic real visuals*: UI documentation visuals MUST be real, deterministically
+    captured screenshots from the showcase pipeline (`ThemeShowcaseMatrix` /
+    `Layer=VisualCapture`), curated to at most 4 committed PNGs (`<= 150 KiB` each) under
+    `site/images/` with a documented regeneration command—never the full 120-PNG visual diff
+    corpus or unverified external images.
+  - *Scope*: All owned human-facing Markdown files, `site/index.html`, the `<PackageReadmeFile>`
+    source, `.github/` issue/PR templates, and code comments under `src/`, `tests/`, `samples/`,
+    and `tools/`.
+  - *Exclusions*: Read-only upstream trees (`specification/`, `catalogs/`, `conformance/`),
+    string literals in production or test fixtures (such as Unicode/emoji validation tests and
+    `weather-current.json`), historical version entries in `CHANGELOG.md`, local planning notes
+    under `docs/ideas/`, and standard technical/typographic Unicode (`—`, `–`, `→`, `↔`, `⇔`,
+    `×`, `·`, `§`, `°`, `∞`, `€£¥¤`, box-drawing `─`, and author diacritics such as
+    `Błażejewicz`).
+  - *Example*: A concise consumer `README.md` with cropped real Blazor/Avalonia showcase
+    screenshots from `site/images/`, `src/PackageReadme.md` using absolute GitHub URLs, and
+    `CONTRIBUTING.md` documenting `tools/verify.ps1` / `tools/verify.sh` with explicit shell
+    prerequisites.
+  - *Counter-example*: Adding rocket or checkmark emojis (`U+1F680`, `U+2705`) to headings,
+    packing a `README.md` containing a `mermaid` fence or relative `docs/` links into `.nupkg`,
+    documenting `0.7.0` while `Directory.Build.props` is `0.8.0`, or dumping contributor
+    Playwright commands into the consumer README.
+  - *Enforcement*: Automated Tier 0 source-scan tests in
+    `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs` (no-emoji scan, package-table version
+    and upstream URL freshness, relative Markdown link integrity, NuGet README hygiene) plus
+    `QuickstartSnippetTests` and `GitHubPagesStaticSiteE2eTests`; prose clarity, audience fit,
+    and visual framing enforced by `spec-fact-check` and `code-reviewer` gates.
 
 ## Development Workflow and Quality Gates
 
@@ -154,10 +208,10 @@ without unbounded metric cardinality.
   begins:
   1. *Verification gate*: `tools/verify.ps1` / `tools/verify.sh` passes with zero warnings
      (`dotnet format A2Ui.slnx --verify-no-changes`, `dotnet build A2Ui.slnx --configuration Release --tl:off`,
-     and Tier 0/1 `dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --ignore-exit-code 8`),
-     plus `-E2E`/`--e2e` (Tier 2 Blazor E2E) and/or `-Wasm`/`--wasm` (`A2Ui.Wasm.slnx`
-     format/publish and Tier 3 WASM E2E) whenever Blazor UI/interop or WASM/Composer paths
-     change.
+     and Tier 0/1 `dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8`),
+     plus `-Visual`/`--visual` (Tier 2 Avalonia Skia visual tests), `-E2E`/`--e2e` (Tier 2
+     Blazor E2E), and/or `-Wasm`/`--wasm` (`A2Ui.Wasm.slnx` format/publish and Tier 3 WASM
+     E2E) whenever Avalonia visual/styling, Blazor UI/interop, or WASM/Composer paths change.
   2. *Phase review gate*: a fresh-context read-only review (`code-reviewer` subagent running
      `code-review-and-quality`) reviews the phase diff once against the phase's tasks, cited
      spec/contract sections, and this constitution. Specifically check:
@@ -200,4 +254,4 @@ without unbounded metric cardinality.
   `/speckit-plan` Constitution Check, `/speckit-analyze`, per-phase `code-reviewer` gates,
   `cupid` `guard`/`review`, and CI (`.github/workflows/ci.yml`).
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-28
+**Version**: 1.2.0 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-29
