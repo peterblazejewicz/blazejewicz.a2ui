@@ -1,9 +1,13 @@
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Rendering;
 using Blazejewicz.A2Ui.Core.Surfaces;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 
@@ -128,10 +132,29 @@ public sealed class DividerCatalogEntry : ICatalogEntry
     }
 }
 
-/// <summary>A2UI "Video" → placeholder (Avalonia has no native video control).</summary>
-public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICatalogEntry
+/// <summary>A2UI "Video" → compact styled card with optional async safe poster thumbnail.</summary>
+public sealed class VideoCatalogEntry(
+    A2UiAvaloniaOptions? options = null,
+    IA2UiImageLoader? imageLoader = null,
+    ILogger<VideoCatalogEntry>? logger = null
+) : ICatalogEntry
 {
+    private const double MaxCardHeight = 480;
+    private const double MaxPosterHeight = 240;
+
     private readonly MediaUrlPolicy _policy = options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default;
+    private readonly ILogger<VideoCatalogEntry> _logger = logger ?? NullLogger<VideoCatalogEntry>.Instance;
+    private readonly A2UiAvaloniaOptions? _options = options;
+    private readonly IA2UiImageLoader? _explicitImageLoader = imageLoader;
+    private IA2UiImageLoader? _lazyImageLoader;
+
+    private IA2UiImageLoader GetImageLoader() =>
+        this._explicitImageLoader
+        ?? (this._lazyImageLoader ??= new HttpA2UiImageLoader(
+            mediaUrlPolicy: this._policy,
+            logger: this._logger,
+            baseUri: this._options?.ImageBaseUri
+        ));
 
     /// <inheritdoc />
     public string ComponentType => "Video";
@@ -140,33 +163,170 @@ public sealed class VideoCatalogEntry(A2UiAvaloniaOptions? options = null) : ICa
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (VideoComponent)component;
-        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
-        string? poster = context.Resolve(typed.PosterUrl);
-        string? posterText = poster is not null ? this._policy.FormatSafeUrl(poster) : null;
-        string text = posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
-        return new TextBlock { Text = text, Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
+        string? posterUrl = context.Resolve(typed.PosterUrl);
+        var content = new StackPanel { Orientation = Orientation.Vertical, Classes = { "MediaCardContent" } };
+        var summary = new TextBlock
+        {
+            Text = this.FormatSummary(context.Resolve(typed.Url), posterUrl),
+            Classes = { "Caption" },
+            TextWrapping = TextWrapping.Wrap,
+        };
+        content.Children.Add(summary);
+
+        var card = new Border
+        {
+            Classes = { "Card", "MediaCard" },
+            MaxHeight = MaxCardHeight,
+            Child = content,
+        };
+
+        this.SyncPoster(content, posterUrl, context.SurfaceCancellation);
+        return card;
     }
 
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (VideoComponent)component;
-        if (existing is not TextBlock tb)
+        if (existing is not Border { Child: StackPanel content } || !existing.Classes.Contains("MediaCard"))
         {
             return false;
         }
 
-        string urlText = this._policy.FormatSafeUrl(context.Resolve(typed.Url));
-        string? poster = context.Resolve(typed.PosterUrl);
-        string? posterText = poster is not null ? this._policy.FormatSafeUrl(poster) : null;
-        tb.Text = posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
+        TextBlock? summary = content.Children.OfType<TextBlock>().FirstOrDefault();
+        if (summary is null)
+        {
+            return false;
+        }
+
+        string? posterUrl = context.Resolve(typed.PosterUrl);
+        summary.Text = this.FormatSummary(context.Resolve(typed.Url), posterUrl);
+        this.SyncPoster(content, posterUrl, context.SurfaceCancellation);
         return true;
+    }
+
+    private string FormatSummary(string? url, string? poster)
+    {
+        string urlText = this._policy.FormatSafeUrl(url);
+        string? posterText = poster is not null ? this._policy.FormatSafeUrl(poster) : null;
+        return posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
+    }
+
+    private void SyncPoster(StackPanel content, string? posterUrl, CancellationToken ct)
+    {
+        Image? existingPoster = content.Children.OfType<Image>().FirstOrDefault();
+        if (posterUrl is null || !this._policy.IsAllowed(posterUrl, out Uri? safeUri))
+        {
+            RemovePoster(content, existingPoster);
+            return;
+        }
+
+        if (
+            existingPoster?.Source is not null
+            && string.Equals(existingPoster.Tag as string, posterUrl, StringComparison.Ordinal)
+        )
+        {
+            return;
+        }
+
+        Image posterImage = existingPoster ?? new Image
+        {
+            MaxHeight = MaxPosterHeight,
+            Stretch = Stretch.UniformToFill,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+
+        if (existingPoster is not null && !string.Equals(existingPoster.Tag as string, posterUrl, StringComparison.Ordinal))
+        {
+            (existingPoster.Source as Bitmap)?.Dispose();
+            existingPoster.Source = null;
+        }
+
+        posterImage.Tag = posterUrl;
+
+        if (existingPoster is null)
+        {
+            content.Children.Insert(0, posterImage);
+        }
+
+        _ = this.LoadPosterAsync(content, posterImage, posterUrl, safeUri, ct);
+    }
+
+    private static void RemovePoster(StackPanel content, Image? posterImage)
+    {
+        if (posterImage is null)
+        {
+            return;
+        }
+
+        (posterImage.Source as Bitmap)?.Dispose();
+        posterImage.Source = null;
+        posterImage.Tag = null;
+        content.Children.Remove(posterImage);
+    }
+
+    private async Task LoadPosterAsync(StackPanel content, Image img, string url, Uri safeUri, CancellationToken ct)
+    {
+        bool loaded = false;
+        try
+        {
+            int maxBytes = this._options?.MaxImageBytes is > 0
+                ? this._options.MaxImageBytes
+                : A2UiAvaloniaOptions.DefaultMaxImageBytes;
+
+            Bitmap? bitmap = await this.GetImageLoader().LoadAsync(safeUri, maxBytes, ct).ConfigureAwait(false);
+            if (bitmap is null)
+            {
+                return;
+            }
+
+            loaded = true;
+#pragma warning disable CA2007
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (ct.IsCancellationRequested || !string.Equals(img.Tag as string, url, StringComparison.Ordinal))
+                {
+                    bitmap.Dispose();
+                    return;
+                }
+
+                var old = img.Source as Bitmap;
+                img.Source = bitmap;
+                old?.Dispose();
+            });
+#pragma warning restore CA2007
+        }
+        catch (OperationCanceledException)
+        {
+            // Intentionally cancelled — not an error.
+        }
+        catch (Exception ex)
+        {
+            MediaLog.FailedToLoadImage(this._logger, HttpA2UiImageLoader.SanitizeUrlForLog(safeUri), ex);
+        }
+        finally
+        {
+            if (!loaded && !ct.IsCancellationRequested)
+            {
+#pragma warning disable CA2007
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (string.Equals(img.Tag as string, url, StringComparison.Ordinal) && img.Source is null)
+                    {
+                        RemovePoster(content, img);
+                    }
+                });
+#pragma warning restore CA2007
+            }
+        }
     }
 }
 
-/// <summary>A2UI "AudioPlayer" → placeholder (Avalonia has no native audio control).</summary>
+/// <summary>A2UI "AudioPlayer" → compact styled card showing description and safe URL summary.</summary>
 public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null) : ICatalogEntry
 {
+    private const double MaxCardHeight = 480;
+
     private readonly MediaUrlPolicy _policy = options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default;
 
     /// <inheritdoc />
@@ -176,20 +336,50 @@ public sealed class AudioPlayerCatalogEntry(A2UiAvaloniaOptions? options = null)
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (AudioPlayerComponent)component;
-        return new TextBlock { Text = this.FormatText(typed, context), Classes = { "Caption" }, TextWrapping = TextWrapping.Wrap };
+        var content = new StackPanel { Orientation = Orientation.Vertical, Classes = { "MediaCardContent" } };
+        this.PopulateContent(content, typed, context);
+
+        return new Border
+        {
+            Classes = { "Card", "MediaCard" },
+            MaxHeight = MaxCardHeight,
+            Child = content,
+        };
     }
 
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (AudioPlayerComponent)component;
-        if (existing is not TextBlock tb)
+        if (existing is not Border { Child: StackPanel content } || !existing.Classes.Contains("MediaCard"))
         {
             return false;
         }
 
-        tb.Text = this.FormatText(typed, context);
+        this.PopulateContent(content, typed, context);
         return true;
+    }
+
+    private void PopulateContent(StackPanel content, AudioPlayerComponent typed, IRenderContext context)
+    {
+        content.Children.Clear();
+        string? description = context.Resolve(typed.Description);
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = description,
+                Classes = { "Body" },
+                TextWrapping = TextWrapping.Wrap,
+            });
+        }
+
+        content.Children.Add(new TextBlock
+        {
+            Text = this.FormatText(typed, context),
+            Classes = { "Caption" },
+            TextWrapping = TextWrapping.Wrap,
+        });
     }
 
     private string FormatText(AudioPlayerComponent typed, IRenderContext context)

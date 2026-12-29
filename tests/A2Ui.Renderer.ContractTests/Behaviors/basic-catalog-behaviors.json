@@ -461,6 +461,59 @@
         { "kind": "textVisible", "text": "TypeScript" },
         { "kind": "valueEquals", "path": "/langs", "expected": ["cs", "ts"] }
       ]
+    },
+    {
+      "scenarioId": "markdown-multiblock-strips-links-and-images",
+      "component": "Text",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-md", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-md", "components": [
+          { "id": "root", "component": "Text", "variant": "body", "text": "# Release Notes\n\nUse `dotnet build` with [docs](https://evil.example/link) and ![img](https://evil.example/pic.png).\n\n- First item\n- Second item" }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "textVisible", "text": "Release Notes" },
+        { "kind": "textVisible", "text": "dotnet build" },
+        { "kind": "textVisible", "text": "First item" },
+        { "kind": "textVisible", "text": "Second item" },
+        { "kind": "textAbsent", "text": "https://evil.example" }
+      ]
+    },
+    {
+      "scenarioId": "media-variants-and-safe-inline-data",
+      "component": "Image",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-media", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-media", "components": [
+          { "id": "root", "component": "Column", "children": ["imgDefault", "imgIcon", "imgAvatar", "imgSmall", "imgMedium", "imgLarge", "imgHeader", "vidInline", "audInline"] },
+          { "id": "imgDefault", "component": "Image", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Default image" },
+          { "id": "imgIcon", "component": "Image", "variant": "icon", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Icon image" },
+          { "id": "imgAvatar", "component": "Image", "variant": "avatar", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "User avatar" },
+          { "id": "imgSmall", "component": "Image", "variant": "smallFeature", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Small feature" },
+          { "id": "imgMedium", "component": "Image", "variant": "mediumFeature", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Medium feature" },
+          { "id": "imgLarge", "component": "Image", "variant": "largeFeature", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Large feature" },
+          { "id": "imgHeader", "component": "Image", "variant": "header", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Header banner" },
+          { "id": "vidInline", "component": "Video", "url": "data:video/mp4;base64,AAAAIGZ0eXA=" },
+          { "id": "audInline", "component": "AudioPlayer", "url": "data:audio/wav;base64,UklGRiQAAABXQVZFZm10", "description": "Ambient track" }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "nodeCount", "componentId": "imgDefault", "expected": 1 },
+        { "kind": "nodeCount", "componentId": "imgIcon", "expected": 1 },
+        { "kind": "nodeCount", "componentId": "imgAvatar", "expected": 1 },
+        { "kind": "nodeCount", "componentId": "imgSmall", "expected": 1 },
+        { "kind": "nodeCount", "componentId": "imgMedium", "expected": 1 },
+        { "kind": "nodeCount", "componentId": "imgLarge", "expected": 1 },
+        { "kind": "nodeCount", "componentId": "imgHeader", "expected": 1 },
+        { "kind": "textVisible", "text": "Ambient track" },
+        { "kind": "textAbsent", "text": "iVBORw0KGgo" },
+        { "kind": "textAbsent", "text": "AAAAIGZ0eXA=" },
+        { "kind": "textAbsent", "text": "UklGRiQAAABXQVZFZm10" }
+      ]
     }
   ]
 }

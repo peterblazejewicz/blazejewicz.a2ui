@@ -131,14 +131,16 @@ public sealed class MediaSecurityHelperTests
         var comp = new VideoComponent { Id = "v1", Url = DynamicValue.FromString("javascript:alert(1)") };
 
         var control = entry.Create(comp, dm, ctx);
-        var tb = Assert.IsType<TextBlock>(control);
+        var card = Assert.IsType<Border>(control);
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
         Assert.Contains("[Video:", tb.Text);
         Assert.Contains("blocked unsafe url", tb.Text);
 
         // Update with another unsafe URL
         var updatedComp = new VideoComponent { Id = "v1", Url = DynamicValue.FromString("//evil.com/video.mp4") };
 
-        bool updated = entry.Update(tb, updatedComp, dm, ctx);
+        bool updated = entry.Update(card, updatedComp, dm, ctx);
         Assert.True(updated);
         Assert.Contains("blocked unsafe url", tb.Text);
     }
@@ -157,16 +159,18 @@ public sealed class MediaSecurityHelperTests
         };
 
         var control = entry.Create(comp, dm, ctx);
-        var tb = Assert.IsType<TextBlock>(control);
+        var card = Assert.IsType<Border>(control);
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
         Assert.Contains("[AudioPlayer:", tb.Text);
         Assert.Contains("blocked unsafe url", tb.Text);
 
         // Update with another unsafe URL
         var updatedComp = new AudioPlayerComponent { Id = "a1", Url = DynamicValue.FromString("file:///etc/passwd") };
 
-        bool updated = entry.Update(tb, updatedComp, dm, ctx);
+        bool updated = entry.Update(card, updatedComp, dm, ctx);
         Assert.True(updated);
-        Assert.Contains("blocked unsafe url", tb.Text);
+        Assert.Contains("blocked unsafe url", content.Children.OfType<TextBlock>().Single().Text);
     }
 
     [Fact]
@@ -218,7 +222,9 @@ public sealed class MediaSecurityHelperTests
             Url = DynamicValue.FromString("avares://Blazejewicz.A2Ui.Avalonia/Assets/intro.mp4"),
         };
 
-        var tb = Assert.IsType<TextBlock>(videoEntry.Create(comp, dm, ctx));
+        var card = Assert.IsType<Border>(videoEntry.Create(comp, dm, ctx));
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
         Assert.Contains("avares://Blazejewicz.A2Ui.Avalonia/Assets/intro.mp4", tb.Text);
     }
 

@@ -86,9 +86,11 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<TextBlock>(control);
-        Assert.Contains("Video", ((TextBlock)control).Text);
-        Assert.Contains("video.mp4", ((TextBlock)control).Text);
+        var card = Assert.IsType<Border>(control);
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
+        Assert.Contains("Video", tb.Text);
+        Assert.Contains("video.mp4", tb.Text);
     }
 
     // ── AudioPlayer ───────────────────────────────────────────────────────
@@ -102,8 +104,10 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<TextBlock>(control);
-        Assert.Contains("AudioPlayer", ((TextBlock)control).Text);
+        var card = Assert.IsType<Border>(control);
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
+        Assert.Contains("AudioPlayer", tb.Text);
     }
 
     // ── List ──────────────────────────────────────────────────────────────

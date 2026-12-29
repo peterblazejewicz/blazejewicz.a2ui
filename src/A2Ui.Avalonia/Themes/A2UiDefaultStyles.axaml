@@ -52,6 +52,27 @@
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
   </Style>
 
+  <!-- Multi-block Markdown containers and inline code badges -->
+  <Style Selector=":is(StackPanel).MarkdownDocument">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceS}" />
+  </Style>
+  <Style Selector=":is(StackPanel).MarkdownList">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
+  </Style>
+  <Style Selector="Grid.MarkdownListItem">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource A2UiSpaceXs}" />
+  </Style>
+  <Style Selector="Border.InlineCode">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusControl}" />
+    <Setter Property="Padding" Value="4,1" />
+    <Setter Property="Margin" Value="2,0" />
+  </Style>
+  <Style Selector="Border.InlineCode TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource A2UiFontFamilyMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+  </Style>
+
   <!-- Card (with alternating nesting for 2+ levels) -->
   <Style Selector="Border.Card">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSurfaceBrush}" />
@@ -75,7 +96,7 @@
   <Style Selector=":is(StackPanel).A2UiColumn, :is(StackPanel).A2UiRow, :is(StackPanel).A2UiCardContent, :is(StackPanel).A2UiSurfaceStack, :is(StackPanel).A2UiListHorizontal">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceM}" />
   </Style>
-  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ModalContent, :is(StackPanel).ChoicePickerBody">
+  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ModalContent, :is(StackPanel).ChoicePickerBody, :is(StackPanel).MediaCardContent">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceS}" />
   </Style>
   <Style Selector="Grid.DateTimeComposite">

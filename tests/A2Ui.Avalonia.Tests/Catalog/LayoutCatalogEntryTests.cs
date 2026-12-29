@@ -352,7 +352,7 @@ public sealed class LayoutCatalogEntryTests
         var audioEntry = new AudioPlayerCatalogEntry();
         var videoEntry = new VideoCatalogEntry();
         var dm = new DataModel();
-        var audioControl = Assert.IsType<TextBlock>(
+        var audioControl = Assert.IsType<Border>(
             audioEntry.Create(
                 new AudioPlayerComponent
                 {
@@ -363,7 +363,7 @@ public sealed class LayoutCatalogEntryTests
                 new ChildReturningRenderContext(dm)
             )
         );
-        var videoControl = Assert.IsType<TextBlock>(
+        var videoControl = Assert.IsType<Border>(
             videoEntry.Create(
                 new VideoComponent
                 {
@@ -401,8 +401,8 @@ public sealed class LayoutCatalogEntryTests
         {
             window.UpdateLayout();
 
-            Assert.Equal(TextWrapping.Wrap, audioControl.TextWrapping);
-            Assert.Equal(TextWrapping.Wrap, videoControl.TextWrapping);
+            Assert.Equal(TextWrapping.Wrap, Assert.IsType<StackPanel>(audioControl.Child).Children.OfType<TextBlock>().Single().TextWrapping);
+            Assert.Equal(TextWrapping.Wrap, Assert.IsType<StackPanel>(videoControl.Child).Children.OfType<TextBlock>().Single().TextWrapping);
             Assert.Equal(100, artwork.Bounds.Width, precision: 1);
             Assert.True(
                 contentColumn.Bounds.Right <= row.Bounds.Width + 0.5,

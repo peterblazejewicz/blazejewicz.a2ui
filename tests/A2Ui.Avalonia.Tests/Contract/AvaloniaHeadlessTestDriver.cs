@@ -812,6 +812,8 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
 
             switch (current)
             {
+                case TextBlock tb when tb.Classes.Contains("MarkdownBullet"):
+                    break;
                 case TextBlock tb when ExtractTextBlockContent(tb) is { Length: > 0 } tbText:
                     texts.Add(tbText);
                     break;
@@ -978,6 +980,13 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                     {
                         sb.Append(run.Text);
                     }
+                    else if (
+                        inline is global::Avalonia.Controls.Documents.InlineUIContainer { Child: Border { Child: TextBlock badgeTb } }
+                        && badgeTb.Text is not null
+                    )
+                    {
+                        sb.Append(badgeTb.Text);
+                    }
                 }
 
                 return sb.Length > 0 ? sb.ToString() : null;
@@ -1116,6 +1125,9 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 case TextBlock tb when tb.Tag is string mdTags && mdTags.Length > 0:
                     attrs["tags"] = mdTags;
                     break;
+                case StackPanel sp when sp.Classes.Contains(AvaloniaMarkdownHelper.DocumentClass) && sp.Tag is string mdBlockTags && mdBlockTags.Length > 0:
+                    attrs["tags"] = mdBlockTags;
+                    break;
                 case Image img when img.Tag is string srcUrl:
                     attrs["src"] = srcUrl;
                     break;
@@ -1144,6 +1156,7 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 CalendarDatePicker or TimePicker => "DateTimeInput",
                 Grid g when Equals(g.Tag, DateTimeTag) => "DateTimeInput",
                 StackPanel sp when Equals(sp.Tag, DateTimeEmptyTag) => "DateTimeInput",
+                StackPanel sp when sp.Classes.Contains(AvaloniaMarkdownHelper.DocumentClass) => "Text",
                 StackPanel sp when sp.Classes.Contains("ChoicePickerBody") || sp.Classes.Contains("ChoiceOptions") => "ChoicePicker",
                 WrapPanel => "ChoicePicker",
                 ComboBox or AutoCompleteBox or ListBox => "ChoicePicker",

@@ -138,8 +138,10 @@ public sealed class DualThemeCompatibilityTests
                 var root = (Control)surface.Content;
 
                 // Nested Card hierarchy (3 levels deep) retains distinct surface and border colors.
-                List<Border> cards = [.. GalleryTestHelper.FindAll<Border>(root).Where(b => b.Classes.Contains("Card"))];
+                List<Border> cards = [.. GalleryTestHelper.FindAll<Border>(root).Where(b => b.Classes.Contains("Card") && !b.Classes.Contains("MediaCard"))];
                 Assert.Equal(3, cards.Count);
+                List<Border> mediaCards = [.. GalleryTestHelper.FindAll<Border>(root).Where(b => b.Classes.Contains("MediaCard"))];
+                Assert.Equal(2, mediaCards.Count);
 
                 DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
                 Color expectedOuterBg = Color.Parse(tokens.GetHexRgb("color.bg.surface", dark: !lightTheme));

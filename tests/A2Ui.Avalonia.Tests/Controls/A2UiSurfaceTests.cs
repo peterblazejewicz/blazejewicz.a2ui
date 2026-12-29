@@ -179,13 +179,15 @@ public sealed class A2UiSurfaceTests
         window.Show();
         try
         {
-            TextBlock initialBlock = Assert.IsType<TextBlock>(host.Content);
+            Border initialCard = Assert.IsType<Border>(host.Content);
+            StackPanel content = Assert.IsType<StackPanel>(initialCard.Child);
+            TextBlock initialBlock = content.Children.OfType<TextBlock>().Single();
             Assert.Equal("[Video: blocked unsafe url]", initialBlock.Text);
 
             // Re-attaching under the same provider must not rebuild the renderer or replace content.
             window.Content = null;
             window.Content = host;
-            Assert.Same(initialBlock, host.Content);
+            Assert.Same(initialCard, host.Content);
         }
         finally
         {
