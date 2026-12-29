@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Layout;
@@ -16,6 +17,8 @@ internal static class AvaloniaMarkdownHelper
 {
     internal const string DocumentClass = "MarkdownDocument";
     private const string InlineCodeClass = "InlineCode";
+    private const char VariationSelector16 = '\uFE0F';
+    internal static readonly FontFamily EmojiFontFamily = new("Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji");
 
     /// <summary>
     /// Returns <see langword="true"/> when <paramref name="document"/> should be rendered
@@ -78,8 +81,18 @@ internal static class AvaloniaMarkdownHelper
     {
         if (!document.HasFormatting)
         {
-            tb.Inlines?.Clear();
-            tb.Text = rawText;
+            if (!rawText.Contains(VariationSelector16))
+            {
+                tb.Inlines?.Clear();
+                tb.Text = rawText;
+                tb.Tag = null;
+                return;
+            }
+
+            var emojiInlines = new InlineCollection();
+            AppendTextRuns(emojiInlines, rawText, weight: null, style: null);
+            tb.Text = null;
+            tb.Inlines = emojiInlines;
             tb.Tag = null;
             return;
         }
@@ -255,7 +268,7 @@ internal static class AvaloniaMarkdownHelper
             switch (node)
             {
                 case MarkdownInline.Text text:
-                    inlines.Add(new Run(text.Value) { FontWeight = weight, FontStyle = style });
+                    AppendTextRuns(inlines, text.Value, weight, style);
                     break;
 
                 case MarkdownInline.Code code:
@@ -306,5 +319,65 @@ internal static class AvaloniaMarkdownHelper
                     break;
             }
         }
+    }
+
+    private static void AppendTextRuns(
+        InlineCollection inlines,
+        string text,
+        FontWeight? weight,
+        FontStyle? style
+    )
+    {
+        if (!text.Contains(VariationSelector16))
+        {
+            inlines.Add(CreateRun(text, fontFamily: null, weight, style));
+            return;
+        }
+
+        int plainStart = 0;
+        TextElementEnumerator enumerator = StringInfo.GetTextElementEnumerator(text);
+        while (enumerator.MoveNext())
+        {
+            string element = enumerator.GetTextElement();
+            if (!element.Contains(VariationSelector16))
+            {
+                continue;
+            }
+
+            int elementStart = enumerator.ElementIndex;
+            if (elementStart > plainStart)
+            {
+                inlines.Add(CreateRun(text[plainStart..elementStart], fontFamily: null, weight, style));
+            }
+
+            inlines.Add(CreateRun(element, EmojiFontFamily, weight, style));
+            plainStart = elementStart + element.Length;
+        }
+
+        if (plainStart < text.Length)
+        {
+            inlines.Add(CreateRun(text[plainStart..], fontFamily: null, weight, style));
+        }
+    }
+
+    private static Run CreateRun(string text, FontFamily? fontFamily, FontWeight? weight, FontStyle? style)
+    {
+        var run = new Run(text);
+        if (fontFamily is not null)
+        {
+            run.FontFamily = fontFamily;
+        }
+
+        if (weight.HasValue)
+        {
+            run.FontWeight = weight.Value;
+        }
+
+        if (style.HasValue)
+        {
+            run.FontStyle = style.Value;
+        }
+
+        return run;
     }
 }

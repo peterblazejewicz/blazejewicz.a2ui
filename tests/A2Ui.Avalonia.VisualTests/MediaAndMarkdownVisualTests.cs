@@ -283,4 +283,80 @@ public sealed class MediaAndMarkdownVisualTests
             }
         });
     }
+
+    [AvaloniaFact]
+    public void WeatherSunEmoji_WithVariationSelector16_RendersColorizedPixelsOnWindows()
+    {
+        DualHostThemePixelParityTests.RunWithTheme(useFluent2: true, useComposer: false, isDark: true, (surface, sp) =>
+        {
+            var manager = new SurfaceManager();
+            manager.Process($$$"""{"version":"1.0","createSurface":{"surfaceId":"px-sun-emoji","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""");
+            manager.Process(
+                """
+                {"version":"1.0","updateComponents":{"surfaceId":"px-sun-emoji","components":[
+                  {"id":"root","component":"Text","text":"\u2600\ufe0f"}
+                ]}}
+                """
+            );
+
+            surface.Surface = manager.GetSurface("px-sun-emoji");
+            A2UiSurface.SetHostServices(surface, sp);
+
+            var window = new Window
+            {
+                Width = 160,
+                Height = 120,
+                RequestedThemeVariant = ThemeVariant.Dark,
+                Content = surface,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            try
+            {
+                using WriteableBitmap? frame = window.CaptureRenderedFrame();
+                Assert.NotNull(frame);
+
+                TextBlock textBlock = Assert.Single(DualHostThemePixelParityTests.FindAll<TextBlock>(surface));
+                Assert.True(textBlock.Bounds.Width > 0 && textBlock.Bounds.Height > 0);
+
+                Point origin = textBlock.TranslatePoint(new Point(0, 0), window)!.Value;
+                int x0 = (int)Math.Max(0, origin.X);
+                int y0 = (int)Math.Max(0, origin.Y);
+                int x1 = (int)Math.Min(frame.PixelSize.Width - 1, origin.X + textBlock.Bounds.Width);
+                int y1 = (int)Math.Min(frame.PixelSize.Height - 1, origin.Y + textBlock.Bounds.Height);
+
+                bool foundColorPixel = false;
+                bool foundNonBackground = false;
+                Color bg = DualHostThemePixelParityTests.SamplePixel(frame, 2, 2);
+                for (int y = y0; y <= y1; y++)
+                {
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        Color c = DualHostThemePixelParityTests.SamplePixel(frame, x, y);
+                        if (Math.Abs(c.R - bg.R) > 16 || Math.Abs(c.G - bg.G) > 16 || Math.Abs(c.B - bg.B) > 16)
+                        {
+                            foundNonBackground = true;
+                        }
+
+                        int chroma = Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B));
+                        if (chroma > 20)
+                        {
+                            foundColorPixel = true;
+                        }
+                    }
+                }
+
+                Assert.True(foundNonBackground, "Sun emoji did not render any visible pixels.");
+                if (OperatingSystem.IsWindows())
+                {
+                    Assert.True(foundColorPixel, "Expected U+2600 U+FE0F sun emoji to render colorized pixels on Windows.");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
 }

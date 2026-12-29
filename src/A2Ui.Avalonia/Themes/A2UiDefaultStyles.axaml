@@ -223,13 +223,13 @@
   <Style Selector="a2ui|A2UiSurface ComboBox /template/ Rectangle#Pill">
     <Setter Property="Fill" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
   </Style>
-  <Style Selector="a2ui|A2UiSurface ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="a2ui|A2UiSurface ListBox ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
   </Style>
-  <Style Selector="a2ui|A2UiSurface ListBoxItem:pressed /template/ Rectangle#PressedBackground">
+  <Style Selector="a2ui|A2UiSurface ListBox ListBoxItem:pressed /template/ Rectangle#PressedBackground">
     <Setter Property="Fill" Value="{DynamicResource A2UiColorBgSubtleHoverBrush}" />
   </Style>
-  <Style Selector="a2ui|A2UiSurface ListBoxItem:selected /template/ Rectangle#SelectionIndicator">
+  <Style Selector="a2ui|A2UiSurface ListBox ListBoxItem:selected /template/ Rectangle#SelectionIndicator">
     <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandBgBrush}" />
   </Style>
 
@@ -352,6 +352,23 @@
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <!-- Property predicate ([IsVisible=True]) elevates these styles to StyleTrigger priority so they
+       override template {DynamicResource} bindings (TimePickerHostPadding, HighlightRect) without
+       adding unscoped Style.Resources that would leak to host controls outside A2UiSurface. -->
+  <Style Selector="a2ui|A2UiSurface TimePicker[IsVisible=True] /template/ Grid#PART_FlyoutButtonContentGrid TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePickerPresenter[IsVisible=True] /template/ Border#HighlightRect">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePickerPresenter[IsVisible=True] /template/ Rectangle#HighlightRect">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePickerPresenter DateTimePickerPanel > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
   </Style>
 
   <!-- Modal close button (×) — kept unscoped for Popup hosts inside Border.ModalCard -->

@@ -1,7 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -230,7 +234,7 @@ public sealed class FormAnatomyVisualTests
             surface.Surface = manager.GetSurface("px-narrow-dt");
             A2UiSurface.SetHostServices(surface, sp);
 
-            var columnHost = new Border { Width = 320, HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Left, Child = surface };
+            var columnHost = new Border { Width = 320, HorizontalAlignment = HorizontalAlignment.Left, Child = surface };
             var window = new Window
             {
                 Width = 480,
@@ -271,6 +275,31 @@ public sealed class FormAnatomyVisualTests
                     $"TimePicker PART_FlyoutButton inset horizontally: {flyoutButton.Bounds.Width} vs {timePicker.Bounds.Width} (useFluent2={useFluent2})"
                 );
                 Assert.Null(flyoutButton.FocusAdorner);
+
+                double flyoutMidY = flyoutOrigin.Y + (flyoutButton.Bounds.Height / 2);
+                TextBox? dateBox = datePicker.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(tb => tb.Name == "PART_TextBox");
+                Assert.NotNull(dateBox);
+                Point dateBoxOrigin = dateBox.TranslatePoint(new Point(0, 0), window)!.Value;
+                double dateMidY = dateBoxOrigin.Y + (dateBox.Bounds.Height / 2);
+
+                foreach (string partName in (string[])["PART_HourTextBlock", "PART_MinuteTextBlock"])
+                {
+                    TextBlock? part = timePicker.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(tb => tb.Name == partName);
+                    Assert.NotNull(part);
+                    Assert.Equal(VerticalAlignment.Center, part.VerticalAlignment);
+                    Assert.Equal(new Thickness(0), part.Padding);
+
+                    Point partOrigin = part.TranslatePoint(new Point(0, 0), window)!.Value;
+                    double partMidY = partOrigin.Y + (part.Bounds.Height / 2);
+                    Assert.True(
+                        Math.Abs(partMidY - flyoutMidY) <= 1.5,
+                        $"TimePicker {partName} vertical midpoint {partMidY} misaligned vs flyout button {flyoutMidY} (useFluent2={useFluent2})."
+                    );
+                    Assert.True(
+                        Math.Abs(partMidY - dateMidY) <= 2.0,
+                        $"TimePicker {partName} vertical midpoint {partMidY} misaligned vs CalendarDatePicker {dateMidY} (useFluent2={useFluent2})."
+                    );
+                }
 
                 Color expectedFocus = Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.stroke.focus", dark: false, composer: true));
                 flyoutButton.Focus();
@@ -324,6 +353,97 @@ public sealed class FormAnatomyVisualTests
             }
             finally
             {
+                window.Close();
+            }
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void TimePickerPopup_SelectedItem_UsesBrandHighlightAndContrastingForeground(bool useFluent2, bool isDark)
+    {
+        DualHostThemePixelParityTests.RunWithTheme(useFluent2, useComposer: false, isDark, (surface, sp) =>
+        {
+            var manager = new SurfaceManager();
+            manager.Process($$$"""{"version":"1.0","createSurface":{"surfaceId":"px-tp-popup","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""");
+            manager.Process("""{"version":"1.0","updateDataModel":{"surfaceId":"px-tp-popup","path":"/","value":{"when":"17:00:00"}}}""");
+            manager.Process(
+                """
+                {"version":"1.0","updateComponents":{"surfaceId":"px-tp-popup","components":[
+                  {"id":"root","component":"DateTimeInput","label":"Due time","enableDate":false,"enableTime":true,"value":{"@path":"/when"}}
+                ]}}
+                """
+            );
+
+            surface.Surface = manager.GetSurface("px-tp-popup");
+            A2UiSurface.SetHostServices(surface, sp);
+
+            var window = new Window
+            {
+                Width = 480,
+                Height = 360,
+                RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light,
+                Content = surface,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Popup? popup = null;
+            try
+            {
+                TimePicker timePicker = Assert.Single(DualHostThemePixelParityTests.FindAll<TimePicker>(surface));
+                popup = timePicker.GetVisualDescendants().OfType<Popup>().FirstOrDefault(p => p.Name == "PART_Popup");
+                Assert.NotNull(popup);
+                popup.Open();
+                Dispatcher.UIThread.RunJobs();
+
+                TimePickerPresenter presenter = Assert.IsType<TimePickerPresenter>(popup.Child);
+                presenter.UpdateLayout();
+                Dispatcher.UIThread.RunJobs();
+
+                DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+                Color expectedBrandBg = Color.Parse(tokens.GetHexRgb("color.brand.bg", dark: isDark));
+                Color expectedBrandFg = Color.Parse(tokens.GetHexRgb("color.brand.fg", dark: isDark));
+
+                if (useFluent2)
+                {
+                    Border? highlight = presenter.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "HighlightRect");
+                    Assert.NotNull(highlight);
+                    Assert.Equal(expectedBrandBg, Assert.IsType<SolidColorBrush>(highlight.Background).Color);
+                }
+                else
+                {
+                    Rectangle? highlight = presenter.GetVisualDescendants().OfType<Rectangle>().FirstOrDefault(r => r.Name == "HighlightRect");
+                    Assert.NotNull(highlight);
+                    Assert.Equal(expectedBrandBg, Assert.IsType<SolidColorBrush>(highlight.Fill).Color);
+                }
+
+                List<ListBoxItem> selectedItems = [.. presenter.GetVisualDescendants()
+                    .OfType<DateTimePickerPanel>()
+                    .SelectMany(p => p.Children.OfType<ListBoxItem>())
+                    .Where(item => item.IsSelected)];
+                Assert.NotEmpty(selectedItems);
+
+                foreach (ListBoxItem item in selectedItems)
+                {
+                    ContentPresenter? cp = item.GetVisualDescendants()
+                        .OfType<ContentPresenter>()
+                        .FirstOrDefault(p => p.Name == "PART_ContentPresenter");
+                    Assert.NotNull(cp);
+                    Assert.True(
+                        cp.Background is null || (cp.Background is ISolidColorBrush sb && sb.Color.A == 0),
+                        $"Expected transparent selected background inside TimePickerPresenter, got {cp.Background} (useFluent2={useFluent2}, isDark={isDark})."
+                    );
+                    Assert.Equal(expectedBrandFg, Assert.IsType<SolidColorBrush>(cp.Foreground).Color);
+                }
+            }
+            finally
+            {
+                popup?.Close();
                 window.Close();
             }
         });

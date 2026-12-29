@@ -1004,4 +1004,29 @@ public sealed class DefaultStylesTests
             chip => Assert.Equal(new Thickness(0), chip.Margin)
         );
     }
+
+    [AvaloniaFact]
+    public void TimePicker_InsideSurface_CentersDisplayTextBlocksWithZeroPadding()
+    {
+        var timePicker = new TimePicker { ClockIdentifier = "24HourClock", SelectedTime = new TimeSpan(19, 0, 0) };
+        var surface = new A2UiSurface { Content = timePicker };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        try
+        {
+            TextBlock hourText = timePicker.GetVisualDescendants().OfType<TextBlock>().Single(tb => tb.Name == "PART_HourTextBlock");
+            TextBlock minuteText = timePicker.GetVisualDescendants().OfType<TextBlock>().Single(tb => tb.Name == "PART_MinuteTextBlock");
+            Assert.Equal(VerticalAlignment.Center, hourText.VerticalAlignment);
+            Assert.Equal(new Thickness(0), hourText.Padding);
+            Assert.Equal(VerticalAlignment.Center, minuteText.VerticalAlignment);
+            Assert.Equal(new Thickness(0), minuteText.Padding);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

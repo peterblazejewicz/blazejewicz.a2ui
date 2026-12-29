@@ -1,5 +1,7 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Headless.XUnit;
+using Avalonia.Media;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core;
@@ -213,5 +215,67 @@ public sealed class TextCatalogEntryTests
 
         Assert.IsType<TextBlock>(control);
         Assert.Equal("Caption", Assert.Single(control.Classes));
+    }
+
+    [AvaloniaFact]
+    public void TextCatalogEntry_WithEmojiVariationSelector_SplitsEmojiRunsWithEmojiFont()
+    {
+        var entry = new TextCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+
+        // Plain text without U+FE0F stays on the TextBlock.Text fast path.
+        var plain = Assert.IsType<TextBlock>(
+            entry.Create(new TextComponent { Id = "t_plain", Text = DynamicValue.FromString("Clear \u26c5") }, dm, ctx)
+        );
+        Assert.Equal("Clear \u26c5", plain.Text);
+        Assert.True(plain.Inlines is null || plain.Inlines.Count == 0);
+
+        // Standalone U+FE0F emoji produces one Run with EmojiFontFamily.
+        var sunOnly = Assert.IsType<TextBlock>(
+            entry.Create(new TextComponent { Id = "t_sun", Text = DynamicValue.FromString("\u2600\ufe0f") }, dm, ctx)
+        );
+        Assert.Null(sunOnly.Text);
+        Assert.NotNull(sunOnly.Inlines);
+        Run sunRun = Assert.IsType<Run>(Assert.Single(sunOnly.Inlines));
+        Assert.Equal("\u2600\ufe0f", sunRun.Text);
+        Assert.Equal(AvaloniaMarkdownHelper.EmojiFontFamily, sunRun.FontFamily);
+
+        // Mixed text splits only the U+FE0F grapheme cluster; non-VS16 \u26c5 stays on default font.
+        var mixed = Assert.IsType<TextBlock>(
+            entry.Create(new TextComponent { Id = "t_mixed", Text = DynamicValue.FromString("Sunny \u2600\ufe0f and \u26c5 today") }, dm, ctx)
+        );
+        Assert.Null(mixed.Text);
+        Assert.NotNull(mixed.Inlines);
+        Assert.Equal(3, mixed.Inlines.Count);
+        var r0 = Assert.IsType<Run>(mixed.Inlines[0]);
+        var r1 = Assert.IsType<Run>(mixed.Inlines[1]);
+        var r2 = Assert.IsType<Run>(mixed.Inlines[2]);
+        Assert.Equal("Sunny ", r0.Text);
+        Assert.NotEqual(AvaloniaMarkdownHelper.EmojiFontFamily, r0.FontFamily);
+        Assert.Equal("\u2600\ufe0f", r1.Text);
+        Assert.Equal(AvaloniaMarkdownHelper.EmojiFontFamily, r1.FontFamily);
+        Assert.Equal(" and \u26c5 today", r2.Text);
+        Assert.NotEqual(AvaloniaMarkdownHelper.EmojiFontFamily, r2.FontFamily);
+
+        // Markdown formatting preserves FontWeight.Bold across split runs.
+        var bold = Assert.IsType<TextBlock>(
+            entry.Create(new TextComponent { Id = "t_bold", Text = DynamicValue.FromString("**Hot \u2600\ufe0f**") }, dm, ctx)
+        );
+        Assert.NotNull(bold.Inlines);
+        Assert.Equal(2, bold.Inlines.Count);
+        var b0 = Assert.IsType<Run>(bold.Inlines[0]);
+        var b1 = Assert.IsType<Run>(bold.Inlines[1]);
+        Assert.Equal("Hot ", b0.Text);
+        Assert.Equal(FontWeight.Bold, b0.FontWeight);
+        Assert.NotEqual(AvaloniaMarkdownHelper.EmojiFontFamily, b0.FontFamily);
+        Assert.Equal("\u2600\ufe0f", b1.Text);
+        Assert.Equal(FontWeight.Bold, b1.FontWeight);
+        Assert.Equal(AvaloniaMarkdownHelper.EmojiFontFamily, b1.FontFamily);
+
+        // Updating back to plain text without U+FE0F clears Inlines and restores Text.
+        Assert.True(entry.Update(sunOnly, new TextComponent { Id = "t_sun", Text = DynamicValue.FromString("74\u00b0") }, dm, ctx));
+        Assert.Equal("74\u00b0", sunOnly.Text);
+        Assert.True(sunOnly.Inlines is null || sunOnly.Inlines.Count == 0);
     }
 }
