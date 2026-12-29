@@ -156,7 +156,7 @@ internal static class CheckHelper
 
     private static Control? ResolveFocusTarget(Control root)
     {
-        if (!root.IsEffectivelyVisible || !root.IsEffectivelyEnabled)
+        if (!root.IsEffectivelyEnabled)
         {
             return null;
         }
@@ -181,7 +181,7 @@ internal static class CheckHelper
 
         return root.GetVisualDescendants()
             .OfType<Control>()
-            .FirstOrDefault(static c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.Focusable);
+            .FirstOrDefault(static c => c.IsEffectivelyEnabled && c.Focusable);
     }
 
     /// <summary>
