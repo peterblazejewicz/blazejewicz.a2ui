@@ -491,6 +491,8 @@ internal static class LayoutHelper
         }
 
         bool isHorizontal = orientation == Orientation.Horizontal;
+        grid.Classes.Set("A2UiWeightedRow", isHorizontal);
+        grid.Classes.Set("A2UiWeightedColumn", !isHorizontal);
 
         for (int i = 0; i < children.Count; i++)
         {
@@ -538,6 +540,8 @@ internal static class LayoutHelper
         }
 
         bool isHorizontal = orientation == Orientation.Horizontal;
+        grid.Classes.Set("A2UiWeightedRow", false);
+        grid.Classes.Set("A2UiWeightedColumn", false);
 
         for (int i = 0; i < children.Count; i++)
         {

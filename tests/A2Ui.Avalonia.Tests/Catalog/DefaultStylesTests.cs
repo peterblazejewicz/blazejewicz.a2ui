@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -72,7 +73,7 @@ public sealed class DefaultStylesTests
     }
 
     [AvaloniaFact]
-    public void A2UiSurface_Constructor_LoadsDefaultStyles_AndLeavesBackgroundTransparent()
+    public void A2UiSurface_Constructor_LoadsDefaultStyles_AndAppliesCanvasAndPadding()
     {
         var card = new Border { Classes = { "Card" } };
         var surface = new A2UiSurface { Content = card };
@@ -85,12 +86,14 @@ public sealed class DefaultStylesTests
         window.Show();
         try
         {
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
             Assert.NotEmpty(surface.Styles.OfType<A2UiDefaultStyles>());
             Assert.Empty(surface.Styles.OfType<A2UiComposerStyles>());
-            Assert.Null(surface.Background);
-            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card")), card.CornerRadius);
-            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("control.card.padding")), card.Padding);
-            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("stroke.width-card")), card.BorderThickness);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.bg.canvas")), Assert.IsType<SolidColorBrush>(surface.Background).Color);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.l")), surface.Padding);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.card")), card.CornerRadius);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("control.card.padding")), card.Padding);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width-card")), card.BorderThickness);
         }
         finally
         {
@@ -571,7 +574,117 @@ public sealed class DefaultStylesTests
             Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.control", useComposerTheme)), closeBtn.CornerRadius);
             Assert.Equal(tokens.GetDimensionPx("control.min-height", useComposerTheme), primaryBtn.MinHeight);
             Assert.Equal(tokens.GetDimensionPx("control.min-height", useComposerTheme), textBox.MinHeight);
-            Assert.Equal(new Thickness(useComposerTheme ? tokens.GetDimensionPx("space.l", composer: true) : 0), surface.Padding);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.l", useComposerTheme)), surface.Padding);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DefaultStyles_WhenAddedToApplicationStyles_DoNotMutateHostControlsOutsideSurface()
+    {
+        var hostButton = new Button { Content = "Host" };
+        var hostTextBox = new TextBox();
+        var hostCheckBox = new CheckBox { Content = "Host Check" };
+        var baselineWindow = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = new StackPanel { Children = { hostButton, hostTextBox, hostCheckBox } },
+        };
+        baselineWindow.Styles.Add(new FluentTheme());
+        baselineWindow.Show();
+        Color? baselineBtnBg = (hostButton.Background as ISolidColorBrush)?.Color;
+        Thickness baselineBtnPadding = hostButton.Padding;
+        CornerRadius baselineBoxRadius = hostTextBox.CornerRadius;
+        baselineWindow.Close();
+
+        var isolatedHostButton = new Button { Content = "Host" };
+        var isolatedHostTextBox = new TextBox();
+        var surfaceButton = new Button { Content = "Surface", Classes = { "accent" } };
+        var surface = new A2UiSurface { Content = surfaceButton };
+        var styledWindow = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = new StackPanel { Children = { isolatedHostButton, isolatedHostTextBox, surface } },
+        };
+        styledWindow.Styles.Add(new FluentTheme());
+        styledWindow.Styles.Add(new A2UiDefaultStyles());
+        styledWindow.Show();
+        try
+        {
+            Assert.Equal(baselineBtnBg, (isolatedHostButton.Background as ISolidColorBrush)?.Color);
+            Assert.Equal(baselineBtnPadding, isolatedHostButton.Padding);
+            Assert.Equal(baselineBoxRadius, isolatedHostTextBox.CornerRadius);
+            Assert.Equal(
+                Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.brand.bg")),
+                Assert.IsType<SolidColorBrush>(surfaceButton.Background).Color
+            );
+        }
+        finally
+        {
+            styledWindow.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void WeightedGridAndSeparators_ApplyDynamicSpacingAndVisibleAxisSize()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+        var divEntry = new DividerCatalogEntry();
+        var hDiv = Assert.IsType<Separator>(divEntry.Create(new DividerComponent { Id = "hd", Axis = "horizontal" }, dm, ctx));
+        var vDiv = Assert.IsType<Separator>(divEntry.Create(new DividerComponent { Id = "vd", Axis = "vertical" }, dm, ctx));
+        var wRow = new Grid { Classes = { "A2UiWeightedRow" } };
+        var wCol = new Grid { Classes = { "A2UiWeightedColumn" } };
+        var borderlessDisabled = new Button { Content = "Off", IsEnabled = false, Classes = { "borderless" } };
+        var surface = new A2UiSurface { Content = new StackPanel { Children = { hDiv, vDiv, wRow, wCol, borderlessDisabled } } };
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+            double expectedSpaceM = tokens.GetDimensionPx("space.m");
+            Assert.Equal(1, hDiv.Height);
+            Assert.Equal(1, vDiv.Width);
+            Assert.Equal(expectedSpaceM, wRow.ColumnSpacing);
+            Assert.Equal(expectedSpaceM, wCol.RowSpacing);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CustomButtonVariantStyle_AppliesViaSurfaceResourcesAndStyleSelector()
+    {
+        var secondaryBtn = new Button { Content = "Secondary", Classes = { "secondary" } };
+        var surface = new A2UiSurface { Content = secondaryBtn };
+        surface.Resources["CustomSecondaryBg"] = new SolidColorBrush(Color.Parse("#722ED1"));
+        surface.Resources["CustomSecondaryFg"] = new SolidColorBrush(Color.Parse("#FFFFFF"));
+        var customStyle = new Style(x => x.OfType<A2UiSurface>().Descendant().OfType<Button>().Class("secondary"));
+        customStyle.Setters.Add(new Setter(global::Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty, new DynamicResourceExtension("CustomSecondaryBg")));
+        customStyle.Setters.Add(new Setter(global::Avalonia.Controls.Primitives.TemplatedControl.ForegroundProperty, new DynamicResourceExtension("CustomSecondaryFg")));
+        surface.Styles.Add(customStyle);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(Color.Parse("#722ED1"), Assert.IsType<SolidColorBrush>(secondaryBtn.Background).Color);
+            Assert.Equal(Color.Parse("#FFFFFF"), Assert.IsType<SolidColorBrush>(secondaryBtn.Foreground).Color);
         }
         finally
         {

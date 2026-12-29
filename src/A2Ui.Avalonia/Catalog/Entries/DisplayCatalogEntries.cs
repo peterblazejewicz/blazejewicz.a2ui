@@ -114,14 +114,14 @@ public sealed class DividerCatalogEntry : ICatalogEntry
         if (isVertical)
         {
             separator.Width = 1;
-            separator.Height = double.NaN;
+            separator.ClearValue(Layoutable.HeightProperty);
             separator.HorizontalAlignment = HorizontalAlignment.Center;
             separator.VerticalAlignment = VerticalAlignment.Stretch;
         }
         else
         {
-            separator.Width = double.NaN;
-            separator.Height = double.NaN;
+            separator.ClearValue(Layoutable.WidthProperty);
+            separator.ClearValue(Layoutable.HeightProperty);
             separator.HorizontalAlignment = HorizontalAlignment.Stretch;
             separator.VerticalAlignment = VerticalAlignment.Center;
         }

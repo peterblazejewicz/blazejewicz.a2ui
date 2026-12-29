@@ -128,13 +128,39 @@ public sealed class ButtonCatalogEntry : ICatalogEntry
     private static void ApplyVariant(Button btn, string? variant)
     {
         btn.Classes.Clear();
+        if (string.IsNullOrEmpty(variant) || variant is "default")
+        {
+            return;
+        }
+
         if (variant is "primary")
         {
             btn.Classes.Add("accent");
+            return;
         }
-        else if (variant is "borderless")
+
+        if (IsSafeVariantIdentifier(variant))
         {
-            btn.Classes.Add("borderless");
+            btn.Classes.Add(variant);
         }
+    }
+
+    private static bool IsSafeVariantIdentifier(string value)
+    {
+        if (value.Length == 0 || !char.IsAsciiLetter(value[0]))
+        {
+            return false;
+        }
+
+        for (int i = 1; i < value.Length; i++)
+        {
+            char ch = value[i];
+            if (!char.IsAsciiLetterOrDigit(ch) && ch is not ('-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

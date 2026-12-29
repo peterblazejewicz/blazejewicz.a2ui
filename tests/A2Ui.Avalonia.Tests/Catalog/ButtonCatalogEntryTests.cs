@@ -144,6 +144,32 @@ public sealed class ButtonCatalogEntryTests
         Assert.Empty(ctx.FiredEvents);
     }
 
+    [AvaloniaTheory]
+    [InlineData("secondary", true)]
+    [InlineData("brand-outline_2", true)]
+    [InlineData("invalid variant", false)]
+    [InlineData("1startsWithDigit", false)]
+    [InlineData("bad/class", false)]
+    [InlineData("default", false)]
+    public void ButtonCatalogEntry_ApplyVariant_PassesThroughSafeAsciiIdentifiersOnly(
+        string variant,
+        bool expectClassAdded
+    )
+    {
+        var entry = new ButtonCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new ActionCapturingRenderContext(dm);
+        var component = new ButtonComponent
+        {
+            Id = "btn-custom-var",
+            Text = DynamicValue.FromString("Custom"),
+            Variant = variant,
+        };
+
+        var btn = Assert.IsType<Button>(entry.Create(component, dm, ctx));
+        Assert.Equal(expectClassAdded, btn.Classes.Contains(variant));
+    }
+
     [AvaloniaFact]
     public void ButtonCatalogEntry_Create_PrimaryVariant_HasAccentClass()
     {

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Data;
 using Avalonia.Layout;
@@ -14,6 +15,9 @@ internal static class A2UiSpacing
 {
     public static readonly AttachedProperty<double> UniformPaddingProperty =
         AvaloniaProperty.RegisterAttached<Control, double>("UniformPadding", typeof(A2UiSpacing), double.NaN);
+
+    public static readonly AttachedProperty<double> TopPaddingProperty =
+        AvaloniaProperty.RegisterAttached<Control, double>("TopPadding", typeof(A2UiSpacing), double.NaN);
 
     public static readonly AttachedProperty<double> VerticalMarginProperty =
         AvaloniaProperty.RegisterAttached<Layoutable, double>("VerticalMargin", typeof(A2UiSpacing), double.NaN);
@@ -30,6 +34,7 @@ internal static class A2UiSpacing
     static A2UiSpacing()
     {
         UniformPaddingProperty.Changed.AddClassHandler<Control>(OnUniformPaddingChanged);
+        TopPaddingProperty.Changed.AddClassHandler<Control>(OnTopPaddingChanged);
         VerticalMarginProperty.Changed.AddClassHandler<Layoutable>(OnAxisMarginChanged);
         HorizontalMarginProperty.Changed.AddClassHandler<Layoutable>(OnAxisMarginChanged);
     }
@@ -37,6 +42,10 @@ internal static class A2UiSpacing
     public static double GetUniformPadding(Control element) => element.GetValue(UniformPaddingProperty);
 
     public static void SetUniformPadding(Control element, double value) => element.SetValue(UniformPaddingProperty, value);
+
+    public static double GetTopPadding(Control element) => element.GetValue(TopPaddingProperty);
+
+    public static void SetTopPadding(Control element, double value) => element.SetValue(TopPaddingProperty, value);
 
     public static double GetVerticalMargin(Layoutable element) => element.GetValue(VerticalMarginProperty);
 
@@ -57,6 +66,24 @@ internal static class A2UiSpacing
                 break;
             case TemplatedControl templated:
                 ApplyThickness(templated, TemplatedControl.PaddingProperty, s_paddingHandleProperty, thickness);
+                break;
+        }
+    }
+
+    private static void OnTopPaddingChanged(Control control, AvaloniaPropertyChangedEventArgs args)
+    {
+        double value = args.GetNewValue<double>();
+        Thickness? thickness = double.IsNaN(value) ? null : new Thickness(0, value, 0, 0);
+        switch (control)
+        {
+            case Border border:
+                ApplyThickness(border, Decorator.PaddingProperty, s_paddingHandleProperty, thickness);
+                break;
+            case TemplatedControl templated:
+                ApplyThickness(templated, TemplatedControl.PaddingProperty, s_paddingHandleProperty, thickness);
+                break;
+            case ContentPresenter presenter:
+                ApplyThickness(presenter, ContentPresenter.PaddingProperty, s_paddingHandleProperty, thickness);
                 break;
         }
     }
