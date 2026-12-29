@@ -119,7 +119,7 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                 await page.EvaluateAsync("() => document.fonts.ready").ConfigureAwait(true);
                 await page.EvaluateAsync(
                     """
-                    () => {
+                    async () => {
                         for (const video of document.querySelectorAll('video')) {
                             video.pause();
                             video.removeAttribute('controls');
@@ -127,6 +127,17 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                             video.removeAttribute('src');
                             video.load();
                         }
+                        await Promise.all(
+                            Array.from(document.querySelectorAll('audio')).map((audio) => {
+                                if (audio.readyState >= 1) return Promise.resolve();
+                                return new Promise((resolve) => {
+                                    const done = () => resolve();
+                                    audio.addEventListener('loadedmetadata', done, { once: true });
+                                    audio.addEventListener('error', done, { once: true });
+                                    setTimeout(done, 2000);
+                                });
+                            })
+                        );
                     }
                     """
                 ).ConfigureAwait(true);

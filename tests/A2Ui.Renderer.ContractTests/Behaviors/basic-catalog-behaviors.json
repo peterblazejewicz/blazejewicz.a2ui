@@ -463,13 +463,13 @@
       ]
     },
     {
-      "scenarioId": "markdown-multiblock-strips-links-and-images",
+      "scenarioId": "markdown-multiblock-structure",
       "component": "Text",
       "upstreamCompatible": true,
       "messages": [
         { "version": "1.0", "createSurface": { "surfaceId": "bhv-md", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
         { "version": "1.0", "updateComponents": { "surfaceId": "bhv-md", "components": [
-          { "id": "root", "component": "Text", "variant": "body", "text": "# Release Notes\n\nUse `dotnet build` with [docs](https://evil.example/link) and ![img](https://evil.example/pic.png).\n\n- First item\n- Second item" }
+          { "id": "root", "component": "Text", "variant": "body", "text": "# Release Notes\n\nUse `dotnet build` to compile.\n\n- First item\n- Second item" }
         ] } }
       ],
       "steps": [],
@@ -477,7 +477,22 @@
         { "kind": "textVisible", "text": "Release Notes" },
         { "kind": "textVisible", "text": "dotnet build" },
         { "kind": "textVisible", "text": "First item" },
-        { "kind": "textVisible", "text": "Second item" },
+        { "kind": "textVisible", "text": "Second item" }
+      ]
+    },
+    {
+      "scenarioId": "markdown-strips-links-and-images",
+      "component": "Text",
+      "upstreamCompatible": false,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-md-safe", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-md-safe", "components": [
+          { "id": "root", "component": "Text", "variant": "body", "text": "Check [docs](https://evil.example/link) and ![img](https://evil.example/pic.png)." }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "textVisible", "text": "docs" },
         { "kind": "textAbsent", "text": "https://evil.example" }
       ]
     },

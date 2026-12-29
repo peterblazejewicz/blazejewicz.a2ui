@@ -82,6 +82,13 @@ function startStaticServer(routes, { headersFn = null, customHandler = null, spa
         }
       }
 
+      if (target && fs.existsSync(target) && fs.statSync(target).isDirectory()) {
+        const dirIndex = path.join(target, "index.html");
+        if (fs.existsSync(dirIndex)) {
+          target = dirIndex;
+        }
+      }
+
       if (!target || !fs.existsSync(target) || fs.statSync(target).isDirectory()) {
         if (spaFallback) {
           const fallback = path.join(routes[0][1], "index.html");
@@ -126,9 +133,9 @@ function buildHostHtml(rendererUrl, targetOrigin) {
   const safeOriginJson = JSON.stringify(targetOrigin);
   return `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>A2UI Behavioral Parity Harness</title></head>
-<body>
-  <iframe id="host" src="${safeUrl}" width="1024" height="768"></iframe>
+<head>
+  <meta charset="utf-8">
+  <title>A2UI Behavioral Parity Harness</title>
   <script>
     const expectedOrigin = ${safeOriginJson};
     window.__a2uiEvents = [];
@@ -148,6 +155,9 @@ function buildHostHtml(rendererUrl, targetOrigin) {
       }
     };
   </script>
+</head>
+<body>
+  <iframe id="host" src="${safeUrl}" width="1024" height="768"></iframe>
 </body>
 </html>`;
 }
@@ -208,7 +218,12 @@ async function executeBlindStep(frame, step) {
       break;
     }
     case "filterChoices":
-      await frame.getByRole("searchbox").first().fill(String(step.query), { timeout: 10000 });
+      await frame
+        .getByRole("searchbox")
+        .or(frame.getByLabel("Filter options"))
+        .or(frame.getByPlaceholder("Filter options..."))
+        .first()
+        .fill(String(step.query), { timeout: 10000 });
       break;
     case "selectChoices": {
       const targets = Array.isArray(step.labels) && step.labels.length > 0 ? step.labels : (step.values || []);
@@ -229,8 +244,12 @@ async function executeBlindStep(frame, step) {
       break;
     }
     case "setSlider": {
-      const slider = frame.getByRole("slider", { name: label }).first();
+      const slider = frame
+        .getByRole("slider", { name: label })
+        .or(frame.locator('input[type="range"]'))
+        .first();
       await slider.fill(String(step.numberValue), { timeout: 10000 });
+      await slider.dispatchEvent("input");
       await slider.dispatchEvent("change");
       break;
     }
@@ -252,7 +271,11 @@ async function executeBlindStep(frame, step) {
       break;
     }
     case "selectTab":
-      await frame.getByRole("tab", { name: label }).first().click({ timeout: 10000 });
+      await frame
+        .getByRole("tab", { name: label })
+        .or(frame.getByRole("button", { name: label }))
+        .first()
+        .click({ timeout: 10000 });
       break;
     case "closeModal":
       await frame.getByRole("button", { name: /close/i }).first().click({ timeout: 10000 });
@@ -323,6 +346,7 @@ async function runDomParityTarget(browser, harnessUrl, targetName, rendererOrigi
   });
 
   try {
+    await page.route("https://example.com/**", (route) => route.fulfill({ status: 204, body: "" }));
     await page.goto(harnessUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
     await waitForReady(page);
     const frameHandle = await page.locator("#host").elementHandle();
@@ -381,6 +405,7 @@ async function runAvaloniaHealthTarget(browser, harnessUrl, rendererOrigin) {
   });
 
   try {
+    await page.route("https://example.com/**", (route) => route.fulfill({ status: 204, body: "" }));
     await page.goto(harnessUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
     await waitForReady(page);
 
@@ -423,7 +448,18 @@ async function runAvaloniaHealthTarget(browser, harnessUrl, rendererOrigin) {
 }
 
 async function run() {
-  const composer = await startStaticServer([["/", composerDist]], { spaFallback: true });
+  const composer = await startStaticServer([["/", composerDist]], {
+    spaFallback: true,
+    customHandler: (_req, res, url) => {
+      if (url.pathname === "/harness/angular") {
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        res.end(buildHostHtml(`${globalThis.__composerOrigin}/samples/ng-basic-catalog/`, globalThis.__composerOrigin));
+        return true;
+      }
+      return false;
+    }
+  });
+  globalThis.__composerOrigin = composer.origin;
   const hostServer = await startStaticServer(
     [
       ["/a2ui/blazor/", blazorRoot],
@@ -440,11 +476,6 @@ async function run() {
         return {};
       },
       customHandler: (_req, res, url) => {
-        if (url.pathname === "/harness/angular") {
-          res.setHeader("Content-Type", "text/html; charset=utf-8");
-          res.end(buildHostHtml(`${composer.origin}/`, composer.origin));
-          return true;
-        }
         if (url.pathname === "/harness/blazor") {
           res.setHeader("Content-Type", "text/html; charset=utf-8");
           res.end(buildHostHtml(`${globalThis.__parityOrigin}/a2ui/blazor/`, globalThis.__parityOrigin));
@@ -464,7 +495,7 @@ async function run() {
   const browser = await chromium.launch({ headless: true });
   try {
     const failures = [
-      ...(await runDomParityTarget(browser, `${hostServer.origin}/harness/angular`, "upstream-angular", composer.origin)),
+      ...(await runDomParityTarget(browser, `${composer.origin}/harness/angular`, "upstream-angular", composer.origin)),
       ...(await runDomParityTarget(browser, `${hostServer.origin}/harness/blazor`, "blazor-wasm", hostServer.origin)),
       ...(await runAvaloniaHealthTarget(browser, `${hostServer.origin}/harness/avalonia`, hostServer.origin))
     ];

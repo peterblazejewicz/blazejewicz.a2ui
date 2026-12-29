@@ -52,7 +52,7 @@ Pass `--root <repo-root>` to override repository root discovery (defaults to wal
 - **Typography stack:** Avalonia visual tests bundle `Inter` (`WithInterFont()`) for deterministic cross-OS rasterization, while Blazor inherits the browser's `Segoe UI` / `system-ui` stack.
 - **`Text.variant = "caption"`:** Renders upright in muted foreground (`color.fg.muted`) across both renderers.
 - **Emoji fonts:** `Blazejewicz.A2Ui.Avalonia` does not bundle emoji fonts; hosts requiring color emoji rendering supply their own system or bundled emoji font family.
-- **Upstream `@checks`:** Scenarios containing `@checks` are tagged `upstreamCompatible: false` until the pinned `a2ui-project/composer` snapshot supports them; they remain 100% enforced by Suite 2 (`Blazor ⇔ Avalonia`).
+- **Upstream `@checks` & Markdown image stripping:** Scenarios containing `@checks` and `markdown-strips-links-and-images` are tagged `upstreamCompatible: false` (pinned `a2ui-project/composer` at `00a78e4` does not yet evaluate `@checks` and renders Markdown `![img](...)` URLs as live `<img>` requests rather than stripping them); both remain 100% enforced by Suite 2 (`Blazor ⇔ Avalonia`).
 
 ---
 
