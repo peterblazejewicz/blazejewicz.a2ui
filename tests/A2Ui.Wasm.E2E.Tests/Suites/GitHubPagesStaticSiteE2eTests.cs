@@ -704,6 +704,24 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
             Assert.Skip("Blazor WASM publish output not found. Publish samples/A2Ui.Blazor.Composer.Host first.");
         }
 
+        string playgroundWwwroot = Path.Combine(repoRoot, "samples", "A2Ui.Blazor.Gallery.Client", "bin", "Release", "net10.0", "publish", "wwwroot");
+        if (!Directory.Exists(playgroundWwwroot))
+        {
+            Assert.Skip("Playground WASM publish output not found. Run tools/assemble-pages.{ps1,sh} or publish samples/A2Ui.Blazor.Gallery.Client first.");
+        }
+
+        string galleryAssembly = Path.Combine(repoRoot, "samples", "A2Ui.Blazor.Gallery", "bin", "Release", "net10.0", "A2Ui.Blazor.Gallery.dll");
+        if (!File.Exists(galleryAssembly))
+        {
+            Assert.Skip("A2Ui.Blazor.Gallery Release build output not found. Build samples/A2Ui.Blazor.Gallery in Release or run tools/assemble-pages.{ps1,sh} first.");
+        }
+
+        string composerIndex = Path.Combine(repoRoot, ".composer-src", "shell", "dist", "a2ui-composer-pages", "browser", "index.html");
+        if (!File.Exists(composerIndex))
+        {
+            Assert.Skip("Same-origin Composer bundle not found. Run tools/assemble-pages.ps1 -BuildComposer (or tools/assemble-pages.sh --build-composer) first, or set A2UI_PAGES_SITE_DIR.");
+        }
+
         string tempDir = Path.Combine(Path.GetTempPath(), "a2ui-pages-smoke-" + Guid.NewGuid().ToString("N"));
         ProcessStartInfo psi;
         if (OperatingSystem.IsWindows())

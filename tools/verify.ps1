@@ -76,7 +76,7 @@ try {
         Invoke-Step 'test Tier 3 WASM E2E' @(
             'test', 'tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj',
             '--configuration', 'Release', '--no-build',
-            '--', '--filter-trait', 'Category=E2E'
+            '--', '--filter-trait', 'Category=E2E', '--filter-not-trait', 'Layer=PagesStaticSite'
         )
     }
 

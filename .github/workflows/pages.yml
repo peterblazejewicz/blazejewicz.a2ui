@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -12,8 +13,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -22,25 +23,48 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect relevant path changes
+        id: changes
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! changed="$(git diff --name-only HEAD^1 HEAD 2>/dev/null)"; then
+            echo "run_pages=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if echo "$changed" | grep -qE '^(src|samples|tests|catalogs|site|tools)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|A2Ui\.Wasm\.slnx|\.nvmrc|\.github/workflows/pages\.yml)$'; then
+            echo "run_pages=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_pages=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Setup .NET SDK
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         uses: actions/setup-dotnet@v4
         with:
           global-json-file: global.json
 
       - name: Install wasm-tools-net10 workload
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         run: dotnet workload install wasm-tools-net10
 
       - name: Setup Node.js
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
 
       - name: Enable Corepack
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         run: corepack enable
 
       - name: Read Composer pin metadata
         id: pin
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -49,10 +73,12 @@ jobs:
 
       - name: Configure GitHub Pages
         id: pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
 
       - name: Resolve Pages base URL and path
         id: pages_url
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         env:
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
         shell: bash
@@ -78,6 +104,7 @@ jobs:
           echo "base_path=${base_path}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout pinned a2ui-project/composer
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         uses: actions/checkout@v4
         with:
           repository: a2ui-project/composer
@@ -86,6 +113,7 @@ jobs:
 
       - name: Cache Composer Pages build and Yarn store
         id: composer_cache
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         uses: actions/cache@v4
         with:
           path: |
@@ -94,7 +122,7 @@ jobs:
           key: composer-pages-v1-${{ runner.os }}-${{ steps.pin.outputs.commit }}-${{ steps.pages_url.outputs.base_path }}
 
       - name: Build same-origin Composer bundle
-        if: steps.composer_cache.outputs.cache-hit != 'true'
+        if: (github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true') && steps.composer_cache.outputs.cache-hit != 'true'
         working-directory: .composer-src
         shell: bash
         run: |
@@ -108,6 +136,7 @@ jobs:
 
       - name: Assemble static showcase bundle
         id: assemble
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -117,6 +146,7 @@ jobs:
             --composer-dist .composer-src/shell/dist/a2ui-composer-pages/browser
 
       - name: Cache Playwright browsers
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -125,24 +155,40 @@ jobs:
             playwright-${{ runner.os }}-
 
       - name: Build WASM E2E test project
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         run: dotnet build tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --tl:off
 
       - name: Install Playwright Chromium and OS dependencies
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         run: pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium --with-deps
 
       - name: Run plain-static-server smoke tests
+        if: github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true'
         env:
           A2UI_PAGES_SITE_DIR: ${{ github.workspace }}/_site
           A2UI_PAGES_BASE_URL: ${{ steps.pages_url.outputs.base_url }}
-        run: dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
+        run: dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite --output Detailed
+
+      - name: Print Pages static-site smoke test log on failure
+        if: failure() && (github.event_name != 'pull_request' || steps.changes.outputs.run_pages == 'true')
+        shell: bash
+        run: |
+          for log in tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/TestResults/*.log; do
+            if [[ -f "$log" ]]; then
+              echo "=== $log ==="
+              cat "$log"
+            fi
+          done
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
   deploy:
     name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:

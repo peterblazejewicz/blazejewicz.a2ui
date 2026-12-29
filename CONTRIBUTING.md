@@ -50,7 +50,7 @@ bash tools/verify.sh --e2e --visual --wasm
 3. Tier 0 + Tier 1 browser-free tests (`--filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8`)
 4. Optional Tier 2 Avalonia Skia visual tests (`-Visual` / `--visual`)
 5. Optional Tier 2 Blazor Playwright E2E tests (`-E2E` / `--e2e`)
-6. Optional `A2Ui.Wasm.slnx` format check, trimmed WASM Composer host publishes, and Tier 3 multi-origin Playwright E2E tests (`-Wasm` / `--wasm`, including `Layer=PagesStaticSite`)
+6. Optional `A2Ui.Wasm.slnx` format check, trimmed WASM Composer host publishes, and Tier 3 multi-origin Playwright E2E tests (`-Wasm` / `--wasm`, excluding `Layer=PagesStaticSite`; see `docs/composer-dx.md` for local Pages static-site assembly and `Layer=PagesStaticSite` smoke checks)
 
 Install Playwright Chromium once before running `-E2E` or `-Wasm` for the first time:
 
