@@ -402,6 +402,7 @@ $RECYCLE.BIN/
 # Local-only reference documents, assessments, and task plans
 /REVIEW.md
 /docs/assessment/
+/docs/ideas/
 /tasks/
 
 # Assembled static GitHub Pages showcase

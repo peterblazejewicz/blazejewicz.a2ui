@@ -33,8 +33,8 @@ description: "Task list for Human-Facing Documentation Overhaul"
 
 **Purpose**: Local ignore rule hygiene and baseline confirmation before making documentation or tooling edits.
 
-- [ ] T001 Add `/docs/ideas/` ignore rule in `.gitignore` consistent with `/docs/assessment/` and `/tasks/` (per `data-model.md` `ContributorAndReferenceArtifact.Path` and `ContributorAndReferenceArtifact.Key Validation / Constraints` for `.gitignore`)
-- [ ] T002 [P] Verify baseline build/test cleanliness and confirm zero modifications to read-only upstream trees (`specification/`, `catalogs/basic/v1/`, `conformance/`) and root `LICENSE`
+- [X] T001 Add `/docs/ideas/` ignore rule in `.gitignore` consistent with `/docs/assessment/` and `/tasks/` (per `data-model.md` `ContributorAndReferenceArtifact.Path` and `ContributorAndReferenceArtifact.Key Validation / Constraints` for `.gitignore`)
+- [X] T002 [P] Verify baseline build/test cleanliness and confirm zero modifications to read-only upstream trees (`specification/`, `catalogs/basic/v1/`, `conformance/`) and root `LICENSE`
 
 ---
 
@@ -44,13 +44,13 @@ description: "Task list for Human-Facing Documentation Overhaul"
 
 **CRITICAL**: No User Story 2 screenshot framing can begin until this phase is complete.
 
-- [ ] T003 Write failing unit tests first for `PngFramingEngine` and `Program.Main(["frame", ...])` (margin trimming, uniform padding, uniform-image fallback, `--max-width` downscaling, `--tolerance`, `--max-bytes` exit code `1`, invalid args exit code `2`) in `tests/A2Ui.Avalonia.VisualTests/VisualDiffTests.cs` per `contracts/visual-framing-cli.md`
-- [ ] T004 Widen `PngDiffEngine.DecodeNormalized` from `private static` to `internal static` in `tools/A2Ui.VisualDiff/PngDiffEngine.cs`
-- [ ] T005 Implement deterministic SkiaSharp framing engine in `tools/A2Ui.VisualDiff/PngFramingEngine.cs` implementing `data-model.md` (`PngFramingRequest.InputPath`, `PngFramingRequest.OutputPath`, `PngFramingRequest.Padding`, `PngFramingRequest.MaxWidth`, `PngFramingRequest.MaxBytes`, `PngFramingRequest.Tolerance`, `PngFramingResult.TrimX`, `PngFramingResult.TrimY`, `PngFramingResult.TrimWidth`, `PngFramingResult.TrimHeight`, `PngFramingResult.OutputWidth`, `PngFramingResult.OutputHeight`, `PngFramingResult.ByteSize`) per `contracts/visual-framing-cli.md`
-- [ ] T006 Add backward-compatible `frame` subcommand dispatch (`args[0] == "frame"`) and CLI option parsing/exit codes (`0`/`1`/`2`) in `tools/A2Ui.VisualDiff/Program.cs` per `data-model.md` (`PngFramingResult.Exit code`) and `contracts/visual-framing-cli.md`
-- [ ] T007 Verification gate (Setup + Foundational): `pwsh tools/verify.ps1 -Visual` (or `bash tools/verify.sh --visual`) passes with zero warnings and `VisualDiffTests` green
-- [ ] T008 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against `T001`–`T007`, `contracts/visual-framing-cli.md`, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/` or `tools/A2Ui.VisualDiff/`; fix blocking findings and re-run `T007`
-- [ ] T009 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only `.gitignore`, `tools/A2Ui.VisualDiff/PngDiffEngine.cs`, `tools/A2Ui.VisualDiff/PngFramingEngine.cs`, `tools/A2Ui.VisualDiff/Program.cs`, and `tests/A2Ui.Avalonia.VisualTests/VisualDiffTests.cs` by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T003 Write failing unit tests first for `PngFramingEngine` and `Program.Main(["frame", ...])` (margin trimming, uniform padding, uniform-image fallback, `--max-width` downscaling, `--tolerance`, `--max-bytes` exit code `1`, invalid args exit code `2`) in `tests/A2Ui.Avalonia.VisualTests/VisualDiffTests.cs` per `contracts/visual-framing-cli.md`
+- [X] T004 Widen `PngDiffEngine.DecodeNormalized` from `private static` to `internal static` in `tools/A2Ui.VisualDiff/PngDiffEngine.cs`
+- [X] T005 Implement deterministic SkiaSharp framing engine in `tools/A2Ui.VisualDiff/PngFramingEngine.cs` implementing `data-model.md` (`PngFramingRequest.InputPath`, `PngFramingRequest.OutputPath`, `PngFramingRequest.Padding`, `PngFramingRequest.MaxWidth`, `PngFramingRequest.MaxBytes`, `PngFramingRequest.Tolerance`, `PngFramingResult.TrimX`, `PngFramingResult.TrimY`, `PngFramingResult.TrimWidth`, `PngFramingResult.TrimHeight`, `PngFramingResult.OutputWidth`, `PngFramingResult.OutputHeight`, `PngFramingResult.ByteSize`) per `contracts/visual-framing-cli.md`
+- [X] T006 Add backward-compatible `frame` subcommand dispatch (`args[0] == "frame"`) and CLI option parsing/exit codes (`0`/`1`/`2`) in `tools/A2Ui.VisualDiff/Program.cs` per `data-model.md` (`PngFramingResult.Exit code`) and `contracts/visual-framing-cli.md`
+- [X] T007 Verification gate (Setup + Foundational): `pwsh tools/verify.ps1 -Visual` (or `bash tools/verify.sh --visual`) passes with zero warnings and `VisualDiffTests` green
+- [X] T008 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against `T001`–`T007`, `contracts/visual-framing-cli.md`, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/` or `tools/A2Ui.VisualDiff/`; fix blocking findings and re-run `T007`
+- [X] T009 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only `.gitignore`, `tools/A2Ui.VisualDiff/PngDiffEngine.cs`, `tools/A2Ui.VisualDiff/PngFramingEngine.cs`, `tools/A2Ui.VisualDiff/Program.cs`, and `tests/A2Ui.Avalonia.VisualTests/VisualDiffTests.cs` by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 **Checkpoint**: Setup and deterministic PNG framing CLI are verified, reviewed, and committed.
 

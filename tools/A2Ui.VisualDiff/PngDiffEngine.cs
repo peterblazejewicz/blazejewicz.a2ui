@@ -137,9 +137,19 @@ internal static class PngDiffEngine
         );
     }
 
-    private static SKBitmap DecodeNormalized(byte[] bytes)
+    internal static SKBitmap DecodeNormalized(byte[] bytes)
     {
-        using SKBitmap raw = SKBitmap.Decode(bytes)
+        SKBitmap? decoded;
+        try
+        {
+            decoded = SKBitmap.Decode(bytes);
+        }
+        catch (ArgumentNullException ex)
+        {
+            throw new InvalidOperationException("Failed to decode PNG image bytes.", ex);
+        }
+
+        using SKBitmap raw = decoded
             ?? throw new InvalidOperationException("Failed to decode PNG image bytes.");
         if (raw.ColorType == SKColorType.Rgba8888 && raw.AlphaType == SKAlphaType.Unpremul)
         {

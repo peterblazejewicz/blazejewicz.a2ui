@@ -242,12 +242,204 @@ public sealed class VisualDiffTests
         Assert.Equal(2, Program.Main(["--before", beforeDir, "--after", Path.Combine(temp.Path, "nope"), "--out", reportPath]));
     }
 
+    [Fact]
+    public void Frame_TrimsUniformMarginAndAppliesUniformPadding()
+    {
+        // Arrange
+        using var temp = new TempDir();
+        SKColor bg = new(245, 245, 245, 255);
+        SKColor fg = new(15, 108, 189, 255);
+        string input = WriteRectPng(temp.Path, "raw.png", 100, 80, bg, new SKRectI(20, 15, 60, 45), fg);
+        string output = Path.Combine(temp.Path, "out", "framed.png");
+
+        // Act
+        PngFramingResult result = PngFramingEngine.Frame(new PngFramingRequest(
+            InputPath: input,
+            OutputPath: output,
+            Padding: 10,
+            MaxWidth: 0,
+            MaxBytes: 153600,
+            Tolerance: 2
+        ));
+
+        // Assert
+        Assert.Equal(20, result.TrimX);
+        Assert.Equal(15, result.TrimY);
+        Assert.Equal(40, result.TrimWidth);
+        Assert.Equal(30, result.TrimHeight);
+        Assert.Equal(60, result.OutputWidth);
+        Assert.Equal(50, result.OutputHeight);
+        Assert.True(result.ByteSize > 0);
+        Assert.True(File.Exists(output));
+
+        using SKBitmap decoded = SKBitmap.Decode(output)!;
+        Assert.Equal(60, decoded.Width);
+        Assert.Equal(50, decoded.Height);
+        Assert.Equal(bg, decoded.GetPixel(0, 0));
+        Assert.Equal(bg, decoded.GetPixel(59, 49));
+        Assert.Equal(bg, decoded.GetPixel(9, 10));
+        Assert.Equal(fg, decoded.GetPixel(10, 10));
+        Assert.Equal(fg, decoded.GetPixel(49, 39));
+        Assert.Equal(bg, decoded.GetPixel(50, 39));
+    }
+
+    [Fact]
+    public void Frame_UniformImage_PreservesFullBoundsPlusPadding()
+    {
+        // Arrange
+        using var temp = new TempDir();
+        SKColor bg = new(28, 30, 34, 255);
+        string input = WriteSolidPng(temp.Path, "uniform.png", 32, 24, bg);
+        string output = Path.Combine(temp.Path, "uniform-out.png");
+
+        // Act
+        PngFramingResult result = PngFramingEngine.Frame(new PngFramingRequest(
+            InputPath: input,
+            OutputPath: output,
+            Padding: 8,
+            MaxWidth: 0,
+            MaxBytes: 153600,
+            Tolerance: 2
+        ));
+
+        // Assert
+        Assert.Equal(0, result.TrimX);
+        Assert.Equal(0, result.TrimY);
+        Assert.Equal(32, result.TrimWidth);
+        Assert.Equal(24, result.TrimHeight);
+        Assert.Equal(48, result.OutputWidth);
+        Assert.Equal(40, result.OutputHeight);
+    }
+
+    [Fact]
+    public void Frame_MaxWidth_DownscalesProportionallyAndDoesNotUpscale()
+    {
+        // Arrange
+        using var temp = new TempDir();
+        SKColor bg = SKColors.White;
+        SKColor fg = SKColors.DarkBlue;
+        string input = WriteRectPng(temp.Path, "wide.png", 200, 100, bg, new SKRectI(0, 0, 200, 100), fg);
+        string downscaledOut = Path.Combine(temp.Path, "down.png");
+        string unchangedOut = Path.Combine(temp.Path, "same.png");
+
+        // Act
+        PngFramingResult downscaled = PngFramingEngine.Frame(new PngFramingRequest(
+            InputPath: input,
+            OutputPath: downscaledOut,
+            Padding: 0,
+            MaxWidth: 100,
+            MaxBytes: 153600,
+            Tolerance: 2
+        ));
+        PngFramingResult unchanged = PngFramingEngine.Frame(new PngFramingRequest(
+            InputPath: input,
+            OutputPath: unchangedOut,
+            Padding: 0,
+            MaxWidth: 400,
+            MaxBytes: 153600,
+            Tolerance: 2
+        ));
+
+        // Assert
+        Assert.Equal(100, downscaled.OutputWidth);
+        Assert.Equal(50, downscaled.OutputHeight);
+        Assert.Equal(200, unchanged.OutputWidth);
+        Assert.Equal(100, unchanged.OutputHeight);
+    }
+
+    [Fact]
+    public void Frame_Tolerance_TreatsNearBackgroundNoiseAsMargin()
+    {
+        // Arrange
+        using var temp = new TempDir();
+        SKColor bg = new(100, 100, 100, 255);
+        SKColor noise = new(103, 100, 100, 255); // delta = 3
+        SKColor content = new(120, 100, 100, 255); // delta = 20
+        string input = WriteSolidPng(temp.Path, "noisy.png", 20, 20, bg, (2, 2, noise), (10, 10, content));
+        string looseOut = Path.Combine(temp.Path, "loose.png");
+        string tightOut = Path.Combine(temp.Path, "tight.png");
+
+        // Act
+        PngFramingResult loose = PngFramingEngine.Frame(new PngFramingRequest(input, looseOut, Padding: 0, MaxWidth: 0, MaxBytes: 153600, Tolerance: 3));
+        PngFramingResult tight = PngFramingEngine.Frame(new PngFramingRequest(input, tightOut, Padding: 0, MaxWidth: 0, MaxBytes: 153600, Tolerance: 2));
+
+        // Assert
+        Assert.Equal(10, loose.TrimX);
+        Assert.Equal(10, loose.TrimY);
+        Assert.Equal(1, loose.TrimWidth);
+        Assert.Equal(1, loose.TrimHeight);
+
+        Assert.Equal(2, tight.TrimX);
+        Assert.Equal(2, tight.TrimY);
+        Assert.Equal(9, tight.TrimWidth);
+        Assert.Equal(9, tight.TrimHeight);
+    }
+
+    [Fact]
+    public void ProgramMain_FrameSubcommand_EnforcesExitCodesAndMaxBytes()
+    {
+        // Arrange
+        using var temp = new TempDir();
+        string input = WriteRectPng(temp.Path, "src.png", 60, 40, SKColors.White, new SKRectI(10, 10, 50, 30), SKColors.Navy);
+        string okOut = Path.Combine(temp.Path, "ok.png");
+        string tinyBudgetOut = Path.Combine(temp.Path, "over.png");
+        string badPng = Path.Combine(temp.Path, "bad.png");
+        File.WriteAllText(badPng, "not a png");
+
+        // Act & Assert — valid frame returns 0 and writes output
+        Assert.Equal(0, Program.Main(["frame", "--input", input, "--output", okOut, "--padding", "4", "--max-width", "100", "--max-bytes", "153600", "--tolerance", "2"]));
+        Assert.True(File.Exists(okOut));
+
+        // Act & Assert — exceeding --max-bytes still writes output and returns 1
+        Assert.Equal(1, Program.Main(["frame", "--input", input, "--output", tinyBudgetOut, "--max-bytes", "10"]));
+        Assert.True(File.Exists(tinyBudgetOut));
+
+        // Act & Assert — invalid args, missing input, and corrupted PNG return 2
+        Assert.Equal(2, Program.Main(["frame"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input]));
+        Assert.Equal(2, Program.Main(["frame", "--output", okOut]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--unknown"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--padding", "-1"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--padding", "abc"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--max-width", "-5"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--max-bytes", "0"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--tolerance", "256"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", input, "--output", okOut, "--tolerance", "-1"]));
+        Assert.Equal(2, Program.Main(["frame", "--input", Path.Combine(temp.Path, "missing.png"), "--output", okOut]));
+        Assert.Equal(2, Program.Main(["frame", "--input", badPng, "--output", okOut]));
+    }
+
     private static SKBitmap DecodeDataUri(string dataUri)
     {
         const string Prefix = "data:image/png;base64,";
         Assert.StartsWith(Prefix, dataUri, StringComparison.Ordinal);
         byte[] bytes = Convert.FromBase64String(dataUri[Prefix.Length..]);
         return SKBitmap.Decode(bytes) ?? throw new InvalidOperationException("Failed to decode heatmap PNG.");
+    }
+
+    private static string WriteRectPng(
+        string directory,
+        string fileName,
+        int width,
+        int height,
+        SKColor background,
+        SKRectI rect,
+        SKColor fill
+    )
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        bitmap.Erase(background);
+        using var canvas = new SKCanvas(bitmap);
+        using var paint = new SKPaint { Color = fill, Style = SKPaintStyle.Fill, IsAntialias = false };
+        canvas.DrawRect(rect, paint);
+        canvas.Flush();
+
+        using SKImage image = SKImage.FromBitmap(bitmap);
+        using SKData data = image.Encode(SKEncodedImageFormat.Png, 100);
+        string fullPath = Path.Combine(directory, fileName);
+        using FileStream fs = File.Create(fullPath);
+        data.SaveTo(fs);
+        return fullPath;
     }
 
     private static string WriteSolidPng(
