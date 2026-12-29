@@ -36,7 +36,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
     * `AgUi.Protocol/` (`Blazejewicz.AgUi.Protocol`): Streaming SSE parser (`SseEventParser`) and tool-call accumulator (`ToolCallArgsAccumulator`) built on `AGUI.Abstractions` (`1.0.1`) (`net10.0`).
     * `A2Ui.AgUi/` (`Blazejewicz.A2Ui.AgUi`): Framework-agnostic AG-UI event bridge (`AgentEventBridge`, `AgentEventBridgeOptions`, `AddA2UiAgUi`) parameterized by `IUiDispatcher` (`net10.0`).
     * `A2Ui.Avalonia/` (`Blazejewicz.A2Ui.Avalonia`): Native Avalonia `12.2.2` renderer over `A2Ui.Core.Rendering` with 18 Basic Catalog controls (`CatalogRegistry`, `Controls/A2UiSurface.cs`, `AvaloniaUiDispatcher`, `AvaloniaUrlLauncher`), compiled `A2UiDefaultStyles`, platform-safe `IA2UiImageLoader` (`HttpA2UiImageLoader`), render-time version scoping, media URL security filtering, and `AutomationId` node markers (`net10.0`; no `AgUi.Protocol` dependency).
-    * `A2Ui.Blazor/` (`Blazejewicz.A2Ui.Blazor`): ASP.NET Core Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`, `net10.0`) over `A2Ui.Core.Rendering` with 18 Basic Catalog `v1` controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), standalone CSP-safe ES module (`wwwroot/js/a2ui-interop.js` for `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight`), opt-in `@layer a2ui` stylesheet, and scoped `AddA2UiBlazor()` DI (no `AgUi.Protocol` dependency).
+    * `A2Ui.Blazor/` (`Blazejewicz.A2Ui.Blazor`): ASP.NET Core Blazor Razor Class Library (`Microsoft.NET.Sdk.Razor`, `net10.0`) over `A2Ui.Core.Rendering` with 18 Basic Catalog `v1` controls, pure-C# `MarkdownSubsetRenderer` (zero `MarkupString`), standalone CSP-safe ES module (`wwwroot/js/a2ui-interop.js` for `<dialog>`, `openUrl`, and CSSOM `data-a2ui-weight`), opt-in `@layer a2ui.base, a2ui.composer;` stylesheet, and scoped `AddA2UiBlazor()` DI (no `AgUi.Protocol` dependency).
   * Preview A2UI Composer bridge packages (3 packages, `0.2.0-preview.1`, outside `lock-step:a2ui`):
     * `A2Ui.Composer/` (`Blazejewicz.A2Ui.Composer`): Iframe bridge contract, `ComposerBridgeSession`, `A2UiComposerOptions`, and origin-checked JS transport (`Js/a2ui-composer-bridge.js`) (`net10.0`).
     * `A2Ui.Composer.Blazor/` (`Blazejewicz.A2Ui.Composer.Blazor`): Blazor `IJSRuntime` transport and `<A2UiComposerHost>` component (`net10.0`).
@@ -50,7 +50,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
   * `A2Ui.Blazor.Tests/`: bUnit component, security, DI, reactivity, telemetry, and shared contract tests (`net10.0`).
   * `A2Ui.Composer.Tests/`: Unit, bUnit, and headless Avalonia tests for the Composer bridge packages (`net10.0`).
   * `A2Ui.Blazor.E2E.Tests/`: Tier 2 real-browser Playwright + AxeCore E2E tests (`net10.0`, `[Trait("Category", "E2E")]`).
-  * `A2Ui.Wasm.E2E.Tests/`: Multi-origin Playwright E2E tests for trimmed standalone WASM Composer hosts (`net10.0`, in `A2Ui.Wasm.slnx`, `[Trait("Category", "E2E")]`).
+  * `A2Ui.Wasm.E2E.Tests/`: Multi-origin Playwright E2E tests for trimmed standalone WASM Composer hosts and assembled GitHub Pages static-site smoke checks (`Layer=PagesStaticSite`) (`net10.0`, in `A2Ui.Wasm.slnx`, `[Trait("Category", "E2E")]`).
   * `A2Ui.Renderer.ContractTests/`: Shared non-test library (`IsTestProject=false`) holding cross-renderer contract and upstream E2E test suites (`net10.0`).
   * `A2Ui.TestHelpers/`: Shared non-test library (`IsTestProject=false`) providing `TestLoggerProvider` and `TestActivityListener` capture utilities (`net10.0`).
 * `samples/`: Desktop and web sample applications.
@@ -66,8 +66,11 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 * `tools/A2Ui.VisualDiff/` & `tools/visual-diff.{ps1,sh}`: Pure `.NET` SkiaSharp PNG pixel-diff CLI, self-contained HTML report generator, and warm-worktree cached before/after visual diff wrapper scripts (`.visual-cache/`).
 * `tools/pack.sh` & `tools/pack.ps1`: Lockstep NuGet packaging scripts for the `lock-step:a2ui` train supporting committed (`<VersionPrefix>-dev.<count>.g<sha7>`) and local inner-loop (`--local` / `-Local`, `<VersionPrefix>-local.<count>.g<sha7>.<ms>`) pack modes.
 * `tools/verify.ps1` & `tools/verify.sh`: Single-command verification gates running format verification, Release build, and Tier 0/1 tests (with optional `-E2E`/`--e2e`, `-Visual`/`--visual`, and `-Wasm`/`--wasm` flags).
+* `tools/composer-dev.mjs`, `tools/assemble-pages.{ps1,sh}`, `tools/verify-real-composer.mjs`, & `tools/verify-behavioral-parity.mjs`: Local single-origin A2UI Composer dev proxy, static GitHub Pages showcase assembler, and Layer 4 Composer/behavioral parity runners.
+* `tokens/`: Canonical W3C DTCG `2025.10` semantic design tokens (`fluent2.tokens.json`, `composer.tokens.json`).
+* `site/`: Static GitHub Pages showcase landing page (`site/index.html`, `site/css/site.css`).
 * `.githooks/pre-commit`: Opt-in staged-copy check blocking commits when a staged build input also has unstaged working-tree edits (enable per clone via `git config core.hooksPath .githooks`).
-* `README.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Architecture overview, changelog, observability reference, and guides (`docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`).
+* `README.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Project front door, changelog, observability reference, and guides (`docs/getting-started.md`, `docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`).
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
 * `catalogs/basic/v1/`: v1.0 Basic Catalog specification and golden example payloads.
 * `conformance/`: Upstream conformance schema and test suites (`core/`, `e2e/`, `adapter/markdown_subset.yaml`).
@@ -132,6 +135,15 @@ dotnet run --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj --co
 * Manual `RenderTreeBuilder` sequence numbers must be compile-time literals scoped with `OpenRegion`/`CloseRegion` (never `sequence++`, per Microsoft Blazor `ASP0006`).
 * Blazor `[Inject]` ignores C# nullable annotations (`?`); keep `@inject` for required services only and resolve optional services through `IServiceProvider.GetService<T>()`.
 * Maintain strict CSP (`style-src 'self'` without `'unsafe-inline'`): zero `MarkupString` and zero inline `style="..."` attributes; apply dynamic numeric styles (such as `data-a2ui-weight`) via CSSOM in `a2ui-interop.js`.
+
+### Human-facing documentation standards
+
+Follow `.specify/memory/constitution.md` ("Human-facing documentation and communication"):
+
+* **No decorative emojis** in owned human-facing docs, `site/index.html`, `.github/` templates, or source/XML comments (standard technical/typographic Unicode, author diacritics, upstream trees, and test string literals are excluded).
+* **Audience separation:** Keep root `README.md` concise and consumer-first; place contributor setup, tool tables, and verification workflows in `CONTRIBUTING.md`, and deep architecture/reference tables in `docs/`.
+* **NuGet README hygiene:** Keep the `<PackageReadmeFile>` source (`src/PackageReadme.md`) valid CommonMark for NuGet.org (zero Mermaid diagrams, zero raw HTML, zero relative links or relative images; absolute GitHub or trusted-host URLs only).
+* **Reproducibility, freshness, and real visuals:** State complete prerequisites (CSS, host themes, render modes, explicit shell versions), keep package versions and `https://github.com/a2ui-project/a2ui` URLs synchronized with build truth, verify relative Markdown links resolve, and use only curated, deterministically captured showcase PNGs (`<= 4` PNGs, `<= 150 KiB` each under `site/images/`).
 
 ## 6. Spec-Driven Development (SpecKit)
 
