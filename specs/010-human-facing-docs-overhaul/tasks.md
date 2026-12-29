@@ -177,12 +177,12 @@ description: "Task list for Human-Facing Documentation Overhaul"
 
 **Purpose**: Final `AGENTS.md` §3 sync, upstream immutability check, full `quickstart.md` validation, and complete multi-tier verification gate.
 
-- [ ] T056 Synchronize `AGENTS.md` §3 with newly created files (`CONTRIBUTING.md`, `docs/architecture.md`, `NOTICE`, `src/PackageReadme.md`, `site/images/`, `.github/` templates) and update `FunctionRegistryBuilder.RegisterExtendedHelpers()` to `FunctionRegistryExtensions.RegisterExtendedHelpers(FunctionRegistryBuilder)` per `data-model.md` (`ContributorAndReferenceArtifact.Path` and `ContributorAndReferenceArtifact.Key Validation / Constraints` for `AGENTS.md`) and `plan.md`
-- [ ] T057 Verify zero edits to read-only upstream trees (`specification/`, `catalogs/basic/v1/`, `conformance/`) and root `LICENSE` via `git diff -- specification/ catalogs/basic/v1/ conformance/ LICENSE`
-- [ ] T058 Execute all end-to-end validation scenarios in `specs/010-human-facing-docs-overhaul/quickstart.md` (including `tools/pack.ps1 -Local` + Composer `dotnet pack` `.nupkg` archive inspection and `tools/assemble-pages.{ps1,sh}` `_site/images/` check)
-- [ ] T059 Verification gate (Polish): `pwsh tools/verify.ps1 -E2E -Visual -Wasm` (or `bash tools/verify.sh --e2e --visual --wasm`) and `Layer=PagesStaticSite` pass with zero warnings across all tiers (`FR-018`, `SC-008`)
-- [ ] T060 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against `T056`–`T059`, `spec.md`, `plan.md`, and `.specify/memory/constitution.md`; fix blocking findings and re-run `T059`
-- [ ] T061 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only `AGENTS.md` (and any polish fixes from `T058`–`T060`) by explicit path, commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T056 Synchronize `AGENTS.md` §3 with newly created files (`CONTRIBUTING.md`, `docs/architecture.md`, `NOTICE`, `src/PackageReadme.md`, `site/images/`, `.github/` templates) and update `FunctionRegistryBuilder.RegisterExtendedHelpers()` to `FunctionRegistryExtensions.RegisterExtendedHelpers(FunctionRegistryBuilder)` per `data-model.md` (`ContributorAndReferenceArtifact.Path` and `ContributorAndReferenceArtifact.Key Validation / Constraints` for `AGENTS.md`) and `plan.md`
+- [X] T057 Verify zero edits to read-only upstream trees (`specification/`, `catalogs/basic/v1/`, `conformance/`) and root `LICENSE` via `git diff -- specification/ catalogs/basic/v1/ conformance/ LICENSE`
+- [X] T058 Execute all end-to-end validation scenarios in `specs/010-human-facing-docs-overhaul/quickstart.md` (including `tools/pack.ps1 -Local` + Composer `dotnet pack` `.nupkg` archive inspection and `tools/assemble-pages.{ps1,sh}` `_site/images/` check)
+- [X] T059 Verification gate (Polish): `pwsh tools/verify.ps1 -E2E -Visual -Wasm` (or `bash tools/verify.sh --e2e --visual --wasm`) and `Layer=PagesStaticSite` pass with zero warnings across all tiers (`FR-018`, `SC-008`)
+- [X] T060 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against `T056`–`T059`, `spec.md`, `plan.md`, and `.specify/memory/constitution.md`; fix blocking findings and re-run `T059`
+- [X] T061 Auto-commit (Polish): verify `git status --short` has no unrelated changes, stage only `AGENTS.md` (and any polish fixes from `T058`–`T060`) by explicit path, commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 ---
 
