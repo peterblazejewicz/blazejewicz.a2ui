@@ -204,6 +204,11 @@ public sealed class VideoCatalogEntry(
         return posterText is not null ? $"[Video: {urlText}, Poster: {posterText}]" : $"[Video: {urlText}]";
     }
 
+    private sealed class PosterLoadToken(string url)
+    {
+        public string Url { get; } = url;
+    }
+
     private void SyncPoster(StackPanel content, string? posterUrl, CancellationToken ct)
     {
         Image? existingPoster = content.Children.OfType<Image>().FirstOrDefault();
@@ -214,8 +219,8 @@ public sealed class VideoCatalogEntry(
         }
 
         if (
-            existingPoster is not null
-            && string.Equals(existingPoster.Tag as string, posterUrl, StringComparison.Ordinal)
+            existingPoster?.Tag is PosterLoadToken existingToken
+            && string.Equals(existingToken.Url, posterUrl, StringComparison.Ordinal)
         )
         {
             return;
@@ -228,20 +233,21 @@ public sealed class VideoCatalogEntry(
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
-        if (existingPoster is not null && !string.Equals(existingPoster.Tag as string, posterUrl, StringComparison.Ordinal))
+        if (existingPoster is not null)
         {
             (existingPoster.Source as Bitmap)?.Dispose();
             existingPoster.Source = null;
         }
 
-        posterImage.Tag = posterUrl;
+        var token = new PosterLoadToken(posterUrl);
+        posterImage.Tag = token;
 
         if (existingPoster is null)
         {
             content.Children.Insert(0, posterImage);
         }
 
-        _ = this.LoadPosterAsync(content, posterImage, posterUrl, safeUri, ct);
+        _ = this.LoadPosterAsync(content, posterImage, token, safeUri, ct);
     }
 
     private static void RemovePoster(StackPanel content, Image? posterImage)
@@ -257,7 +263,7 @@ public sealed class VideoCatalogEntry(
         content.Children.Remove(posterImage);
     }
 
-    private async Task LoadPosterAsync(StackPanel content, Image img, string url, Uri safeUri, CancellationToken ct)
+    private async Task LoadPosterAsync(StackPanel content, Image img, PosterLoadToken token, Uri safeUri, CancellationToken ct)
     {
         bool loaded = false;
         try
@@ -276,7 +282,7 @@ public sealed class VideoCatalogEntry(
 #pragma warning disable CA2007
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (ct.IsCancellationRequested || !string.Equals(img.Tag as string, url, StringComparison.Ordinal))
+                if (ct.IsCancellationRequested || !ReferenceEquals(img.Tag, token))
                 {
                     bitmap.Dispose();
                     return;
@@ -303,7 +309,7 @@ public sealed class VideoCatalogEntry(
 #pragma warning disable CA2007
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (string.Equals(img.Tag as string, url, StringComparison.Ordinal) && img.Source is null)
+                    if (ReferenceEquals(img.Tag, token) && img.Source is null)
                     {
                         RemovePoster(content, img);
                     }

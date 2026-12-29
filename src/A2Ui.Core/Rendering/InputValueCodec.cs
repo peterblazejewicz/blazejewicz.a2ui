@@ -6,7 +6,7 @@ namespace Blazejewicz.A2Ui.Core.Rendering;
 
 /// <summary>
 /// AOT-safe codec for encoding and decoding input control values to and from <see cref="JsonElement"/>
-/// using <see cref="A2UiJsonSerializerContext"/>.
+/// using <see cref="A2UiJsonSerializerContext"/>, and formatting input values for display.
 /// </summary>
 public static class InputValueCodec
 {
@@ -23,13 +23,14 @@ public static class InputValueCodec
 
     /// <summary>
     /// Formats a numeric slider value for display using the invariant culture, rounding finite values
-    /// to at most two fractional digits without trailing zeros and normalizing negative zero to <c>"0"</c>.
+    /// below <c>1e15</c> in magnitude to at most two fractional digits without trailing zeros,
+    /// normalizing negative zero to <c>"0"</c>, and using <c>"G"</c> notation otherwise.
     /// </summary>
     /// <param name="value">The numeric slider value to format.</param>
     /// <returns>The formatted display string.</returns>
     public static string FormatSliderValue(double value)
     {
-        if (!double.IsFinite(value))
+        if (!double.IsFinite(value) || Math.Abs(value) >= 1e15)
         {
             return value.ToString("G", CultureInfo.InvariantCulture);
         }

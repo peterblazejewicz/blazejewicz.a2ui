@@ -277,13 +277,22 @@ public sealed class MarkdownAndMediaParityTests
         Assert.True(entry.Update(card, compB, dm, ctx));
 
         tcsB.SetResult(bitmapB);
-        await Task.Yield();
-        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        await PumpUiUntilAsync(() => FindAll<Image>(card).FirstOrDefault()?.Source is not null).ConfigureAwait(true);
         Assert.Same(bitmapB, Assert.Single(FindAll<Image>(card)).Source);
 
         tcsA.SetResult(bitmapA);
-        await Task.Yield();
-        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        await PumpUiUntilAsync(() =>
+        {
+            try
+            {
+                bitmapA.Lock().Dispose();
+                return false;
+            }
+            catch (ObjectDisposedException)
+            {
+                return true;
+            }
+        }).ConfigureAwait(true);
         Assert.Same(bitmapB, Assert.Single(FindAll<Image>(card)).Source);
         Assert.Throws<ObjectDisposedException>(() => bitmapA.Lock());
     }
@@ -369,6 +378,73 @@ public sealed class MarkdownAndMediaParityTests
 
         Image poster = Assert.Single(FindAll<Image>(card));
         Assert.Same(retryBitmap, poster.Source);
+    }
+
+    [AvaloniaFact]
+    public async Task VideoCatalogEntry_RapidABAPosterUpdates_FailingFirstLoadDoesNotCancelRetryAsync()
+    {
+        var (dm, ctx) = Setup();
+        int callCount = 0;
+        var a1Tcs = new TaskCompletionSource<Bitmap?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var bTcs = new TaskCompletionSource<Bitmap?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var a2Tcs = new TaskCompletionSource<Bitmap?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loader = new DelegatingImageLoader((_, _, _) =>
+        {
+            callCount++;
+            return new ValueTask<Bitmap?>(callCount switch
+            {
+                1 => a1Tcs.Task,
+                2 => bTcs.Task,
+                _ => a2Tcs.Task,
+            });
+        });
+        var entry = new VideoCatalogEntry(imageLoader: loader);
+        var compA = new VideoComponent
+        {
+            Id = "vid_aba",
+            Url = DynamicValue.FromString("https://example.com/clip.mp4"),
+            PosterUrl = DynamicValue.FromString("https://example.com/a.png"),
+        };
+        var compB = new VideoComponent
+        {
+            Id = "vid_aba",
+            Url = compA.Url,
+            PosterUrl = DynamicValue.FromString("https://example.com/b.png"),
+        };
+
+        var card = Assert.IsType<Border>(entry.Create(compA, dm, ctx));
+        Assert.True(entry.Update(card, compB, dm, ctx));
+        Assert.True(entry.Update(card, compA, dm, ctx));
+        Assert.Equal(3, callCount);
+
+        // A stale failure from the first A load must not remove the Image owned by the second A load.
+        a1Tcs.SetResult(null);
+        await Task.Delay(25).ConfigureAwait(true);
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Single(FindAll<Image>(card));
+
+        using WriteableBitmap bitmapA2 = CreateTestBitmap();
+        a2Tcs.SetResult(bitmapA2);
+        await PumpUiUntilAsync(() => FindAll<Image>(card).FirstOrDefault()?.Source is not null).ConfigureAwait(true);
+        Assert.Same(bitmapA2, Assert.Single(FindAll<Image>(card)).Source);
+
+        // A late result from the intermediate B load must not overwrite A2 and must be disposed.
+        using WriteableBitmap bitmapB = CreateTestBitmap();
+        bTcs.SetResult(bitmapB);
+        await PumpUiUntilAsync(() =>
+        {
+            try
+            {
+                bitmapB.Lock().Dispose();
+                return false;
+            }
+            catch (ObjectDisposedException)
+            {
+                return true;
+            }
+        }).ConfigureAwait(true);
+        Assert.Same(bitmapA2, Assert.Single(FindAll<Image>(card)).Source);
+        Assert.Throws<ObjectDisposedException>(() => bitmapB.Lock());
     }
 
     private static async Task PumpUiUntilAsync(Func<bool> condition)

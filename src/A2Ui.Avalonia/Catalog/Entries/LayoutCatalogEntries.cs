@@ -383,8 +383,7 @@ internal static class LayoutHelper
     {
         bool isHorizontal = orientation == Orientation.Horizontal;
         if (
-            grid.Tag is not null
-            || !grid.Classes.Contains(isHorizontal ? "A2UiWeightedRow" : "A2UiWeightedColumn")
+            !grid.Classes.Contains(isHorizontal ? "A2UiWeightedRow" : "A2UiWeightedColumn")
             || !SequenceReferenceEqual(grid.Children, children)
         )
         {

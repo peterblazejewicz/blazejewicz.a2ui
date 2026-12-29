@@ -362,6 +362,10 @@ public sealed class MediaAndCodecTests
     [InlineData(-0.0, "0")]
     [InlineData(1234.56789, "1234.57")]
     [InlineData(1000.0, "1000")]
+    [InlineData(999_999_999_999_999d, "999999999999999")]
+    [InlineData(1e15, "1000000000000000")]
+    [InlineData(-1e15, "-1000000000000000")]
+    [InlineData(1e20, "1E+20")]
     [InlineData(double.NaN, "NaN")]
     [InlineData(double.PositiveInfinity, "Infinity")]
     public void InputValueCodec_FormatSliderValue_RoundsFiniteValuesConsistently(double value, string expected)

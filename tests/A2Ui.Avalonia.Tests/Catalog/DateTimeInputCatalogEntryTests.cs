@@ -116,7 +116,7 @@ public sealed class DateTimeInputCatalogEntryTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("not-a-time")]
-    public void Update_TimeOnly_NullOrEmpty_ClearsSelectedTime(string? clearedValue)
+    public void Update_TimeOnly_NullEmptyOrInvalid_ClearsSelectedTime(string? clearedValue)
     {
         var entry = new DateTimeInputCatalogEntry();
         var dm = new DataModel();
@@ -147,7 +147,7 @@ public sealed class DateTimeInputCatalogEntryTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("not-a-date")]
-    public void Update_DateAndTime_NullOrEmpty_ClearsBothPickers(string? clearedValue)
+    public void Update_DateAndTime_NullEmptyOrInvalid_ClearsBothPickers(string? clearedValue)
     {
         var entry = new DateTimeInputCatalogEntry();
         var dm = new DataModel();
