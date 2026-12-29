@@ -115,6 +115,7 @@ public sealed class DateTimeInputCatalogEntryTests
     [AvaloniaTheory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData("not-a-time")]
     public void Update_TimeOnly_NullOrEmpty_ClearsSelectedTime(string? clearedValue)
     {
         var entry = new DateTimeInputCatalogEntry();
@@ -145,6 +146,7 @@ public sealed class DateTimeInputCatalogEntryTests
     [AvaloniaTheory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData("not-a-date")]
     public void Update_DateAndTime_NullOrEmpty_ClearsBothPickers(string? clearedValue)
     {
         var entry = new DateTimeInputCatalogEntry();

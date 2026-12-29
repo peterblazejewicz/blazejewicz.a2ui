@@ -328,6 +328,65 @@ public sealed class MarkdownAndMediaParityTests
         Assert.Contains("[Video:", string.Join(" ", ExtractAllTexts(failCard)), StringComparison.Ordinal);
     }
 
+    [AvaloniaFact]
+    public async Task VideoCatalogEntry_PendingPosterLoad_SkipsDuplicateAndRetriesAfterFailureAsync()
+    {
+        var (dm, ctx) = Setup();
+        int callCount = 0;
+        var firstTcs = new TaskCompletionSource<Bitmap?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondTcs = new TaskCompletionSource<Bitmap?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var loader = new DelegatingImageLoader((_, _, _) =>
+        {
+            callCount++;
+            return new ValueTask<Bitmap?>(callCount == 1 ? firstTcs.Task : secondTcs.Task);
+        });
+        var entry = new VideoCatalogEntry(imageLoader: loader);
+        var comp = new VideoComponent
+        {
+            Id = "vid_dedup",
+            Url = DynamicValue.FromString("https://example.com/clip.mp4"),
+            PosterUrl = DynamicValue.FromString("https://example.com/poster.png"),
+        };
+
+        var card = Assert.IsType<Border>(entry.Create(comp, dm, ctx));
+        Assert.Equal(1, callCount);
+
+        // Updating with the same poster URL while the first load is still in flight must not start a duplicate load.
+        Assert.True(entry.Update(card, comp, dm, ctx));
+        Assert.Equal(1, callCount);
+
+        // Returning null removes the poster Image so a subsequent Update retries cleanly.
+        firstTcs.SetResult(null);
+        await PumpUiUntilAsync(() => FindAll<Image>(card).Count == 0).ConfigureAwait(true);
+        Assert.Empty(FindAll<Image>(card));
+
+        Assert.True(entry.Update(card, comp, dm, ctx));
+        Assert.Equal(2, callCount);
+
+        using WriteableBitmap retryBitmap = CreateTestBitmap();
+        secondTcs.SetResult(retryBitmap);
+        await PumpUiUntilAsync(() => FindAll<Image>(card).FirstOrDefault()?.Source is not null).ConfigureAwait(true);
+
+        Image poster = Assert.Single(FindAll<Image>(card));
+        Assert.Same(retryBitmap, poster.Source);
+    }
+
+    private static async Task PumpUiUntilAsync(Func<bool> condition)
+    {
+        for (int i = 0; i < 200 && !condition(); i++)
+        {
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(5).ConfigureAwait(true);
+        }
+
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
     private sealed class DelegatingImageLoader(Func<Uri, int, CancellationToken, ValueTask<Bitmap?>> handler) : IA2UiImageLoader
     {
         public List<Uri> RequestedUris { get; } = [];

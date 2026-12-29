@@ -249,6 +249,9 @@ public sealed class BlazorControlCompositionTests : BunitContext
 
         await cut.Find("input[type='range']").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "65" });
         Assert.Equal("65", cut.Find("output.a2ui-slider-value").TextContent.Trim());
+
+        await cut.Find("input[type='range']").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "1234.5678901234" });
+        Assert.Equal("1234.57", cut.Find("output.a2ui-slider-value").TextContent.Trim());
     }
 
     private static string CreateSurfaceEnvelope(string surfaceId) =>

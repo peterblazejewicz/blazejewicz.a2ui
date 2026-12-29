@@ -352,4 +352,20 @@ public sealed class MediaAndCodecTests
 
         Assert.Throws<ArgumentNullException>(() => InputValueCodec.EncodeStringArray(null!));
     }
+
+    [Theory]
+    [InlineData(0.485840707964602, "0.49")]
+    [InlineData(0.45, "0.45")]
+    [InlineData(65d, "65")]
+    [InlineData(1e-12, "0")]
+    [InlineData(-0.001, "0")]
+    [InlineData(-0.0, "0")]
+    [InlineData(1234.56789, "1234.57")]
+    [InlineData(1000.0, "1000")]
+    [InlineData(double.NaN, "NaN")]
+    [InlineData(double.PositiveInfinity, "Infinity")]
+    public void InputValueCodec_FormatSliderValue_RoundsFiniteValuesConsistently(double value, string expected)
+    {
+        Assert.Equal(expected, InputValueCodec.FormatSliderValue(value));
+    }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Surfaces;
 
@@ -18,6 +19,23 @@ public static class InputValueCodec
     public static JsonElement SerializeNumber(double value)
     {
         return DataModel.SerializeNumberToElement(value);
+    }
+
+    /// <summary>
+    /// Formats a numeric slider value for display using the invariant culture, rounding finite values
+    /// to at most two fractional digits without trailing zeros and normalizing negative zero to <c>"0"</c>.
+    /// </summary>
+    /// <param name="value">The numeric slider value to format.</param>
+    /// <returns>The formatted display string.</returns>
+    public static string FormatSliderValue(double value)
+    {
+        if (!double.IsFinite(value))
+        {
+            return value.ToString("G", CultureInfo.InvariantCulture);
+        }
+
+        double rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        return (rounded == 0 ? 0 : rounded).ToString("0.##", CultureInfo.InvariantCulture);
     }
 
     /// <summary>

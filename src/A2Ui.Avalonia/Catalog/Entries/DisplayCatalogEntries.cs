@@ -214,7 +214,7 @@ public sealed class VideoCatalogEntry(
         }
 
         if (
-            existingPoster?.Source is not null
+            existingPoster is not null
             && string.Equals(existingPoster.Tag as string, posterUrl, StringComparison.Ordinal)
         )
         {

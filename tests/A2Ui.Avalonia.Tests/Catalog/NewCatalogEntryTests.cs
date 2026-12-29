@@ -276,7 +276,7 @@ public sealed class NewCatalogEntryTests
     [InlineData(1e-12, "0")]
     [InlineData(-0.001, "0")]
     [InlineData(65d, "65")]
-    [InlineData(1234.567, "1234.567")]
+    [InlineData(1234.567, "1234.57")]
     public void SliderCatalogEntry_ValueReadout_FormatsFractionalValuesCleanly(double value, string expected)
     {
         var (dm, ctx) = Setup();

@@ -262,38 +262,17 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
             if (!datePicker.IsFocused && !timePicker.IsFocused && dateState?.IsNotifying != true)
             {
-                if (string.IsNullOrWhiteSpace(raw))
+                if (dateState is not null)
                 {
-                    if (dateState is not null)
-                    {
-                        dateState.IsUpdating = true;
-                    }
-
-                    try
-                    {
-                        datePicker.SelectedDate = null;
-                        timePicker.SelectedTime = null;
-                        if (dateState is not null)
-                        {
-                            dateState.LastSyncedDateTime = null;
-                        }
-                    }
-                    finally
-                    {
-                        if (dateState is not null)
-                        {
-                            dateState.IsUpdating = false;
-                        }
-                    }
+                    dateState.IsUpdating = true;
                 }
-                else if (DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto))
-                {
-                    if (dateState is not null)
-                    {
-                        dateState.IsUpdating = true;
-                    }
 
-                    try
+                try
+                {
+                    if (
+                        !string.IsNullOrWhiteSpace(raw)
+                        && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto)
+                    )
                     {
                         DateTime syncedDate = dto.DateTime.Date;
                         TimeSpan syncedTime = dto.DateTime.TimeOfDay;
@@ -304,12 +283,21 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                             dateState.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
                         }
                     }
-                    finally
+                    else
                     {
+                        datePicker.SelectedDate = null;
+                        timePicker.SelectedTime = null;
                         if (dateState is not null)
                         {
-                            dateState.IsUpdating = false;
+                            dateState.LastSyncedDateTime = null;
                         }
+                    }
+                }
+                finally
+                {
+                    if (dateState is not null)
+                    {
+                        dateState.IsUpdating = false;
                     }
                 }
             }
@@ -344,50 +332,28 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
             if (!tp.IsFocused && tpState?.IsNotifying != true)
             {
-                if (string.IsNullOrWhiteSpace(raw))
+                if (tpState is not null)
                 {
+                    tpState.IsUpdating = true;
+                }
+
+                try
+                {
+                    TimeSpan? syncedTime =
+                        !string.IsNullOrWhiteSpace(raw) && TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts)
+                            ? ts
+                            : null;
+                    tp.SelectedTime = syncedTime;
                     if (tpState is not null)
                     {
-                        tpState.IsUpdating = true;
-                    }
-
-                    try
-                    {
-                        tp.SelectedTime = null;
-                        if (tpState is not null)
-                        {
-                            tpState.LastSyncedTime = null;
-                        }
-                    }
-                    finally
-                    {
-                        if (tpState is not null)
-                        {
-                            tpState.IsUpdating = false;
-                        }
+                        tpState.LastSyncedTime = syncedTime;
                     }
                 }
-                else if (TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts))
+                finally
                 {
                     if (tpState is not null)
                     {
-                        tpState.IsUpdating = true;
-                    }
-
-                    try
-                    {
-                        tp.SelectedTime = ts;
-                        if (tpState is not null)
-                        {
-                            tpState.LastSyncedTime = ts;
-                        }
-                    }
-                    finally
-                    {
-                        if (tpState is not null)
-                        {
-                            tpState.IsUpdating = false;
-                        }
+                        tpState.IsUpdating = false;
                     }
                 }
             }
@@ -1348,7 +1314,7 @@ public sealed class SliderCatalogEntry : ICatalogEntry
 
         var valueReadout = new TextBlock
         {
-            Text = FormatValue(val),
+            Text = InputValueCodec.FormatSliderValue(val),
             Classes = { "SliderValue" },
             HorizontalAlignment = HorizontalAlignment.Right,
             VerticalAlignment = VerticalAlignment.Center,
@@ -1373,9 +1339,9 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         };
         ApplySliderRangeAndTicks(slider, typed, context);
         slider.Value = val;
-        valueReadout.Text = FormatValue(slider.Value);
+        valueReadout.Text = InputValueCodec.FormatSliderValue(slider.Value);
 
-        slider.ValueChanged += (_, args) => valueReadout.Text = FormatValue(args.NewValue);
+        slider.ValueChanged += (_, args) => valueReadout.Text = InputValueCodec.FormatSliderValue(args.NewValue);
 
         // Fire on thumb drag complete, not on every pixel move
         slider.AddHandler(
@@ -1462,7 +1428,7 @@ public sealed class SliderCatalogEntry : ICatalogEntry
 
                 if (state is not null)
                 {
-                    state.ValueReadout.Text = FormatValue(s.Value);
+                    state.ValueReadout.Text = InputValueCodec.FormatSliderValue(s.Value);
                 }
             }
             finally
@@ -1488,17 +1454,6 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         }
 
         return true;
-    }
-
-    private static string FormatValue(double value)
-    {
-        if (Math.Abs(value) < 1000)
-        {
-            double rounded = Math.Round(value, 2, MidpointRounding.AwayFromZero);
-            return (rounded == 0 ? 0 : rounded).ToString("0.##", CultureInfo.InvariantCulture);
-        }
-
-        return value.ToString("G", CultureInfo.InvariantCulture);
     }
 
     private static void UpdateHeaderLabel(Grid header, string? label)
