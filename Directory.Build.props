@@ -7,7 +7,7 @@
     <AnalysisLevel>latest</AnalysisLevel>
     <LangVersion>14</LangVersion>
     <Deterministic>true</Deterministic>
-    <VersionPrefix>0.7.0</VersionPrefix>
+    <VersionPrefix>0.8.0</VersionPrefix>
     <VersionSuffix>dev</VersionSuffix>
     <Authors>Piotr Błażejewicz (Peter Blazejewicz)</Authors>
     <Copyright>Copyright (c) Piotr Błażejewicz</Copyright>
