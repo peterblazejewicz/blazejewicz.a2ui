@@ -202,8 +202,14 @@ public sealed class ModalCatalogEntry : ICatalogEntry
                 PlacementTarget = triggerControl ?? container,
             };
 
-            // Close button positioned at the top-right of the popup content
-            var closeBtn = new Button { Content = "×", HorizontalAlignment = HorizontalAlignment.Right };
+            // Close button positioned tightly at the top-right of the popup content
+            var closeBtn = new Button
+            {
+                Content = "×",
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -8, -8, 0),
+            };
             closeBtn.Classes.Add("ModalClose");
 
             // Stack: close button above the rendered content

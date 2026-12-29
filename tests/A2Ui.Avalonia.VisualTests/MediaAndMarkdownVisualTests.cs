@@ -167,10 +167,13 @@ public sealed class MediaAndMarkdownVisualTests
                 $$$$"""
                 {"version":"1.0","updateComponents":{"surfaceId":"px-music","components":[
                   {"id":"root","component":"Card","child":"main_column"},
-                  {"id":"main_column","component":"Column","align":"center","children":["album_art","song_title","progress","controls"]},
+                  {"id":"main_column","component":"Column","align":"center","children":["album_art","song_title","progress","time_row","controls"]},
                   {"id":"album_art","component":"Image","url":"{{{{oversizedPng}}}}","fit":"cover","description":"Album art"},
                   {"id":"song_title","component":"Text","text":"Track Title"},
                   {"id":"progress","component":"Slider","min":0,"max":1,"value":0.45},
+                  {"id":"time_row","component":"Row","justify":"spaceBetween","children":["current_time","total_time"]},
+                  {"id":"current_time","component":"Text","text":"1:48","variant":"caption"},
+                  {"id":"total_time","component":"Text","text":"4:22","variant":"caption"},
                   {"id":"controls","component":"Row","justify":"center","children":["prev_btn","play_btn","next_btn"]},
                   {"id":"prev_btn","component":"Button","child":"prev_icon","action":{"event":{"name":"previous"}}},
                   {"id":"prev_icon","component":"Icon","name":"skipPrevious"},
@@ -204,6 +207,18 @@ public sealed class MediaAndMarkdownVisualTests
                 Assert.Equal(384d, albumArt.MaxWidth);
                 Assert.Equal(384d, albumArt.Bounds.Width, precision: 1);
 
+                Slider progressSlider = Assert.Single(DualHostThemePixelParityTests.FindAll<Slider>(surface));
+                Assert.True(progressSlider.Bounds.Width >= 200, $"Slider collapsed inside centered Column: width={progressSlider.Bounds.Width}");
+
+                List<TextBlock> captions = [.. DualHostThemePixelParityTests.FindAll<TextBlock>(surface).Where(tb => tb.Text is "1:48" or "4:22")];
+                Assert.Equal(2, captions.Count);
+                TextBlock currentTime = captions.Single(tb => tb.Text == "1:48");
+                TextBlock totalTime = captions.Single(tb => tb.Text == "4:22");
+                Point currentOrigin = currentTime.TranslatePoint(new Point(0, 0), window)!.Value;
+                Point totalOrigin = totalTime.TranslatePoint(new Point(0, 0), window)!.Value;
+                double timeGap = totalOrigin.X - (currentOrigin.X + currentTime.Bounds.Width);
+                Assert.True(timeGap >= 100, $"spaceBetween time_row collapsed inside centered Column: gap={timeGap}");
+
                 List<Button> playbackButtons = [.. DualHostThemePixelParityTests.FindAll<Button>(surface).Where(b => b.GetType() == typeof(Button))];
                 Assert.Equal(3, playbackButtons.Count);
                 foreach (Button button in playbackButtons)
@@ -215,6 +230,52 @@ public sealed class MediaAndMarkdownVisualTests
                         $"Playback button pushed outside 900px viewport (bottom={topLeft.Y + button.Bounds.Height})."
                     );
                 }
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TrackThumbnail_DefaultVariantWithCoverFit_DoesNotUpscaleSmallImage(bool useFluent2)
+    {
+        DualHostThemePixelParityTests.RunWithTheme(useFluent2, useComposer: true, isDark: false, (surface, sp) =>
+        {
+            string smallPng = CreateSolidPngDataUrl(50, 50);
+            var manager = new SurfaceManager();
+            manager.Process($$$"""{"version":"1.0","createSurface":{"surfaceId":"px-thumb","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""");
+            manager.Process(
+                $$$"""
+                {"version":"1.0","updateComponents":{"surfaceId":"px-thumb","components":[
+                  {"id":"root","component":"Row","align":"center","children":["thumb","title"]},
+                  {"id":"thumb","component":"Image","url":"{{{smallPng}}}","fit":"cover","description":"Track thumb"},
+                  {"id":"title","component":"Text","text":"Weightless"}
+                ]}}
+                """
+            );
+
+            surface.Surface = manager.GetSurface("px-thumb");
+            A2UiSurface.SetHostServices(surface, sp);
+
+            var window = new Window
+            {
+                Width = 760,
+                Height = 240,
+                RequestedThemeVariant = ThemeVariant.Light,
+                Content = surface,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            try
+            {
+                Image thumb = Assert.Single(DualHostThemePixelParityTests.FindAll<Image>(surface));
+                Assert.Equal(StretchDirection.DownOnly, thumb.StretchDirection);
+                Assert.True(thumb.Bounds.Width <= 52 && thumb.Bounds.Height <= 52, $"Expected 50x50 thumbnail not to upscale, got {thumb.Bounds.Width}x{thumb.Bounds.Height}.");
             }
             finally
             {

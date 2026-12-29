@@ -24,6 +24,13 @@ internal static class AvaloniaMarkdownHelper
     public static bool RequiresBlockContainer(MarkdownDocument document) =>
         document.Blocks.Count > 1 || (document.Blocks.Count == 1 && document.Blocks[0] is MarkdownBlock.List);
 
+    internal static string ResolveEffectiveVariantClass(MarkdownDocument document, string variantClass) =>
+        document.Blocks.Count == 1
+        && document.Blocks[0] is MarkdownBlock.Heading heading
+        && string.Equals(variantClass, "Body", StringComparison.Ordinal)
+            ? $"Heading{Math.Clamp(heading.Level, 1, 5)}"
+            : variantClass;
+
     /// <summary>
     /// Builds a single <see cref="TextBlock"/> or a stacked multi-block <see cref="StackPanel"/>
     /// for <paramref name="text"/>. Stores space-delimited semantic tags in <see cref="Control.Tag"/>.
@@ -39,7 +46,7 @@ internal static class AvaloniaMarkdownHelper
         {
             var tb = new TextBlock { TextWrapping = TextWrapping.Wrap };
             ApplyDocumentToTextBlock(tb, document, text, monospaceFont);
-            tb.Classes.Add(variantClass);
+            tb.Classes.Add(ResolveEffectiveVariantClass(document, variantClass));
             return tb;
         }
 

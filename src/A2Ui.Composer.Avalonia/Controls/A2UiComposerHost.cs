@@ -36,6 +36,8 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
     private readonly Dictionary<string, A2UiSurface> _surfaces = new(StringComparer.Ordinal);
     private Control? _highlightedTarget;
     private Surface? _highlightedSurface;
+    private int _lastReportedHeight;
+    private bool _isMeasuring;
     private bool _disposed;
 
     /// <summary>
@@ -63,6 +65,7 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
         this._session.RenderCompleted += this.OnRenderCompleted;
         this._session.ThemeChanged += this.OnThemeChanged;
         this._session.HighlightRequested += this.OnHighlightRequested;
+        this._surfacePanel.LayoutUpdated += this.OnSurfacePanelLayoutUpdated;
 
         this.SyncSurfaces();
     }
@@ -86,6 +89,7 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
         this._session.RenderCompleted -= this.OnRenderCompleted;
         this._session.ThemeChanged -= this.OnThemeChanged;
         this._session.HighlightRequested -= this.OnHighlightRequested;
+        this._surfacePanel.LayoutUpdated -= this.OnSurfacePanelLayoutUpdated;
 
         this.ClearHighlight();
 
@@ -371,6 +375,42 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
         }
     }
 
+    private void OnSurfacePanelLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (this._disposed || this._isMeasuring || this._surfaces.Count == 0)
+        {
+            return;
+        }
+
+        double totalHeight = 0;
+        int visibleCount = 0;
+        foreach (Control child in this._surfacePanel.Children)
+        {
+            if (!child.IsVisible)
+            {
+                continue;
+            }
+
+            totalHeight += child.DesiredSize.Height;
+            visibleCount++;
+        }
+
+        if (visibleCount > 1)
+        {
+            totalHeight += this._surfacePanel.Spacing * (visibleCount - 1);
+        }
+
+        int height = Math.Max(1, (int)Math.Ceiling(totalHeight));
+        if (Math.Abs(height - this._lastReportedHeight) < 2)
+        {
+            return;
+        }
+
+        this._lastReportedHeight = height;
+        int? width = this.Bounds.Width > 0 ? (int)Math.Ceiling(this.Bounds.Width) : null;
+        _ = this._session.ReportLayoutReadyAsync(height, width);
+    }
+
     private void MeasureAndReportResize()
     {
         if (this._disposed)
@@ -378,14 +418,26 @@ public sealed class A2UiComposerHost : UserControl, IDisposable
             return;
         }
 
-        this.SyncSurfaces();
-        // Flush ContentPresenter updates on same-surface replacement, then invalidate so Measure runs unconstrained vertically.
-        this.UpdateLayout();
-        double availableWidth = this.Bounds.Width > 0 ? this.Bounds.Width : double.PositiveInfinity;
-        this._surfacePanel.InvalidateMeasure();
-        this._surfacePanel.Measure(new Size(availableWidth, double.PositiveInfinity));
-        int height = Math.Max(1, (int)Math.Ceiling(this._surfacePanel.DesiredSize.Height));
-        int? width = this.Bounds.Width > 0 ? (int)Math.Ceiling(this.Bounds.Width) : null;
+        this._isMeasuring = true;
+        int height;
+        int? width;
+        try
+        {
+            this.SyncSurfaces();
+            // Flush ContentPresenter updates on same-surface replacement, then invalidate so Measure runs unconstrained vertically.
+            this.UpdateLayout();
+            double availableWidth = this.Bounds.Width > 0 ? this.Bounds.Width : double.PositiveInfinity;
+            this._surfacePanel.InvalidateMeasure();
+            this._surfacePanel.Measure(new Size(availableWidth, double.PositiveInfinity));
+            height = Math.Max(1, (int)Math.Ceiling(this._surfacePanel.DesiredSize.Height));
+            this._lastReportedHeight = height;
+            width = this.Bounds.Width > 0 ? (int)Math.Ceiling(this.Bounds.Width) : null;
+        }
+        finally
+        {
+            this._isMeasuring = false;
+        }
+
         _ = this._session.ReportLayoutReadyAsync(height, width);
     }
 

@@ -83,7 +83,7 @@
   <CornerRadius x:Key="A2UiRadiusButton">4</CornerRadius>
   <CornerRadius x:Key="A2UiRadiusInput">4</CornerRadius>
   <CornerRadius x:Key="A2UiRadiusModal">8</CornerRadius>
-  <CornerRadius x:Key="A2UiRadiusPill">999</CornerRadius>
+  <CornerRadius x:Key="A2UiRadiusPill">18</CornerRadius>
   <Thickness x:Key="A2UiStrokeWidth">1</Thickness>
   <Thickness x:Key="A2UiStrokeWidthCard">1</Thickness>
   <Thickness x:Key="A2UiStrokeWidthCardNested">1</Thickness>

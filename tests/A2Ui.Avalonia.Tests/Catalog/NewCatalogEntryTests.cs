@@ -270,6 +270,30 @@ public sealed class NewCatalogEntryTests
         Assert.Equal("125", readout.Text);
     }
 
+    [AvaloniaTheory]
+    [InlineData(0.485840707964602, "0.49")]
+    [InlineData(0.45, "0.45")]
+    [InlineData(65d, "65")]
+    [InlineData(1234.567, "1234.567")]
+    public void SliderCatalogEntry_ValueReadout_FormatsFractionalValuesCleanly(double value, string expected)
+    {
+        var (dm, ctx) = Setup();
+        var entry = new SliderCatalogEntry();
+        var c = new SliderComponent
+        {
+            Id = "s_fmt",
+            Label = DynamicValue.FromString("Progress"),
+            Value = DynamicValue.FromNumber(value),
+            Min = DynamicValue.FromNumber(0),
+            Max = DynamicValue.FromNumber(2000),
+        };
+
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(c, dm, ctx));
+        var header = Assert.IsType<Grid>(wrapper.Children[0]);
+        var readout = header.Children.OfType<TextBlock>().Single(tb => tb.Classes.Contains("SliderValue"));
+        Assert.Equal(expected, readout.Text);
+    }
+
     // ── Image description ─────────────────────────────────────────────────
 
     [AvaloniaFact]

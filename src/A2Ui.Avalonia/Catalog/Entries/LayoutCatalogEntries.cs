@@ -596,6 +596,11 @@ internal static class LayoutHelper
             {
                 child.VerticalAlignment = MapCrossAxisV(align);
             }
+            else if (child is Grid or Slider || (child is StackPanel panel && CheckHelper.FindInner<Slider>(panel) is not null))
+            {
+                // Keep space-distributed grids and slider fields full width inside aligned columns.
+                child.HorizontalAlignment = HorizontalAlignment.Stretch;
+            }
             else
             {
                 child.HorizontalAlignment = MapCrossAxisH(align);

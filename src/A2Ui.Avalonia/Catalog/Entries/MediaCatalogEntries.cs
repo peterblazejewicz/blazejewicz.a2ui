@@ -153,6 +153,11 @@ public sealed class ImageCatalogEntry : ICatalogEntry
             _ when normalizedVariant is "avatar" or "header" => Stretch.UniformToFill,
             _ => Stretch.Uniform,
         };
+
+        // Keep feature variants from upscaling small natural thumbnails beyond their source size.
+        img.StretchDirection = normalizedVariant is "icon" or "avatar" or "header"
+            ? StretchDirection.Both
+            : StretchDirection.DownOnly;
     }
 
     private static void ApplyDescription(Image img, ImageComponent typed, IRenderContext context)

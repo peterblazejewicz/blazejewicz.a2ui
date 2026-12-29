@@ -579,4 +579,61 @@ public sealed class ComposerHostIntegrationTests
             }
         }
     }
+
+    [AvaloniaFact]
+    public async Task AvaloniaComposerHost_AsyncContentGrowth_EmitsFollowUpResizeReportAsync()
+    {
+        var transport = new FakeComposerTransport();
+        await using (transport.ConfigureAwait(true))
+        {
+            var services = new ServiceCollection();
+            services.AddA2UiComposerAvalonia(options => options.AllowedOrigins.Add("https://a2ui-project.github.io"));
+            services.AddSingleton<IComposerBridgeTransport>(transport);
+            ServiceProvider sp = services.BuildServiceProvider();
+            await using (sp.ConfigureAwait(true))
+            {
+                ComposerBridgeSession session = sp.GetRequiredService<ComposerBridgeSession>();
+                using var host = new Avalonia.A2UiComposerHost(session, sp);
+                var window = new Window { Width = 760, Height = 260, Content = host };
+                window.Show();
+                try
+                {
+                    window.UpdateLayout();
+                    await host.StartAsync(Xunit.TestContext.Current.CancellationToken).ConfigureAwait(true);
+                    await transport.SimulateInboundAsync(
+                        $$"""
+                        {
+                          "type": "RENDER_A2UI",
+                          "renderId": "r-grow",
+                          "payload": [
+                            {"version":"1.0","createSurface":{"surfaceId":"grow1","catalogId":"{{BasicV10CatalogId}}"} },
+                            {"version":"1.0","updateComponents":{"surfaceId":"grow1","components":[
+                              {"id":"root","component":"Column","children":["hdr"]},
+                              {"id":"hdr","component":"Text","text":"Initial"}
+                            ]} }
+                          ]
+                        }
+                        """
+                    ).ConfigureAwait(true);
+                    window.UpdateLayout();
+                    global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    int initialHeight = transport.ResizeReports[^1].Height!.Value;
+                    int reportsBefore = transport.ResizeReports.Count;
+
+                    // Simulate async content (such as a decoded image) growing surface height past the short window viewport.
+                    var surfacePanel = Assert.IsType<StackPanel>(host.Content);
+                    surfacePanel.Children.Add(new Border { Height = 360 });
+                    window.UpdateLayout();
+                    global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+
+                    Assert.True(transport.ResizeReports.Count > reportsBefore, "Expected follow-up SURFACE_RESIZE after content growth.");
+                    Assert.True(transport.ResizeReports[^1].Height!.Value >= initialHeight + 300);
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        }
+    }
 }

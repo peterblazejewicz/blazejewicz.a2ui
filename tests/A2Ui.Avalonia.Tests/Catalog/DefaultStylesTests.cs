@@ -928,4 +928,24 @@ public sealed class DefaultStylesTests
             window.Close();
         }
     }
+
+    [AvaloniaFact]
+    public void ChoicePickerChip_UsesStadiumCornerRadiusCap()
+    {
+        var chip = new global::Avalonia.Controls.Primitives.ToggleButton { Content = "Sunset Terrace", Classes = { "chip" } };
+        var surface = new A2UiSurface { Content = chip };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        try
+        {
+            Assert.Equal(new CornerRadius(18), chip.CornerRadius);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
 }

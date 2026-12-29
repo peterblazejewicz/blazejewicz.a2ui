@@ -257,6 +257,8 @@ public sealed class DesignTokenTests
         Assert.Contains($"<SolidColorBrush x:Key=\"A2UiColorOverlayBackdropBrush\" Color=\"{FormatBrush("color.overlay.backdrop", dark: true)}\" />", avaloniaTokens[darkStart..], StringComparison.Ordinal);
         Assert.Contains($"<x:Double x:Key=\"A2UiFontSize2Xl\">{FormatDip(tokens.GetDimensionPx("font.size.2xl"))}</x:Double>", avaloniaTokens, StringComparison.Ordinal);
         Assert.Contains($"<CornerRadius x:Key=\"A2UiRadiusCard\">{FormatDip(tokens.GetDimensionPx("radius.card"))}</CornerRadius>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains("<CornerRadius x:Key=\"A2UiRadiusPill\">18</CornerRadius>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-radius-pill: 999px;", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains($"<Thickness x:Key=\"A2UiStrokeWidthCard\">{FormatDip(tokens.GetDimensionPx("stroke.width-card"))}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
         Assert.Contains($"<Thickness x:Key=\"A2UiControlCardPadding\">{FormatDip(tokens.GetDimensionPx("control.card.padding"))}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
         Assert.Contains($"<Thickness x:Key=\"A2UiControlButtonPadding\">{FormatThicknessPair("control.button.padding-x", "control.button.padding-y")}</Thickness>", avaloniaTokens, StringComparison.Ordinal);

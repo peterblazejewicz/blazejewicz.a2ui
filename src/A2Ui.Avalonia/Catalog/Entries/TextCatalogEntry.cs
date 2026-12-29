@@ -53,7 +53,7 @@ public sealed class TextCatalogEntry(A2UiAvaloniaOptions? options = null) : ICat
 
         AvaloniaMarkdownHelper.ApplyDocumentToTextBlock(tb, document, rawText, this._monoFont);
         tb.Classes.Clear();
-        tb.Classes.Add(variantClass);
+        tb.Classes.Add(AvaloniaMarkdownHelper.ResolveEffectiveVariantClass(document, variantClass));
         return true;
     }
 

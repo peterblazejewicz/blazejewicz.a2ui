@@ -178,6 +178,9 @@ public sealed class DualHostThemePixelParityTests
 
                 TabItem selectedTab = FindAll<TabItem>(surface).First(t => t.IsSelected);
                 Assert.Equal(expectedBrandText, Assert.IsType<SolidColorBrush>(selectedTab.Foreground).Color);
+                Control? selectedPipe = selectedTab.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "PART_SelectedPipe");
+                Assert.NotNull(selectedPipe);
+                Assert.Equal(global::Avalonia.Layout.HorizontalAlignment.Stretch, selectedPipe.HorizontalAlignment);
                 TabControl tabControl = Assert.Single(FindAll<TabControl>(surface));
                 Assert.NotNull(tabControl);
                 var contentHost = tabControl.GetVisualDescendants()

@@ -416,6 +416,14 @@
     align-items: stretch;
   }
 
+  .a2ui-column > .a2ui-node:has(> .a2ui-field > .a2ui-slider),
+  .a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify="spaceBetween"]),
+  .a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify="spaceAround"]),
+  .a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify="spaceEvenly"]) {
+    align-self: stretch;
+    width: 100%;
+  }
+
   .a2ui-list {
     display: flex;
     flex-direction: column;
@@ -678,6 +686,12 @@
     accent-color: var(--a2ui-color-brand-bg);
     background: transparent;
     cursor: pointer;
+  }
+
+  .a2ui-slider:focus-visible {
+    outline: var(--a2ui-stroke-width-focus) solid var(--a2ui-color-stroke-focus);
+    outline-offset: var(--a2ui-focus-offset);
+    border-radius: var(--a2ui-radius-control);
   }
 
   .a2ui-slider::-webkit-slider-runnable-track {
@@ -956,8 +970,9 @@
    * ---------------------------------------------------------------------- */
   dialog.a2ui-modal {
     position: fixed;
-    width: min(36rem, calc(100vw - 2rem));
-    max-width: calc(100vw - 2rem);
+    width: fit-content;
+    min-width: min(20rem, calc(100vw - 2rem));
+    max-width: min(36rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
     margin: auto;
     padding: var(--a2ui-control-modal-padding);
@@ -975,11 +990,13 @@
   }
 
   .a2ui-modal-close {
+    position: absolute;
+    top: var(--a2ui-space-s);
+    inset-inline-end: var(--a2ui-space-s);
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-inline-start: auto;
-    margin-block-end: var(--a2ui-space-xs);
+    margin: 0;
     min-width: 2rem;
     min-height: 2rem;
     padding: 0.25rem;
@@ -993,6 +1010,10 @@
     cursor: pointer;
     transition: background-color 150ms ease,
       color 150ms ease;
+  }
+
+  .a2ui-modal-content {
+    padding-top: var(--a2ui-space-m);
   }
 
   .a2ui-modal-close:hover:not(:disabled) {

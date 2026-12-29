@@ -205,8 +205,14 @@
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusInput}" />
     <Setter Property="Padding" Value="{DynamicResource A2UiControlInputPadding}" />
   </Style>
+  <Style Selector="a2ui|A2UiSurface CalendarDatePicker">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
   <Style Selector="a2ui|A2UiSurface TimePicker">
+    <Setter Property="MinWidth" Value="96" />
     <Setter Property="MaxWidth" Value="Infinity" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
   </Style>
   <Style Selector="a2ui|A2UiSurface ComboBox /template/ Rectangle#Pill">
     <Setter Property="Fill" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
@@ -323,14 +329,19 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="a2ui|A2UiSurface TimePicker /template/ Button#PART_FlyoutButton">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="0" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="FontWeight" Value="Normal" />
   </Style>
 
@@ -403,6 +414,8 @@
   </Style>
 
   <Style Selector="a2ui|A2UiSurface Slider">
+    <Setter Property="MinWidth" Value="120" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandBgBrush}" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
   </Style>
@@ -436,9 +449,11 @@
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextBrush}" />
   </Style>
   <Style Selector="a2ui|A2UiSurface TabItem:selected /template/ Border#PART_SelectedPipe">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorBrandTextBrush}" />
   </Style>
   <Style Selector="a2ui|A2UiSurface TabItem:selected /template/ Rectangle#PART_SelectedPipe">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandTextBrush}" />
   </Style>
 

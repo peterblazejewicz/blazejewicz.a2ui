@@ -128,14 +128,40 @@ public sealed class MarkdownAndMediaParityTests
     }
 
     [AvaloniaTheory]
-    [InlineData(null, double.NaN, double.NaN, 384d, double.PositiveInfinity, Stretch.Uniform, false)]
-    [InlineData("unknownVariant", double.NaN, double.NaN, 384d, double.PositiveInfinity, Stretch.Uniform, false)]
-    [InlineData("icon", 24d, 24d, double.PositiveInfinity, double.PositiveInfinity, Stretch.Uniform, false)]
-    [InlineData("avatar", 40d, 40d, double.PositiveInfinity, double.PositiveInfinity, Stretch.UniformToFill, true)]
-    [InlineData("smallFeature", double.NaN, double.NaN, 100d, double.PositiveInfinity, Stretch.Uniform, false)]
-    [InlineData("mediumFeature", double.NaN, double.NaN, 384d, double.PositiveInfinity, Stretch.Uniform, false)]
-    [InlineData("largeFeature", double.NaN, double.NaN, double.PositiveInfinity, 400d, Stretch.Uniform, false)]
-    [InlineData("header", double.NaN, 200d, double.PositiveInfinity, double.PositiveInfinity, Stretch.UniformToFill, false)]
+    [InlineData("# Invitation Builder", "Heading1")]
+    [InlineData("## 58\u00b0", "Heading2")]
+    [InlineData("### Austin, TX", "Heading3")]
+    [InlineData("#### Section", "Heading4")]
+    [InlineData("##### Subsection", "Heading5")]
+    [InlineData("###### Deep Heading", "Heading5")]
+    public void TextCatalogEntry_SingleBlockHeading_AppliesHeadingClassAndTransitionsBackToBody(string markdown, string expectedClass)
+    {
+        var (dm, ctx) = Setup();
+        var entry = new TextCatalogEntry();
+        var headingComp = new TextComponent { Id = "t_single_h", Text = DynamicValue.FromString(markdown) };
+        var tb = Assert.IsType<TextBlock>(entry.Create(headingComp, dm, ctx));
+        Assert.Contains(expectedClass, tb.Classes);
+
+        var plainComp = new TextComponent { Id = "t_single_h", Text = DynamicValue.FromString("Plain text") };
+        Assert.True(entry.Update(tb, plainComp, dm, ctx));
+        Assert.Contains("Body", tb.Classes);
+        Assert.DoesNotContain(expectedClass, tb.Classes);
+
+        var captionComp = new TextComponent { Id = "t_single_cap", Variant = "caption", Text = DynamicValue.FromString("### Muted") };
+        var captionTb = Assert.IsType<TextBlock>(entry.Create(captionComp, dm, ctx));
+        Assert.Contains("Caption", captionTb.Classes);
+        Assert.DoesNotContain("Heading3", captionTb.Classes);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null, double.NaN, double.NaN, 384d, double.PositiveInfinity, Stretch.Uniform, StretchDirection.DownOnly, false)]
+    [InlineData("unknownVariant", double.NaN, double.NaN, 384d, double.PositiveInfinity, Stretch.Uniform, StretchDirection.DownOnly, false)]
+    [InlineData("icon", 24d, 24d, double.PositiveInfinity, double.PositiveInfinity, Stretch.Uniform, StretchDirection.Both, false)]
+    [InlineData("avatar", 40d, 40d, double.PositiveInfinity, double.PositiveInfinity, Stretch.UniformToFill, StretchDirection.Both, true)]
+    [InlineData("smallFeature", double.NaN, double.NaN, 100d, double.PositiveInfinity, Stretch.Uniform, StretchDirection.DownOnly, false)]
+    [InlineData("mediumFeature", double.NaN, double.NaN, 384d, double.PositiveInfinity, Stretch.Uniform, StretchDirection.DownOnly, false)]
+    [InlineData("largeFeature", double.NaN, double.NaN, double.PositiveInfinity, 400d, Stretch.Uniform, StretchDirection.DownOnly, false)]
+    [InlineData("header", double.NaN, 200d, double.PositiveInfinity, double.PositiveInfinity, Stretch.UniformToFill, StretchDirection.Both, false)]
     public void ImageCatalogEntry_Variants_ApplyExpectedDimensionsClipAndDefaultFit(
         string? variant,
         double expectedWidth,
@@ -143,6 +169,7 @@ public sealed class MarkdownAndMediaParityTests
         double expectedMaxWidth,
         double expectedMaxHeight,
         Stretch expectedStretch,
+        StretchDirection expectedStretchDirection,
         bool expectCircularClip
     )
     {
@@ -156,6 +183,7 @@ public sealed class MarkdownAndMediaParityTests
         Assert.Equal(expectedMaxWidth, img.MaxWidth);
         Assert.Equal(expectedMaxHeight, img.MaxHeight);
         Assert.Equal(expectedStretch, img.Stretch);
+        Assert.Equal(expectedStretchDirection, img.StretchDirection);
         if (expectCircularClip)
         {
             var ellipse = Assert.IsType<EllipseGeometry>(img.Clip);

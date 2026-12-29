@@ -218,6 +218,13 @@ public sealed class V04WasmReadinessTests : BunitContext
         Assert.Contains(".a2ui-checkbox-wrapper", css, StringComparison.Ordinal);
         Assert.Contains(".a2ui-slider-header", css, StringComparison.Ordinal);
         Assert.Contains(".a2ui-slider-value", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-field > .a2ui-slider)", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify=\"spaceBetween\"])", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify=\"spaceAround\"])", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify=\"spaceEvenly\"])", css, StringComparison.Ordinal);
+        Assert.Contains("align-self: stretch;", css, StringComparison.Ordinal);
+        Assert.Contains("width: fit-content;", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-modal-content", css, StringComparison.Ordinal);
         Assert.Contains(".a2ui-button .a2ui-text", css, StringComparison.Ordinal);
         Assert.Contains("max-height: 400px;", css, StringComparison.Ordinal);
         Assert.Contains("border: var(--a2ui-stroke-width) solid var(--a2ui-color-danger-border);", css, StringComparison.Ordinal);

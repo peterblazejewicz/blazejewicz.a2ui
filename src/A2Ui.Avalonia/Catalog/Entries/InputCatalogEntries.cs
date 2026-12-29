@@ -532,12 +532,14 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         {
             PlaceholderText = "Select date",
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
             Tag = state,
         };
         var timePicker = new TimePicker
         {
             ClockIdentifier = "24HourClock",
             HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
         };
 
         if (raw is not null && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto))
@@ -1367,10 +1369,10 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         var state = new SliderBindingState(context, typed.Value.GetBindingPath(), component.Id, valueReadout);
         var slider = new Slider
         {
-            Value = val,
             Tag = state,
         };
         ApplySliderRangeAndTicks(slider, typed, context);
+        slider.Value = val;
         valueReadout.Text = FormatValue(slider.Value);
 
         slider.ValueChanged += (_, args) => valueReadout.Text = FormatValue(args.NewValue);
@@ -1488,7 +1490,10 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         return true;
     }
 
-    private static string FormatValue(double value) => value.ToString("G", CultureInfo.InvariantCulture);
+    private static string FormatValue(double value) =>
+        Math.Abs(value) < 1000 && Math.Abs(value % 1) > 1e-9
+            ? Math.Round(value, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)
+            : value.ToString("G", CultureInfo.InvariantCulture);
 
     private static void UpdateHeaderLabel(Grid header, string? label)
     {

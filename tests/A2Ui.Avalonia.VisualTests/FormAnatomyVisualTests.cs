@@ -208,6 +208,105 @@ public sealed class FormAnatomyVisualTests
         return false;
     }
 
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompositeDateTimeInput_InNarrowColumn_DoesNotOverlapOverflowOrMisalignHeights(bool useFluent2)
+    {
+        DualHostThemePixelParityTests.RunWithTheme(useFluent2, useComposer: true, isDark: false, (surface, sp) =>
+        {
+            var manager = new SurfaceManager();
+            manager.Process($$$"""{"version":"1.0","createSurface":{"surfaceId":"px-narrow-dt","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""");
+            manager.Process("""{"version":"1.0","updateDataModel":{"surfaceId":"px-narrow-dt","path":"/","value":{"when":"2025-07-15T19:00:00Z"}}}""");
+            manager.Process(
+                """
+                {"version":"1.0","updateComponents":{"surfaceId":"px-narrow-dt","components":[
+                  {"id":"root","component":"Column","children":["dt"]},
+                  {"id":"dt","component":"DateTimeInput","label":"Event Date & Time","enableDate":true,"enableTime":true,"value":{"@path":"/when"}}
+                ]}}
+                """
+            );
+
+            surface.Surface = manager.GetSurface("px-narrow-dt");
+            A2UiSurface.SetHostServices(surface, sp);
+
+            var columnHost = new Border { Width = 320, HorizontalAlignment = global::Avalonia.Layout.HorizontalAlignment.Left, Child = surface };
+            var window = new Window
+            {
+                Width = 480,
+                Height = 240,
+                RequestedThemeVariant = ThemeVariant.Light,
+                Content = columnHost,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            try
+            {
+                CalendarDatePicker datePicker = Assert.Single(DualHostThemePixelParityTests.FindAll<CalendarDatePicker>(surface));
+                TimePicker timePicker = Assert.Single(DualHostThemePixelParityTests.FindAll<TimePicker>(surface));
+                Point dateOrigin = datePicker.TranslatePoint(new Point(0, 0), window)!.Value;
+                Point timeOrigin = timePicker.TranslatePoint(new Point(0, 0), window)!.Value;
+                Point colOrigin = columnHost.TranslatePoint(new Point(0, 0), window)!.Value;
+
+                Assert.True(datePicker.Bounds.Width > 80 && timePicker.Bounds.Width > 80, $"Unexpected narrow widths: date={datePicker.Bounds.Width}, time={timePicker.Bounds.Width}");
+                Assert.True(dateOrigin.X + datePicker.Bounds.Width <= timeOrigin.X + 0.5, $"DatePicker overlaps TimePicker: dateRight={dateOrigin.X + datePicker.Bounds.Width}, timeLeft={timeOrigin.X}");
+                Assert.True(timeOrigin.X + timePicker.Bounds.Width <= colOrigin.X + columnHost.Bounds.Width + 1.0, $"TimePicker overflows 320px column: timeRight={timeOrigin.X + timePicker.Bounds.Width}, colRight={colOrigin.X + columnHost.Bounds.Width}");
+                Assert.True(Math.Abs(datePicker.Bounds.Height - timePicker.Bounds.Height) <= 2.0, $"DatePicker/TimePicker height mismatch: {datePicker.Bounds.Height} vs {timePicker.Bounds.Height}");
+                Assert.True(timePicker.Bounds.Width >= 96, $"TimePicker squished below 96px minimum: {timePicker.Bounds.Width}");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CompositeDateTimeInput_InAutoSizedRow_KeepsReadableTimePickerWidth(bool useFluent2)
+    {
+        DualHostThemePixelParityTests.RunWithTheme(useFluent2, useComposer: true, isDark: false, (surface, sp) =>
+        {
+            var manager = new SurfaceManager();
+            manager.Process($$$"""{"version":"1.0","createSurface":{"surfaceId":"px-row-dt","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""");
+            manager.Process("""{"version":"1.0","updateDataModel":{"surfaceId":"px-row-dt","path":"/","value":{"when":"2025-12-15T17:00:00Z"}}}""");
+            manager.Process(
+                """
+                {"version":"1.0","updateComponents":{"surfaceId":"px-row-dt","components":[
+                  {"id":"root","component":"Row","align":"center","children":["dt","proj"]},
+                  {"id":"dt","component":"DateTimeInput","label":"Due","enableDate":true,"enableTime":true,"value":{"@path":"/when"}},
+                  {"id":"proj","component":"Text","text":"Backend","variant":"caption"}
+                ]}}
+                """
+            );
+
+            surface.Surface = manager.GetSurface("px-row-dt");
+            A2UiSurface.SetHostServices(surface, sp);
+
+            var window = new Window
+            {
+                Width = 760,
+                Height = 240,
+                RequestedThemeVariant = ThemeVariant.Light,
+                Content = surface,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            try
+            {
+                TimePicker timePicker = Assert.Single(DualHostThemePixelParityTests.FindAll<TimePicker>(surface));
+                Assert.True(timePicker.Bounds.Width >= 96, $"TimePicker squished in auto-sized row: width={timePicker.Bounds.Width}");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     private static bool IsNear(Color actual, Color expected, int tolerance) =>
         Math.Abs(actual.R - expected.R) <= tolerance
         && Math.Abs(actual.G - expected.G) <= tolerance
