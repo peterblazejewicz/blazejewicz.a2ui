@@ -21,7 +21,7 @@ The Shell connects by default to an external A2A agent listening on `http://loca
 
 ### Running the Python `restaurant_finder` agent
 
-From an A2UI agent checkout (`samples/agent/adk/restaurant_finder/`):
+Requires **Python 3** and [`uv`](https://docs.astral.sh/uv/) installed locally. From a checkout of the upstream [A2UI repository](https://github.com/a2ui-project/a2ui) (`samples/agent/adk/restaurant_finder/`):
 
 1. Configure `.env` in the agent directory:
    ```bash

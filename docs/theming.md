@@ -20,7 +20,8 @@ The pure-.NET generator `tools/A2Ui.TokenGen` validates both JSON files (type ch
 
 Do not hand-edit generated files. Regenerate or verify zero drift with:
 
-```bash
+```powershell
+# PowerShell (pwsh or Windows PowerShell 5.1+) or Bash
 # Regenerate all four artifacts atomically
 dotnet run --project tools/A2Ui.TokenGen/A2Ui.TokenGen.csproj
 
@@ -35,17 +36,19 @@ Pass `--root <repo-root>` to override repository root discovery (defaults to wal
 
 ---
 
-## 1a. Visual Verification and Cached Before/After Diff
+## 1a. Visual Comparison & Intentional Cross-Renderer Differences
 
-- **Unused-token invariant (`tests/A2Ui.Core.Tests/UnusedTokenInvariantTests.cs`):** Fails Tier 0 if any emitted Avalonia (`67` keys: `57` wired + `10` allowlisted) or Blazor (`71` keys: `69` wired + `2` allowlisted) token is unused without an explicit allowlist entry or if any allowlist entry goes stale:
-  - Avalonia allowlisted (`10` keys): `A2UiColorShadowCardBrush`, `A2UiColorShadowModalBrush`, `A2UiColorOverlayBackdropBrush`, `A2UiFontFamilyBase`, `A2UiStrokeWidthFocus`, `A2UiFocusOffset`, `A2UiSpaceXl`, `A2UiColorFgSecondaryBrush`, `A2UiFontWeightMedium`, `A2UiFontWeightRegular`.
-  - Blazor palette-only allowlisted (`2` keys): `--a2ui-color-fg-secondary`, `--a2ui-space-xl`.
-- **Two-suite blind behavioral parity (`tests/A2Ui.Renderer.ContractTests/Behaviors/basic-catalog-behaviors.json`):** Single declarative corpus executed blindly across renderers:
-  - **Suite 1 (Layer 4, Node + Playwright):** `tools/verify-behavioral-parity.mjs` compares pinned Upstream Angular (`ng-basic-catalog`) against the published Blazor WASM Composer host (plus `RENDER_SUCCESS`/`SURFACE_RESIZE` checks on Avalonia WASM) for every scenario with `upstreamCompatible: true`.
-  - **Suite 2 (Tier 1/2, pure `.NET`):** `BasicCatalogBehavioralParityContractSuite` executes 100% of scenarios (including `upstreamCompatible: false` `@checks` validation scenarios) identically against both Blazor (bUnit) and Avalonia (`AvaloniaHeadlessTestDriver`). Note: `disabled-controls` disables the button via failing `@checks` because Basic Catalog `v1` has no `disabled` property on input controls.
-- **Expanded 10-scenario visual showcase (`ThemeShowcaseMatrix.cs`):** Covers `kitchen-sink`, `nested-cards`, `button-variants`, `validation-callouts`, `forms`, `icons-dark`, `media-variants`, `markdown`, `tabs-layout-dividers`, and `disabled-controls` = **`120` PNGs** (`80` Avalonia across `FluentTheme`/`Fluent2Theme` × `fluent2`/`composer` × `light`/`dark`, plus `40` Blazor across `fluent2`/`composer` × `light`/`dark`).
-- **Isolated Avalonia Skia visual suite (`tests/A2Ui.Avalonia.VisualTests/`):** Runs real Skia rasterization (`UseSkia()`, `UseHeadlessDrawing = false`, `WithInterFont()`) tagged `[Trait("Category", "Visual")]`, excluded from default Tier 0/1 runs and invoked via `tools/verify.ps1 -Visual` / `bash tools/verify.sh --visual`.
-- **Cached same-OS visual diff (`tools/visual-diff.ps1` / `tools/visual-diff.sh` + `tools/A2Ui.VisualDiff/`):** Pure-.NET SkiaSharp PNG comparator emitting a self-contained HTML report (`.visual-cache/report/index.html`) using a single warm reusable git worktree at `.visual-cache/worktree/`. Supports `--base` / `-Base <ref>`, `--renderer` / `-Renderer auto|avalonia|blazor|all` (auto-scoped by default), `--filter` / `-Filter <pattern>`, `--fail-on-diff` / `-FailOnDiff`, `--refresh-base` / `-RefreshBase`, and `--out` / `-Out <path>`.
+Contributor QA invariants (unused-token allowlists, two-suite blind behavioral parity, the 120-PNG `ThemeShowcaseMatrix`, Skia visual tests, and cached `visual-diff.{ps1,sh}` commands) live in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+
+Real, deterministically framed captures of the same `forms` scenario show the default Fluent 2 Light theme and opt-in Composer Dark overlay side-by-side:
+
+| Blazor — Fluent 2 (Light) | Avalonia — Fluent 2 (Light) |
+|---|---|
+| ![Blazor Fluent 2 Light forms comparison](../site/images/blazor-fluent2-light-forms.png) | ![Avalonia Fluent 2 Light forms comparison](../site/images/avalonia-fluent2-light-forms.png) |
+
+| Blazor — Composer (Dark) | Avalonia — Composer (Dark) |
+|---|---|
+| ![Blazor Composer Dark forms comparison](../site/images/blazor-composer-dark-forms.png) | ![Avalonia Composer Dark forms comparison](../site/images/avalonia-composer-dark-forms.png) |
 
 ### Intentional Cross-Renderer Differences
 

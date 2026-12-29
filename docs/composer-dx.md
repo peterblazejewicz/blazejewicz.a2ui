@@ -1,8 +1,13 @@
 # Local A2UI Composer Developer Experience Guide
 
-This guide covers optional local setup for previewing the standalone Blazor and Avalonia WebAssembly hosts (`samples/A2Ui.Blazor.Composer.Host` and `samples/A2Ui.Avalonia.Composer.Host`) inside [A2UI Composer](https://github.com/a2ui-project/composer).
+This guide covers embedding and previewing the Blazor and Avalonia WebAssembly renderers inside [A2UI Composer](https://github.com/a2ui-project/composer).
 
-> **Pure-.NET core builds:** Building `A2Ui.slnx`, running `tools/A2Ui.TokenGen`, and running Tier 0/1 verification (`tools/verify.ps1` / `tools/verify.sh`) require **zero Node.js dependency**. Node.js `24` + Corepack is needed only for optional local real Composer (`tools/composer-dev.mjs`), Pages Composer bundling (`--build-composer` / `-BuildComposer`), and Layer 4 verification against upstream `a2ui-project/composer`.
+Choose your path:
+- **Try live (zero install):** Open the hosted [GitHub Pages showcase](https://peterblazejewicz.github.io/blazejewicz.a2ui/) and same-origin `/composer/` (see §7).
+- **Run locally in this repo:** Use `node tools/composer-dev.mjs` against pinned `a2ui-project/composer` on one loopback origin (see §1 and §4).
+- **Embed your own host:** Reference the preview `Blazejewicz.A2Ui.Composer*` packages (`0.2.0-preview.1`) and configure `?preset=` / `?catalog=` query options (see §2 and §3).
+
+> **Pure-.NET core builds:** Building `A2Ui.slnx`, running `tools/A2Ui.TokenGen`, and running Tier 0/1 verification (`pwsh -NoProfile -File tools/verify.ps1` / `bash tools/verify.sh`) require **zero Node.js dependency**. Node.js `24` + Corepack is needed only for optional local real Composer (`tools/composer-dev.mjs`), Pages Composer bundling (`-BuildComposer` / `--build-composer`), and Layer 4 verification against upstream `a2ui-project/composer`.
 
 ---
 
@@ -27,9 +32,10 @@ Install the .NET 10 WebAssembly workload once (needed for `A2Ui.Avalonia.Compose
 dotnet workload install wasm-tools-net10
 ```
 
-Publish trimmed hosts (or run `./tools/verify.ps1 -Wasm` / `bash tools/verify.sh --wasm`):
+Publish trimmed hosts (or run `pwsh -NoProfile -File tools/verify.ps1 -Wasm` / `bash tools/verify.sh --wasm`):
 
-```bash
+```powershell
+# PowerShell (pwsh or Windows PowerShell 5.1+) or Bash
 dotnet publish samples/A2Ui.Blazor.Composer.Host/A2Ui.Blazor.Composer.Host.csproj --configuration Release
 dotnet publish samples/A2Ui.Avalonia.Composer.Host/A2Ui.Avalonia.Composer.Host.csproj --configuration Release
 ```
@@ -135,10 +141,10 @@ Plain-static gzip transfer totals are measured under `PlainStaticSiteServer` (`0
 ### Local assembly and smoke test
 
 ```powershell
-# PowerShell (build tests & install Playwright Chromium once before --no-build)
+# PowerShell 7+ (pwsh) — build tests & install Playwright Chromium once before --no-build
 dotnet build tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release
 pwsh tests/A2Ui.Wasm.E2E.Tests/bin/Release/net10.0/playwright.ps1 install chromium
-pwsh tools/assemble-pages.ps1 -Output _site -BuildComposer
+pwsh -NoProfile -File tools/assemble-pages.ps1 -Output _site -BuildComposer
 $env:A2UI_PAGES_SITE_DIR = (Resolve-Path _site).Path
 dotnet test tests/A2Ui.Wasm.E2E.Tests/A2Ui.Wasm.E2E.Tests.csproj --configuration Release --no-build -- --filter-trait Layer=PagesStaticSite
 Remove-Item Env:A2UI_PAGES_SITE_DIR
