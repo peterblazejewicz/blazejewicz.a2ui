@@ -26,5 +26,9 @@
       Link="conformance/adapter/markdown_subset.yaml"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <Content
+      Include="Behaviors/basic-catalog-behaviors.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 </Project>

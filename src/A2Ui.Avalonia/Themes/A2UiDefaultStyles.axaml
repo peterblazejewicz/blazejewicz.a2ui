@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
         xmlns:themes="using:Blazejewicz.A2Ui.Avalonia.Themes"
         x:Class="Blazejewicz.A2Ui.Avalonia.Themes.A2UiDefaultStyles">
 
@@ -10,6 +11,13 @@
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>
   </Styles.Resources>
+
+  <!-- Surface canvas background, foreground, and outer padding -->
+  <Style Selector="a2ui|A2UiSurface">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgCanvasBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
+    <Setter Property="themes:A2UiSpacing.UniformPadding" Value="{DynamicResource A2UiSpaceL}" />
+  </Style>
 
   <!-- Typography: Heading1-5, Body, Caption -->
   <Style Selector="TextBlock.Heading1">
@@ -44,6 +52,27 @@
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
   </Style>
 
+  <!-- Multi-block Markdown containers and inline code badges -->
+  <Style Selector=":is(StackPanel).MarkdownDocument">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceS}" />
+  </Style>
+  <Style Selector=":is(StackPanel).MarkdownList">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
+  </Style>
+  <Style Selector="Grid.MarkdownListItem">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource A2UiSpaceXs}" />
+  </Style>
+  <Style Selector="Border.InlineCode">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusControl}" />
+    <Setter Property="Padding" Value="4,1" />
+    <Setter Property="Margin" Value="2,0" />
+  </Style>
+  <Style Selector="Border.InlineCode TextBlock">
+    <Setter Property="FontFamily" Value="{DynamicResource A2UiFontFamilyMono}" />
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+  </Style>
+
   <!-- Card (with alternating nesting for 2+ levels) -->
   <Style Selector="Border.Card">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSurfaceBrush}" />
@@ -67,19 +96,59 @@
   <Style Selector=":is(StackPanel).A2UiColumn, :is(StackPanel).A2UiRow, :is(StackPanel).A2UiCardContent, :is(StackPanel).A2UiSurfaceStack, :is(StackPanel).A2UiListHorizontal">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceM}" />
   </Style>
-  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ModalContent, :is(StackPanel).DateTimeComposite">
+  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ChoicePickerBody, :is(StackPanel).MediaCardContent">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceS}" />
+  </Style>
+  <Style Selector="Grid.DateTimeComposite">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource A2UiSpaceS}" />
   </Style>
   <Style Selector=":is(StackPanel).ValidationField">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
   </Style>
+  <Style Selector="a2ui|A2UiSurface Grid.A2UiWeightedRow">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource A2UiSpaceM}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Grid.A2UiWeightedColumn">
+    <Setter Property="RowSpacing" Value="{DynamicResource A2UiSpaceM}" />
+  </Style>
 
-  <!-- Divider axis spacing -->
+  <!-- Divider axis sizing and spacing (explicit 1 DIP because A2UiStrokeWidth is Thickness) -->
   <Style Selector="Separator.DividerHorizontal">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="Height" Value="1" />
+    <Setter Property="MinHeight" Value="1" />
+    <Setter Property="Background" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
     <Setter Property="themes:A2UiSpacing.VerticalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
   </Style>
+  <Style Selector="Separator.DividerHorizontal /template/ Border">
+    <Setter Property="Padding" Value="0" />
+  </Style>
   <Style Selector="Separator.DividerVertical">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="MinWidth" Value="1" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinHeight" Value="16" />
+    <Setter Property="Background" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
     <Setter Property="themes:A2UiSpacing.HorizontalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
+  </Style>
+  <Style Selector="Separator.DividerVertical /template/ Border">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="MinWidth" Value="1" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <!-- Form field label and slider live readout -->
+  <Style Selector="TextBlock.FieldLabel">
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+    <Setter Property="FontWeight" Value="{DynamicResource A2UiFontWeightSemibold}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
+  </Style>
+  <Style Selector="TextBlock.SliderValue">
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+  </Style>
+  <Style Selector=":is(StackPanel).ChoiceOptions">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
   </Style>
 
   <!-- Validation callout containers and message text below form controls -->
@@ -124,68 +193,212 @@
     <Setter Property="MaxWidth" Value="600" />
   </Style>
 
-  <!-- Interactive control minimum height -->
-  <Style Selector="ComboBox, AutoCompleteBox, CalendarDatePicker, TimePicker">
+  <!-- Interactive control minimum height and DTCG input tokens (scoped under A2UiSurface) -->
+  <Style Selector="a2ui|A2UiSurface ComboBox, a2ui|A2UiSurface AutoCompleteBox, a2ui|A2UiSurface CalendarDatePicker, a2ui|A2UiSurface TimePicker">
     <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
   </Style>
+  <Style Selector="a2ui|A2UiSurface ComboBox, a2ui|A2UiSurface CalendarDatePicker, a2ui|A2UiSurface TimePicker">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgInputBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgInputBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeInputBrush}" />
+    <Setter Property="BorderThickness" Value="{DynamicResource A2UiStrokeWidth}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusInput}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface ComboBox, a2ui|A2UiSurface CalendarDatePicker">
+    <Setter Property="Padding" Value="{DynamicResource A2UiControlInputPadding}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface CalendarDatePicker">
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePicker">
+    <Setter Property="MinWidth" Value="96" />
+    <Setter Property="MaxWidth" Value="Infinity" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePicker:focus-within">
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface ComboBox /template/ Rectangle#Pill">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface ListBox ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface ListBox ListBoxItem:pressed /template/ Rectangle#PressedBackground">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBgSubtleHoverBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface ListBox ListBoxItem:selected /template/ Rectangle#SelectionIndicator">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
 
-  <!-- Button variants (Basic Catalog + local danger extension) -->
-  <Style Selector="Button">
+  <!-- Button variants (Basic Catalog) scoped under A2UiSurface -->
+  <Style Selector="a2ui|A2UiSurface Button">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSurfaceBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
     <Setter Property="BorderThickness" Value="{DynamicResource A2UiStrokeWidth}" />
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusButton}" />
     <Setter Property="Padding" Value="{DynamicResource A2UiControlButtonPadding}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="FontWeight" Value="{DynamicResource A2UiFontWeightButton}" />
     <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
   </Style>
-  <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="a2ui|A2UiSurface Button /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{TemplateBinding Background}" />
+    <Setter Property="Foreground" Value="{TemplateBinding Foreground}" />
+    <Setter Property="BorderBrush" Value="{TemplateBinding BorderBrush}" />
+    <Setter Property="BorderThickness" Value="{TemplateBinding BorderThickness}" />
+    <Setter Property="CornerRadius" Value="{TemplateBinding CornerRadius}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button TextBlock.Body">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
+    <Setter Property="FontWeight" Value="{DynamicResource A2UiFontWeightButton}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleHoverBrush}" />
   </Style>
+  <Style Selector="a2ui|A2UiSurface Button:disabled">
+    <Setter Property="Opacity" Value="0.55" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button:disabled TextBlock.Body">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+  </Style>
 
-  <Style Selector="Button.accent">
+  <Style Selector="a2ui|A2UiSurface Button.accent">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
-  <Style Selector="Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="a2ui|A2UiSurface Button.accent /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.accent TextBlock.Body">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.accent:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.accent:pressed /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.accent:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
   </Style>
 
-  <Style Selector="Button.borderless">
+  <Style Selector="a2ui|A2UiSurface Button.borderless">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextBrush}" />
   </Style>
-  <Style Selector="Button.borderless:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+  <Style Selector="a2ui|A2UiSurface Button.borderless /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.borderless TextBlock.Body">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.borderless:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextHoverBrush}" />
   </Style>
+  <Style Selector="a2ui|A2UiSurface Button.borderless:pointerover TextBlock.Body">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextHoverBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.borderless:disabled /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.borderless:disabled TextBlock.Body">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+  </Style>
 
-  <Style Selector="Button.danger">
-    <Setter Property="Background" Value="{DynamicResource A2UiColorDangerBgBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource A2UiColorDangerFgBrush}" />
+  <!-- Reset leaked Button/TextBox styles inside CalendarDatePicker and TimePicker template parts -->
+  <Style Selector="a2ui|A2UiSurface CalendarDatePicker /template/ Button#PART_Button">
+    <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="FontWeight" Value="Normal" />
   </Style>
-  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource A2UiColorDangerBgHoverBrush}" />
+  <Style Selector="a2ui|A2UiSurface CalendarDatePicker /template/ TextBox#PART_TextBox">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePicker /template/ Button#PART_FlyoutButton">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Padding" Value="8,0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <!-- Property predicate ([IsVisible=True]) elevates these styles to StyleTrigger priority so they
+       override template {DynamicResource} bindings (TimePickerHostPadding, HighlightRect) without
+       adding unscoped Style.Resources that would leak to host controls outside A2UiSurface. -->
+  <Style Selector="a2ui|A2UiSurface TimePicker[IsVisible=True] /template/ Grid#PART_FlyoutButtonContentGrid TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePickerPresenter[IsVisible=True] /template/ Border#HighlightRect">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePickerPresenter[IsVisible=True] /template/ Rectangle#HighlightRect">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePickerPresenter DateTimePickerPanel > ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandFgBrush}" />
   </Style>
 
-  <!-- Modal close button (×) — placed after Button variants so declaration order preserves its overrides -->
-  <Style Selector="Button.ModalClose">
+  <!-- Modal close button (×) — kept unscoped for Popup hosts inside Border.ModalCard -->
+  <Style Selector="Border.ModalCard Button.ModalClose">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusControl}" />
     <Setter Property="FontSize" Value="18" />
     <Setter Property="themes:A2UiSpacing.UniformPadding" Value="{DynamicResource A2UiSpaceXs}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="MinWidth" Value="30" />
+    <Setter Property="MinHeight" Value="30" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Button.ModalClose">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusControl}" />
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="themes:A2UiSpacing.UniformPadding" Value="{DynamicResource A2UiSpaceXs}" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="MinWidth" Value="30" />
     <Setter Property="MinHeight" Value="30" />
   </Style>
 
   <!-- TextBox -->
-  <Style Selector="TextBox">
+  <Style Selector="a2ui|A2UiSurface TextBox">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgInputBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgInputBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeInputBrush}" />
@@ -193,14 +406,96 @@
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusInput}" />
     <Setter Property="Padding" Value="{DynamicResource A2UiControlInputPadding}" />
     <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
   </Style>
-  <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+  <Style Selector="a2ui|A2UiSurface TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TextBox.invalid">
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TextBox.invalid /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface CalendarDatePicker.invalid, a2ui|A2UiSurface TimePicker.invalid, a2ui|A2UiSurface Grid.DateTimeComposite.invalid CalendarDatePicker, a2ui|A2UiSurface Grid.DateTimeComposite.invalid TimePicker">
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
+  </Style>
+
+  <!-- CheckBox, RadioButton, Slider scoped under A2UiSurface -->
+  <Style Selector="a2ui|A2UiSurface CheckBox:checked /template/ Border#NormalRectangle">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface CheckBox:pointerover:checked /template/ Border#NormalRectangle">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface CheckBox:checked /template/ Path#CheckGlyph">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+  </Style>
+
+  <Style Selector="a2ui|A2UiSurface RadioButton:checked /template/ Ellipse#CheckOuterEllipse">
+    <Setter Property="Stroke" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface RadioButton:checked /template/ Ellipse#CheckGlyph">
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+    <Setter Property="Stroke" Value="{DynamicResource A2UiColorBrandFgBrush}" />
+  </Style>
+
+  <Style Selector="a2ui|A2UiSurface Slider">
+    <Setter Property="MinWidth" Value="120" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Slider:horizontal /template/ Thumb, a2ui|A2UiSurface Slider:vertical /template/ Thumb">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ RepeatButton#PART_DecreaseButton, a2ui|A2UiSurface Slider:pressed /template/ RepeatButton#PART_DecreaseButton">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ RepeatButton#PART_IncreaseButton, a2ui|A2UiSurface Slider:pressed /template/ RepeatButton#PART_IncreaseButton">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ Thumb, a2ui|A2UiSurface Slider:pressed /template/ Thumb">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+  </Style>
+
+  <!-- TabControl and TabItem (targets both FluentTheme Border and Fluent2Theme Rectangle selected pipe) -->
+  <Style Selector="a2ui|A2UiSurface TabControl /template/ ItemsPresenter#PART_ItemsPresenter">
+    <Setter Property="Margin" Value="0,0,0,2" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TabControl /template/ ContentPresenter#PART_SelectedContentHost">
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="themes:A2UiSpacing.TopPadding" Value="{DynamicResource A2UiSpaceM}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TabItem">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TabItem:selected">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TabItem:selected /template/ Border#PART_SelectedPipe">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandTextBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TabItem:selected /template/ Rectangle#PART_SelectedPipe">
+    <Setter Property="Width" Value="NaN" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="Fill" Value="{DynamicResource A2UiColorBrandTextBrush}" />
   </Style>
 
   <!-- ChoicePicker chips -->
   <Style Selector="ToggleButton.chip">
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusPill}" />
+    <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSurfaceBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />

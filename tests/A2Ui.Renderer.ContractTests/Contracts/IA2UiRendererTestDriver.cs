@@ -117,6 +117,14 @@ public interface IRenderedSurfaceHandle : IAsyncDisposable
     /// <summary>Sets the checked state of a <c>CheckBox</c> component.</summary>
     Task SetCheckedAsync(string componentId, bool isChecked, int? templateIndex = 0, CancellationToken cancellationToken = default);
 
+    /// <summary>Enters filter text into a filterable <c>ChoicePicker</c> search input.</summary>
+    Task FilterChoicesAsync(
+        string componentId,
+        string query,
+        int? templateIndex = 0,
+        CancellationToken cancellationToken = default
+    );
+
     /// <summary>Selects the specified option values in a <c>ChoicePicker</c> component.</summary>
     Task SelectChoicesAsync(string componentId, IReadOnlyList<string> values, int? templateIndex = 0, CancellationToken cancellationToken = default);
 

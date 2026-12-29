@@ -9,7 +9,7 @@ using Xunit;
 namespace Blazejewicz.A2Ui.Blazor.E2E.Tests.Suites;
 
 /// <summary>
-/// Captures all 16 Blazor Theme Showcase Matrix screenshots (4 scenarios × 2 presets × 2 modes)
+/// Captures all 40 Blazor Theme Showcase Matrix screenshots (10 scenarios × 2 presets × 2 modes)
 /// using a single navigation per scenario on <c>/test-harness/{sessionId}</c>.
 /// No-ops immediately when <c>A2UI_VISUAL_CAPTURE_DIR</c> is unset.
 /// </summary>
@@ -119,7 +119,7 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                 await page.EvaluateAsync("() => document.fonts.ready").ConfigureAwait(true);
                 await page.EvaluateAsync(
                     """
-                    () => {
+                    async () => {
                         for (const video of document.querySelectorAll('video')) {
                             video.pause();
                             video.removeAttribute('controls');
@@ -127,6 +127,17 @@ public sealed class ThemeShowcaseCaptureE2eTests(
                             video.removeAttribute('src');
                             video.load();
                         }
+                        await Promise.all(
+                            Array.from(document.querySelectorAll('audio')).map((audio) => {
+                                if (audio.readyState >= 1) return Promise.resolve();
+                                return new Promise((resolve) => {
+                                    const done = () => resolve();
+                                    audio.addEventListener('loadedmetadata', done, { once: true });
+                                    audio.addEventListener('error', done, { once: true });
+                                    setTimeout(done, 2000);
+                                });
+                            })
+                        );
                     }
                     """
                 ).ConfigureAwait(true);

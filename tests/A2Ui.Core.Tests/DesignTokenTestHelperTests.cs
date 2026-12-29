@@ -181,14 +181,25 @@ public sealed class DesignTokenTestHelperTests
     }
 
     [Fact]
-    public void ThemeShowcaseMatrix_CreateScenarios_ReturnsFourValidV10Payloads()
+    public void ThemeShowcaseMatrix_CreateScenarios_ReturnsTenValidV10Payloads()
     {
         // Arrange & Act
         IReadOnlyList<ThemeShowcaseScenario> scenarios = ThemeShowcaseMatrix.CreateScenarios();
 
         // Assert
         Assert.Equal(
-            ["kitchen-sink", "nested-cards", "button-variants", "validation-callouts"],
+            [
+                "kitchen-sink",
+                "nested-cards",
+                "button-variants",
+                "validation-callouts",
+                "forms",
+                "icons-dark",
+                "media-variants",
+                "markdown",
+                "tabs-layout-dividers",
+                "disabled-controls",
+            ],
             scenarios.Select(static s => s.ScenarioId)
         );
         Assert.Equal(1024, ThemeShowcaseMatrix.ViewportWidth);
@@ -216,7 +227,7 @@ public sealed class DesignTokenTestHelperTests
             .Select(static b => b.Variant ?? "default")
             .ToHashSet(StringComparer.Ordinal);
         Assert.Equal(
-            new HashSet<string>(["default", "primary", "borderless", "danger"], StringComparer.Ordinal),
+            new HashSet<string>(["default", "primary", "borderless"], StringComparer.Ordinal),
             buttonVariants
         );
 

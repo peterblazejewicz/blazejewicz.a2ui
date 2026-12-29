@@ -135,7 +135,7 @@ public sealed class DesignTokenTests
     ];
 
     [Fact]
-    public void ParseAndResolve_CanonicalTokenSources_Produces74BaseTokensAndComposerOverlay()
+    public void ParseAndResolve_CanonicalTokenSources_Produces71BaseTokensAndComposerOverlay()
     {
         // Arrange
         string basePath = Path.Combine(s_repoRoot, "tokens", "fluent2.tokens.json");
@@ -148,8 +148,8 @@ public sealed class DesignTokenTests
         IReadOnlyList<ResolvedToken> overlayTokens = TokenParser.Resolve(overlayDoc, baseDoc);
 
         // Assert
-        Assert.Equal(74, baseTokens.Count);
-        Assert.Equal(35, baseTokens.Count(t => t.Type == TokenType.Color));
+        Assert.Equal(71, baseTokens.Count);
+        Assert.Equal(32, baseTokens.Count(t => t.Type == TokenType.Color));
         Assert.Equal(39, baseTokens.Count(t => t.Type != TokenType.Color));
         Assert.NotEmpty(overlayTokens);
 
@@ -257,6 +257,8 @@ public sealed class DesignTokenTests
         Assert.Contains($"<SolidColorBrush x:Key=\"A2UiColorOverlayBackdropBrush\" Color=\"{FormatBrush("color.overlay.backdrop", dark: true)}\" />", avaloniaTokens[darkStart..], StringComparison.Ordinal);
         Assert.Contains($"<x:Double x:Key=\"A2UiFontSize2Xl\">{FormatDip(tokens.GetDimensionPx("font.size.2xl"))}</x:Double>", avaloniaTokens, StringComparison.Ordinal);
         Assert.Contains($"<CornerRadius x:Key=\"A2UiRadiusCard\">{FormatDip(tokens.GetDimensionPx("radius.card"))}</CornerRadius>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains("<CornerRadius x:Key=\"A2UiRadiusPill\">16</CornerRadius>", avaloniaTokens, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-radius-pill: 999px;", blazorTokensCss, StringComparison.Ordinal);
         Assert.Contains($"<Thickness x:Key=\"A2UiStrokeWidthCard\">{FormatDip(tokens.GetDimensionPx("stroke.width-card"))}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
         Assert.Contains($"<Thickness x:Key=\"A2UiControlCardPadding\">{FormatDip(tokens.GetDimensionPx("control.card.padding"))}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
         Assert.Contains($"<Thickness x:Key=\"A2UiControlButtonPadding\">{FormatThicknessPair("control.button.padding-x", "control.button.padding-y")}</Thickness>", avaloniaTokens, StringComparison.Ordinal);
@@ -279,9 +281,9 @@ public sealed class DesignTokenTests
         Assert.Contains("--a2ui-font-line-height-body:", blazorTokensCss, StringComparison.Ordinal);
         var cssPropRegex = new Regex("(--a2ui-[a-z0-9-]+):", RegexOptions.CultureInvariant);
         var avaloniaKeyRegex = new Regex(@"x:Key=""(A2Ui[A-Za-z0-9]+)""", RegexOptions.CultureInvariant);
-        Assert.Equal(74, cssPropRegex.Matches(blazorTokensCss).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(70, avaloniaKeyRegex.Matches(avaloniaTokens).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(44, avaloniaKeyRegex.Matches(avaloniaComposer).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(71, cssPropRegex.Matches(blazorTokensCss).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(67, avaloniaKeyRegex.Matches(avaloniaTokens).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(41, avaloniaKeyRegex.Matches(avaloniaComposer).Select(static m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).Count());
     }
 
     [Fact]

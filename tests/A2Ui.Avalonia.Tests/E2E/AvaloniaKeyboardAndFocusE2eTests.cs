@@ -263,9 +263,9 @@ public sealed class AvaloniaKeyboardAndFocusE2eTests
 
             Assert.True(popup.IsOpen);
             Border popupBorder = Assert.IsType<Border>(popup.Child);
-            StackPanel popupColumn = Assert.IsType<StackPanel>(popupBorder.Child);
-            Button closeButton = Assert.IsType<Button>(popupColumn.Children[0]);
-            TextBlock bodyText = Assert.IsType<TextBlock>(popupColumn.Children[1]);
+            Grid popupContent = Assert.IsType<Grid>(popupBorder.Child);
+            Button closeButton = Assert.IsType<Button>(popupContent.Children[0]);
+            TextBlock bodyText = Assert.IsType<TextBlock>(popupContent.Children[1]);
             Assert.Equal("Modal body text", bodyText.Text);
 
             closeButton.Focus();

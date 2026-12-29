@@ -505,9 +505,10 @@ public sealed class BasicExampleTests
         Assert.Contains(texts, tb => tb.Text == "Number of seats");
         Assert.Contains(texts, tb => tb.Text == "10 seats");
 
-        // ChoicePicker → ComboBox
-        ComboBox? combo = GalleryTestHelper.FindFirst<ComboBox>(result.RootControl);
-        Assert.NotNull(combo);
+        // ChoicePicker (mutuallyExclusive + chips) → WrapPanel of ToggleButton.chip
+        WrapPanel? chips = GalleryTestHelper.FindFirst<WrapPanel>(result.RootControl);
+        Assert.NotNull(chips);
+        Assert.NotEmpty(chips.Children.OfType<global::Avalonia.Controls.Primitives.ToggleButton>());
 
         // Buttons: Confirm and Cancel
         List<Button> buttons = GalleryTestHelper.FindAll<Button>(result.RootControl);
@@ -782,9 +783,10 @@ public sealed class BasicExampleTests
         CalendarDatePicker? picker = GalleryTestHelper.FindFirst<CalendarDatePicker>(result.RootControl);
         Assert.NotNull(picker);
 
-        // ChoicePicker → ComboBox
-        ComboBox? combo = GalleryTestHelper.FindFirst<ComboBox>(result.RootControl);
-        Assert.NotNull(combo);
+        // ChoicePicker (mutuallyExclusive + chips) → WrapPanel of ToggleButton.chip
+        WrapPanel? chips = GalleryTestHelper.FindFirst<WrapPanel>(result.RootControl);
+        Assert.NotNull(chips);
+        Assert.NotEmpty(chips.Children.OfType<global::Avalonia.Controls.Primitives.ToggleButton>());
     }
 
     // ──────────────────────────────────────────────────────────────────

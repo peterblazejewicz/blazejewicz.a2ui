@@ -20,7 +20,7 @@ public sealed class DesignTokenContrastTests
 
     private static readonly ContrastPair[] s_contrastPairTemplates =
     [
-        // Light (19 pairs)
+        // Light (18 pairs)
         new(LightMode, "color.fg.default", "color.bg.canvas", TextMinimumRatio),
         new(LightMode, "color.fg.default", "color.bg.surface", TextMinimumRatio),
         new(LightMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
@@ -36,12 +36,11 @@ public sealed class DesignTokenContrastTests
         new(LightMode, "color.brand.text", "color.bg.subtle", TextMinimumRatio),
         new(LightMode, "color.brand.text-hover", "color.bg.subtle", TextMinimumRatio),
         new(LightMode, "color.stroke.input", "color.bg.input", NonTextMinimumRatio),
-        new(LightMode, "color.danger.fg", "color.danger.bg", TextMinimumRatio),
         new(LightMode, "color.danger.text", "color.danger.surface", TextMinimumRatio),
         new(LightMode, "color.warning.text", "color.warning.surface", TextMinimumRatio),
         new(LightMode, "color.info.text", "color.info.surface", TextMinimumRatio),
 
-        // Dark (21 pairs)
+        // Dark (20 pairs)
         new(DarkMode, "color.fg.default", "color.bg.canvas", TextMinimumRatio),
         new(DarkMode, "color.fg.default", "color.bg.surface", TextMinimumRatio),
         new(DarkMode, "color.fg.default", "color.bg.surface-nested", TextMinimumRatio),
@@ -58,7 +57,6 @@ public sealed class DesignTokenContrastTests
         new(DarkMode, "color.brand.text", "color.bg.subtle", TextMinimumRatio),
         new(DarkMode, "color.brand.text-hover", "color.bg.subtle", TextMinimumRatio),
         new(DarkMode, "color.stroke.input", "color.bg.input", NonTextMinimumRatio),
-        new(DarkMode, "color.danger.fg", "color.danger.bg", TextMinimumRatio),
         new(DarkMode, "color.danger.text", "color.danger.surface", TextMinimumRatio),
         new(DarkMode, "color.danger.border", "color.bg.surface", TextMinimumRatio),
         new(DarkMode, "color.warning.text", "color.warning.surface", TextMinimumRatio),
@@ -104,8 +102,8 @@ public sealed class DesignTokenContrastTests
     [Fact]
     public void ContrastMatrix_ContainsAllExpectedPairs()
     {
-        Assert.Equal(40, s_contrastPairTemplates.Length);
-        Assert.Equal(80, s_themes.Length * s_contrastPairTemplates.Length);
+        Assert.Equal(38, s_contrastPairTemplates.Length);
+        Assert.Equal(76, s_themes.Length * s_contrastPairTemplates.Length);
     }
 
     private static (Dictionary<string, ResolvedToken> Fluent2, Dictionary<string, ResolvedToken> Composer) LoadThemeTokens()

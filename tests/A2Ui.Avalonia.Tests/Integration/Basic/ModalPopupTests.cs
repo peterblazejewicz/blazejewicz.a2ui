@@ -68,11 +68,11 @@ public sealed class ModalPopupTests
         Popup? popup = FindPopup(result.RootControl);
         Assert.NotNull(popup);
 
-        // Popup.Child is a Border containing a StackPanel; first child is the close Button
+        // Popup.Child is a Border containing a Grid; first child is the close Button
         var border = Assert.IsType<Border>(popup.Child);
-        var stack = Assert.IsType<StackPanel>(border.Child);
+        var host = Assert.IsType<Grid>(border.Child);
 
-        Button? closeBtn = stack.Children.OfType<Button>().FirstOrDefault();
+        Button? closeBtn = host.Children.OfType<Button>().FirstOrDefault();
         Assert.NotNull(closeBtn);
         Assert.Equal("\u00d7", closeBtn.Content);
     }
@@ -86,8 +86,8 @@ public sealed class ModalPopupTests
         Assert.NotNull(popup);
 
         var border = (Border)popup.Child!;
-        var stack = (StackPanel)border.Child!;
-        Button? closeBtn = stack.Children.OfType<Button>().FirstOrDefault();
+        var host = (Grid)border.Child!;
+        Button? closeBtn = host.Children.OfType<Button>().FirstOrDefault();
         Assert.NotNull(closeBtn);
         Assert.Contains("ModalClose", closeBtn.Classes);
     }

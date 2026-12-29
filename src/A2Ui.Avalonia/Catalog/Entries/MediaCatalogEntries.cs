@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -49,15 +51,8 @@ public sealed class ImageCatalogEntry : ICatalogEntry
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (ImageComponent)component;
-        var stretch = typed.Fit switch
-        {
-            "cover" => Stretch.UniformToFill,
-            "fill" => Stretch.Fill,
-            "none" => Stretch.None,
-            "scaleDown" => Stretch.Uniform,
-            _ => Stretch.Uniform, // "contain" or default
-        };
-        var img = new Image { Stretch = stretch };
+        var img = new Image();
+        ApplyVariantAndFit(img, typed.Variant, typed.Fit);
         ApplyDescription(img, typed, context);
         string? url = context.Resolve(typed.Url);
         if (url is not null && this._mediaUrlPolicy.IsAllowed(url, out Uri? safeUri))
@@ -77,14 +72,7 @@ public sealed class ImageCatalogEntry : ICatalogEntry
             return false;
         }
 
-        img.Stretch = typed.Fit switch
-        {
-            "cover" => Stretch.UniformToFill,
-            "fill" => Stretch.Fill,
-            "none" => Stretch.None,
-            "scaleDown" => Stretch.Uniform,
-            _ => Stretch.Uniform,
-        };
+        ApplyVariantAndFit(img, typed.Variant, typed.Fit);
         ApplyDescription(img, typed, context);
 
         string? url = context.Resolve(typed.Url);
@@ -112,6 +100,64 @@ public sealed class ImageCatalogEntry : ICatalogEntry
         img.Tag = url;
         _ = this.LoadImageAsync(img, url, safeUri, context.SurfaceCancellation);
         return true;
+    }
+
+    private static void ApplyVariantAndFit(Image img, string? variant, string? fit)
+    {
+        string normalizedVariant = variant switch
+        {
+            "icon" or "avatar" or "smallFeature" or "mediumFeature" or "largeFeature" or "header" => variant,
+            _ => "mediumFeature",
+        };
+
+        img.Width = double.NaN;
+        img.Height = double.NaN;
+        img.MaxWidth = double.PositiveInfinity;
+        img.MaxHeight = double.PositiveInfinity;
+        img.Clip = null;
+        img.HorizontalAlignment = HorizontalAlignment.Left;
+
+        switch (normalizedVariant)
+        {
+            case "icon":
+                img.Width = 24;
+                img.Height = 24;
+                break;
+            case "avatar":
+                img.Width = 40;
+                img.Height = 40;
+                img.Clip = new EllipseGeometry(new Rect(0, 0, 40, 40));
+                break;
+            case "smallFeature":
+                img.MaxWidth = 100;
+                break;
+            case "mediumFeature":
+                img.MaxWidth = 384;
+                break;
+            case "largeFeature":
+                img.MaxHeight = 400;
+                break;
+            case "header":
+                img.HorizontalAlignment = HorizontalAlignment.Stretch;
+                img.Height = 200;
+                break;
+        }
+
+        img.Stretch = fit switch
+        {
+            "cover" => Stretch.UniformToFill,
+            "fill" => Stretch.Fill,
+            "none" => Stretch.None,
+            "scaleDown" => Stretch.Uniform,
+            "contain" => Stretch.Uniform,
+            _ when normalizedVariant is "avatar" or "header" => Stretch.UniformToFill,
+            _ => Stretch.Uniform,
+        };
+
+        // Keep feature variants from upscaling small natural thumbnails beyond their source size.
+        img.StretchDirection = normalizedVariant is "icon" or "avatar" or "header"
+            ? StretchDirection.Both
+            : StretchDirection.DownOnly;
     }
 
     private static void ApplyDescription(Image img, ImageComponent typed, IRenderContext context)

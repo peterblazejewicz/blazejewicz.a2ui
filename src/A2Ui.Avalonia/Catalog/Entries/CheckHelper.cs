@@ -1,6 +1,9 @@
 using System.Text.Json;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
@@ -14,49 +17,176 @@ using Microsoft.Extensions.Logging;
 namespace Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 
 /// <summary>
-/// Evaluates <see cref="CheckRule"/> conditions and wraps a control with
-/// inline validation error messages when any check fails.
+/// Evaluates <see cref="CheckRule"/> conditions and wraps a control with an optional
+/// stacked label and inline validation callout messages when any check fails.
 /// </summary>
 internal static class CheckHelper
 {
+    internal const string LabelClass = "FieldLabel";
+    internal const string ValidationCalloutTag = "__validationCallout";
+
     /// <summary>
-    /// Evaluate checks and wrap the control with error messages if any fail.
-    /// Returns the original control if no checks exist or all pass.
-    /// Always wraps in a StackPanel when checks are defined (even if all pass)
-    /// so that <see cref="UpdateChecks"/> can add/remove errors in place.
+    /// Evaluates checks and wraps the control with an optional leading stacked label
+    /// and validation callout when checks are defined or a label is provided.
     /// </summary>
-    public static Control ApplyChecks(Control control, A2UiComponent c, IRenderContext ctx)
+    public static Control ApplyChecks(
+        Control control,
+        A2UiComponent c,
+        IRenderContext ctx,
+        string? label = null,
+        Control? headerControl = null
+    )
     {
-        if (c.Checks is not { Length: > 0 })
+        bool hasChecks = c.Checks is { Length: > 0 };
+        bool hasHeader = headerControl is not null || !string.IsNullOrEmpty(label);
+        if (!hasChecks && !hasHeader)
         {
             return control;
         }
 
         var panel = new StackPanel { Classes = { "ValidationField" } };
+        if (headerControl is not null)
+        {
+            panel.Children.Add(headerControl);
+        }
+        else if (!string.IsNullOrEmpty(label))
+        {
+            panel.Children.Add(CreateFieldLabel(label, control));
+        }
+
         panel.Children.Add(control);
-        AddErrorTextBlocks(panel, c, ctx);
+        if (hasChecks)
+        {
+            AddErrorTextBlocks(panel, control, c, ctx);
+        }
+
         return panel;
     }
 
     /// <summary>
-    /// Re-evaluate checks and update error TextBlocks in an existing wrapper panel.
-    /// Removes old error messages and adds current ones, preserving the first child
-    /// (the actual input control) and its focus state.
+    /// Re-evaluates checks and updates validation callouts inside an existing wrapper panel,
+    /// preserving any leading label/header and the interactive control (along with focus state).
     /// </summary>
-    public static void UpdateChecks(StackPanel wrapper, A2UiComponent c, IRenderContext ctx)
+    public static void UpdateChecks(
+        StackPanel wrapper,
+        A2UiComponent c,
+        IRenderContext ctx,
+        Control? targetControl = null
+    )
     {
-        // Remove old error TextBlocks (everything after the first child)
-        while (wrapper.Children.Count > 1)
+        for (int i = wrapper.Children.Count - 1; i >= 0; i--)
         {
-            wrapper.Children.RemoveAt(wrapper.Children.Count - 1);
+            if (wrapper.Children[i] is Border { Tag: ValidationCalloutTag })
+            {
+                wrapper.Children.RemoveAt(i);
+            }
         }
 
-        AddErrorTextBlocks(wrapper, c, ctx);
+        Control? inputControl = targetControl ?? FindInteractiveChild(wrapper);
+        if (inputControl is not null)
+        {
+            inputControl.Classes.Set("invalid", false);
+        }
+
+        if (c.Checks is { Length: > 0 })
+        {
+            AddErrorTextBlocks(wrapper, inputControl, c, ctx);
+        }
+    }
+
+    /// <summary>Updates or creates the leading <see cref="TextBlock"/> field label in a wrapper.</summary>
+    public static void UpdateFieldLabel(StackPanel wrapper, string? label)
+    {
+        TextBlock? existingLabel = wrapper.Children.OfType<TextBlock>().FirstOrDefault(tb => tb.Classes.Contains(LabelClass));
+        if (string.IsNullOrEmpty(label))
+        {
+            if (existingLabel is not null)
+            {
+                wrapper.Children.Remove(existingLabel);
+            }
+
+            if (FindInteractiveChild(wrapper) is { } target)
+            {
+                target.ClearValue(AutomationProperties.LabeledByProperty);
+            }
+
+            return;
+        }
+
+        if (existingLabel is not null)
+        {
+            existingLabel.Text = label;
+        }
+        else
+        {
+            wrapper.Children.Insert(0, CreateFieldLabel(label, FindInteractiveChild(wrapper)));
+        }
+    }
+
+    /// <summary>
+    /// Creates a stacked field label that transfers keyboard focus to its associated input
+    /// control on left-click and wires <see cref="AutomationProperties.LabeledByProperty"/>.
+    /// </summary>
+    internal static TextBlock CreateFieldLabel(string label, Control? targetContainer)
+    {
+        var labelBlock = new TextBlock { Text = label, Classes = { LabelClass } };
+        if (targetContainer is null)
+        {
+            return labelBlock;
+        }
+
+        AutomationProperties.SetLabeledBy(targetContainer, labelBlock);
+        labelBlock.PointerPressed += (_, args) =>
+        {
+            if (args.GetCurrentPoint(labelBlock).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
+            {
+                return;
+            }
+
+            if (ResolveFocusTarget(targetContainer) is { } focusTarget)
+            {
+                // Use parameterless Focus() so CalendarDatePicker forwards focus to its inner TextBox.
+                focusTarget.Focus();
+                args.Handled = true;
+            }
+        };
+
+        return labelBlock;
+    }
+
+    private static Control? ResolveFocusTarget(Control root)
+    {
+        if (!root.IsEffectivelyEnabled)
+        {
+            return null;
+        }
+
+        if (root.Focusable)
+        {
+            return root;
+        }
+
+        if (root is Panel panel)
+        {
+            foreach (Control child in panel.Children)
+            {
+                if (ResolveFocusTarget(child) is { } match)
+                {
+                    return match;
+                }
+            }
+
+            return null;
+        }
+
+        return root.GetVisualDescendants()
+            .OfType<Control>()
+            .FirstOrDefault(static c => c.IsEffectivelyEnabled && c.Focusable);
     }
 
     /// <summary>
     /// Try to find the inner input control inside a CheckHelper wrapper panel.
-    /// Returns null if <paramref name="existing"/> is not a check wrapper.
+    /// Skips any leading field label or validation callout borders.
     /// </summary>
     public static T? FindInner<T>(Control existing)
         where T : Control
@@ -66,9 +196,25 @@ internal static class CheckHelper
             return direct;
         }
 
-        if (existing is StackPanel panel && panel.Children.Count > 0 && panel.Children[0] is T inner)
+        if (existing is StackPanel panel)
         {
-            return inner;
+            foreach (Control child in panel.Children)
+            {
+                if (child is Border { Tag: ValidationCalloutTag })
+                {
+                    continue;
+                }
+
+                if (child is TextBlock tb && tb.Classes.Contains(LabelClass))
+                {
+                    continue;
+                }
+
+                if (child is T match)
+                {
+                    return match;
+                }
+            }
         }
 
         return null;
@@ -77,10 +223,6 @@ internal static class CheckHelper
     /// <summary>
     /// Tag-aware variant of <see cref="FindInner{T}(Control)"/>. Returns the inner
     /// control only when its <see cref="Control.Tag"/> equals <paramref name="tag"/>.
-    /// Needed when the check wrapper and the inner container are both the same type
-    /// (e.g. DateTimeInput's composite picker wraps a tagged StackPanel inside an
-    /// untagged wrapper StackPanel): without the tag filter, the direct-match
-    /// shortcut would return the wrapper and the caller would miss the inner panel.
     /// </summary>
     public static T? FindInner<T>(Control existing, object tag)
         where T : Control
@@ -90,30 +232,68 @@ internal static class CheckHelper
             return direct;
         }
 
-        if (
-            existing is StackPanel panel
-            && panel.Children.Count > 0
-            && panel.Children[0] is T inner
-            && Equals(inner.Tag, tag)
-        )
+        if (existing is StackPanel panel)
         {
-            return inner;
+            foreach (Control child in panel.Children)
+            {
+                if (child is T inner && Equals(inner.Tag, tag))
+                {
+                    return inner;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static Control? FindInteractiveChild(StackPanel wrapper)
+    {
+        foreach (Control child in wrapper.Children)
+        {
+            if (child is Border { Tag: ValidationCalloutTag })
+            {
+                continue;
+            }
+
+            if (child is TextBlock tb && tb.Classes.Contains(LabelClass))
+            {
+                continue;
+            }
+
+            if (child is Grid { Tag: SliderCatalogEntry.HeaderTag })
+            {
+                continue;
+            }
+
+            return child;
         }
 
         return null;
     }
 
     /// <summary>
-    /// Displays the first failing check message for the component.
+    /// Displays the first failing check message for the component and marks the
+    /// target control with the <c>invalid</c> class on error severity.
     /// </summary>
-    private static void AddErrorTextBlocks(StackPanel panel, A2UiComponent c, IRenderContext ctx)
+    private static void AddErrorTextBlocks(
+        StackPanel panel,
+        Control? targetControl,
+        A2UiComponent c,
+        IRenderContext ctx
+    )
     {
         if (CheckEvaluator.FirstFailingCheck(c, AsEvaluationContext(ctx)) is not { } failure)
         {
             return;
         }
 
-        string styleClass = failure.Severity.ToLowerInvariant() switch
+        string severity = failure.Severity.ToLowerInvariant();
+        if (targetControl is not null && severity is "error")
+        {
+            targetControl.Classes.Set("invalid", true);
+        }
+
+        string styleClass = severity switch
         {
             "warning" => "ValidationWarning",
             "info" => "ValidationInfo",
@@ -123,6 +303,7 @@ internal static class CheckHelper
         panel.Children.Add(
             new Border
             {
+                Tag = ValidationCalloutTag,
                 Classes = { styleClass },
                 Child = new TextBlock
                 {

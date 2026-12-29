@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -44,7 +43,7 @@ public sealed class TextFieldCatalogEntry : ICatalogEntry
         var tb = new TextBox
         {
             Text = context.Resolve(typed.Value) ?? string.Empty,
-            PlaceholderText = context.Resolve(typed.Placeholder) ?? context.Resolve(typed.Label),
+            PlaceholderText = context.Resolve(typed.Placeholder),
             PasswordChar = typed.Variant is "obscured" ? '\u2022' : '\0',
             Tag = new TextFieldBindingState(context, typed.Value.GetBindingPath(), component.Id),
         };
@@ -75,19 +74,21 @@ public sealed class TextFieldCatalogEntry : ICatalogEntry
             }
         };
 
-        return CheckHelper.ApplyChecks(tb, component, context);
+        return CheckHelper.ApplyChecks(tb, component, context, label: context.Resolve(typed.Label));
     }
 
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
-        if (existing is not StackPanel && component.Checks is { Length: > 0 })
+        var typed = (TextFieldComponent)component;
+        string? label = context.Resolve(typed.Label);
+        bool needsWrapper = component.Checks is { Length: > 0 } || !string.IsNullOrEmpty(label);
+        if (existing is not StackPanel && needsWrapper)
         {
             return false;
         }
 
-        var typed = (TextFieldComponent)component;
-        // Find the TextBox — either directly cached or inside a check wrapper StackPanel
+        // Find the TextBox — either directly cached or inside a check/label wrapper StackPanel
         TextBox? tb = CheckHelper.FindInner<TextBox>(existing);
         if (tb is null)
         {
@@ -118,13 +119,13 @@ public sealed class TextFieldCatalogEntry : ICatalogEntry
             tb.Text = context.Resolve(typed.Value) ?? string.Empty;
         }
 
-        tb.PlaceholderText = context.Resolve(typed.Placeholder) ?? context.Resolve(typed.Label);
+        tb.PlaceholderText = context.Resolve(typed.Placeholder);
         tb.PasswordChar = typed.Variant is "obscured" ? '\u2022' : '\0';
 
-        // Re-evaluate checks in place (preserves focus, clears stale checks when empty)
         if (existing is StackPanel wrapper)
         {
-            CheckHelper.UpdateChecks(wrapper, component, context);
+            CheckHelper.UpdateFieldLabel(wrapper, label);
+            CheckHelper.UpdateChecks(wrapper, component, context, tb);
         }
 
         return true;
@@ -133,17 +134,18 @@ public sealed class TextFieldCatalogEntry : ICatalogEntry
 
 /// <summary>
 /// A2UI "DateTimeInput" → date picker, time picker, or both.
-/// Respects <see cref="DateTimeInputComponent.EnableDate"/> (default true) and
+/// Respects <see cref="DateTimeInputComponent.EnableDate"/> (default false) and
 /// <see cref="DateTimeInputComponent.EnableTime"/> (default false) to choose the control layout:
 /// <list type="bullet">
+///   <item>Both false → wrapper with optional label/validation only</item>
 ///   <item>Date only → <see cref="CalendarDatePicker"/>, output <c>yyyy-MM-dd</c></item>
-///   <item>Date + time → <see cref="StackPanel"/> with CalendarDatePicker + TimePicker, output <c>yyyy-MM-ddTHH:mm:ss</c></item>
+///   <item>Date + time → 2-column <see cref="Grid"/> with CalendarDatePicker + TimePicker, output <c>yyyy-MM-ddTHH:mm:ss</c></item>
 ///   <item>Time only → <see cref="TimePicker"/>, output <c>HH:mm:ss</c></item>
 /// </list>
 /// </summary>
 public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 {
-    private const string DateTimeTag = "__dateTime";
+    internal const string DateTimeTag = "__dateTime";
 
     private sealed class DateTimeBindingState(IRenderContext context, string? bindingPath, string componentId)
     {
@@ -164,21 +166,22 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
     public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (DateTimeInputComponent)component;
-        bool enableDate = typed.EnableDate ?? true;
+        bool enableDate = typed.EnableDate ?? false;
         bool enableTime = typed.EnableTime ?? false;
         string? bindingPath = typed.Value.GetBindingPath();
         string componentId = component.Id;
         var raw = context.Resolve(typed.Value);
+        string? label = context.Resolve(typed.Label);
 
         Control inner = (enableDate, enableTime) switch
         {
-            (true, true) => CreateDateTimePicker(raw, bindingPath, componentId, context, component),
+            (true, true) => CreateDateTimePicker(raw, bindingPath, componentId, context),
             (false, true) => CreateTimePicker(raw, bindingPath, componentId, context),
-            _ => CreateDatePicker(raw, bindingPath, componentId, context, component),
+            (true, false) => CreateDatePicker(raw, bindingPath, componentId, context),
+            (false, false) => new StackPanel { Classes = { "DateTimeEmpty" }, Tag = DateTimeEmptyTag },
         };
 
-        Control result = CheckHelper.ApplyChecks(inner, component, context);
-        string? label = context.Resolve(typed.Label);
+        Control result = CheckHelper.ApplyChecks(inner, component, context, label: label);
         if (!string.IsNullOrEmpty(label))
         {
             AutomationProperties.SetName(result, label);
@@ -187,44 +190,62 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         return result;
     }
 
+    internal const string DateTimeEmptyTag = "__dateTimeEmpty";
+
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
         var typed = (DateTimeInputComponent)component;
-        bool enableDate = typed.EnableDate ?? true;
+        bool enableDate = typed.EnableDate ?? false;
         bool enableTime = typed.EnableTime ?? false;
         var raw = context.Resolve(typed.Value);
+        string? label = context.Resolve(typed.Label);
 
-        bool isComposite = CheckHelper.FindInner<StackPanel>(existing, DateTimeTag) is not null;
-        bool isTimeOnly = !isComposite && CheckHelper.FindInner<TimePicker>(existing) is not null;
-        bool isDateOnly = !isComposite && !isTimeOnly && CheckHelper.FindInner<CalendarDatePicker>(existing) is not null;
+        bool isComposite = CheckHelper.FindInner<Grid>(existing, DateTimeTag) is not null;
+        bool isEmpty = !isComposite && CheckHelper.FindInner<StackPanel>(existing, DateTimeEmptyTag) is not null;
+        bool isTimeOnly = !isComposite && !isEmpty && CheckHelper.FindInner<TimePicker>(existing) is not null;
+        bool isDateOnly = !isComposite && !isEmpty && !isTimeOnly && CheckHelper.FindInner<CalendarDatePicker>(existing) is not null;
 
         // If the mode changed, signal recreate
-        if (enableDate && enableTime && !isComposite)
+        if ((enableDate, enableTime) switch
+        {
+            (true, true) => !isComposite,
+            (false, true) => !isTimeOnly,
+            (true, false) => !isDateOnly,
+            (false, false) => !isEmpty,
+        })
         {
             return false;
         }
 
-        if (!enableDate && enableTime && !isTimeOnly)
+        if (isEmpty)
         {
-            return false;
-        }
-
-        if (enableDate && !enableTime && !isDateOnly)
-        {
-            return false;
-        }
-
-        // Date + time composite panel
-        if (CheckHelper.FindInner<StackPanel>(existing, DateTimeTag) is { } panel)
-        {
-            if (ReferenceEquals(existing, panel) && component.Checks is { Length: > 0 })
+            bool needsWrapper = component.Checks is { Length: > 0 } || !string.IsNullOrEmpty(label);
+            if (needsWrapper && (existing is not StackPanel existingPanel || !existingPanel.Classes.Contains("ValidationField")))
             {
                 return false;
             }
 
-            var datePicker = panel.Children.OfType<CalendarDatePicker>().FirstOrDefault();
-            var timePicker = panel.Children.OfType<TimePicker>().FirstOrDefault();
+            if (existing is StackPanel emptyWrapper && emptyWrapper.Classes.Contains("ValidationField"))
+            {
+                CheckHelper.UpdateFieldLabel(emptyWrapper, label);
+                CheckHelper.UpdateChecks(emptyWrapper, component, context);
+            }
+
+            ApplyLabelName(existing, typed, context);
+            return true;
+        }
+
+        // Date + time composite grid
+        if (CheckHelper.FindInner<Grid>(existing, DateTimeTag) is { } grid)
+        {
+            if (existing is not StackPanel && (component.Checks is { Length: > 0 } || !string.IsNullOrEmpty(label)))
+            {
+                return false;
+            }
+
+            var datePicker = grid.Children.OfType<CalendarDatePicker>().FirstOrDefault();
+            var timePicker = grid.Children.OfType<TimePicker>().FirstOrDefault();
             if (datePicker is null || timePicker is null)
             {
                 return false;
@@ -238,13 +259,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 dateState.ComponentId = component.Id;
             }
 
-            if (
-                !datePicker.IsFocused
-                && !timePicker.IsFocused
-                && dateState?.IsNotifying != true
-                && raw is not null
-                && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto)
-            )
+            if (!datePicker.IsFocused && !timePicker.IsFocused && dateState?.IsNotifying != true)
             {
                 if (dateState is not null)
                 {
@@ -253,13 +268,28 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
                 try
                 {
-                    DateTime syncedDate = dto.DateTime.Date;
-                    TimeSpan syncedTime = dto.DateTime.TimeOfDay;
-                    datePicker.SelectedDate = syncedDate;
-                    timePicker.SelectedTime = syncedTime;
-                    if (dateState is not null)
+                    if (
+                        !string.IsNullOrWhiteSpace(raw)
+                        && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto)
+                    )
                     {
-                        dateState.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
+                        DateTime syncedDate = dto.DateTime.Date;
+                        TimeSpan syncedTime = dto.DateTime.TimeOfDay;
+                        datePicker.SelectedDate = syncedDate;
+                        timePicker.SelectedTime = syncedTime;
+                        if (dateState is not null)
+                        {
+                            dateState.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
+                        }
+                    }
+                    else
+                    {
+                        datePicker.SelectedDate = null;
+                        timePicker.SelectedTime = null;
+                        if (dateState is not null)
+                        {
+                            dateState.LastSyncedDateTime = null;
+                        }
                     }
                 }
                 finally
@@ -271,18 +301,19 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 }
             }
 
-            datePicker.PlaceholderText = context.Resolve(component.Label) ?? "Select date";
+            datePicker.PlaceholderText = "Select date";
             ApplyLabelName(existing, typed, context);
 
-            if (existing is StackPanel compositeWrapper && !ReferenceEquals(compositeWrapper, panel))
+            if (existing is StackPanel compositeWrapper)
             {
-                CheckHelper.UpdateChecks(compositeWrapper, component, context);
+                CheckHelper.UpdateFieldLabel(compositeWrapper, label);
+                CheckHelper.UpdateChecks(compositeWrapper, component, context, grid);
             }
 
             return true;
         }
 
-        if (existing is not StackPanel && component.Checks is { Length: > 0 })
+        if (existing is not StackPanel && (component.Checks is { Length: > 0 } || !string.IsNullOrEmpty(label)))
         {
             return false;
         }
@@ -298,12 +329,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 tpState.ComponentId = component.Id;
             }
 
-            if (
-                !tp.IsFocused
-                && tpState?.IsNotifying != true
-                && raw is not null
-                && TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts)
-            )
+            if (!tp.IsFocused && tpState?.IsNotifying != true)
             {
                 if (tpState is not null)
                 {
@@ -312,10 +338,14 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
                 try
                 {
-                    tp.SelectedTime = ts;
+                    TimeSpan? syncedTime =
+                        !string.IsNullOrWhiteSpace(raw) && TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts)
+                            ? ts
+                            : null;
+                    tp.SelectedTime = syncedTime;
                     if (tpState is not null)
                     {
-                        tpState.LastSyncedTime = ts;
+                        tpState.LastSyncedTime = syncedTime;
                     }
                 }
                 finally
@@ -329,7 +359,8 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 
             if (existing is StackPanel tpWrapper)
             {
-                CheckHelper.UpdateChecks(tpWrapper, component, context);
+                CheckHelper.UpdateFieldLabel(tpWrapper, label);
+                CheckHelper.UpdateChecks(tpWrapper, component, context, tp);
             }
 
             ApplyLabelName(existing, typed, context);
@@ -337,7 +368,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
             return true;
         }
 
-        // Date only (original)
+        // Date only
         CalendarDatePicker? picker = CheckHelper.FindInner<CalendarDatePicker>(existing);
         if (picker is null)
         {
@@ -380,12 +411,13 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
             }
         }
 
-        picker.PlaceholderText = context.Resolve(component.Label) ?? "Select date";
+        picker.PlaceholderText = "Select date";
         ApplyLabelName(existing, typed, context);
 
         if (existing is StackPanel wrapper)
         {
-            CheckHelper.UpdateChecks(wrapper, component, context);
+            CheckHelper.UpdateFieldLabel(wrapper, label);
+            CheckHelper.UpdateChecks(wrapper, component, context, picker);
         }
 
         return true;
@@ -409,14 +441,14 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         string? raw,
         string? bindingPath,
         string componentId,
-        IRenderContext ctx,
-        A2UiComponent c
+        IRenderContext ctx
     )
     {
         var state = new DateTimeBindingState(ctx, bindingPath, componentId);
         var picker = new CalendarDatePicker
         {
-            PlaceholderText = ctx.Resolve(c.Label) ?? "Select date",
+            PlaceholderText = "Select date",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Tag = state,
         };
 
@@ -453,21 +485,27 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         return picker;
     }
 
-    private static StackPanel CreateDateTimePicker(
+    private static Grid CreateDateTimePicker(
         string? raw,
         string? bindingPath,
         string componentId,
-        IRenderContext ctx,
-        A2UiComponent c
+        IRenderContext ctx
     )
     {
         var state = new DateTimeBindingState(ctx, bindingPath, componentId);
         var datePicker = new CalendarDatePicker
         {
-            PlaceholderText = ctx.Resolve(c.Label) ?? "Select date",
+            PlaceholderText = "Select date",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
             Tag = state,
         };
-        var timePicker = new TimePicker { ClockIdentifier = "24HourClock" };
+        var timePicker = new TimePicker
+        {
+            ClockIdentifier = "24HourClock",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+        };
 
         if (raw is not null && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto))
         {
@@ -535,13 +573,17 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         datePicker.SelectedDateChanged += (_, _) => NotifyCombined();
         timePicker.SelectedTimeChanged += (_, _) => NotifyCombined();
 
-        return new StackPanel
+        var grid = new Grid
         {
-            Orientation = Orientation.Horizontal,
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
             Classes = { "DateTimeComposite" },
             Tag = DateTimeTag,
-            Children = { datePicker, timePicker },
         };
+        Grid.SetColumn(datePicker, 0);
+        Grid.SetColumn(timePicker, 1);
+        grid.Children.Add(datePicker);
+        grid.Children.Add(timePicker);
+        return grid;
     }
 
     private static TimePicker CreateTimePicker(string? raw, string? bindingPath, string componentId, IRenderContext ctx)
@@ -550,6 +592,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         var timePicker = new TimePicker
         {
             ClockIdentifier = "24HourClock",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Tag = state,
         };
 
@@ -587,20 +630,40 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
 }
 
 /// <summary>
-/// A2UI "ChoicePicker" → variant-aware control.
-/// - mutuallyExclusive (default): ComboBox, or AutoCompleteBox when filterable.
-/// - multipleSelection: ListBox with CheckBox items (checkbox style) or
-///   WrapPanel with ToggleButton items (chips style).
+/// A2UI "ChoicePicker" → orthogonal variant/displayStyle/filterable control matrix.
+/// - mutuallyExclusive (default) + checkbox (default): StackPanel of RadioButton.
+/// - multipleSelection + checkbox (default): StackPanel of plain CheckBox.
+/// - mutuallyExclusive / multipleSelection + chips: WrapPanel of ToggleButton.chip.
+/// - filterable = true: prepends a case-insensitive substring filter TextBox.
 /// Value is always a DynamicStringList (array of selected values).
 /// </summary>
 public sealed class ChoicePickerCatalogEntry : ICatalogEntry
 {
-    private sealed class ChoicePickerBindingState(IRenderContext context, string? bindingPath, string componentId)
+    private const string FilterBoxTag = "__choiceFilter";
+    private const string FilterPlaceholder = "Filter options...";
+
+    private static int s_groupCounter;
+
+    private sealed class ChoicePickerBindingState(
+        IRenderContext context,
+        string? bindingPath,
+        string componentId,
+        bool isMultiple,
+        bool isChips,
+        bool isFilterable
+    )
     {
         public IRenderContext Context { get; set; } = context;
         public string? BindingPath { get; set; } = bindingPath;
         public string ComponentId { get; set; } = componentId;
+        public bool IsMultiple { get; } = isMultiple;
+        public bool IsChips { get; } = isChips;
+        public bool IsFilterable { get; } = isFilterable;
+        public string GroupName { get; } =
+            $"a2ui-cp-{componentId}-{Interlocked.Increment(ref s_groupCounter).ToString(CultureInfo.InvariantCulture)}";
         public (string? Label, string Value)[] ResolvedOptions { get; set; } = [];
+        public HashSet<string> SelectedValues { get; set; } = new(StringComparer.Ordinal);
+        public string FilterText { get; set; } = string.Empty;
         public bool IsUpdating { get; set; }
         public bool IsNotifying { get; set; }
     }
@@ -614,363 +677,414 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
         var typed = (ChoicePickerComponent)component;
         string? bindingPath = typed.Value.GetBindingPath();
         string componentId = component.Id;
-        bool isMultiple = typed.Variant is "multipleSelection";
+        bool isMultiple = string.Equals(typed.Variant, "multipleSelection", StringComparison.OrdinalIgnoreCase);
+        bool isChips = string.Equals(typed.DisplayStyle, "chips", StringComparison.OrdinalIgnoreCase);
+        bool isFilterable = typed.Filterable is true;
+        (string? Label, string Value)[] resolvedOptions = ResolveOptions(typed.Options, context);
         HashSet<string> currentValues = ResolveCurrentValues(typed.Value, context);
+        string? label = context.Resolve(typed.Label);
 
-        Control control = isMultiple
-            ? CreateMultipleSelection(typed, context, bindingPath, componentId, currentValues)
-            : CreateMutuallyExclusive(typed, context, bindingPath, componentId, currentValues);
+        var state = new ChoicePickerBindingState(context, bindingPath, componentId, isMultiple, isChips, isFilterable)
+        {
+            ResolvedOptions = resolvedOptions,
+            SelectedValues = currentValues,
+        };
 
-        return CheckHelper.ApplyChecks(control, component, context);
+        Panel optionsHost = isChips
+            ? CreateChipsHost(state)
+            : CreateOptionsStackHost(state);
+
+        PopulateOptionsHost(optionsHost, state);
+
+        Control body;
+        if (isFilterable)
+        {
+            var filterBox = new TextBox
+            {
+                PlaceholderText = FilterPlaceholder,
+                Tag = FilterBoxTag,
+                Classes = { "choice-filter" },
+            };
+            AutomationProperties.SetName(filterBox, "Filter options");
+
+            filterBox.PropertyChanged += (_, args) =>
+            {
+                if (args.Property != TextBox.TextProperty || state.IsUpdating)
+                {
+                    return;
+                }
+
+                state.FilterText = filterBox.Text ?? string.Empty;
+                state.IsUpdating = true;
+                try
+                {
+                    PopulateOptionsHost(optionsHost, state);
+                }
+                finally
+                {
+                    state.IsUpdating = false;
+                }
+            };
+
+            var bodyPanel = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                Classes = { "ChoicePickerBody" },
+                Tag = state,
+            };
+            bodyPanel.Children.Add(filterBox);
+            bodyPanel.Children.Add(optionsHost);
+            body = bodyPanel;
+        }
+        else
+        {
+            optionsHost.Tag = state;
+            body = optionsHost;
+        }
+
+        Control result = CheckHelper.ApplyChecks(body, component, context, label: label);
+        if (!string.IsNullOrEmpty(label))
+        {
+            AutomationProperties.SetName(result, label);
+        }
+
+        return result;
     }
 
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
-        if (existing is not StackPanel && component.Checks is { Length: > 0 })
+        var typed = (ChoicePickerComponent)component;
+        bool isMultiple = string.Equals(typed.Variant, "multipleSelection", StringComparison.OrdinalIgnoreCase);
+        bool isChips = string.Equals(typed.DisplayStyle, "chips", StringComparison.OrdinalIgnoreCase);
+        bool isFilterable = typed.Filterable is true;
+        string? label = context.Resolve(typed.Label);
+        bool needsWrapper = component.Checks is { Length: > 0 } || !string.IsNullOrEmpty(label);
+
+        (Control? body, ChoicePickerBindingState? state) = FindBodyAndState(existing);
+        if (body is null || state is null)
         {
             return false;
         }
 
-        var typed = (ChoicePickerComponent)component;
-        bool isMultiple = typed.Variant is "multipleSelection";
+        if (
+            state.IsMultiple != isMultiple
+            || state.IsChips != isChips
+            || state.IsFilterable != isFilterable
+            || (needsWrapper && ReferenceEquals(existing, body))
+        )
+        {
+            return false;
+        }
+
         (string? Label, string Value)[] desiredOptions = ResolveOptions(typed.Options, context);
         HashSet<string> currentValues = ResolveCurrentValues(typed.Value, context);
 
-        bool updated = (isMultiple, typed.DisplayStyle is "chips", typed.Filterable is true) switch
+        state.Context = context;
+        state.BindingPath = typed.Value.GetBindingPath();
+        state.ComponentId = typed.Id;
+
+        if (!state.IsNotifying)
         {
-            (false, _, true) => UpdateAutoCompleteBox(existing, typed, context, desiredOptions, currentValues),
-            (false, _, false) => UpdateComboBox(existing, typed, context, desiredOptions, currentValues),
-            (true, true, _) => UpdateChipsPanel(existing, typed, context, desiredOptions, currentValues),
-            (true, false, _) => UpdateListBox(existing, typed, context, desiredOptions, currentValues),
-        };
-
-        if (!updated)
-        {
-            return false;
-        }
-
-        if (existing is StackPanel wrapper)
-        {
-            CheckHelper.UpdateChecks(wrapper, component, context);
-        }
-
-        return true;
-    }
-
-    private static bool UpdateComboBox(
-        Control existing,
-        ChoicePickerComponent typed,
-        IRenderContext context,
-        (string? Label, string Value)[] desiredOptions,
-        HashSet<string> currentValues
-    ) =>
-        UpdateChoicePickerControlCore<ComboBox>(
-            existing,
-            typed,
-            context,
-            desiredOptions,
-            updateMetadata: combo => combo.PlaceholderText = context.Resolve(typed.Label),
-            applyGuardedUpdate: combo =>
+            state.IsUpdating = true;
+            try
             {
-                if (!ComboItemsMatch(combo, desiredOptions))
+                bool optionsChanged = !OptionsEqual(state.ResolvedOptions, desiredOptions);
+                state.ResolvedOptions = desiredOptions;
+                state.SelectedValues = currentValues;
+
+                Panel? optionsHost = ResolveOptionsHost(body);
+                if (optionsHost is null)
                 {
-                    combo.Items.Clear();
-                    foreach ((string? label, string val) in desiredOptions)
-                    {
-                        combo.Items.Add(new ComboBoxItem { Content = label, Tag = val });
-                    }
+                    return false;
                 }
 
-                int selectedIndex = -1;
-                for (int i = 0; i < combo.Items.Count; i++)
+                if (optionsChanged)
                 {
-                    if (combo.Items[i] is ComboBoxItem item && item.Tag is string val && currentValues.Contains(val))
-                    {
-                        selectedIndex = i;
-                        break;
-                    }
-                }
-
-                if (combo.SelectedIndex != selectedIndex)
-                {
-                    combo.SelectedIndex = selectedIndex;
-                }
-            }
-        );
-
-    private static bool UpdateAutoCompleteBox(
-        Control existing,
-        ChoicePickerComponent typed,
-        IRenderContext context,
-        (string? Label, string Value)[] desiredOptions,
-        HashSet<string> currentValues
-    ) =>
-        UpdateChoicePickerControlCore<AutoCompleteBox>(
-            existing,
-            typed,
-            context,
-            desiredOptions,
-            updateMetadata: autoComplete => autoComplete.PlaceholderText = context.Resolve(typed.Label),
-            applyGuardedUpdate: autoComplete =>
-            {
-                if (!AutoCompleteItemsMatch(autoComplete, desiredOptions))
-                {
-                    autoComplete.ItemsSource = desiredOptions.Select(o => o.Label ?? string.Empty).ToArray();
-                }
-
-                if (!autoComplete.IsKeyboardFocusWithin)
-                {
-                    string? desiredText = null;
-                    if (currentValues.Count > 0)
-                    {
-                        (string? label, string? matchVal) = desiredOptions.FirstOrDefault(
-                            o => currentValues.Contains(o.Value)
-                        );
-                        if (matchVal is not null)
-                        {
-                            desiredText = label ?? string.Empty;
-                        }
-                    }
-
-                    if (!string.Equals(autoComplete.Text, desiredText, StringComparison.Ordinal))
-                    {
-                        autoComplete.Text = desiredText;
-                    }
-                }
-            }
-        );
-
-    private static bool UpdateChipsPanel(
-        Control existing,
-        ChoicePickerComponent typed,
-        IRenderContext context,
-        (string? Label, string Value)[] desiredOptions,
-        HashSet<string> currentValues
-    ) =>
-        UpdateChoicePickerControlCore<WrapPanel>(
-            existing,
-            typed,
-            context,
-            desiredOptions,
-            updateMetadata: null,
-            applyGuardedUpdate: panel =>
-            {
-                if (!ChipItemsMatch(panel, desiredOptions))
-                {
-                    panel.Children.Clear();
-                    foreach ((string? label, string val) in desiredOptions)
-                    {
-                        var toggle = new ToggleButton
-                        {
-                            Content = label,
-                            Tag = val,
-                            IsChecked = currentValues.Contains(val),
-                            Margin = new Thickness(2),
-                        };
-                        toggle.Classes.Add("chip");
-                        panel.Children.Add(toggle);
-                    }
+                    PopulateOptionsHost(optionsHost, state);
                 }
                 else
                 {
-                    foreach (ToggleButton toggle in panel.Children.OfType<ToggleButton>())
-                    {
-                        bool shouldCheck = toggle.Tag is string val && currentValues.Contains(val);
-                        if (toggle.IsChecked != shouldCheck)
-                        {
-                            toggle.IsChecked = shouldCheck;
-                        }
-                    }
+                    SyncOptionSelection(optionsHost, state);
                 }
-            }
-        );
-
-    private static bool UpdateListBox(
-        Control existing,
-        ChoicePickerComponent typed,
-        IRenderContext context,
-        (string? Label, string Value)[] desiredOptions,
-        HashSet<string> currentValues
-    ) =>
-        UpdateChoicePickerControlCore<ListBox>(
-            existing,
-            typed,
-            context,
-            desiredOptions,
-            updateMetadata: null,
-            applyGuardedUpdate: listBox =>
-            {
-                if (!ListBoxItemsMatch(listBox, desiredOptions))
-                {
-                    listBox.Items.Clear();
-                    foreach ((string? label, string val) in desiredOptions)
-                    {
-                        var item = new ListBoxItem
-                        {
-                            Content = new CheckBox
-                            {
-                                Content = label,
-                                IsChecked = currentValues.Contains(val),
-                            },
-                            Tag = val,
-                        };
-                        listBox.Items.Add(item);
-                    }
-                }
-
-                foreach (ListBoxItem lbi in listBox.Items.OfType<ListBoxItem>())
-                {
-                    bool shouldSelect = lbi.Tag is string val && currentValues.Contains(val);
-                    bool isSelected = listBox.SelectedItems!.Contains(lbi);
-                    if (shouldSelect && !isSelected)
-                    {
-                        listBox.SelectedItems.Add(lbi);
-                    }
-                    else if (!shouldSelect && isSelected)
-                    {
-                        listBox.SelectedItems.Remove(lbi);
-                    }
-
-                    if (lbi.Content is CheckBox cb && cb.IsChecked != shouldSelect)
-                    {
-                        cb.IsChecked = shouldSelect;
-                    }
-                }
-            }
-        );
-
-    private static bool UpdateChoicePickerControlCore<TControl>(
-        Control existing,
-        ChoicePickerComponent typed,
-        IRenderContext context,
-        (string? Label, string Value)[] desiredOptions,
-        Action<TControl>? updateMetadata,
-        Action<TControl> applyGuardedUpdate
-    )
-        where TControl : Control
-    {
-        TControl? control = CheckHelper.FindInner<TControl>(existing);
-        if (control is null)
-        {
-            return false;
-        }
-
-        ChoicePickerBindingState? state = control.Tag as ChoicePickerBindingState;
-        if (state is not null)
-        {
-            state.Context = context;
-            state.BindingPath = typed.Value.GetBindingPath();
-            state.ComponentId = typed.Id;
-            state.ResolvedOptions = desiredOptions;
-        }
-
-        updateMetadata?.Invoke(control);
-
-        // Never mutate picker items or selection while SelectionModel<T>.CommitOperation
-        // is still on the call stack inside SelectionChanged -> DataModelChanged -> Refresh().
-        if (state?.IsNotifying != true)
-        {
-            if (state is not null)
-            {
-                state.IsUpdating = true;
-            }
-
-            try
-            {
-                applyGuardedUpdate(control);
             }
             finally
             {
-                if (state is not null)
+                state.IsUpdating = false;
+            }
+        }
+
+        if (existing is StackPanel wrapper && !ReferenceEquals(wrapper, body))
+        {
+            CheckHelper.UpdateFieldLabel(wrapper, label);
+            CheckHelper.UpdateChecks(wrapper, component, context, body);
+        }
+
+        AutomationProperties.SetName(existing, string.IsNullOrEmpty(label) ? null : label);
+
+        return true;
+    }
+
+    private static (Control? Body, ChoicePickerBindingState? State) FindBodyAndState(Control existing)
+    {
+        if (existing.Tag is ChoicePickerBindingState directState)
+        {
+            return (existing, directState);
+        }
+
+        if (existing is StackPanel outer)
+        {
+            foreach (Control child in outer.Children)
+            {
+                if (child.Tag is ChoicePickerBindingState childState)
                 {
-                    state.IsUpdating = false;
+                    return (child, childState);
                 }
             }
         }
 
-        return true;
+        return (null, null);
     }
 
-    private static bool ComboItemsMatch(ComboBox combo, (string? Label, string Value)[] desiredOptions)
+    private static Panel? ResolveOptionsHost(Control body) =>
+        body switch
+        {
+            WrapPanel wrap => wrap,
+            StackPanel stack when stack.Classes.Contains("ChoiceOptions") => stack,
+            StackPanel bodyPanel => bodyPanel.Children.OfType<Panel>().FirstOrDefault(
+                static p => p is WrapPanel || p.Classes.Contains("ChoiceOptions")
+            ),
+            _ => null,
+        };
+
+    private static WrapPanel CreateChipsHost(ChoicePickerBindingState state)
     {
-        if (combo.Items.Count != desiredOptions.Length)
+        var panel = new WrapPanel
         {
-            return false;
-        }
+            Orientation = Orientation.Horizontal,
+            ItemSpacing = 6,
+            LineSpacing = 6,
+            Classes = { "ChoiceChips" },
+        };
 
-        for (int i = 0; i < desiredOptions.Length; i++)
-        {
-            if (
-                combo.Items[i] is not ComboBoxItem item
-                || !string.Equals(item.Content as string, desiredOptions[i].Label, StringComparison.Ordinal)
-                || !string.Equals(item.Tag as string, desiredOptions[i].Value, StringComparison.Ordinal)
-            )
+        panel.AddHandler(
+            ToggleButton.IsCheckedChangedEvent,
+            (_, args) =>
             {
-                return false;
-            }
-        }
+                if (state.IsUpdating || args.Source is not ToggleButton changed)
+                {
+                    return;
+                }
 
-        return true;
+                HandleOptionToggle(state, changed, panel.Children.OfType<ToggleButton>());
+            },
+            RoutingStrategies.Bubble
+        );
+
+        return panel;
     }
 
-    private static bool AutoCompleteItemsMatch(
-        AutoCompleteBox autoComplete,
-        (string? Label, string Value)[] desiredOptions
+    private static StackPanel CreateOptionsStackHost(ChoicePickerBindingState state)
+    {
+        var panel = new StackPanel
+        {
+            Orientation = Orientation.Vertical,
+            Classes = { "ChoiceOptions" },
+        };
+
+        panel.AddHandler(
+            ToggleButton.IsCheckedChangedEvent,
+            (_, args) =>
+            {
+                if (state.IsUpdating || args.Source is not ToggleButton changed)
+                {
+                    return;
+                }
+
+                if (state.IsMultiple)
+                {
+                    HandleOptionToggle(state, changed, panel.Children.OfType<CheckBox>());
+                }
+                else if (changed is RadioButton rb && rb.IsChecked == true && rb.Tag is string selectedVal)
+                {
+                    state.SelectedValues = new HashSet<string>(StringComparer.Ordinal) { selectedVal };
+                    NotifySelectionChanged(state, [selectedVal]);
+                }
+            },
+            RoutingStrategies.Bubble
+        );
+
+        return panel;
+    }
+
+    private static void HandleOptionToggle(
+        ChoicePickerBindingState state,
+        ToggleButton changed,
+        IEnumerable<ToggleButton> siblings
     )
     {
-        if (autoComplete.ItemsSource is not string[] existingLabels || existingLabels.Length != desiredOptions.Length)
+        if (changed.Tag is not string changedVal)
         {
-            return false;
+            return;
         }
 
-        for (int i = 0; i < desiredOptions.Length; i++)
+        if (state.IsMultiple)
         {
-            if (!string.Equals(existingLabels[i], desiredOptions[i].Label ?? string.Empty, StringComparison.Ordinal))
+            if (changed.IsChecked == true)
             {
-                return false;
+                state.SelectedValues.Add(changedVal);
+            }
+            else
+            {
+                state.SelectedValues.Remove(changedVal);
+            }
+
+            string[] ordered = GetOrderedSelection(state);
+            NotifySelectionChanged(state, ordered);
+            return;
+        }
+
+        // Single-select chips: checking a chip unchecks siblings; unchecking clears selection.
+        if (changed.IsChecked == true)
+        {
+            state.IsUpdating = true;
+            try
+            {
+                foreach (ToggleButton sibling in siblings)
+                {
+                    if (!ReferenceEquals(sibling, changed) && sibling.IsChecked == true)
+                    {
+                        sibling.IsChecked = false;
+                    }
+                }
+            }
+            finally
+            {
+                state.IsUpdating = false;
+            }
+
+            state.SelectedValues = new HashSet<string>(StringComparer.Ordinal) { changedVal };
+            NotifySelectionChanged(state, [changedVal]);
+        }
+        else if (state.SelectedValues.Contains(changedVal))
+        {
+            state.SelectedValues.Remove(changedVal);
+            NotifySelectionChanged(state, []);
+        }
+    }
+
+    private static string[] GetOrderedSelection(ChoicePickerBindingState state)
+    {
+        List<string> ordered = [];
+        HashSet<string> emitted = new(StringComparer.Ordinal);
+        foreach ((_, string val) in state.ResolvedOptions)
+        {
+            if (state.SelectedValues.Contains(val) && emitted.Add(val))
+            {
+                ordered.Add(val);
             }
         }
 
-        return true;
-    }
-
-    private static bool ChipItemsMatch(WrapPanel panel, (string? Label, string Value)[] desiredOptions)
-    {
-        if (panel.Children.Count != desiredOptions.Length)
+        foreach (string val in state.SelectedValues)
         {
-            return false;
-        }
-
-        for (int i = 0; i < desiredOptions.Length; i++)
-        {
-            if (
-                panel.Children[i] is not ToggleButton toggle
-                || !string.Equals(toggle.Content as string, desiredOptions[i].Label, StringComparison.Ordinal)
-                || !string.Equals(toggle.Tag as string, desiredOptions[i].Value, StringComparison.Ordinal)
-            )
+            if (emitted.Add(val))
             {
-                return false;
+                ordered.Add(val);
             }
         }
 
-        return true;
+        return [.. ordered];
     }
 
-    private static bool ListBoxItemsMatch(ListBox listBox, (string? Label, string Value)[] desiredOptions)
+    private static void PopulateOptionsHost(Panel optionsHost, ChoicePickerBindingState state)
     {
-        if (listBox.Items.Count != desiredOptions.Length)
+        bool previousUpdating = state.IsUpdating;
+        state.IsUpdating = true;
+        try
+        {
+            optionsHost.Children.Clear();
+            bool hasFilter = !string.IsNullOrWhiteSpace(state.FilterText);
+            string trimmedFilter = hasFilter ? state.FilterText.Trim() : string.Empty;
+
+            foreach ((string? label, string val) in state.ResolvedOptions)
+            {
+                string displayLabel = label ?? val;
+                if (
+                    hasFilter
+                    && !displayLabel.Contains(trimmedFilter, StringComparison.OrdinalIgnoreCase)
+                    && !val.Contains(trimmedFilter, StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    continue;
+                }
+
+                bool isSelected = state.SelectedValues.Contains(val);
+                if (state.IsChips)
+                {
+                    var chip = new ToggleButton
+                    {
+                        Content = displayLabel,
+                        Tag = val,
+                        IsChecked = isSelected,
+                    };
+                    chip.Classes.Add("chip");
+                    optionsHost.Children.Add(chip);
+                }
+                else if (state.IsMultiple)
+                {
+                    optionsHost.Children.Add(
+                        new CheckBox
+                        {
+                            Content = displayLabel,
+                            Tag = val,
+                            IsChecked = isSelected,
+                        }
+                    );
+                }
+                else
+                {
+                    optionsHost.Children.Add(
+                        new RadioButton
+                        {
+                            Content = displayLabel,
+                            Tag = val,
+                            GroupName = state.GroupName,
+                            IsChecked = isSelected,
+                        }
+                    );
+                }
+            }
+        }
+        finally
+        {
+            state.IsUpdating = previousUpdating;
+        }
+    }
+
+    private static void SyncOptionSelection(Panel optionsHost, ChoicePickerBindingState state)
+    {
+        foreach (ToggleButton toggle in optionsHost.Children.OfType<ToggleButton>())
+        {
+            bool shouldCheck = toggle.Tag is string val && state.SelectedValues.Contains(val);
+            if (toggle.IsChecked != shouldCheck)
+            {
+                toggle.IsChecked = shouldCheck;
+            }
+        }
+    }
+
+    private static bool OptionsEqual((string? Label, string Value)[] left, (string? Label, string Value)[] right)
+    {
+        if (left.Length != right.Length)
         {
             return false;
         }
 
-        for (int i = 0; i < desiredOptions.Length; i++)
+        for (int i = 0; i < left.Length; i++)
         {
             if (
-                listBox.Items[i] is not ListBoxItem item
-                || !string.Equals(item.Tag as string, desiredOptions[i].Value, StringComparison.Ordinal)
-                || item.Content is not CheckBox cb
-                || !string.Equals(cb.Content as string, desiredOptions[i].Label, StringComparison.Ordinal)
+                !string.Equals(left[i].Label, right[i].Label, StringComparison.Ordinal)
+                || !string.Equals(left[i].Value, right[i].Value, StringComparison.Ordinal)
             )
             {
                 return false;
@@ -1002,225 +1116,6 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
         }
     }
 
-    private static Control CreateMutuallyExclusive(
-        ChoicePickerComponent c,
-        IRenderContext ctx,
-        string? bindingPath,
-        string componentId,
-        HashSet<string> currentValues
-    )
-    {
-        (string? Label, string Value)[] resolvedOptions = ResolveOptions(c.Options, ctx);
-        var state = new ChoicePickerBindingState(ctx, bindingPath, componentId)
-        {
-            ResolvedOptions = resolvedOptions,
-        };
-
-        if (c.Filterable is true)
-        {
-            var autoComplete = new AutoCompleteBox
-            {
-                PlaceholderText = ctx.Resolve(c.Label),
-                FilterMode = AutoCompleteFilterMode.ContainsOrdinal,
-                Tag = state,
-                ItemsSource = resolvedOptions.Select(o => o.Label ?? string.Empty).ToArray(),
-            };
-
-            // Set initial selected text
-            if (currentValues.Count > 0)
-            {
-                (string? label, string? matchVal) = resolvedOptions.FirstOrDefault(
-                    o => currentValues.Contains(o.Value)
-                );
-                if (matchVal is not null)
-                {
-                    autoComplete.Text = label ?? string.Empty;
-                }
-            }
-
-            autoComplete.SelectionChanged += (_, _) =>
-            {
-                if (autoComplete.Tag is ChoicePickerBindingState s && !s.IsUpdating)
-                {
-                    string? selectedLabel = autoComplete.SelectedItem as string;
-                    string? selectedValue = s
-                        .ResolvedOptions.FirstOrDefault(o => (o.Label ?? string.Empty) == selectedLabel)
-                        .Value;
-                    if (selectedValue is not null)
-                    {
-                        NotifySelectionChanged(s, [selectedValue]);
-                    }
-                }
-            };
-
-            return autoComplete;
-        }
-
-        var combo = new ComboBox
-        {
-            PlaceholderText = ctx.Resolve(c.Label),
-            Tag = state,
-        };
-
-        int selectedIndex = -1;
-        for (int i = 0; i < resolvedOptions.Length; i++)
-        {
-            combo.Items.Add(new ComboBoxItem { Content = resolvedOptions[i].Label, Tag = resolvedOptions[i].Value });
-            if (currentValues.Contains(resolvedOptions[i].Value))
-            {
-                selectedIndex = i;
-            }
-        }
-
-        if (selectedIndex >= 0)
-        {
-            combo.SelectedIndex = selectedIndex;
-        }
-
-        combo.SelectionChanged += (_, _) =>
-        {
-            if (combo.Tag is ChoicePickerBindingState s && !s.IsUpdating)
-            {
-                string? selectedValue = (combo.SelectedItem as ComboBoxItem)?.Tag as string;
-                string[] selected = selectedValue is not null ? [selectedValue] : [];
-                NotifySelectionChanged(s, selected);
-            }
-        };
-
-        return combo;
-    }
-
-    private static Control CreateMultipleSelection(
-        ChoicePickerComponent c,
-        IRenderContext ctx,
-        string? bindingPath,
-        string componentId,
-        HashSet<string> currentValues
-    )
-    {
-        (string? Label, string Value)[] resolvedOptions = ResolveOptions(c.Options, ctx);
-        var state = new ChoicePickerBindingState(ctx, bindingPath, componentId)
-        {
-            ResolvedOptions = resolvedOptions,
-        };
-
-        bool useChips = c.DisplayStyle is "chips";
-
-        if (useChips)
-        {
-            var panel = new WrapPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Tag = state,
-            };
-
-            foreach ((string? label, string val) in resolvedOptions)
-            {
-                var toggle = new ToggleButton
-                {
-                    Content = label,
-                    Tag = val,
-                    IsChecked = currentValues.Contains(val),
-                    Margin = new Thickness(2),
-                };
-                toggle.Classes.Add("chip");
-                panel.Children.Add(toggle);
-            }
-
-            // Fire on any toggle change
-            panel.AddHandler(
-                ToggleButton.IsCheckedChangedEvent,
-                (_, _) =>
-                {
-                    if (panel.Tag is ChoicePickerBindingState s && !s.IsUpdating)
-                    {
-                        string[] selected =
-                        [
-                            .. panel
-                                .Children.OfType<ToggleButton>()
-                                .Where(t => t.IsChecked == true)
-                                .Select(t => t.Tag as string)
-                                .OfType<string>(),
-                        ];
-                        NotifySelectionChanged(s, selected);
-                    }
-                },
-                RoutingStrategies.Bubble
-            );
-
-            return panel;
-        }
-
-        // Default: checkbox-style ListBox
-        var listBox = new ListBox
-        {
-            SelectionMode = SelectionMode.Multiple | SelectionMode.Toggle,
-            Tag = state,
-        };
-
-        foreach ((string? label, string val) in resolvedOptions)
-        {
-            var item = new ListBoxItem
-            {
-                Content = new CheckBox
-                {
-                    Content = label,
-                    IsChecked = currentValues.Contains(val),
-                },
-                Tag = val,
-            };
-            listBox.Items.Add(item);
-        }
-
-        // Apply initial selection to ListBox model BEFORE subscribing to SelectionChanged.
-        // Avalonia raises SelectionChanged synchronously on every SelectedItems.Add call;
-        // subscribing first would fire a phantom valueChanged per pre-selected option on the
-        // initial render, echoing the agent's own state back to it before any user interaction.
-        foreach (ListBoxItem item in listBox.Items.OfType<ListBoxItem>())
-        {
-            if (item.Content is CheckBox cb && cb.IsChecked == true)
-            {
-                listBox.SelectedItems!.Add(item);
-            }
-        }
-
-        // SelectionChanged is the source of truth — sync CheckBox visuals from it
-        listBox.SelectionChanged += (_, _) =>
-        {
-            if (listBox.Tag is not ChoicePickerBindingState s || s.IsUpdating)
-            {
-                return;
-            }
-
-            s.IsUpdating = true;
-            try
-            {
-                foreach (ListBoxItem lbi in listBox.Items.OfType<ListBoxItem>())
-                {
-                    if (lbi.Content is CheckBox innerCb)
-                    {
-                        innerCb.IsChecked = listBox.SelectedItems!.Contains(lbi);
-                    }
-                }
-            }
-            finally
-            {
-                s.IsUpdating = false;
-            }
-
-            string[] selected =
-            [
-                .. listBox
-                    .SelectedItems!.OfType<ListBoxItem>()
-                    .Select(item => item.Tag as string)
-                    .OfType<string>(),
-            ];
-            NotifySelectionChanged(s, selected);
-        };
-
-        return listBox;
-    }
-
     /// <summary>
     /// Resolve the current selected values from the data model.
     /// The value is a DynamicStringList — it may be a JSON array literal or a bound path.
@@ -1229,32 +1124,29 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
     {
         if (value is null)
         {
-            return [];
+            return new HashSet<string>(StringComparer.Ordinal);
         }
 
-        // If it's an array literal, extract string values
         if (value is DynamicValue.ArrayValue { Value: var arr })
         {
-            var set = new HashSet<string>();
+            var set = new HashSet<string>(StringComparer.Ordinal);
             foreach (JsonElement el in arr.EnumerateArray())
             {
-                if (el.ValueKind == JsonValueKind.String)
+                if (el.ValueKind == JsonValueKind.String && el.GetString() is { } str)
                 {
-                    set.Add(el.GetString()!);
+                    set.Add(str);
                 }
             }
 
             return set;
         }
 
-        // If bound to a path, resolve and try to parse as JSON array
         string? resolved = ctx.Resolve(value);
         if (resolved is null)
         {
-            return [];
+            return new HashSet<string>(StringComparer.Ordinal);
         }
 
-        // Could be a JSON array string like ["a","b"] or a single value
         if (resolved.StartsWith('['))
         {
             try
@@ -1263,15 +1155,17 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
                     resolved,
                     A2UiJsonSerializerContext.Default.StringArray
                 );
-                return items is not null ? [.. items] : [];
+                return items is not null
+                    ? new HashSet<string>(items, StringComparer.Ordinal)
+                    : new HashSet<string>(StringComparer.Ordinal);
             }
             catch (JsonException)
             {
-                return [resolved];
+                return new HashSet<string>(StringComparer.Ordinal) { resolved };
             }
         }
 
-        return [resolved];
+        return new HashSet<string>(StringComparer.Ordinal) { resolved };
     }
 }
 
@@ -1383,14 +1277,23 @@ public sealed class CheckBoxCatalogEntry : ICatalogEntry
     }
 }
 
-/// <summary>A2UI "Slider" → Slider control.</summary>
+/// <summary>A2UI "Slider" → header row (label + live numeric readout) above Slider control.</summary>
 public sealed class SliderCatalogEntry : ICatalogEntry
 {
-    private sealed class SliderBindingState(IRenderContext context, string? bindingPath, string componentId)
+    internal const string HeaderTag = "__sliderHeader";
+    private const string ValueReadoutTag = "__sliderValue";
+
+    private sealed class SliderBindingState(
+        IRenderContext context,
+        string? bindingPath,
+        string componentId,
+        TextBlock valueReadout
+    )
     {
         public IRenderContext Context { get; set; } = context;
         public string? BindingPath { get; set; } = bindingPath;
         public string ComponentId { get; set; } = componentId;
+        public TextBlock ValueReadout { get; } = valueReadout;
         public bool IsUpdating { get; set; }
         public bool IsNotifying { get; set; }
     }
@@ -1409,12 +1312,35 @@ public sealed class SliderCatalogEntry : ICatalogEntry
             out double val
         );
 
+        var valueReadout = new TextBlock
+        {
+            Text = InputValueCodec.FormatSliderValue(val),
+            Classes = { "SliderValue" },
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+            Tag = ValueReadoutTag,
+        };
+
+        var header = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Tag = HeaderTag,
+        };
+        Grid.SetColumn(valueReadout, 1);
+        header.Children.Add(valueReadout);
+
+        var state = new SliderBindingState(context, typed.Value.GetBindingPath(), component.Id, valueReadout);
         var slider = new Slider
         {
-            Value = val,
-            Tag = new SliderBindingState(context, typed.Value.GetBindingPath(), component.Id),
+            Tag = state,
         };
+        string? label = context.Resolve(typed.Label);
+        UpdateHeaderLabel(header, label, slider);
         ApplySliderRangeAndTicks(slider, typed, context);
+        slider.Value = val;
+        valueReadout.Text = InputValueCodec.FormatSliderValue(slider.Value);
+
+        slider.ValueChanged += (_, args) => valueReadout.Text = InputValueCodec.FormatSliderValue(args.NewValue);
 
         // Fire on thumb drag complete, not on every pixel move
         slider.AddHandler(
@@ -1443,13 +1369,19 @@ public sealed class SliderCatalogEntry : ICatalogEntry
             RoutingStrategies.Bubble
         );
 
-        return CheckHelper.ApplyChecks(slider, component, context);
+        Control result = CheckHelper.ApplyChecks(slider, component, context, headerControl: header);
+        if (!string.IsNullOrEmpty(label))
+        {
+            AutomationProperties.SetName(result, label);
+        }
+
+        return result;
     }
 
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
-        if (existing is not StackPanel && component.Checks is { Length: > 0 })
+        if (existing is not StackPanel)
         {
             return false;
         }
@@ -1492,6 +1424,11 @@ public sealed class SliderCatalogEntry : ICatalogEntry
                 {
                     s.Value = val;
                 }
+
+                if (state is not null)
+                {
+                    state.ValueReadout.Text = InputValueCodec.FormatSliderValue(s.Value);
+                }
             }
             finally
             {
@@ -1504,10 +1441,48 @@ public sealed class SliderCatalogEntry : ICatalogEntry
 
         if (existing is StackPanel wrapper)
         {
-            CheckHelper.UpdateChecks(wrapper, component, context);
+            string? label = context.Resolve(typed.Label);
+            if (CheckHelper.FindInner<Grid>(wrapper, HeaderTag) is { } header)
+            {
+                UpdateHeaderLabel(header, label, s);
+            }
+
+            AutomationProperties.SetName(wrapper, string.IsNullOrEmpty(label) ? null : label);
+
+            CheckHelper.UpdateChecks(wrapper, component, context, s);
         }
 
         return true;
+    }
+
+    private static void UpdateHeaderLabel(Grid header, string? label, Slider slider)
+    {
+        TextBlock? existing = header.Children.OfType<TextBlock>().FirstOrDefault(
+            static tb => tb.Classes.Contains("FieldLabel")
+        );
+        if (string.IsNullOrEmpty(label))
+        {
+            if (existing is not null)
+            {
+                header.Children.Remove(existing);
+            }
+
+            slider.ClearValue(AutomationProperties.LabeledByProperty);
+
+            return;
+        }
+
+        if (existing is not null)
+        {
+            existing.Text = label;
+        }
+        else
+        {
+            TextBlock labelBlock = CheckHelper.CreateFieldLabel(label, slider);
+            labelBlock.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(labelBlock, 0);
+            header.Children.Insert(0, labelBlock);
+        }
     }
 
     private static void ApplySliderRangeAndTicks(Slider slider, SliderComponent typed, IRenderContext context)

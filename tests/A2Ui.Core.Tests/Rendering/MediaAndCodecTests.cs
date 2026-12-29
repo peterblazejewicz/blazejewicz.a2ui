@@ -130,6 +130,28 @@ public sealed class MediaAndCodecTests
         Assert.Equal("blocked unsafe url", MediaUrlPolicy.Default.FormatSafeUrl("javascript:alert(1)"));
     }
 
+    [Fact]
+    public void MediaUrlPolicy_FormatSafeUrl_SummarizesAllowedDataUrlsAndBlocksUnsafeDataUrls()
+    {
+        string largeBase64 = new('A', 4096);
+        string pngDataUrl = $"data:image/png;base64,{largeBase64}";
+        string wavDataUrl = $"data:audio/wav;base64,{largeBase64}";
+        string mp4DataUrl = $"data:video/mp4;base64,{largeBase64}";
+
+        Assert.Equal("data:image/png (inline)", MediaUrlPolicy.Default.FormatSafeUrl(pngDataUrl));
+        Assert.Equal("data:audio/wav (inline)", MediaUrlPolicy.Default.FormatSafeUrl(wavDataUrl));
+        Assert.Equal("data:video/mp4 (inline)", MediaUrlPolicy.Default.FormatSafeUrl(mp4DataUrl));
+        Assert.Equal("blocked unsafe url", MediaUrlPolicy.Default.FormatSafeUrl("data:image/svg+xml;base64,PHN2Zz4="));
+        Assert.Equal("blocked unsafe url", MediaUrlPolicy.Default.FormatSafeUrl("data:text/html,<b>bad</b>"));
+
+        var smallPolicy = new MediaUrlPolicy(maxDataUrlLength: 64);
+        Assert.Equal("blocked unsafe url", smallPolicy.FormatSafeUrl(pngDataUrl));
+        Assert.Equal("assets/clip.mp4", MediaUrlPolicy.Default.FormatSafeUrl("assets/clip.mp4"));
+
+        Assert.True(MediaUrlPolicy.Default.IsAllowed(pngDataUrl, out Uri? safeUri));
+        Assert.Equal(pngDataUrl, safeUri.OriginalString);
+    }
+
     [Theory]
     [InlineData("M0 0 L10 10 Z")]
     [InlineData("m 1,2 c 3,4 5,6 7,8 z")]
@@ -329,5 +351,25 @@ public sealed class MediaAndCodecTests
         Assert.False(InputValueCodec.TryDecodeStringArray(objDoc.RootElement, out _));
 
         Assert.Throws<ArgumentNullException>(() => InputValueCodec.EncodeStringArray(null!));
+    }
+
+    [Theory]
+    [InlineData(0.485840707964602, "0.49")]
+    [InlineData(0.45, "0.45")]
+    [InlineData(65d, "65")]
+    [InlineData(1e-12, "0")]
+    [InlineData(-0.001, "0")]
+    [InlineData(-0.0, "0")]
+    [InlineData(1234.56789, "1234.57")]
+    [InlineData(1000.0, "1000")]
+    [InlineData(999_999_999_999_999d, "999999999999999")]
+    [InlineData(1e15, "1000000000000000")]
+    [InlineData(-1e15, "-1000000000000000")]
+    [InlineData(1e20, "1E+20")]
+    [InlineData(double.NaN, "NaN")]
+    [InlineData(double.PositiveInfinity, "Infinity")]
+    public void InputValueCodec_FormatSliderValue_RoundsFiniteValuesConsistently(double value, string expected)
+    {
+        Assert.Equal(expected, InputValueCodec.FormatSliderValue(value));
     }
 }

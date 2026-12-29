@@ -222,6 +222,136 @@ public sealed class LayoutCatalogEntryTests
         Assert.Empty(grid.ColumnDefinitions);
     }
 
+    [AvaloniaTheory]
+    [InlineData("spaceAround", 0.5)]
+    [InlineData("spaceEvenly", 1.0)]
+    public void RowCatalogEntry_Create_DistributedJustify_UsesExpectedStarSpacerGrid(string justify, double outerStar)
+    {
+        var entry = new RowCatalogEntry();
+        var dm = new DataModel();
+        var child1 = new TextBlock { Text = "A" };
+        var child2 = new TextBlock { Text = "B" };
+        var ctx = new ChildReturningRenderContext(dm, child1, child2);
+
+        var component = new RowComponent
+        {
+            Id = "row_dist",
+            Children = ChildList.FromIds(["c1", "c2"]),
+            Justify = justify,
+        };
+
+        var grid = Assert.IsType<Grid>(entry.Create(component, dm, ctx));
+        Assert.Contains("A2UiDistributedRow", grid.Classes);
+        Assert.Equal(5, grid.ColumnDefinitions.Count);
+        Assert.Equal(new GridLength(outerStar, GridUnitType.Star), grid.ColumnDefinitions[0].Width);
+        Assert.Equal(GridLength.Auto, grid.ColumnDefinitions[1].Width);
+        Assert.Equal(new GridLength(1, GridUnitType.Star), grid.ColumnDefinitions[2].Width);
+        Assert.Equal(GridLength.Auto, grid.ColumnDefinitions[3].Width);
+        Assert.Equal(new GridLength(outerStar, GridUnitType.Star), grid.ColumnDefinitions[4].Width);
+        Assert.Equal(1, Grid.GetColumn(child1));
+        Assert.Equal(3, Grid.GetColumn(child2));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("spaceAround", 0.5)]
+    [InlineData("spaceEvenly", 1.0)]
+    public void ColumnCatalogEntry_Create_DistributedJustify_UsesExpectedStarSpacerGrid(string justify, double outerStar)
+    {
+        var entry = new ColumnCatalogEntry();
+        var dm = new DataModel();
+        var child1 = new TextBlock { Text = "Top" };
+        var child2 = new TextBlock { Text = "Bottom" };
+        var ctx = new ChildReturningRenderContext(dm, child1, child2);
+
+        var component = new ColumnComponent
+        {
+            Id = "col_dist",
+            Children = ChildList.FromIds(["c1", "c2"]),
+            Justify = justify,
+        };
+
+        var grid = Assert.IsType<Grid>(entry.Create(component, dm, ctx));
+        Assert.Contains("A2UiDistributedColumn", grid.Classes);
+        Assert.Equal(5, grid.RowDefinitions.Count);
+        Assert.Equal(new GridLength(outerStar, GridUnitType.Star), grid.RowDefinitions[0].Height);
+        Assert.Equal(GridLength.Auto, grid.RowDefinitions[1].Height);
+        Assert.Equal(new GridLength(1, GridUnitType.Star), grid.RowDefinitions[2].Height);
+        Assert.Equal(GridLength.Auto, grid.RowDefinitions[3].Height);
+        Assert.Equal(new GridLength(outerStar, GridUnitType.Star), grid.RowDefinitions[4].Height);
+        Assert.Equal(1, Grid.GetRow(child1));
+        Assert.Equal(3, Grid.GetRow(child2));
+    }
+
+    [AvaloniaFact]
+    public void RowCatalogEntry_Update_DistributedJustifyTransitionsInPlace()
+    {
+        var entry = new RowCatalogEntry();
+        var dm = new DataModel();
+        var child1 = new TextBlock { Text = "A" };
+        var child2 = new TextBlock { Text = "B" };
+
+        var betweenComp = new RowComponent
+        {
+            Id = "row_trans",
+            Children = ChildList.FromIds(["c1", "c2"]),
+            Justify = "spaceBetween",
+        };
+        var grid = Assert.IsType<Grid>(entry.Create(betweenComp, dm, new ChildReturningRenderContext(dm, child1, child2)));
+        Assert.Equal(3, grid.ColumnDefinitions.Count);
+        Assert.Equal(0, Grid.GetColumn(child1));
+        Assert.Equal(2, Grid.GetColumn(child2));
+
+        var aroundComp = new RowComponent
+        {
+            Id = "row_trans",
+            Children = ChildList.FromIds(["c1", "c2"]),
+            Justify = "spaceAround",
+        };
+        Assert.True(entry.Update(grid, aroundComp, dm, new ChildReturningRenderContext(dm, child1, child2)));
+        Assert.Equal(5, grid.ColumnDefinitions.Count);
+        Assert.Equal(new GridLength(0.5, GridUnitType.Star), grid.ColumnDefinitions[0].Width);
+        Assert.Equal(1, Grid.GetColumn(child1));
+        Assert.Equal(3, Grid.GetColumn(child2));
+
+        var evenlyComp = new RowComponent
+        {
+            Id = "row_trans",
+            Children = ChildList.FromIds(["c1", "c2"]),
+            Justify = "spaceEvenly",
+        };
+        Assert.True(entry.Update(grid, evenlyComp, dm, new ChildReturningRenderContext(dm, child1, child2)));
+        Assert.Equal(5, grid.ColumnDefinitions.Count);
+        Assert.Equal(new GridLength(1, GridUnitType.Star), grid.ColumnDefinitions[0].Width);
+        Assert.Equal(1, Grid.GetColumn(child1));
+        Assert.Equal(3, Grid.GetColumn(child2));
+    }
+
+    [AvaloniaFact]
+    public void ColumnCatalogEntry_AlignCenter_StretchesDistributedRowOnly()
+    {
+        var entry = new ColumnCatalogEntry();
+        var dm = new DataModel();
+        var distRow = new Grid { Classes = { "A2UiDistributedRow" } };
+        var weightedRow = new Grid { Classes = { "A2UiWeightedRow" } };
+        var distColumn = new Grid { Classes = { "A2UiDistributedColumn" } };
+        var compositeGrid = new Grid { Classes = { "DateTimeComposite" } };
+        var ctx = new ChildReturningRenderContext(dm, distRow, weightedRow, distColumn, compositeGrid);
+
+        var component = new ColumnComponent
+        {
+            Id = "col_align",
+            Children = ChildList.FromIds(["c1", "c2", "c3", "c4"]),
+            Align = "center",
+        };
+
+        entry.Create(component, dm, ctx);
+
+        Assert.Equal(HorizontalAlignment.Stretch, distRow.HorizontalAlignment);
+        Assert.Equal(HorizontalAlignment.Stretch, weightedRow.HorizontalAlignment);
+        Assert.Equal(HorizontalAlignment.Center, distColumn.HorizontalAlignment);
+        Assert.Equal(HorizontalAlignment.Center, compositeGrid.HorizontalAlignment);
+    }
+
     // ── Weight (star-sized proportional layout) ───────────────
 
     [AvaloniaFact]
@@ -352,7 +482,7 @@ public sealed class LayoutCatalogEntryTests
         var audioEntry = new AudioPlayerCatalogEntry();
         var videoEntry = new VideoCatalogEntry();
         var dm = new DataModel();
-        var audioControl = Assert.IsType<TextBlock>(
+        var audioControl = Assert.IsType<Border>(
             audioEntry.Create(
                 new AudioPlayerComponent
                 {
@@ -363,7 +493,7 @@ public sealed class LayoutCatalogEntryTests
                 new ChildReturningRenderContext(dm)
             )
         );
-        var videoControl = Assert.IsType<TextBlock>(
+        var videoControl = Assert.IsType<Border>(
             videoEntry.Create(
                 new VideoComponent
                 {
@@ -401,8 +531,8 @@ public sealed class LayoutCatalogEntryTests
         {
             window.UpdateLayout();
 
-            Assert.Equal(TextWrapping.Wrap, audioControl.TextWrapping);
-            Assert.Equal(TextWrapping.Wrap, videoControl.TextWrapping);
+            Assert.Equal(TextWrapping.Wrap, Assert.IsType<StackPanel>(audioControl.Child).Children.OfType<TextBlock>().Single().TextWrapping);
+            Assert.Equal(TextWrapping.Wrap, Assert.IsType<StackPanel>(videoControl.Child).Children.OfType<TextBlock>().Single().TextWrapping);
             Assert.Equal(100, artwork.Bounds.Width, precision: 1);
             Assert.True(
                 contentColumn.Bounds.Right <= row.Bounds.Width + 0.5,

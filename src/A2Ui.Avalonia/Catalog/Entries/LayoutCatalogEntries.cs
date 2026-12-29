@@ -176,7 +176,7 @@ internal static class LayoutHelper
     /// <summary>
     /// Build the appropriate layout panel for the given orientation and justify mode.
     /// When weights are provided and any weight > 0, uses a proportional star-sized Grid.
-    /// Uses Grid for spaceBetween (distributes children with star-sized spacers),
+    /// Uses Grid for spaceBetween, spaceAround, and spaceEvenly (distributes children with star-sized spacers),
     /// StackPanel for all other modes.
     /// </summary>
     public static Control BuildLayout(
@@ -192,9 +192,9 @@ internal static class LayoutHelper
             return BuildWeightedGrid(orientation, children, align, weights);
         }
 
-        if (justify is "spaceBetween")
+        if (IsDistributedJustify(justify))
         {
-            return BuildSpaceBetweenGrid(orientation, children, align);
+            return BuildDistributedGrid(orientation, children, justify!, align);
         }
 
         StackPanel panel = orientation == Orientation.Horizontal
@@ -236,7 +236,7 @@ internal static class LayoutHelper
     )
     {
         bool hasWeights = weights?.Any(w => w > 0) == true;
-        bool isSpaceBetween = !hasWeights && justify is "spaceBetween";
+        bool isDistributed = !hasWeights && IsDistributedJustify(justify);
 
         if (hasWeights)
         {
@@ -258,14 +258,14 @@ internal static class LayoutHelper
             return true;
         }
 
-        if (isSpaceBetween)
+        if (isDistributed)
         {
             if (existing is not Grid grid)
             {
                 return false;
             }
 
-            if (SpaceBetweenGridMatches(grid, orientation, children))
+            if (DistributedGridMatches(grid, orientation, children, justify!))
             {
                 ApplyCrossAxisAlignment(children, orientation, align);
                 return true;
@@ -274,7 +274,7 @@ internal static class LayoutHelper
             grid.Children.Clear();
             grid.ColumnDefinitions.Clear();
             grid.RowDefinitions.Clear();
-            PopulateSpaceBetweenGrid(grid, orientation, children, align);
+            PopulateDistributedGrid(grid, orientation, children, justify!, align);
             return true;
         }
 
@@ -371,6 +371,9 @@ internal static class LayoutHelper
         return true;
     }
 
+    private static bool IsDistributedJustify(string? justify) =>
+        justify is "spaceBetween" or "spaceAround" or "spaceEvenly";
+
     private static bool WeightedGridMatches(
         Grid grid,
         Orientation orientation,
@@ -378,12 +381,15 @@ internal static class LayoutHelper
         double[] weights
     )
     {
-        if (!SequenceReferenceEqual(grid.Children, children))
+        bool isHorizontal = orientation == Orientation.Horizontal;
+        if (
+            !grid.Classes.Contains(isHorizontal ? "A2UiWeightedRow" : "A2UiWeightedColumn")
+            || !SequenceReferenceEqual(grid.Children, children)
+        )
         {
             return false;
         }
 
-        bool isHorizontal = orientation == Orientation.Horizontal;
         if (isHorizontal)
         {
             if (grid.RowDefinitions.Count != 0 || grid.ColumnDefinitions.Count != children.Count)
@@ -422,15 +428,32 @@ internal static class LayoutHelper
         return true;
     }
 
-    private static bool SpaceBetweenGridMatches(Grid grid, Orientation orientation, List<Control> children)
+    private static bool DistributedGridMatches(
+        Grid grid,
+        Orientation orientation,
+        List<Control> children,
+        string justify
+    )
     {
-        if (!SequenceReferenceEqual(grid.Children, children))
+        bool isHorizontal = orientation == Orientation.Horizontal;
+        if (
+            !string.Equals(grid.Tag as string, justify, StringComparison.Ordinal)
+            || !grid.Classes.Contains(isHorizontal ? "A2UiDistributedRow" : "A2UiDistributedColumn")
+            || !SequenceReferenceEqual(grid.Children, children)
+        )
         {
             return false;
         }
 
-        int expectedDefs = children.Count == 0 ? 0 : (children.Count * 2) - 1;
-        bool isHorizontal = orientation == Orientation.Horizontal;
+        if (children.Count == 0)
+        {
+            return grid.ColumnDefinitions.Count == 0 && grid.RowDefinitions.Count == 0;
+        }
+
+        bool hasOuterSpacers = justify is "spaceAround" or "spaceEvenly";
+        int expectedDefs = hasOuterSpacers ? (children.Count * 2) + 1 : (children.Count * 2) - 1;
+        int firstOffset = hasOuterSpacers ? 1 : 0;
+
         if (isHorizontal)
         {
             if (grid.RowDefinitions.Count != 0 || grid.ColumnDefinitions.Count != expectedDefs)
@@ -440,7 +463,7 @@ internal static class LayoutHelper
 
             for (int i = 0; i < children.Count; i++)
             {
-                if (Grid.GetColumn(children[i]) != i * 2)
+                if (Grid.GetColumn(children[i]) != (i * 2) + firstOffset)
                 {
                     return false;
                 }
@@ -456,7 +479,7 @@ internal static class LayoutHelper
 
         for (int i = 0; i < children.Count; i++)
         {
-            if (Grid.GetRow(children[i]) != i * 2)
+            if (Grid.GetRow(children[i]) != (i * 2) + firstOffset)
             {
                 return false;
             }
@@ -485,12 +508,17 @@ internal static class LayoutHelper
         double[] weights
     )
     {
+        bool isHorizontal = orientation == Orientation.Horizontal;
+        grid.Tag = null;
+        grid.Classes.Set("A2UiWeightedRow", isHorizontal);
+        grid.Classes.Set("A2UiWeightedColumn", !isHorizontal);
+        grid.Classes.Set("A2UiDistributedRow", false);
+        grid.Classes.Set("A2UiDistributedColumn", false);
+
         if (children.Count == 0)
         {
             return;
         }
-
-        bool isHorizontal = orientation == Orientation.Horizontal;
 
         for (int i = 0; i < children.Count; i++)
         {
@@ -523,57 +551,88 @@ internal static class LayoutHelper
         ApplyCrossAxisAlignment(children, orientation, align);
     }
 
-    private static Grid BuildSpaceBetweenGrid(Orientation orientation, List<Control> children, string? align)
+    private static Grid BuildDistributedGrid(
+        Orientation orientation,
+        List<Control> children,
+        string justify,
+        string? align
+    )
     {
         var grid = new Grid();
-        PopulateSpaceBetweenGrid(grid, orientation, children, align);
+        PopulateDistributedGrid(grid, orientation, children, justify, align);
         return grid;
     }
 
-    private static void PopulateSpaceBetweenGrid(Grid grid, Orientation orientation, List<Control> children, string? align)
+    private static void PopulateDistributedGrid(
+        Grid grid,
+        Orientation orientation,
+        List<Control> children,
+        string justify,
+        string? align
+    )
     {
+        bool isHorizontal = orientation == Orientation.Horizontal;
+        grid.Tag = justify;
+        grid.Classes.Set("A2UiWeightedRow", false);
+        grid.Classes.Set("A2UiWeightedColumn", false);
+        grid.Classes.Set("A2UiDistributedRow", isHorizontal);
+        grid.Classes.Set("A2UiDistributedColumn", !isHorizontal);
+
         if (children.Count == 0)
         {
             return;
         }
 
-        bool isHorizontal = orientation == Orientation.Horizontal;
+        bool hasOuterSpacers = justify is "spaceAround" or "spaceEvenly";
+        double outerStar = justify == "spaceAround" ? 0.5 : 1.0;
+        int defIndex = 0;
 
-        for (int i = 0; i < children.Count; i++)
+        void AddDef(GridLength length)
         {
             if (isHorizontal)
             {
-                grid.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
+                grid.ColumnDefinitions.Add(new ColumnDefinition(length));
             }
             else
             {
-                grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                grid.RowDefinitions.Add(new RowDefinition(length));
             }
+        }
+
+        if (hasOuterSpacers)
+        {
+            AddDef(new GridLength(outerStar, GridUnitType.Star));
+            defIndex++;
+        }
+
+        for (int i = 0; i < children.Count; i++)
+        {
+            AddDef(GridLength.Auto);
 
             var child = children[i];
             if (isHorizontal)
             {
-                Grid.SetColumn(child, i * 2);
+                Grid.SetColumn(child, defIndex);
             }
             else
             {
-                Grid.SetRow(child, i * 2);
+                Grid.SetRow(child, defIndex);
             }
 
             RenderContext.DetachFromParent(child);
             grid.Children.Add(child);
+            defIndex++;
 
             if (i < children.Count - 1)
             {
-                if (isHorizontal)
-                {
-                    grid.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(1, GridUnitType.Star)));
-                }
-                else
-                {
-                    grid.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
-                }
+                AddDef(new GridLength(1, GridUnitType.Star));
+                defIndex++;
             }
+        }
+
+        if (hasOuterSpacers)
+        {
+            AddDef(new GridLength(outerStar, GridUnitType.Star));
         }
 
         ApplyCrossAxisAlignment(children, orientation, align);
@@ -591,6 +650,15 @@ internal static class LayoutHelper
             if (orientation == Orientation.Horizontal)
             {
                 child.VerticalAlignment = MapCrossAxisV(align);
+            }
+            else if (
+                child is Slider
+                || (child is Grid g && (g.Classes.Contains("A2UiWeightedRow") || g.Classes.Contains("A2UiDistributedRow")))
+                || (child is StackPanel panel && CheckHelper.FindInner<Slider>(panel) is not null)
+            )
+            {
+                // Keep horizontal weighted/distributed grids and slider fields full width inside aligned columns.
+                child.HorizontalAlignment = HorizontalAlignment.Stretch;
             }
             else
             {

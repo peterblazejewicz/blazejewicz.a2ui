@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
+using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Functions;
@@ -24,7 +25,11 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Contract;
 /// </summary>
 public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? configureAvalonia = null) : IA2UiRendererTestDriver
 {
-    private const string DateTimeTag = "__dateTime";
+    private const string DateTimeTag = DateTimeInputCatalogEntry.DateTimeTag;
+    private const string DateTimeEmptyTag = DateTimeInputCatalogEntry.DateTimeEmptyTag;
+    private const string SliderHeaderTag = SliderCatalogEntry.HeaderTag;
+    private const string ValidationCalloutTag = CheckHelper.ValidationCalloutTag;
+    private const string FieldLabelClass = CheckHelper.LabelClass;
 
     /// <inheritdoc />
     public string RendererName => "Avalonia";
@@ -309,6 +314,45 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
             });
         }
 
+        public Task FilterChoicesAsync(
+            string componentId,
+            string query,
+            int? templateIndex = 0,
+            CancellationToken cancellationToken = default
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return RunOnUiThreadAsync(() =>
+            {
+                Control control = this.RequireControl(componentId, templateIndex);
+                TextBox? filterBox = FindFirstDescendant<TextBox>(control, static tb => tb.Classes.Contains("choice-filter"));
+                if (filterBox is not null)
+                {
+                    filterBox.Text = query;
+                    Dispatcher.UIThread.RunJobs();
+                    return;
+                }
+
+                if (control is AutoCompleteBox autoComplete)
+                {
+                    autoComplete.Text = query;
+                    Dispatcher.UIThread.RunJobs();
+                    return;
+                }
+
+                AutoCompleteBox? nestedAutoComplete = FindFirstDescendant<AutoCompleteBox>(control);
+                if (nestedAutoComplete is not null)
+                {
+                    nestedAutoComplete.Text = query;
+                    Dispatcher.UIThread.RunJobs();
+                    return;
+                }
+
+                throw new InvalidOperationException($"No filter input found inside ChoicePicker '{componentId}'.");
+            });
+        }
+
         public Task SelectChoicesAsync(
             string componentId,
             IReadOnlyList<string> values,
@@ -325,58 +369,15 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 Control inner = UnwrapInputContainer(control);
                 HashSet<string> targetSet = new(values, StringComparer.Ordinal);
 
+                if (inner is StackPanel bodyPanel && bodyPanel.Classes.Contains("ChoicePickerBody"))
+                {
+                    inner = bodyPanel.Children.OfType<Panel>().FirstOrDefault(
+                        static p => p is WrapPanel || p.Classes.Contains("ChoiceOptions")
+                    ) ?? inner;
+                }
+
                 switch (inner)
                 {
-                    case ComboBox combo:
-                    {
-                        string? target = values.Count > 0 ? values[0] : null;
-                        int matchedIndex = -1;
-                        for (int i = 0; i < combo.Items.Count; i++)
-                        {
-                            if (
-                                combo.Items[i] is ComboBoxItem item
-                                && string.Equals(item.Tag as string, target, StringComparison.Ordinal)
-                            )
-                            {
-                                matchedIndex = i;
-                                break;
-                            }
-                        }
-
-                        combo.SelectedIndex = matchedIndex;
-                        break;
-                    }
-                    case AutoCompleteBox autoComplete:
-                    {
-                        string? target = values.Count > 0 ? values[0] : null;
-                        string? matchedLabel = null;
-                        if (
-                            target is not null
-                            && this.Surface?.Components.TryGetValue(componentId, out A2UiComponent? comp) == true
-                            && comp is ChoicePickerComponent picker
-                            && picker.Options is { } options
-                        )
-                        {
-                            foreach (ChoiceOption opt in options)
-                            {
-                                if (string.Equals(opt.Value, target, StringComparison.Ordinal))
-                                {
-                                    matchedLabel = opt.Label is not null
-                                        ? this.Surface.DataModel.Resolve(opt.Label)
-                                        : null;
-                                    break;
-                                }
-                            }
-                        }
-
-                        if (matchedLabel is not null)
-                        {
-                            autoComplete.SelectedItem = matchedLabel;
-                            autoComplete.Text = matchedLabel;
-                        }
-
-                        break;
-                    }
                     case WrapPanel chipsPanel:
                     {
                         foreach (ToggleButton toggle in chipsPanel.Children.OfType<ToggleButton>())
@@ -386,19 +387,30 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
 
                         break;
                     }
-                    case ListBox listBox:
+                    case StackPanel optionsStack when optionsStack.Classes.Contains("ChoiceOptions"):
                     {
-                        foreach (ListBoxItem item in listBox.Items.OfType<ListBoxItem>())
+                        bool hasRadios = optionsStack.Children.OfType<RadioButton>().Any();
+                        if (hasRadios)
                         {
-                            bool shouldSelect = item.Tag is string tag && targetSet.Contains(tag);
-                            bool isSelected = listBox.SelectedItems!.Contains(item);
-                            if (shouldSelect && !isSelected)
+                            string? target = values.Count > 0 ? values[0] : null;
+                            foreach (RadioButton rb in optionsStack.Children.OfType<RadioButton>())
                             {
-                                listBox.SelectedItems.Add(item);
+                                bool shouldCheck = target is not null && string.Equals(rb.Tag as string, target, StringComparison.Ordinal);
+                                if (shouldCheck)
+                                {
+                                    rb.IsChecked = true;
+                                }
+                                else if (rb.IsChecked == true)
+                                {
+                                    rb.IsChecked = false;
+                                }
                             }
-                            else if (!shouldSelect && isSelected)
+                        }
+                        else
+                        {
+                            foreach (CheckBox cb in optionsStack.Children.OfType<CheckBox>())
                             {
-                                listBox.SelectedItems.Remove(item);
+                                cb.IsChecked = cb.Tag is string tag && targetSet.Contains(tag);
                             }
                         }
 
@@ -444,7 +456,7 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 Control control = this.RequireControl(componentId, templateIndex);
                 Control inner = UnwrapInputContainer(control);
 
-                if (inner is StackPanel composite && Equals(composite.Tag, DateTimeTag))
+                if (inner is Grid composite && Equals(composite.Tag, DateTimeTag))
                 {
                     if (!DateTime.TryParse(isoValue, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime parsedDt))
                     {
@@ -800,6 +812,8 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
 
             switch (current)
             {
+                case TextBlock tb when tb.Classes.Contains("MarkdownBullet"):
+                    break;
                 case TextBlock tb when ExtractTextBlockContent(tb) is { Length: > 0 } tbText:
                     texts.Add(tbText);
                     break;
@@ -913,12 +927,8 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
 
             (string? text, string? value, bool? isChecked) = ExtractState(inner);
             (bool isInvalid, string? describedByText) = ExtractValidationState(control);
-            if (describedByText is null && ToolTip.GetTip(inner) is string tip && !string.IsNullOrEmpty(tip))
-            {
-                describedByText = tip;
-            }
 
-            string? label = AutomationProperties.GetName(control);
+            string? label = AutomationProperties.GetName(control) ?? ExtractFieldLabelText(control);
             string? description = AutomationProperties.GetHelpText(control);
             string? live = AutomationProperties.GetLiveSetting(control) switch
             {
@@ -970,6 +980,13 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                     {
                         sb.Append(run.Text);
                     }
+                    else if (
+                        inline is global::Avalonia.Controls.Documents.InlineUIContainer { Child: Border { Child: TextBlock badgeTb } }
+                        && badgeTb.Text is not null
+                    )
+                    {
+                        sb.Append(badgeTb.Text);
+                    }
                 }
 
                 return sb.Length > 0 ? sb.ToString() : null;
@@ -1005,6 +1022,11 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                     tp.SelectedTime?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture),
                     null
                 ),
+                Grid grid when Equals(grid.Tag, DateTimeTag) => (
+                    null,
+                    ExtractCompositeDateTimeValue(grid),
+                    null
+                ),
                 StackPanel sp when Equals(sp.Tag, DateTimeTag) => (
                     null,
                     ExtractCompositeDateTimeValue(sp),
@@ -1018,7 +1040,7 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 _ => (null, null, null),
             };
 
-        private static string? ExtractCompositeDateTimeValue(StackPanel panel)
+        private static string? ExtractCompositeDateTimeValue(Panel panel)
         {
             CalendarDatePicker? dp = panel.Children.OfType<CalendarDatePicker>().FirstOrDefault();
             TimePicker? tp = panel.Children.OfType<TimePicker>().FirstOrDefault();
@@ -1032,9 +1054,33 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
             return new DateTime(date.Ticks + time.Ticks).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
         }
 
+        private static string? ExtractFieldLabelText(Control control)
+        {
+            if (control is not StackPanel panel)
+            {
+                return null;
+            }
+
+            foreach (Control child in panel.Children)
+            {
+                if (child is TextBlock tb && tb.Classes.Contains(FieldLabelClass))
+                {
+                    return tb.Text;
+                }
+
+                if (child is Grid header && Equals(header.Tag, SliderHeaderTag))
+                {
+                    return header.Children.OfType<TextBlock>()
+                        .FirstOrDefault(static t => t.Classes.Contains(FieldLabelClass))?.Text;
+                }
+            }
+
+            return null;
+        }
+
         private static (bool IsInvalid, string? DescribedByText) ExtractValidationState(Control control)
         {
-            if (control is not StackPanel panel || panel.Children.Count <= 1)
+            if (control is not StackPanel panel || panel.Children.Count == 0)
             {
                 return (false, null);
             }
@@ -1042,9 +1088,9 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
             bool isInvalid = false;
             string? message = null;
 
-            for (int i = 1; i < panel.Children.Count; i++)
+            foreach (Control child in panel.Children)
             {
-                if (panel.Children[i] is not Border { Child: TextBlock tb })
+                if (child is not Border { Child: TextBlock tb } border || !Equals(border.Tag, ValidationCalloutTag))
                 {
                     continue;
                 }
@@ -1079,11 +1125,11 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 case TextBlock tb when tb.Tag is string mdTags && mdTags.Length > 0:
                     attrs["tags"] = mdTags;
                     break;
+                case StackPanel sp when sp.Classes.Contains(AvaloniaMarkdownHelper.DocumentClass) && sp.Tag is string mdBlockTags && mdBlockTags.Length > 0:
+                    attrs["tags"] = mdBlockTags;
+                    break;
                 case Image img when img.Tag is string srcUrl:
                     attrs["src"] = srcUrl;
-                    break;
-                case TextBox tb when !string.IsNullOrEmpty(tb.PlaceholderText):
-                    attrs["label"] = tb.PlaceholderText;
                     break;
                 case PathIcon when string.Equals(componentType, "Icon", StringComparison.Ordinal):
                     attrs["iconKind"] = "svgPath";
@@ -1108,7 +1154,12 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
                 ScrollViewer => "List",
                 TabControl => "Tabs",
                 CalendarDatePicker or TimePicker => "DateTimeInput",
-                ComboBox or AutoCompleteBox or ListBox or WrapPanel => "ChoicePicker",
+                Grid g when Equals(g.Tag, DateTimeTag) => "DateTimeInput",
+                StackPanel sp when Equals(sp.Tag, DateTimeEmptyTag) => "DateTimeInput",
+                StackPanel sp when sp.Classes.Contains(AvaloniaMarkdownHelper.DocumentClass) => "Text",
+                StackPanel sp when sp.Classes.Contains("ChoicePickerBody") || sp.Classes.Contains("ChoiceOptions") => "ChoicePicker",
+                WrapPanel => "ChoicePicker",
+                ComboBox or AutoCompleteBox or ListBox => "ChoicePicker",
                 _ => control.GetType().Name,
             };
 
@@ -1135,16 +1186,47 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
 
         private static Control UnwrapInputContainer(Control control)
         {
-            if (control is StackPanel panel && panel.Children.Count > 0 && !Equals(panel.Tag, DateTimeTag))
+            if (
+                control is StackPanel panel
+                && panel.Children.Count > 0
+                && !Equals(panel.Tag, DateTimeTag)
+                && !Equals(panel.Tag, DateTimeEmptyTag)
+                && !panel.Classes.Contains("ChoicePickerBody")
+                && !panel.Classes.Contains("ChoiceOptions")
+            )
             {
-                Control first = panel.Children[0];
-                if (
-                    first is TextBox or CheckBox or Slider or ComboBox or AutoCompleteBox or ListBox
-                        or WrapPanel or CalendarDatePicker or TimePicker
-                    || (first is StackPanel innerPanel && Equals(innerPanel.Tag, DateTimeTag))
-                )
+                foreach (Control child in panel.Children)
                 {
-                    return first;
+                    if (child is Border { Tag: ValidationCalloutTag })
+                    {
+                        continue;
+                    }
+
+                    if (child is TextBlock tb && tb.Classes.Contains(FieldLabelClass))
+                    {
+                        continue;
+                    }
+
+                    if (child is Grid header && Equals(header.Tag, SliderHeaderTag))
+                    {
+                        continue;
+                    }
+
+                    if (
+                        child is TextBox or CheckBox or Slider or Button or WrapPanel
+                            or CalendarDatePicker or TimePicker
+                            or ComboBox or AutoCompleteBox or ListBox
+                        || (child is Grid g && Equals(g.Tag, DateTimeTag))
+                        || (child is StackPanel innerPanel && (
+                            Equals(innerPanel.Tag, DateTimeTag)
+                            || Equals(innerPanel.Tag, DateTimeEmptyTag)
+                            || innerPanel.Classes.Contains("ChoicePickerBody")
+                            || innerPanel.Classes.Contains("ChoiceOptions")
+                        ))
+                    )
+                    {
+                        return child;
+                    }
                 }
             }
 

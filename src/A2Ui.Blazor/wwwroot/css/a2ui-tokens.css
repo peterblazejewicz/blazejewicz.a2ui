@@ -28,9 +28,6 @@
     --a2ui-color-brand-fg: #ffffff;
     --a2ui-color-brand-text: #0f6cbd;
     --a2ui-color-brand-text-hover: #115ea3;
-    --a2ui-color-danger-bg: #c50f1f;
-    --a2ui-color-danger-bg-hover: #a4262c;
-    --a2ui-color-danger-fg: #ffffff;
     --a2ui-color-danger-surface: #fdf3f4;
     --a2ui-color-danger-text: #9e0b18;
     --a2ui-color-danger-border: #c50f1f;
@@ -107,9 +104,6 @@
       --a2ui-color-brand-fg: #ffffff;
       --a2ui-color-brand-text: #62abf5;
       --a2ui-color-brand-text-hover: #77b7f7;
-      --a2ui-color-danger-bg: #c50f1f;
-      --a2ui-color-danger-bg-hover: #b10e1c;
-      --a2ui-color-danger-fg: #ffffff;
       --a2ui-color-danger-surface: #3b161a;
       --a2ui-color-danger-text: #f6b8bc;
       --a2ui-color-danger-border: #f28b82;
@@ -150,9 +144,6 @@
     --a2ui-color-brand-fg: #ffffff;
     --a2ui-color-brand-text: #62abf5;
     --a2ui-color-brand-text-hover: #77b7f7;
-    --a2ui-color-danger-bg: #c50f1f;
-    --a2ui-color-danger-bg-hover: #b10e1c;
-    --a2ui-color-danger-fg: #ffffff;
     --a2ui-color-danger-surface: #3b161a;
     --a2ui-color-danger-text: #f6b8bc;
     --a2ui-color-danger-border: #f28b82;

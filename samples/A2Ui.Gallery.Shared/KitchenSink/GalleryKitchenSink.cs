@@ -15,13 +15,14 @@ public static class GalleryKitchenSink
     // Matches SampleCustomCatalog.CatalogId (kept inline because A2Ui.Gallery.Shared only references A2Ui.Core).
     private const string SampleCustomCatalogId = "https://blazejewicz.dev/a2ui/samples/metrics/v1/catalog.json";
 
-    private const string InlinePngDataUrl =
-        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    // 160x90 solid brand-blue placeholder PNG keeps fixed aspect ratio in showcase layouts.
+    internal const string InlinePngDataUrl =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsDvAKBbxhg9oMgVrqkeHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAlaSkf2KZJRhAAAAAElFTkSuQmCC";
 
-    private const string InlineWavDataUrl =
+    internal const string InlineWavDataUrl =
         "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
 
-    private const string SampleVideoUrl = "https://example.com/sample-video.mp4";
+    internal const string SampleVideoUrl = "https://example.com/sample-video.mp4";
 
     /// <summary>Reads all component type names declared in Basic Catalog v1 <c>catalog.json</c>.</summary>
     public static IReadOnlyList<string> LoadBasicCatalogComponentNames()

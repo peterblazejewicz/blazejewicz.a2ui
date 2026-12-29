@@ -57,8 +57,8 @@ public sealed partial class UnusedTokenInvariantTests
             .OrderBy(static key => key, StringComparer.Ordinal)];
 
         // Assert
-        Assert.Equal(70, emitted.Count);
-        Assert.Equal(60, emitted.Count - unused.Count);
+        Assert.Equal(67, emitted.Count);
+        Assert.Equal(57, emitted.Count - unused.Count);
         Assert.True(
             unallowlisted.Count == 0 && staleAllowlist.Count == 0,
             $"Avalonia token usage mismatch (emitted={emitted.Count}, wired={emitted.Count - unused.Count}, unused={unused.Count}).\n"
@@ -90,8 +90,8 @@ public sealed partial class UnusedTokenInvariantTests
             .OrderBy(static prop => prop, StringComparer.Ordinal)];
 
         // Assert
-        Assert.Equal(74, emitted.Count);
-        Assert.Equal(72, emitted.Count - unused.Count);
+        Assert.Equal(71, emitted.Count);
+        Assert.Equal(69, emitted.Count - unused.Count);
         Assert.True(
             unallowlisted.Count == 0 && staleAllowlist.Count == 0,
             $"Blazor CSS token usage mismatch (emitted={emitted.Count}, wired={emitted.Count - unused.Count}, unused={unused.Count}).\n"

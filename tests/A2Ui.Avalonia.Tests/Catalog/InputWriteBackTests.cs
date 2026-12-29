@@ -78,8 +78,8 @@ public sealed class InputWriteBackTests
 
         var control = entry.Create(component, dm, ctx);
 
-        Assert.IsType<Slider>(control);
-        var slider = (Slider)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var slider = Assert.IsType<Slider>(wrapper.Children[1]);
         Assert.Equal(75, slider.Value);
         Assert.Equal(0, slider.Minimum);
         Assert.Equal(100, slider.Maximum);
@@ -96,6 +96,7 @@ public sealed class InputWriteBackTests
         {
             Id = "dt1",
             Label = DynamicValue.FromString("Birthday"),
+            EnableDate = true,
             Value = DynamicValue.FromString("2024-06-15"),
         };
 
@@ -118,6 +119,7 @@ public sealed class InputWriteBackTests
         {
             Id = "dt2",
             Label = DynamicValue.FromString("Start date"),
+            EnableDate = true,
             Value = DynamicValue.FromPath("/startDate"),
         };
 
@@ -125,7 +127,7 @@ public sealed class InputWriteBackTests
 
         var picker = CheckHelper.FindInner<CalendarDatePicker>(control);
         Assert.NotNull(picker);
-        Assert.Equal("Start date", picker.PlaceholderText);
+        Assert.Equal("Select date", picker.PlaceholderText);
         // No initial date value in data model, so SelectedDate should be null
         Assert.Null(picker.SelectedDate);
     }

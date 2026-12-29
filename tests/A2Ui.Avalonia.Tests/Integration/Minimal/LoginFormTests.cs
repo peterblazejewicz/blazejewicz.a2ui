@@ -39,12 +39,14 @@ public sealed class LoginFormTests
     }
 
     [AvaloniaFact]
-    public void UsernameTextBox_HasPlaceholder()
+    public void UsernameTextBox_HasPersistentLabel()
     {
         RenderResult result = GalleryTestHelper.ReplayExample("minimal/4_login_form.json");
 
+        List<TextBlock> labels = [.. GalleryTestHelper.FindAll<TextBlock>(result.RootControl).Where(tb => tb.Classes.Contains("FieldLabel"))];
+        Assert.Contains(labels, l => l.Text == "Username");
         List<TextBox> textBoxes = GalleryTestHelper.FindAll<TextBox>(result.RootControl);
-        Assert.Equal("Username", textBoxes[0].PlaceholderText);
+        Assert.Null(textBoxes[0].PlaceholderText);
     }
 
     [AvaloniaFact]

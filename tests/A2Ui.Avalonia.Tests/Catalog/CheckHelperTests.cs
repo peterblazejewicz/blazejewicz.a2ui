@@ -1,6 +1,11 @@
 using System.Text.Json;
+using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Avalonia.Catalog;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core.Bindings;
@@ -218,6 +223,173 @@ public sealed class CheckHelperTests
         Assert.Contains("ValidationError", noMsgCallout.Classes);
         var noMsgTb = Assert.IsType<TextBlock>(noMsgCallout.Child);
         Assert.Contains("ValidationError", noMsgTb.Classes);
+    }
+
+    // ── Field label click-to-focus & LabeledBy ────────────────────────────
+
+    [AvaloniaFact]
+    public void FieldLabel_LeftClick_FocusesTextFieldDateTimeSliderAndChoicePicker()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+
+        Control tfControl = new TextFieldCatalogEntry().Create(
+            new TextFieldComponent { Id = "tf_lbl", Label = DynamicValue.FromString("Email Address") },
+            dm,
+            ctx
+        );
+        Control dtControl = new DateTimeInputCatalogEntry().Create(
+            new DateTimeInputComponent { Id = "dt_lbl", Label = DynamicValue.FromString("Event Date"), EnableDate = true, EnableTime = true },
+            dm,
+            ctx
+        );
+        Control dtTimeControl = new DateTimeInputCatalogEntry().Create(
+            new DateTimeInputComponent { Id = "dt_time_lbl", Label = DynamicValue.FromString("Start Time"), EnableDate = false, EnableTime = true },
+            dm,
+            ctx
+        );
+        Control slControl = new SliderCatalogEntry().Create(
+            new SliderComponent { Id = "sl_lbl", Label = DynamicValue.FromString("Volume"), Min = DynamicValue.FromNumber(0), Max = DynamicValue.FromNumber(100) },
+            dm,
+            ctx
+        );
+        Control cpFilterControl = new ChoicePickerCatalogEntry().Create(
+            new ChoicePickerComponent
+            {
+                Id = "cp_lbl_filter",
+                Label = DynamicValue.FromString("Filter Fruit"),
+                Filterable = true,
+                Options = [new ChoiceOption { Label = DynamicValue.FromString("Apple"), Value = "apple" }],
+            },
+            dm,
+            ctx
+        );
+        Control cpOptionsControl = new ChoicePickerCatalogEntry().Create(
+            new ChoicePickerComponent
+            {
+                Id = "cp_lbl_opts",
+                Label = DynamicValue.FromString("Pick Plan"),
+                DisplayStyle = "chips",
+                Options = [new ChoiceOption { Label = DynamicValue.FromString("Annual"), Value = "annual" }],
+            },
+            dm,
+            ctx
+        );
+
+        var stack = new StackPanel();
+        stack.Children.Add(tfControl);
+        stack.Children.Add(dtControl);
+        stack.Children.Add(dtTimeControl);
+        stack.Children.Add(slControl);
+        stack.Children.Add(cpFilterControl);
+        stack.Children.Add(cpOptionsControl);
+
+        var window = new Window { Width = 600, Height = 600, Content = stack };
+        window.Show();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        try
+        {
+            TextBlock tfLabel = FindFieldLabel(tfControl);
+            TextBox tfBox = tfControl.GetVisualDescendants().OfType<TextBox>().First();
+            Assert.Same(tfLabel, AutomationProperties.GetLabeledBy(tfBox));
+            RaiseLeftPointerPressed(tfLabel);
+            Assert.True(tfBox.IsFocused);
+
+            TextBlock dtLabel = FindFieldLabel(dtControl);
+            Grid dtComposite = dtControl.GetVisualDescendants().OfType<Grid>().Single(static g => g.Classes.Contains("DateTimeComposite"));
+            CalendarDatePicker datePicker = dtControl.GetVisualDescendants().OfType<CalendarDatePicker>().First();
+            Assert.Same(dtLabel, AutomationProperties.GetLabeledBy(dtComposite));
+            Assert.Null(AutomationProperties.GetLabeledBy(datePicker));
+            RaiseLeftPointerPressed(dtLabel);
+            Assert.True(datePicker.IsKeyboardFocusWithin);
+
+            TextBlock dtTimeLabel = FindFieldLabel(dtTimeControl);
+            TimePicker timePicker = dtTimeControl.GetVisualDescendants().OfType<TimePicker>().First();
+            Assert.Same(dtTimeLabel, AutomationProperties.GetLabeledBy(timePicker));
+            RaiseLeftPointerPressed(dtTimeLabel);
+            Assert.True(timePicker.IsKeyboardFocusWithin);
+
+            TextBlock slLabel = FindFieldLabel(slControl);
+            Slider slider = slControl.GetVisualDescendants().OfType<Slider>().First();
+            Assert.Same(slLabel, AutomationProperties.GetLabeledBy(slider));
+            RaiseLeftPointerPressed(slLabel);
+            Assert.True(slider.IsFocused);
+
+            TextBlock cpFilterLabel = FindFieldLabel(cpFilterControl);
+            Control cpFilterBody = Assert.IsType<StackPanel>(cpFilterControl).Children[1];
+            TextBox filterBox = cpFilterControl.GetVisualDescendants().OfType<TextBox>().First();
+            Assert.Same(cpFilterLabel, AutomationProperties.GetLabeledBy(cpFilterBody));
+            Assert.Null(AutomationProperties.GetLabeledBy(filterBox));
+            RaiseLeftPointerPressed(cpFilterLabel);
+            Assert.True(filterBox.IsFocused);
+
+            TextBlock cpOptLabel = FindFieldLabel(cpOptionsControl);
+            WrapPanel chipsHost = cpOptionsControl.GetVisualDescendants().OfType<WrapPanel>().Single(static p => p.Classes.Contains("ChoiceChips"));
+            ToggleButton firstChip = cpOptionsControl.GetVisualDescendants().OfType<ToggleButton>().First();
+            Assert.Same(cpOptLabel, AutomationProperties.GetLabeledBy(chipsHost));
+            Assert.Null(AutomationProperties.GetLabeledBy(firstChip));
+            RaiseLeftPointerPressed(cpOptLabel);
+            Assert.True(firstChip.IsFocused);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void FieldLabel_RemovalAndReaddition_UpdatesAutomationLabeledBy()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+
+        var tfEntry = new TextFieldCatalogEntry();
+        Control tfControl = tfEntry.Create(
+            new TextFieldComponent { Id = "tf_rm", Label = DynamicValue.FromString("Name") },
+            dm,
+            ctx
+        );
+        TextBox tfBox = Assert.IsType<TextBox>(Assert.IsType<StackPanel>(tfControl).Children[1]);
+        TextBlock initialTfLabel = Assert.IsType<TextBlock>(Assert.IsType<StackPanel>(tfControl).Children[0]);
+        Assert.Same(initialTfLabel, AutomationProperties.GetLabeledBy(tfBox));
+
+        Assert.True(tfEntry.Update(tfControl, new TextFieldComponent { Id = "tf_rm", Label = null }, dm, ctx));
+        Assert.Null(AutomationProperties.GetLabeledBy(tfBox));
+
+        Assert.True(tfEntry.Update(tfControl, new TextFieldComponent { Id = "tf_rm", Label = DynamicValue.FromString("Full Name") }, dm, ctx));
+        TextBlock newTfLabel = Assert.IsType<TextBlock>(Assert.IsType<StackPanel>(tfControl).Children[0]);
+        Assert.Equal("Full Name", newTfLabel.Text);
+        Assert.Same(newTfLabel, AutomationProperties.GetLabeledBy(tfBox));
+
+        var slEntry = new SliderCatalogEntry();
+        Control slControl = slEntry.Create(
+            new SliderComponent { Id = "sl_rm", Label = DynamicValue.FromString("Volume"), Min = DynamicValue.FromNumber(0), Max = DynamicValue.FromNumber(100) },
+            dm,
+            ctx
+        );
+        Slider slider = Assert.IsType<Slider>(Assert.IsType<StackPanel>(slControl).Children[1]);
+        Grid slHeader = Assert.IsType<Grid>(Assert.IsType<StackPanel>(slControl).Children[0]);
+        TextBlock initialSlLabel = slHeader.Children.OfType<TextBlock>().Single(static tb => tb.Classes.Contains(CheckHelper.LabelClass));
+        Assert.Same(initialSlLabel, AutomationProperties.GetLabeledBy(slider));
+
+        Assert.True(slEntry.Update(slControl, new SliderComponent { Id = "sl_rm", Label = null, Min = DynamicValue.FromNumber(0), Max = DynamicValue.FromNumber(100) }, dm, ctx));
+        Assert.Null(AutomationProperties.GetLabeledBy(slider));
+
+        Assert.True(slEntry.Update(slControl, new SliderComponent { Id = "sl_rm", Label = DynamicValue.FromString("Gain"), Min = DynamicValue.FromNumber(0), Max = DynamicValue.FromNumber(100) }, dm, ctx));
+        TextBlock newSlLabel = slHeader.Children.OfType<TextBlock>().Single(static tb => tb.Classes.Contains(CheckHelper.LabelClass));
+        Assert.Equal("Gain", newSlLabel.Text);
+        Assert.Same(newSlLabel, AutomationProperties.GetLabeledBy(slider));
+    }
+
+    private static TextBlock FindFieldLabel(Control root) =>
+        root.GetVisualDescendants().OfType<TextBlock>().Single(tb => tb.Classes.Contains(CheckHelper.LabelClass));
+
+    private static void RaiseLeftPointerPressed(Control target)
+    {
+        var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, isPrimary: true);
+        var props = new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed);
+        var args = new PointerPressedEventArgs(target, pointer, target, new Point(4, 4), 0, props, KeyModifiers.None);
+        target.RaiseEvent(args);
     }
 
     private sealed class StubRenderContext(Func<DynamicValue?, string?> resolve) : IRenderContext

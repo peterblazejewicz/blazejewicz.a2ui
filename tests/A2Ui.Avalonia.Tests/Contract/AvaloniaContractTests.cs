@@ -46,6 +46,9 @@ public sealed class AvaloniaContractTests
     public static TheoryData<RendererContractCase> CustomCatalogCases =>
         ToTheoryData(CustomCatalogContractSuite.All);
 
+    public static TheoryData<RendererContractCase> BehavioralParityCases =>
+        ToTheoryData(BasicCatalogBehavioralParityContractSuite.All);
+
     [AvaloniaTheory]
     [MemberData(nameof(BasicControlsCases))]
     public async Task BasicControls_ContractAsync(RendererContractCase testCase)
@@ -100,6 +103,14 @@ public sealed class AvaloniaContractTests
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
         await testCase.Run(s_customCatalogDriver, ct).ConfigureAwait(false);
+    }
+
+    [AvaloniaTheory]
+    [MemberData(nameof(BehavioralParityCases))]
+    public async Task BasicCatalogBehavioralParity_ContractAsync(RendererContractCase testCase)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await testCase.Run(s_driver, ct).ConfigureAwait(false);
     }
 
     [AvaloniaFact]

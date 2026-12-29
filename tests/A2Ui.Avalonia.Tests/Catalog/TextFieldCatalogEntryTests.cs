@@ -28,14 +28,18 @@ public sealed class TextFieldCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        Assert.IsType<TextBox>(control);
-        var tb = (TextBox)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var label = Assert.IsType<TextBlock>(wrapper.Children[0]);
+        Assert.Equal("Username", label.Text);
+        Assert.Contains("FieldLabel", label.Classes);
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
 
         // Simulate typing -- TextChanged fires automatically
         tb.Text = "peter";
 
         // Data model should now have the value at /username
         Assert.Equal("peter", dm.Resolve(DynamicValue.FromPath("/username")));
+        Assert.Equal("Username", label.Text);
     }
 
     [AvaloniaFact]
@@ -53,7 +57,8 @@ public sealed class TextFieldCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        var tb = (TextBox)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
         tb.Text = "changed";
 
         // No path binding -> data model should be empty
@@ -75,7 +80,8 @@ public sealed class TextFieldCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        var tb = (TextBox)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
         Assert.NotEqual('\0', tb.PasswordChar);
     }
 
@@ -94,7 +100,8 @@ public sealed class TextFieldCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        var tb = (TextBox)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
         tb.Text = "test@example.com";
 
         Assert.Equal("test@example.com", dm.Resolve(DynamicValue.FromPath("/email")));
@@ -140,7 +147,7 @@ public sealed class TextFieldCatalogEntryTests
     }
 
     [AvaloniaFact]
-    public void TextFieldCatalogEntry_Placeholder_PrecedenceOverLabel()
+    public void TextFieldCatalogEntry_Placeholder_NeverFallsBackToLabel()
     {
         var entry = new TextFieldCatalogEntry();
         var dm = new DataModel();
@@ -153,8 +160,10 @@ public sealed class TextFieldCatalogEntryTests
             Placeholder = null,
         };
 
-        var control1 = (TextBox)entry.Create(comp1, dm, ctx);
-        Assert.Equal("Username Label", control1.PlaceholderText);
+        var wrapper1 = Assert.IsType<StackPanel>(entry.Create(comp1, dm, ctx));
+        Assert.Equal("Username Label", Assert.IsType<TextBlock>(wrapper1.Children[0]).Text);
+        var tb1 = Assert.IsType<TextBox>(wrapper1.Children[1]);
+        Assert.Null(tb1.PlaceholderText);
 
         var comp2 = new TextFieldComponent
         {
@@ -163,12 +172,97 @@ public sealed class TextFieldCatalogEntryTests
             Placeholder = DynamicValue.FromString("Enter your username"),
         };
 
-        var control2 = (TextBox)entry.Create(comp2, dm, ctx);
-        Assert.Equal("Enter your username", control2.PlaceholderText);
+        var wrapper2 = Assert.IsType<StackPanel>(entry.Create(comp2, dm, ctx));
+        Assert.Equal("Username Label", Assert.IsType<TextBlock>(wrapper2.Children[0]).Text);
+        var tb2 = Assert.IsType<TextBox>(wrapper2.Children[1]);
+        Assert.Equal("Enter your username", tb2.PlaceholderText);
 
-        // Update
-        entry.Update(control2, comp1, dm, ctx);
-        Assert.Equal("Username Label", control2.PlaceholderText);
+        // Update removes placeholder without reusing label text
+        Assert.True(entry.Update(wrapper2, comp1, dm, ctx));
+        Assert.Equal("Username Label", Assert.IsType<TextBlock>(wrapper2.Children[0]).Text);
+        Assert.Null(tb2.PlaceholderText);
+    }
+
+    [AvaloniaFact]
+    public void TextFieldCatalogEntry_ErrorCheck_TogglesInvalidClassAndPreservesLabel()
+    {
+        var entry = new TextFieldCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
+        var failing = new TextFieldComponent
+        {
+            Id = "tf_err",
+            Label = DynamicValue.FromString("Code"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromBool(false),
+                    Message = "Code is required",
+                },
+            ],
+        };
+
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(failing, dm, ctx));
+        var label = Assert.IsType<TextBlock>(wrapper.Children[0]);
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
+        var callout = Assert.IsType<Border>(wrapper.Children[2]);
+        Assert.Equal("Code", label.Text);
+        Assert.Contains("invalid", tb.Classes);
+        Assert.Equal("Code is required", Assert.IsType<TextBlock>(callout.Child).Text);
+
+        var passing = new TextFieldComponent
+        {
+            Id = "tf_err",
+            Label = DynamicValue.FromString("Code"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromBool(true),
+                    Message = "Code is required",
+                },
+            ],
+        };
+
+        Assert.True(entry.Update(wrapper, passing, dm, ctx));
+        Assert.DoesNotContain("invalid", tb.Classes);
+        Assert.Equal("Code", label.Text);
+        Assert.Equal(2, wrapper.Children.Count);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("warning", "ValidationWarning")]
+    [InlineData("info", "ValidationInfo")]
+    public void TextFieldCatalogEntry_NonErrorCheckSeverity_ShowsCalloutWithoutInvalidClass(
+        string severity,
+        string expectedClass
+    )
+    {
+        var entry = new TextFieldCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
+        var comp = new TextFieldComponent
+        {
+            Id = $"tf_{severity}",
+            Label = DynamicValue.FromString("Note"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromString(
+                        "{\"valid\": false, \"message\": \"Heads up (" + severity + ")\", \"severity\": \"" + severity + "\"}"
+                    ),
+                },
+            ],
+        };
+
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(comp, dm, ctx));
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
+        var callout = Assert.IsType<Border>(wrapper.Children[2]);
+        Assert.DoesNotContain("invalid", tb.Classes);
+        Assert.Contains(expectedClass, callout.Classes);
+        Assert.Equal($"Heads up ({severity})", Assert.IsType<TextBlock>(callout.Child).Text);
     }
 }
 

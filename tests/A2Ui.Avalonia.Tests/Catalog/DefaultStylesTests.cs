@@ -1,10 +1,13 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Themes;
@@ -72,7 +75,7 @@ public sealed class DefaultStylesTests
     }
 
     [AvaloniaFact]
-    public void A2UiSurface_Constructor_LoadsDefaultStyles_AndLeavesBackgroundTransparent()
+    public void A2UiSurface_Constructor_LoadsDefaultStyles_AndAppliesCanvasAndPadding()
     {
         var card = new Border { Classes = { "Card" } };
         var surface = new A2UiSurface { Content = card };
@@ -85,12 +88,14 @@ public sealed class DefaultStylesTests
         window.Show();
         try
         {
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
             Assert.NotEmpty(surface.Styles.OfType<A2UiDefaultStyles>());
             Assert.Empty(surface.Styles.OfType<A2UiComposerStyles>());
-            Assert.Null(surface.Background);
-            Assert.Equal(new CornerRadius(DesignTokenTestHelper.Default.GetDimensionPx("radius.card")), card.CornerRadius);
-            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("control.card.padding")), card.Padding);
-            Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("stroke.width-card")), card.BorderThickness);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.bg.canvas")), Assert.IsType<SolidColorBrush>(surface.Background).Color);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.l")), surface.Padding);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.card")), card.CornerRadius);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("control.card.padding")), card.Padding);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width-card")), card.BorderThickness);
         }
         finally
         {
@@ -166,6 +171,8 @@ public sealed class DefaultStylesTests
             Assert.Equal(Brushes.Transparent, closeButton.Background);
             Assert.Equal(new Thickness(0), closeButton.BorderThickness);
             Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("space.xs", useComposerTheme)), closeButton.Padding);
+            Assert.Equal(HorizontalAlignment.Center, closeButton.HorizontalContentAlignment);
+            Assert.Equal(VerticalAlignment.Center, closeButton.VerticalContentAlignment);
         }
         finally
         {
@@ -571,7 +578,119 @@ public sealed class DefaultStylesTests
             Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.control", useComposerTheme)), closeBtn.CornerRadius);
             Assert.Equal(tokens.GetDimensionPx("control.min-height", useComposerTheme), primaryBtn.MinHeight);
             Assert.Equal(tokens.GetDimensionPx("control.min-height", useComposerTheme), textBox.MinHeight);
-            Assert.Equal(new Thickness(useComposerTheme ? tokens.GetDimensionPx("space.l", composer: true) : 0), surface.Padding);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("space.l", useComposerTheme)), surface.Padding);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void DefaultStyles_WhenAddedToApplicationStyles_DoNotMutateHostControlsOutsideSurface()
+    {
+        var hostButton = new Button { Content = "Host" };
+        var hostTextBox = new TextBox();
+        var hostCheckBox = new CheckBox { Content = "Host Check" };
+        var baselineWindow = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = new StackPanel { Children = { hostButton, hostTextBox, hostCheckBox } },
+        };
+        baselineWindow.Styles.Add(new FluentTheme());
+        baselineWindow.Show();
+        Color? baselineBtnBg = (hostButton.Background as ISolidColorBrush)?.Color;
+        Thickness baselineBtnPadding = hostButton.Padding;
+        CornerRadius baselineBoxRadius = hostTextBox.CornerRadius;
+        baselineWindow.Close();
+
+        var isolatedHostButton = new Button { Content = "Host" };
+        var isolatedHostTextBox = new TextBox();
+        var surfaceButton = new Button { Content = "Surface", Classes = { "accent" } };
+        var surface = new A2UiSurface { Content = surfaceButton };
+        var styledWindow = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = new StackPanel { Children = { isolatedHostButton, isolatedHostTextBox, surface } },
+        };
+        styledWindow.Styles.Add(new FluentTheme());
+        styledWindow.Styles.Add(new A2UiDefaultStyles());
+        styledWindow.Show();
+        try
+        {
+            Assert.Equal(baselineBtnBg, (isolatedHostButton.Background as ISolidColorBrush)?.Color);
+            Assert.Equal(baselineBtnPadding, isolatedHostButton.Padding);
+            Assert.Equal(baselineBoxRadius, isolatedHostTextBox.CornerRadius);
+            Assert.Equal(
+                Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.brand.bg")),
+                Assert.IsType<SolidColorBrush>(surfaceButton.Background).Color
+            );
+        }
+        finally
+        {
+            styledWindow.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void WeightedGridAndSeparators_ApplyDynamicSpacingAndVisibleAxisSize()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+        var divEntry = new DividerCatalogEntry();
+        var hDiv = Assert.IsType<Separator>(divEntry.Create(new DividerComponent { Id = "hd", Axis = "horizontal" }, dm, ctx));
+        var vDiv = Assert.IsType<Separator>(divEntry.Create(new DividerComponent { Id = "vd", Axis = "vertical" }, dm, ctx));
+        var wRow = new Grid { Classes = { "A2UiWeightedRow" } };
+        var wCol = new Grid { Classes = { "A2UiWeightedColumn" } };
+        var borderlessDisabled = new Button { Content = "Off", IsEnabled = false, Classes = { "borderless" } };
+        var surface = new A2UiSurface { Content = new StackPanel { Children = { hDiv, vDiv, wRow, wCol, borderlessDisabled } } };
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+            double expectedSpaceM = tokens.GetDimensionPx("space.m");
+            Assert.Equal(1, hDiv.Height);
+            Assert.Equal(1, vDiv.Width);
+            Assert.True(double.IsNaN(vDiv.Height), $"Expected vertical divider Height to be NaN for stretch, got {vDiv.Height}.");
+            Assert.True(vDiv.MinHeight >= 16, $"Expected vertical divider MinHeight >= 16, got {vDiv.MinHeight}.");
+            Assert.Equal(expectedSpaceM, wRow.ColumnSpacing);
+            Assert.Equal(expectedSpaceM, wCol.RowSpacing);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void CustomButtonVariantStyle_AppliesViaSurfaceResourcesAndStyleSelector()
+    {
+        var secondaryBtn = new Button { Content = "Secondary", Classes = { "secondary" } };
+        var surface = new A2UiSurface { Content = secondaryBtn };
+        surface.Resources["CustomSecondaryBg"] = new SolidColorBrush(Color.Parse("#722ED1"));
+        surface.Resources["CustomSecondaryFg"] = new SolidColorBrush(Color.Parse("#FFFFFF"));
+        var customStyle = new Style(x => x.OfType<A2UiSurface>().Descendant().OfType<Button>().Class("secondary"));
+        customStyle.Setters.Add(new Setter(global::Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty, new DynamicResourceExtension("CustomSecondaryBg")));
+        customStyle.Setters.Add(new Setter(global::Avalonia.Controls.Primitives.TemplatedControl.ForegroundProperty, new DynamicResourceExtension("CustomSecondaryFg")));
+        surface.Styles.Add(customStyle);
+
+        var window = new Window
+        {
+            RequestedThemeVariant = ThemeVariant.Light,
+            Content = surface,
+        };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        try
+        {
+            Assert.Equal(Color.Parse("#722ED1"), Assert.IsType<SolidColorBrush>(secondaryBtn.Background).Color);
+            Assert.Equal(Color.Parse("#FFFFFF"), Assert.IsType<SolidColorBrush>(secondaryBtn.Foreground).Color);
         }
         finally
         {
@@ -720,8 +839,7 @@ public sealed class DefaultStylesTests
         var cardContent = new StackPanel { Classes = { "A2UiCardContent" } };
         var surfaceStack = new StackPanel { Classes = { "A2UiSurfaceStack" } };
         var listHorizontal = new StackPanel { Classes = { "A2UiListHorizontal" } };
-        var modalContent = new StackPanel { Classes = { "ModalContent" } };
-        var dateTimeComposite = new StackPanel { Classes = { "DateTimeComposite" } };
+        var dateTimeComposite = new Grid { Classes = { "DateTimeComposite" } };
         var combo = new ComboBox();
         var autoComplete = new AutoCompleteBox();
         var datePicker = new CalendarDatePicker();
@@ -734,7 +852,7 @@ public sealed class DefaultStylesTests
         {
             Children =
             {
-                cardContent, surfaceStack, listHorizontal, modalContent, dateTimeComposite,
+                cardContent, surfaceStack, listHorizontal, dateTimeComposite,
                 combo, autoComplete, datePicker, timePicker, errText, warnText, infoText,
             },
         };
@@ -751,8 +869,7 @@ public sealed class DefaultStylesTests
             Assert.Equal(expectedSpaceM, cardContent.Spacing);
             Assert.Equal(expectedSpaceM, surfaceStack.Spacing);
             Assert.Equal(expectedSpaceM, listHorizontal.Spacing);
-            Assert.Equal(expectedSpaceS, modalContent.Spacing);
-            Assert.Equal(expectedSpaceS, dateTimeComposite.Spacing);
+            Assert.Equal(expectedSpaceS, dateTimeComposite.ColumnSpacing);
             Assert.Equal(expectedMinHeight, combo.MinHeight);
             Assert.Equal(expectedMinHeight, autoComplete.MinHeight);
             Assert.Equal(expectedMinHeight, datePicker.MinHeight);
@@ -763,6 +880,149 @@ public sealed class DefaultStylesTests
             Assert.Equal(tokens.GetDimensionPx("font.size.xs"), errText.FontSize);
             Assert.Equal(tokens.GetDimensionPx("font.size.xs"), warnText.FontSize);
             Assert.Equal(tokens.GetDimensionPx("font.size.xs"), infoText.FontSize);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ComboBoxAndListBoxItem_InsideSurface_ApplyDtcgInputAndAccentTokens()
+    {
+        var combo = new ComboBox();
+        var item = new ListBoxItem { Content = "Selected item", IsSelected = true };
+        var listBox = new ListBox { Items = { item } };
+        var surface = new A2UiSurface { Content = new StackPanel { Children = { combo, listBox } } };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+        try
+        {
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.bg.input")), Assert.IsType<SolidColorBrush>(combo.Background).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.fg.input")), Assert.IsType<SolidColorBrush>(combo.Foreground).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.stroke.input")), Assert.IsType<SolidColorBrush>(combo.BorderBrush).Color);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width")), combo.BorderThickness);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.input")), combo.CornerRadius);
+            Assert.Equal(
+                new Thickness(
+                    tokens.GetDimensionPx("control.input.padding-x"),
+                    tokens.GetDimensionPx("control.input.padding-y")
+                ),
+                combo.Padding
+            );
+
+            var presenter = item.GetVisualDescendants()
+                .OfType<global::Avalonia.Controls.Presenters.ContentPresenter>()
+                .FirstOrDefault(cp => cp.Name == "PART_ContentPresenter");
+            Assert.NotNull(presenter);
+            Assert.Equal(
+                Color.Parse(tokens.GetHexRgb("color.bg.subtle")),
+                Assert.IsType<SolidColorBrush>(presenter.Background).Color
+            );
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ChoicePickerChip_UsesStadiumCornerRadiusCap()
+    {
+        var chip = new global::Avalonia.Controls.Primitives.ToggleButton { Content = "Sunset Terrace", Classes = { "chip" } };
+        var surface = new A2UiSurface { Content = chip };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        try
+        {
+            Assert.Equal(new CornerRadius(16), chip.CornerRadius);
+            Assert.Equal(HorizontalAlignment.Center, chip.HorizontalContentAlignment);
+            Assert.Equal(VerticalAlignment.Center, chip.VerticalContentAlignment);
+            Assert.Equal(32, chip.MinHeight);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ModalCatalogEntry_OverlaysCloseButtonBesideContentInGrid()
+    {
+        var dm = new DataModel();
+        var trigger = new Button { Content = "Open" };
+        var body = new TextBlock { Text = "Modal body text" };
+        var ctx = new ChildReturningRenderContext(dm, trigger, body);
+        var entry = new ModalCatalogEntry();
+        var modal = new ModalComponent { Id = "m_grid", Trigger = "t", Content = "c" };
+
+        var container = Assert.IsType<Panel>(entry.Create(modal, dm, ctx));
+        var popup = container.Children.OfType<global::Avalonia.Controls.Primitives.Popup>().Single();
+        var card = Assert.IsType<Border>(popup.Child);
+        var host = Assert.IsType<Grid>(card.Child);
+        Assert.Contains("ModalContent", host.Classes);
+        Assert.Equal(2, host.ColumnDefinitions.Count);
+        var closeBtn = host.Children.OfType<Button>().Single(b => b.Classes.Contains("ModalClose"));
+        Assert.Equal(1, Grid.GetColumn(closeBtn));
+        Assert.Equal(VerticalAlignment.Top, closeBtn.VerticalAlignment);
+        Assert.Equal(HorizontalAlignment.Right, closeBtn.HorizontalAlignment);
+        Assert.Equal(0, Grid.GetColumn(body));
+    }
+
+    [AvaloniaFact]
+    public void ChoicePickerChips_UsesWrapPanelSpacingAndZeroChipMargin()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+        var entry = new ChoicePickerCatalogEntry();
+        var comp = new ChoicePickerComponent
+        {
+            Id = "cp_chips_spacing",
+            Variant = "mutuallyExclusive",
+            DisplayStyle = "chips",
+            Options =
+            [
+                new ChoiceOption { Label = DynamicValue.FromString("Annual"), Value = "annual" },
+                new ChoiceOption { Label = DynamicValue.FromString("Monthly"), Value = "monthly" },
+            ],
+            Value = DynamicValue.FromString("[\"annual\"]"),
+        };
+
+        var panel = Assert.IsType<WrapPanel>(entry.Create(comp, dm, ctx));
+        Assert.Contains("ChoiceChips", panel.Classes);
+        Assert.Equal(6, panel.ItemSpacing);
+        Assert.Equal(6, panel.LineSpacing);
+        Assert.All(
+            panel.Children.OfType<global::Avalonia.Controls.Primitives.ToggleButton>(),
+            chip => Assert.Equal(new Thickness(0), chip.Margin)
+        );
+    }
+
+    [AvaloniaFact]
+    public void TimePicker_InsideSurface_CentersDisplayTextBlocksWithZeroPadding()
+    {
+        var timePicker = new TimePicker { ClockIdentifier = "24HourClock", SelectedTime = new TimeSpan(19, 0, 0) };
+        var surface = new A2UiSurface { Content = timePicker };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        try
+        {
+            TextBlock hourText = timePicker.GetVisualDescendants().OfType<TextBlock>().Single(tb => tb.Name == "PART_HourTextBlock");
+            TextBlock minuteText = timePicker.GetVisualDescendants().OfType<TextBlock>().Single(tb => tb.Name == "PART_MinuteTextBlock");
+            Assert.Equal(VerticalAlignment.Center, hourText.VerticalAlignment);
+            Assert.Equal(new Thickness(0), hourText.Padding);
+            Assert.Equal(VerticalAlignment.Center, minuteText.VerticalAlignment);
+            Assert.Equal(new Thickness(0), minuteText.Padding);
         }
         finally
         {

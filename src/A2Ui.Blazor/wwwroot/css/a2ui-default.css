@@ -316,6 +316,10 @@
     vertical-align: middle;
   }
 
+  svg.a2ui-icon {
+    fill: currentColor;
+  }
+
   .a2ui-icon svg {
     display: block;
     width: 100%;
@@ -412,6 +416,14 @@
     align-items: stretch;
   }
 
+  .a2ui-column > .a2ui-node:has(> .a2ui-field > .a2ui-slider),
+  .a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify="spaceBetween"]),
+  .a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify="spaceAround"]),
+  .a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify="spaceEvenly"]) {
+    align-self: stretch;
+    width: 100%;
+  }
+
   .a2ui-list {
     display: flex;
     flex-direction: column;
@@ -487,9 +499,24 @@
     display: block;
     width: 100%;
     max-width: 100%;
+    max-height: 400px;
     height: auto;
     border-radius: var(--a2ui-radius-control);
     background-color: #000000;
+  }
+
+  .a2ui-audio-player {
+    display: flex;
+    flex-direction: column;
+    gap: var(--a2ui-space-xs);
+    width: 100%;
+    margin: 0;
+  }
+
+  .a2ui-audio-description {
+    color: var(--a2ui-color-fg-default);
+    font-size: var(--a2ui-font-size-s);
+    font-weight: var(--a2ui-font-weight-semibold);
   }
 
   .a2ui-audio {
@@ -527,9 +554,33 @@
     font-weight: var(--a2ui-font-weight-semibold);
   }
 
+  .a2ui-datetime-input {
+    display: flex;
+    flex-direction: column;
+    gap: var(--a2ui-space-xs);
+    width: 100%;
+    min-width: 0;
+  }
+
+  .a2ui-datetime-label {
+    color: var(--a2ui-color-fg-default);
+    font-size: var(--a2ui-font-size-s);
+    font-weight: var(--a2ui-font-weight-semibold);
+  }
+
+  .a2ui-datetime-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--a2ui-space-s);
+    width: 100%;
+  }
+
   .a2ui-input,
   .a2ui-textarea,
-  .a2ui-datetime {
+  .a2ui-textfield,
+  .a2ui-datetime,
+  .a2ui-datetime-field,
+  .a2ui-choice-picker-filter {
     width: 100%;
     min-height: var(--a2ui-control-min-height);
     padding: var(--a2ui-control-input-padding-y) var(--a2ui-control-input-padding-x);
@@ -546,29 +597,46 @@
 
   .a2ui-input:focus,
   .a2ui-textarea:focus,
-  .a2ui-datetime:focus {
+  .a2ui-textfield:focus,
+  .a2ui-datetime:focus,
+  .a2ui-datetime-field:focus,
+  .a2ui-choice-picker-filter:focus {
     border-color: var(--a2ui-color-stroke-focus);
   }
 
-  .a2ui-textarea {
+  .a2ui-textarea,
+  textarea.a2ui-textfield {
+    font-family: inherit;
     min-height: 5.5rem;
     resize: vertical;
   }
 
   .a2ui-input::placeholder,
-  .a2ui-textarea::placeholder {
+  .a2ui-textarea::placeholder,
+  .a2ui-textfield::placeholder,
+  .a2ui-choice-picker-filter::placeholder {
     color: var(--a2ui-color-fg-muted);
     opacity: 1;
   }
 
   .a2ui-input:disabled,
   .a2ui-textarea:disabled,
+  .a2ui-textfield:disabled,
   .a2ui-datetime:disabled,
+  .a2ui-datetime-field:disabled,
+  .a2ui-choice-picker-filter:disabled,
   .a2ui-slider:disabled {
     cursor: not-allowed;
     background-color: var(--a2ui-color-bg-subtle);
     color: var(--a2ui-color-fg-muted);
     opacity: 0.8;
+  }
+
+  .a2ui-checkbox-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--a2ui-space-xs);
   }
 
   .a2ui-checkbox {
@@ -597,13 +665,39 @@
     cursor: not-allowed;
   }
 
+  .a2ui-slider-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--a2ui-space-s);
+  }
+
+  .a2ui-slider-value {
+    color: var(--a2ui-color-fg-muted);
+    font-size: var(--a2ui-font-size-s);
+    font-variant-numeric: tabular-nums;
+    margin-inline-start: auto;
+  }
+
   .a2ui-slider {
     width: 100%;
     min-height: 1.5rem;
     margin: 0;
     accent-color: var(--a2ui-color-brand-bg);
-    background: var(--a2ui-color-bg-subtle);
+    background: transparent;
     cursor: pointer;
+  }
+
+  .a2ui-slider::-webkit-slider-runnable-track {
+    background: var(--a2ui-color-stroke-default);
+    height: 4px;
+    border-radius: var(--a2ui-radius-pill);
+  }
+
+  .a2ui-slider::-moz-range-track {
+    background: var(--a2ui-color-stroke-default);
+    height: 4px;
+    border-radius: var(--a2ui-radius-pill);
   }
 
   .a2ui-choice-picker {
@@ -634,6 +728,19 @@
     color: var(--a2ui-color-fg-input);
     font-family: inherit;
     font-size: var(--a2ui-font-size-m);
+  }
+
+  .a2ui-choice-option {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--a2ui-space-s);
+    cursor: pointer;
+  }
+
+  .a2ui-choice-picker-chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--a2ui-space-s);
   }
 
   .a2ui-choice-picker input[type="checkbox"],
@@ -693,7 +800,7 @@
   .a2ui-validation-error {
     margin: 0;
     padding: 0.35rem 0.6rem;
-    border-inline-start: 3px solid var(--a2ui-color-danger-border);
+    border: var(--a2ui-stroke-width) solid var(--a2ui-color-danger-border);
     border-radius: var(--a2ui-radius-control);
     background-color: var(--a2ui-color-danger-surface);
     color: var(--a2ui-color-danger-text);
@@ -702,19 +809,19 @@
   }
 
   .a2ui-validation-error[data-severity="error"] {
-    border-inline-start-color: var(--a2ui-color-danger-border);
+    border-color: var(--a2ui-color-danger-border);
     background-color: var(--a2ui-color-danger-surface);
     color: var(--a2ui-color-danger-text);
   }
 
   .a2ui-validation-error[data-severity="warning"] {
-    border-inline-start-color: var(--a2ui-color-warning-border);
+    border-color: var(--a2ui-color-warning-border);
     background-color: var(--a2ui-color-warning-surface);
     color: var(--a2ui-color-warning-text);
   }
 
   .a2ui-validation-error[data-severity="info"] {
-    border-inline-start-color: var(--a2ui-color-info-border);
+    border-color: var(--a2ui-color-info-border);
     background-color: var(--a2ui-color-info-surface);
     color: var(--a2ui-color-info-text);
   }
@@ -781,8 +888,21 @@
   }
 
   /* ----------------------------------------------------------------------
-   * Button (Basic Catalog variants + local danger extension)
+   * Button (Basic Catalog variants)
    * ---------------------------------------------------------------------- */
+  .a2ui-button-wrapper {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--a2ui-space-xs);
+  }
+
+  .a2ui-button .a2ui-text,
+  .a2ui-button .a2ui-text[data-variant="body"] {
+    color: inherit;
+    font-weight: inherit;
+  }
+
   .a2ui-button {
     display: inline-flex;
     align-items: center;
@@ -821,17 +941,6 @@
     background-color: var(--a2ui-color-brand-bg-hover);
   }
 
-  .a2ui-button[data-variant="danger"] {
-    border: none;
-    background-color: var(--a2ui-color-danger-bg);
-    --_a2ui-text-color: var(--a2ui-color-danger-fg);
-    color: var(--_a2ui-text-color);
-  }
-
-  .a2ui-button[data-variant="danger"]:hover:not(:disabled) {
-    background-color: var(--a2ui-color-danger-bg-hover);
-  }
-
   .a2ui-button[data-variant="borderless"] {
     border: none;
     background-color: transparent;
@@ -855,8 +964,9 @@
    * ---------------------------------------------------------------------- */
   dialog.a2ui-modal {
     position: fixed;
-    width: min(36rem, calc(100vw - 2rem));
-    max-width: calc(100vw - 2rem);
+    width: fit-content;
+    min-width: min(20rem, calc(100vw - 2rem));
+    max-width: min(36rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
     margin: auto;
     padding: var(--a2ui-control-modal-padding);
@@ -874,9 +984,13 @@
   }
 
   .a2ui-modal-close {
-    display: inline-flex;
+    position: absolute;
+    top: var(--a2ui-space-s);
+    inset-inline-end: var(--a2ui-space-s);
+    display: flex;
     align-items: center;
     justify-content: center;
+    margin: 0;
     min-width: 2rem;
     min-height: 2rem;
     padding: 0.25rem;
@@ -890,6 +1004,10 @@
     cursor: pointer;
     transition: background-color 150ms ease,
       color 150ms ease;
+  }
+
+  .a2ui-modal-content {
+    padding-top: var(--a2ui-space-m);
   }
 
   .a2ui-modal-close:hover:not(:disabled) {
@@ -920,7 +1038,10 @@
   @media (prefers-reduced-motion: reduce) {
     .a2ui-input,
     .a2ui-textarea,
+    .a2ui-textfield,
     .a2ui-datetime,
+    .a2ui-datetime-field,
+    .a2ui-choice-picker-filter,
     .a2ui-chip,
     .a2ui-tab,
     .a2ui-button,

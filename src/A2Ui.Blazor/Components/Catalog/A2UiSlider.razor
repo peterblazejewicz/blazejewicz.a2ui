@@ -10,10 +10,13 @@
     bool disabled = !this.Context.IsInteractive;
 
     <div class="a2ui-field">
-        @if (!string.IsNullOrEmpty(this._label))
-        {
-            <label class="a2ui-label" for="@this._inputId">@this._label</label>
-        }
+        <div class="a2ui-slider-header">
+            @if (!string.IsNullOrEmpty(this._label))
+            {
+                <label class="a2ui-label" for="@this._inputId">@this._label</label>
+            }
+            <output class="a2ui-slider-value" for="@this._inputId">@FormatDisplayValue(this._currentValue)</output>
+        </div>
 
         <input id="@this._inputId"
                type="range"
@@ -127,6 +130,19 @@
         }
 
         this._failingCheck = CheckEvaluator.FirstFailingCheck(this.Context.Component, this.Context.EvaluationSession);
+    }
+
+    private static string FormatDisplayValue(string raw)
+    {
+        if (
+            double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+            && double.IsFinite(parsed)
+        )
+        {
+            return InputValueCodec.FormatSliderValue(parsed);
+        }
+
+        return raw;
     }
 
     private void OnInput(ChangeEventArgs e)

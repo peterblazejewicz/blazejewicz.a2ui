@@ -34,14 +34,18 @@ public sealed class V10ComponentUpdatesTests
         };
 
         var control = entry.Create(compWithPlaceholder, dm, ctx);
-        var tb = Assert.IsType<TextBox>(control);
+        var wrapper = Assert.IsType<StackPanel>(control);
+        Assert.Equal("Default Label", Assert.IsType<TextBlock>(wrapper.Children[0]).Text);
+        var tb = Assert.IsType<TextBox>(wrapper.Children[1]);
         Assert.Equal("Custom Watermark", tb.PlaceholderText);
 
         var compFallback = new TextFieldComponent { Id = "tf2", Label = DynamicValue.FromString("Only Label") };
 
         var controlFallback = entry.Create(compFallback, dm, ctx);
-        var tbFallback = Assert.IsType<TextBox>(controlFallback);
-        Assert.Equal("Only Label", tbFallback.PlaceholderText);
+        var wrapperFallback = Assert.IsType<StackPanel>(controlFallback);
+        Assert.Equal("Only Label", Assert.IsType<TextBlock>(wrapperFallback.Children[0]).Text);
+        var tbFallback = Assert.IsType<TextBox>(wrapperFallback.Children[1]);
+        Assert.Null(tbFallback.PlaceholderText);
     }
 
     [AvaloniaFact]
@@ -78,7 +82,8 @@ public sealed class V10ComponentUpdatesTests
         };
 
         var control = entry.Create(compWithSteps, dm, ctx);
-        var slider = Assert.IsType<Slider>(control);
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var slider = Assert.IsType<Slider>(wrapper.Children[1]);
 
         Assert.True(slider.IsSnapToTickEnabled);
         Assert.Equal(20.0, slider.TickFrequency);
@@ -91,7 +96,8 @@ public sealed class V10ComponentUpdatesTests
         };
 
         var controlNoSteps = entry.Create(compNoSteps, dm, ctx);
-        var sliderNoSteps = Assert.IsType<Slider>(controlNoSteps);
+        var wrapperNoSteps = Assert.IsType<StackPanel>(controlNoSteps);
+        var sliderNoSteps = Assert.IsType<Slider>(wrapperNoSteps.Children[1]);
 
         Assert.False(sliderNoSteps.IsSnapToTickEnabled);
     }
@@ -111,7 +117,8 @@ public sealed class V10ComponentUpdatesTests
         };
 
         var control = entry.Create(safeComp, dm, ctx);
-        var tb = Assert.IsType<TextBlock>(control);
+        var card = Assert.IsType<Border>(control);
+        var tb = Assert.IsType<StackPanel>(card.Child).Children.OfType<TextBlock>().Single();
         Assert.Contains("Poster: https://example.com/poster.jpg", tb.Text);
 
         var unsafeComp = new VideoComponent
@@ -122,8 +129,85 @@ public sealed class V10ComponentUpdatesTests
         };
 
         var unsafeControl = entry.Create(unsafeComp, dm, ctx);
-        var tbUnsafe = Assert.IsType<TextBlock>(unsafeControl);
+        var unsafeCard = Assert.IsType<Border>(unsafeControl);
+        var tbUnsafe = Assert.IsType<StackPanel>(unsafeCard.Child).Children.OfType<TextBlock>().Single();
         Assert.Contains("Poster: blocked unsafe url", tbUnsafe.Text);
+    }
+
+    [AvaloniaFact]
+    public void VideoAndAudioPlayerCatalogEntries_SummarizeInlineDataUrlsAndRenderAudioDescription()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+        string largePoster = $"data:image/png;base64,{new string('A', 50_000)}";
+        string largeVideo = $"data:video/mp4;base64,{new string('A', 4_096)}";
+        string largeAudio = $"data:audio/wav;base64,{new string('A', 4_096)}";
+
+        var videoEntry = new VideoCatalogEntry();
+        var videoComp = new VideoComponent
+        {
+            Id = "v-inline",
+            Url = DynamicValue.FromString("https://example.com/clip.mp4"),
+            PosterUrl = DynamicValue.FromString(largePoster),
+        };
+        var videoCard = Assert.IsType<Border>(videoEntry.Create(videoComp, dm, ctx));
+        var videoContent = Assert.IsType<StackPanel>(videoCard.Child);
+        var videoTb = videoContent.Children.OfType<TextBlock>().Single();
+        Assert.Contains("Poster: data:image/png (inline)", videoTb.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("AAAA", videoTb.Text, StringComparison.Ordinal);
+        Assert.True(videoTb.Text!.Length < 120, $"Expected compact Video placeholder (< 120 chars), got {videoTb.Text.Length}.");
+
+        var window = new Window { Width = 760, Height = 600, Content = new StackPanel { Children = { videoCard } } };
+        window.Show();
+        try
+        {
+            window.UpdateLayout();
+            Assert.True(videoCard.DesiredSize.Height < 500, $"Expected compact Video desired height (< 500px), got {videoCard.DesiredSize.Height}.");
+            Assert.True(videoCard.Bounds.Height < 500, $"Expected compact Video height (< 500px), got {videoCard.Bounds.Height}.");
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        var updatedVideoComp = new VideoComponent
+        {
+            Id = "v-inline",
+            Url = DynamicValue.FromString(largeVideo),
+            PosterUrl = null,
+        };
+        Assert.True(videoEntry.Update(videoCard, updatedVideoComp, dm, ctx));
+        Assert.Equal("[Video: data:video/mp4 (inline)]", videoTb.Text);
+
+        var audioEntry = new AudioPlayerCatalogEntry();
+        var audioComp = new AudioPlayerComponent
+        {
+            Id = "a-inline",
+            Url = DynamicValue.FromString(largeAudio),
+            Description = DynamicValue.FromString("Episode 1 Intro"),
+        };
+        var audioCard = Assert.IsType<Border>(audioEntry.Create(audioComp, dm, ctx));
+        var audioContent = Assert.IsType<StackPanel>(audioCard.Child);
+        var audioSummary = audioContent.Children.OfType<TextBlock>().Last();
+        Assert.Equal("Episode 1 Intro", audioContent.Children.OfType<TextBlock>().First().Text);
+        Assert.Equal("[AudioPlayer: Episode 1 Intro (data:audio/wav (inline))]", audioSummary.Text);
+        Assert.DoesNotContain("AAAA", audioSummary.Text, StringComparison.Ordinal);
+
+        Assert.True(audioEntry.Update(audioCard, new AudioPlayerComponent
+        {
+            Id = "a-inline",
+            Url = DynamicValue.FromString("https://example.com/track.mp3"),
+            Description = null,
+        }, dm, ctx));
+        Assert.Equal("[AudioPlayer: https://example.com/track.mp3]", audioContent.Children.OfType<TextBlock>().Single().Text);
+
+        Assert.True(audioEntry.Update(audioCard, new AudioPlayerComponent
+        {
+            Id = "a-inline",
+            Url = DynamicValue.FromString("data:text/html,<b>bad</b>"),
+            Description = DynamicValue.FromString("Blocked"),
+        }, dm, ctx));
+        Assert.Equal("[AudioPlayer: Blocked (blocked unsafe url)]", audioContent.Children.OfType<TextBlock>().Last().Text);
     }
 
     [AvaloniaFact]

@@ -24,9 +24,6 @@
       <SolidColorBrush x:Key="A2UiColorBrandFgBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="A2UiColorBrandTextBrush" Color="#3F51B5" />
       <SolidColorBrush x:Key="A2UiColorBrandTextHoverBrush" Color="#35459A" />
-      <SolidColorBrush x:Key="A2UiColorDangerBgBrush" Color="#D32F2F" />
-      <SolidColorBrush x:Key="A2UiColorDangerBgHoverBrush" Color="#B71C1C" />
-      <SolidColorBrush x:Key="A2UiColorDangerFgBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="A2UiColorDangerBorderBrush" Color="#D32F2F" />
       <SolidColorBrush x:Key="A2UiColorShadowCardBrush" Color="Transparent" />
     </ResourceDictionary>
@@ -51,9 +48,6 @@
       <SolidColorBrush x:Key="A2UiColorBrandFgBrush" Color="#FFFFFF" />
       <SolidColorBrush x:Key="A2UiColorBrandTextBrush" Color="#A9B8FF" />
       <SolidColorBrush x:Key="A2UiColorBrandTextHoverBrush" Color="#C5D0FF" />
-      <SolidColorBrush x:Key="A2UiColorDangerBgBrush" Color="#F28B82" />
-      <SolidColorBrush x:Key="A2UiColorDangerBgHoverBrush" Color="#F6A59E" />
-      <SolidColorBrush x:Key="A2UiColorDangerFgBrush" Color="#450A0A" />
       <SolidColorBrush x:Key="A2UiColorDangerBorderBrush" Color="#F28B82" />
       <SolidColorBrush x:Key="A2UiColorShadowCardBrush" Color="Transparent" />
     </ResourceDictionary>

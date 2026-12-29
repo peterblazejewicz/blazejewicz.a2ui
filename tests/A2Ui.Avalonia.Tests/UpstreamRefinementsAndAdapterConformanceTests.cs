@@ -59,20 +59,20 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var btn = Assert.IsType<Button>(panel.Children[0]);
         var popup = Assert.IsType<Popup>(panel.Children[1]);
         var border = Assert.IsType<Border>(popup.Child);
-        var contentColumn = Assert.IsType<StackPanel>(border.Child);
+        var contentHost = Assert.IsType<Grid>(border.Child);
 
-        // Before activation: content is lazy, not mounted in contentColumn
+        // Before activation: content is lazy, not mounted in contentHost
         Assert.False(popup.IsOpen);
-        Assert.Single(contentColumn.Children); // only closeBtn
-        Assert.IsType<Button>(contentColumn.Children[0]);
+        Assert.Single(contentHost.Children); // only closeBtn
+        Assert.IsType<Button>(contentHost.Children[0]);
 
         // Activate trigger via routed Button.ClickEvent
         btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
 
         // After activation: popup opened and modal_body mounted
         Assert.True(popup.IsOpen);
-        Assert.Equal(2, contentColumn.Children.Count);
-        var body = Assert.IsType<TextBlock>(contentColumn.Children[1]);
+        Assert.Equal(2, contentHost.Children.Count);
+        var body = Assert.IsType<TextBlock>(contentHost.Children[1]);
         Assert.Equal("Dialog Content", body.Text);
     }
 
@@ -156,7 +156,10 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         var control = renderer.Render(surface);
         var panel = Assert.IsType<Panel>(control);
-        var btn = Assert.IsType<Button>(panel.Children[0]);
+        var btnWrapper = Assert.IsType<StackPanel>(panel.Children[0]);
+        var btn = Assert.IsType<Button>(btnWrapper.Children[0]);
+        var callout = Assert.IsType<Border>(btnWrapper.Children[1]);
+        Assert.Equal("Trigger is blocked", Assert.IsType<TextBlock>(callout.Child).Text);
         var popup = Assert.IsType<Popup>(panel.Children[1]);
 
         Assert.False(btn.IsEnabled);
@@ -199,8 +202,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var btn = Assert.IsType<Button>(panel.Children[0]);
         var popup = Assert.IsType<Popup>(panel.Children[1]);
         var border = Assert.IsType<Border>(popup.Child);
-        var contentColumn = Assert.IsType<StackPanel>(border.Child);
-        var closeBtn = Assert.IsType<Button>(contentColumn.Children[0]);
+        var contentHost = Assert.IsType<Grid>(border.Child);
+        var closeBtn = Assert.IsType<Button>(contentHost.Children[0]);
 
         // Open
         btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
@@ -510,12 +513,13 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         var control = renderer.Render(surface);
         var wrapper = Assert.IsType<StackPanel>(control);
-        var combo = Assert.IsType<ComboBox>(wrapper.Children[0]);
+        var optionsStack = Assert.IsType<StackPanel>(wrapper.Children[0]);
 
-        Assert.Equal(2, combo.Items.Count);
+        Assert.Equal(2, optionsStack.Children.Count);
+        Assert.All(optionsStack.Children, child => Assert.IsType<RadioButton>(child));
         Assert.Equal(2, wrapper.Children.Count);
 
-        // Update options to C, D, E and clear checks
+        // Update options to G, D, E and clear checks
         UpdateComponents(manager, surface, [
             new ChoicePickerComponent
             {
@@ -531,7 +535,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         var updated = renderer.Render(surface);
         Assert.Same(wrapper, updated);
-        Assert.Equal(3, combo.Items.Count);
+        Assert.Equal(3, optionsStack.Children.Count);
+        Assert.All(optionsStack.Children, child => Assert.IsType<RadioButton>(child));
         Assert.Single(wrapper.Children); // validation error removed
     }
 
@@ -813,7 +818,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var sep = Assert.IsType<Separator>(col.Children[0]);
         Assert.Equal(1, sep.Width); // vertical divider has fixed width
 
-        var slider = Assert.IsType<Slider>(col.Children[1]);
+        var sliderWrapper = Assert.IsType<StackPanel>(col.Children[1]);
+        var slider = Assert.IsType<Slider>(sliderWrapper.Children[1]);
         Assert.Equal(25, slider.Value);
 
         var datePicker = Assert.IsType<CalendarDatePicker>(col.Children[2]);

@@ -37,7 +37,7 @@ public sealed class ButtonCatalogEntry : ICatalogEntry
 
         ApplyVariant(btn, typed.Variant);
 
-        // Evaluate check conditions — disable button when any check fails.
+        // Evaluate check conditions — disable button and render failing check callout below it.
         if (component.Checks is { Length: > 0 })
         {
             bool allPass = CheckHelper.AllChecksPassing(component, context);
@@ -62,14 +62,20 @@ public sealed class ButtonCatalogEntry : ICatalogEntry
             ActionDispatcher.Dispatch(s.Component, action, CheckHelper.AsEvaluationContext(s.Context));
         };
 
-        return btn;
+        return CheckHelper.ApplyChecks(btn, component, context);
     }
 
     /// <inheritdoc />
     public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
     {
+        if (existing is not StackPanel && component.Checks is { Length: > 0 })
+        {
+            return false;
+        }
+
         var typed = (ButtonComponent)component;
-        if (existing is not Button btn)
+        Button? btn = CheckHelper.FindInner<Button>(existing);
+        if (btn is null)
         {
             return false;
         }
@@ -122,23 +128,50 @@ public sealed class ButtonCatalogEntry : ICatalogEntry
             ToolTip.SetTip(btn, null);
         }
 
+        if (existing is StackPanel wrapper)
+        {
+            CheckHelper.UpdateChecks(wrapper, component, context, btn);
+        }
+
         return true;
     }
 
     private static void ApplyVariant(Button btn, string? variant)
     {
         btn.Classes.Clear();
+        if (string.IsNullOrEmpty(variant) || variant is "default")
+        {
+            return;
+        }
+
         if (variant is "primary")
         {
             btn.Classes.Add("accent");
+            return;
         }
-        else if (variant is "danger")
+
+        if (IsSafeVariantIdentifier(variant))
         {
-            btn.Classes.Add("danger");
+            btn.Classes.Add(variant);
         }
-        else if (variant is "borderless")
+    }
+
+    private static bool IsSafeVariantIdentifier(string value)
+    {
+        if (value.Length == 0 || !char.IsAsciiLetter(value[0]))
         {
-            btn.Classes.Add("borderless");
+            return false;
         }
+
+        for (int i = 1; i < value.Length; i++)
+        {
+            char ch = value[i];
+            if (!char.IsAsciiLetterOrDigit(ch) && ch is not ('-' or '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -88,7 +88,7 @@ public sealed class CatalogRegistry(ILogger<CatalogRegistry>? logger = null)
             .Register(new TextCatalogEntry(options))
             .Register(new ImageCatalogEntry(loggerFactory?.CreateLogger<ImageCatalogEntry>(), imageLoader, options))
             .Register(new IconCatalogEntry(options))
-            .Register(new VideoCatalogEntry(options))
+            .Register(new VideoCatalogEntry(options, imageLoader, loggerFactory?.CreateLogger<VideoCatalogEntry>()))
             .Register(new AudioPlayerCatalogEntry(options))
             .Register(new DividerCatalogEntry())
             // Layout

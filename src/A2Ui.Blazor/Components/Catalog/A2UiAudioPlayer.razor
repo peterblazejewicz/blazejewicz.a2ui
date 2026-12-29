@@ -5,6 +5,7 @@
     if (!string.IsNullOrEmpty(this._description))
     {
         <figure class="a2ui-audio-player">
+            <figcaption class="a2ui-audio-description">@this._description</figcaption>
             @if (this._safeUrl is not null)
             {
                 <audio class="a2ui-audio" controls src="@this._safeUrl"></audio>
@@ -13,7 +14,6 @@
             {
                 <div class="a2ui-media-blocked" role="status">Blocked unsafe media URL</div>
             }
-            <figcaption class="a2ui-audio-description">@this._description</figcaption>
         </figure>
     }
     else if (this._safeUrl is not null)

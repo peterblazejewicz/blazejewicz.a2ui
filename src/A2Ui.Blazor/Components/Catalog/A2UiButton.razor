@@ -22,30 +22,32 @@
     string errorId = $"{Context.ScopedComponentId}-error";
     string variant = string.IsNullOrEmpty(typed.Variant) ? "default" : typed.Variant;
 
-    <button type="button"
-            class="a2ui-button"
-            data-variant="@variant"
-            disabled="@(!Context.IsInteractive || !allPass)"
-            title="@firstErrorMessage"
-            aria-describedby="@(hasError ? errorId : null)"
-            @onclick="OnClick">
-        @if (!string.IsNullOrEmpty(typed.Child) && Context.TryGetComponent(typed.Child, out A2UiComponent? child) && child is not null)
+    <div class="a2ui-button-wrapper">
+        <button type="button"
+                class="a2ui-button"
+                data-variant="@variant"
+                disabled="@(!Context.IsInteractive || !allPass)"
+                title="@firstErrorMessage"
+                aria-describedby="@(hasError ? errorId : null)"
+                @onclick="OnClick">
+            @if (!string.IsNullOrEmpty(typed.Child) && Context.TryGetComponent(typed.Child, out A2UiComponent? child) && child is not null)
+            {
+                A2UiComponentContext childCtx = Context.WithChild(child);
+                <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+            }
+            else
+            {
+                @(Context.Resolve(typed.Text) ?? Context.Resolve(typed.Label) ?? string.Empty)
+            }
+        </button>
+        @if (hasError && firstFailure is { } failure)
         {
-            A2UiComponentContext childCtx = Context.WithChild(child);
-            <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+            <span id="@errorId"
+                  class="a2ui-validation-error"
+                  data-severity="@failure.Severity"
+                  role="alert">@firstErrorMessage</span>
         }
-        else
-        {
-            @(Context.Resolve(typed.Text) ?? Context.Resolve(typed.Label) ?? string.Empty)
-        }
-    </button>
-    @if (hasError && firstFailure is { } failure)
-    {
-        <span id="@errorId"
-              class="a2ui-validation-error"
-              data-severity="@failure.Severity"
-              role="alert">@firstErrorMessage</span>
-    }
+    </div>
 }
 
 @code {

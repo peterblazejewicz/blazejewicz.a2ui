@@ -144,6 +144,78 @@ public sealed class ButtonCatalogEntryTests
         Assert.Empty(ctx.FiredEvents);
     }
 
+    [AvaloniaTheory]
+    [InlineData("secondary", true)]
+    [InlineData("brand-outline_2", true)]
+    [InlineData("invalid variant", false)]
+    [InlineData("1startsWithDigit", false)]
+    [InlineData("bad/class", false)]
+    [InlineData("default", false)]
+    public void ButtonCatalogEntry_ApplyVariant_PassesThroughSafeAsciiIdentifiersOnly(
+        string variant,
+        bool expectClassAdded
+    )
+    {
+        var entry = new ButtonCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new ActionCapturingRenderContext(dm);
+        var component = new ButtonComponent
+        {
+            Id = "btn-custom-var",
+            Text = DynamicValue.FromString("Custom"),
+            Variant = variant,
+        };
+
+        var btn = Assert.IsType<Button>(entry.Create(component, dm, ctx));
+        Assert.Equal(expectClassAdded, btn.Classes.Contains(variant));
+    }
+
+    [AvaloniaFact]
+    public void ButtonCatalogEntry_CreateAndUpdate_FailingCheck_DisablesButtonAndShowsCalloutBelow()
+    {
+        var entry = new ButtonCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new ActionCapturingRenderContext(dm);
+
+        var failing = new ButtonComponent
+        {
+            Id = "btn_check",
+            Text = DynamicValue.FromString("Submit"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromBool(false),
+                    Message = "Fix validation errors",
+                },
+            ],
+        };
+
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(failing, dm, ctx));
+        var btn = Assert.IsType<Button>(wrapper.Children[0]);
+        var callout = Assert.IsType<Border>(wrapper.Children[1]);
+        Assert.False(btn.IsEnabled);
+        Assert.Equal("Fix validation errors", Assert.IsType<TextBlock>(callout.Child).Text);
+
+        var passing = new ButtonComponent
+        {
+            Id = "btn_check",
+            Text = DynamicValue.FromString("Submit"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromBool(true),
+                    Message = "Fix validation errors",
+                },
+            ],
+        };
+
+        Assert.True(entry.Update(wrapper, passing, dm, ctx));
+        Assert.True(btn.IsEnabled);
+        Assert.Single(wrapper.Children);
+    }
+
     [AvaloniaFact]
     public void ButtonCatalogEntry_Create_PrimaryVariant_HasAccentClass()
     {

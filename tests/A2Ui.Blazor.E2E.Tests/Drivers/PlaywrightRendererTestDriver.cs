@@ -282,7 +282,19 @@ public sealed class PlaywrightRendererTestDriver(
                         }
 
                         let value = null;
-                        if (primaryInput) {
+                        if (componentType === 'DateTimeInput') {
+                            const dateEl = node.querySelector("input[type='date']");
+                            const timeEl = node.querySelector("input[type='time']");
+                            if (dateEl && timeEl) {
+                                const dVal = dateEl.value || dateEl.getAttribute('value') || '';
+                                const tVal = timeEl.value || timeEl.getAttribute('value') || '';
+                                value = dVal && tVal ? `${dVal}T${tVal}` : (dVal || tVal || null);
+                            } else if (primaryInput) {
+                                value = primaryInput.value !== undefined && primaryInput.value !== null
+                                    ? String(primaryInput.value)
+                                    : primaryInput.getAttribute('value');
+                            }
+                        } else if (primaryInput) {
                             value = primaryInput.value !== undefined && primaryInput.value !== null
                                 ? String(primaryInput.value)
                                 : primaryInput.getAttribute('value');
@@ -551,6 +563,20 @@ public sealed class PlaywrightRendererTestDriver(
             await this.SettleCircuitAsync().ConfigureAwait(false);
         }
 
+        public async Task FilterChoicesAsync(
+            string componentId,
+            string query,
+            int? templateIndex = 0,
+            CancellationToken cancellationToken = default
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ILocator node = await this.LocateNodeAsync(componentId, templateIndex).ConfigureAwait(false);
+            ILocator filterInput = node.Locator("input.a2ui-choice-picker-filter").First;
+            await filterInput.FillAsync(query).ConfigureAwait(false);
+            await this.SettleCircuitAsync().ConfigureAwait(false);
+        }
+
         public async Task SetSliderAsync(
             string componentId,
             double value,
@@ -575,6 +601,60 @@ public sealed class PlaywrightRendererTestDriver(
         {
             cancellationToken.ThrowIfCancellationRequested();
             ILocator node = await this.LocateNodeAsync(componentId, templateIndex).ConfigureAwait(false);
+            ILocator dateInput = node.Locator("input[type='date']");
+            ILocator timeInput = node.Locator("input[type='time']");
+            if (await dateInput.CountAsync().ConfigureAwait(false) > 0 && await timeInput.CountAsync().ConfigureAwait(false) > 0)
+            {
+                string? datePart = null;
+                string? timePart = null;
+                string trimmed = isoValue.Trim();
+                int sepIndex = trimmed.IndexOfAny(['T', 't', ' ']);
+                if (sepIndex >= 0)
+                {
+                    datePart = trimmed[..sepIndex];
+                    string rawTime = trimmed[(sepIndex + 1)..];
+                    if (rawTime.EndsWith('Z') || rawTime.EndsWith('z'))
+                    {
+                        rawTime = rawTime[..^1];
+                    }
+                    else
+                    {
+                        int plusIndex = rawTime.LastIndexOf('+');
+                        int minusIndex = rawTime.LastIndexOf('-');
+                        int offsetIdx = plusIndex > 0 ? plusIndex : minusIndex > 0 ? minusIndex : -1;
+                        if (offsetIdx > 0)
+                        {
+                            rawTime = rawTime[..offsetIdx];
+                        }
+                    }
+
+                    timePart = rawTime;
+                }
+                else if (trimmed.Contains(':'))
+                {
+                    timePart = trimmed;
+                }
+                else
+                {
+                    datePart = trimmed;
+                }
+
+                if (datePart is not null)
+                {
+                    await dateInput.First.FillAsync(datePart).ConfigureAwait(false);
+                    await dateInput.First.DispatchEventAsync("change").ConfigureAwait(false);
+                }
+
+                if (timePart is not null)
+                {
+                    await timeInput.First.FillAsync(timePart).ConfigureAwait(false);
+                    await timeInput.First.DispatchEventAsync("change").ConfigureAwait(false);
+                }
+
+                await this.SettleCircuitAsync().ConfigureAwait(false);
+                return;
+            }
+
             ILocator input = node.Locator("input").First;
             await input.FillAsync(isoValue).ConfigureAwait(false);
             await input.DispatchEventAsync("change").ConfigureAwait(false);

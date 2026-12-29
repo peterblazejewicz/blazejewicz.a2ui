@@ -236,19 +236,24 @@ public sealed class GalleryParityTests
             );
 
             Assert.NotNull(surfaceHost.Content);
-            ComboBox combo = Assert.Single(GalleryTestHelper.FindAll<ComboBox>((Control)surfaceHost.Content));
-            ComboBoxItem[] initialItems = [.. combo.Items.Cast<ComboBoxItem>()];
-            Assert.Equal(3, initialItems.Length);
-            Assert.Equal(1, combo.SelectedIndex);
+            WrapPanel chipsPanel = Assert.Single(
+                GalleryTestHelper.FindAll<WrapPanel>((Control)surfaceHost.Content)
+            );
+            ToggleButton[] initialChips = [.. chipsPanel.Children.Cast<ToggleButton>()];
+            Assert.Equal(3, initialChips.Length);
+            Assert.True(initialChips[1].IsChecked);
 
-            // Select "Grand Ballroom" (index 0) — triggers SelectionChanged -> DataModelChanged -> synchronous Refresh()
-            combo.SelectedIndex = 0;
+            // Select "Grand Ballroom" (index 0) — triggers IsCheckedChanged -> DataModelChanged -> synchronous Refresh()
+            initialChips[0].IsChecked = true;
 
-            Assert.Same(combo, Assert.Single(GalleryTestHelper.FindAll<ComboBox>((Control)surfaceHost.Content)));
-            Assert.Equal(initialItems.Length, combo.Items.Count);
-            for (int i = 0; i < initialItems.Length; i++)
+            Assert.Same(
+                chipsPanel,
+                Assert.Single(GalleryTestHelper.FindAll<WrapPanel>((Control)surfaceHost.Content))
+            );
+            Assert.Equal(initialChips.Length, chipsPanel.Children.Count);
+            for (int i = 0; i < initialChips.Length; i++)
             {
-                Assert.Same(initialItems[i], combo.Items[i]);
+                Assert.Same(initialChips[i], chipsPanel.Children[i]);
             }
 
             using (JsonDocument doc = JsonDocument.Parse(vm.ActiveSurface!.DataModel.ToJson()))
@@ -261,11 +266,11 @@ public sealed class GalleryParityTests
             List<TextBlock> textsAfterFirstSelect = GalleryTestHelper.FindAll<TextBlock>((Control)surfaceHost.Content);
             Assert.Contains(textsAfterFirstSelect, tb => tb.Text == "Location: ballroom");
 
-            // Select "Garden Pavillion" (index 2) to verify repeated dropdown changes also preserve items & update live preview
-            combo.SelectedIndex = 2;
-            for (int i = 0; i < initialItems.Length; i++)
+            // Select "Garden Pavillion" (index 2) to verify repeated option changes also preserve controls & update live preview
+            initialChips[2].IsChecked = true;
+            for (int i = 0; i < initialChips.Length; i++)
             {
-                Assert.Same(initialItems[i], combo.Items[i]);
+                Assert.Same(initialChips[i], chipsPanel.Children[i]);
             }
 
             List<TextBlock> textsAfterSecondSelect = GalleryTestHelper.FindAll<TextBlock>((Control)surfaceHost.Content);
@@ -357,9 +362,12 @@ public sealed class GalleryParityTests
         try
         {
             var rootControl = (Control)surfaceHost.Content!;
-            ComboBox combo = Assert.Single(GalleryTestHelper.FindAll<ComboBox>(rootControl));
-            AutoCompleteBox autoComplete = Assert.Single(GalleryTestHelper.FindAll<AutoCompleteBox>(rootControl));
-            ListBox listBox = Assert.Single(GalleryTestHelper.FindAll<ListBox>(rootControl));
+            StackPanel[] optionStacks = [.. GalleryTestHelper.FindAll<StackPanel>(rootControl).Where(sp => sp.Classes.Contains("ChoiceOptions"))];
+            Assert.Equal(3, optionStacks.Length);
+            StackPanel radioStack = optionStacks[0];
+            StackPanel filterRadioStack = optionStacks[1];
+            StackPanel checkStack = optionStacks[2];
+            TextBox filterBox = Assert.Single(GalleryTestHelper.FindAll<TextBox>(rootControl), tb => tb.Classes.Contains("choice-filter"));
             WrapPanel chipsPanel = Assert.Single(GalleryTestHelper.FindAll<WrapPanel>(rootControl));
             CheckBox standaloneCheckBox = Assert.Single(
                 GalleryTestHelper.FindAll<CheckBox>(rootControl),
@@ -367,13 +375,14 @@ public sealed class GalleryParityTests
             );
             Slider slider = Assert.Single(GalleryTestHelper.FindAll<Slider>(rootControl));
 
-            var initialComboItem = (ComboBoxItem)combo.Items[1]!;
-            var initialListItem = (ListBoxItem)listBox.Items[0]!;
+            var initialRadio = (RadioButton)radioStack.Children[1];
+            var initialFilterRadio = (RadioButton)filterRadioStack.Children[0];
+            var initialListCheck = (CheckBox)checkStack.Children[0];
             var initialChipButton = (ToggleButton)chipsPanel.Children[1];
 
-            combo.SelectedIndex = 1;
-            autoComplete.SelectedItem = "Alpha";
-            listBox.SelectedItems!.Add(initialListItem);
+            initialRadio.IsChecked = true;
+            initialFilterRadio.IsChecked = true;
+            initialListCheck.IsChecked = true;
             initialChipButton.IsChecked = true;
             standaloneCheckBox.IsChecked = true;
             slider.Value = 42.5;
@@ -381,11 +390,14 @@ public sealed class GalleryParityTests
 
             // All controls and inner items are preserved across synchronous Refresh() calls
             var refreshedRoot = (Control)surfaceHost.Content!;
-            Assert.Same(combo, Assert.Single(GalleryTestHelper.FindAll<ComboBox>(refreshedRoot)));
-            Assert.Same(initialComboItem, combo.Items[1]);
-            Assert.Same(autoComplete, Assert.Single(GalleryTestHelper.FindAll<AutoCompleteBox>(refreshedRoot)));
-            Assert.Same(listBox, Assert.Single(GalleryTestHelper.FindAll<ListBox>(refreshedRoot)));
-            Assert.Same(initialListItem, listBox.Items[0]);
+            StackPanel[] refreshedStacks = [.. GalleryTestHelper.FindAll<StackPanel>(refreshedRoot).Where(sp => sp.Classes.Contains("ChoiceOptions"))];
+            Assert.Same(radioStack, refreshedStacks[0]);
+            Assert.Same(initialRadio, radioStack.Children[1]);
+            Assert.Same(filterRadioStack, refreshedStacks[1]);
+            Assert.Same(initialFilterRadio, filterRadioStack.Children[0]);
+            Assert.Same(filterBox, Assert.Single(GalleryTestHelper.FindAll<TextBox>(refreshedRoot), tb => tb.Classes.Contains("choice-filter")));
+            Assert.Same(checkStack, refreshedStacks[2]);
+            Assert.Same(initialListCheck, checkStack.Children[0]);
             Assert.Same(chipsPanel, Assert.Single(GalleryTestHelper.FindAll<WrapPanel>(refreshedRoot)));
             Assert.Same(initialChipButton, chipsPanel.Children[1]);
 

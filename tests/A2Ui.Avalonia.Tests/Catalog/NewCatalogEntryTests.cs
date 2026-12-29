@@ -86,9 +86,11 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<TextBlock>(control);
-        Assert.Contains("Video", ((TextBlock)control).Text);
-        Assert.Contains("video.mp4", ((TextBlock)control).Text);
+        var card = Assert.IsType<Border>(control);
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
+        Assert.Contains("Video", tb.Text);
+        Assert.Contains("video.mp4", tb.Text);
     }
 
     // ── AudioPlayer ───────────────────────────────────────────────────────
@@ -102,8 +104,10 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<TextBlock>(control);
-        Assert.Contains("AudioPlayer", ((TextBlock)control).Text);
+        var card = Assert.IsType<Border>(control);
+        var content = Assert.IsType<StackPanel>(card.Child);
+        var tb = content.Children.OfType<TextBlock>().Single();
+        Assert.Contains("AudioPlayer", tb.Text);
     }
 
     // ── List ──────────────────────────────────────────────────────────────
@@ -182,8 +186,9 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<ComboBox>(control);
-        Assert.Equal(2, ((ComboBox)control).Items.Count);
+        var stack = Assert.IsType<StackPanel>(control);
+        Assert.Equal(2, stack.Children.Count);
+        Assert.All(stack.Children, child => Assert.IsType<RadioButton>(child));
     }
 
     // ── CheckBox (renamed from Checkbox) ──────────────────────────────────
@@ -242,6 +247,7 @@ public sealed class NewCatalogEntryTests
         var c = new SliderComponent
         {
             Id = "s1",
+            Label = DynamicValue.FromString("Volume"),
             Value = DynamicValue.FromNumber(50),
             Min = DynamicValue.FromNumber(10),
             Max = DynamicValue.FromNumber(200),
@@ -249,10 +255,45 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<Slider>(control);
-        var slider = (Slider)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var header = Assert.IsType<Grid>(wrapper.Children[0]);
+        var label = header.Children.OfType<TextBlock>().Single(tb => tb.Classes.Contains("FieldLabel"));
+        var readout = header.Children.OfType<TextBlock>().Single(tb => tb.Classes.Contains("SliderValue"));
+        Assert.Equal("Volume", label.Text);
+        Assert.Equal("50", readout.Text);
+
+        var slider = Assert.IsType<Slider>(wrapper.Children[1]);
         Assert.Equal(10, slider.Minimum);
         Assert.Equal(200, slider.Maximum);
+
+        slider.Value = 125;
+        Assert.Equal("125", readout.Text);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(0.485840707964602, "0.49")]
+    [InlineData(0.45, "0.45")]
+    [InlineData(1e-12, "0")]
+    [InlineData(-0.001, "0")]
+    [InlineData(65d, "65")]
+    [InlineData(1234.567, "1234.57")]
+    public void SliderCatalogEntry_ValueReadout_FormatsFractionalValuesCleanly(double value, string expected)
+    {
+        var (dm, ctx) = Setup();
+        var entry = new SliderCatalogEntry();
+        var c = new SliderComponent
+        {
+            Id = "s_fmt",
+            Label = DynamicValue.FromString("Progress"),
+            Value = DynamicValue.FromNumber(value),
+            Min = DynamicValue.FromNumber(-10),
+            Max = DynamicValue.FromNumber(2000),
+        };
+
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(c, dm, ctx));
+        var header = Assert.IsType<Grid>(wrapper.Children[0]);
+        var readout = header.Children.OfType<TextBlock>().Single(tb => tb.Classes.Contains("SliderValue"));
+        Assert.Equal(expected, readout.Text);
     }
 
     // ── Image description ─────────────────────────────────────────────────

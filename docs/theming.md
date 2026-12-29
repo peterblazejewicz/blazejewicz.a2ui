@@ -8,10 +8,10 @@
 
 Canonical source files live under `tokens/`:
 
-- `tokens/fluent2.tokens.json` — base Fluent 2 semantic theme (35 mode-aware color tokens + 39 mode-invariant structural, spacing, radius, and typography tokens = 74 tokens total).
+- `tokens/fluent2.tokens.json` — base Fluent 2 semantic theme (32 mode-aware color tokens + 39 mode-invariant structural, spacing, radius, and typography tokens = 71 tokens total).
 - `tokens/composer.tokens.json` — sparse overlay overriding selected Fluent 2 token paths for upstream A2UI Composer parity.
 
-The pure-.NET generator `tools/A2Ui.TokenGen` validates both JSON files (type checking, alias resolution, cycle detection, and strict `light`/`dark` mode pairs) and emits four deterministic, UTF-8 (no BOM), LF-terminated artifacts (`74` Blazor CSS custom properties = `72` wired + `2` palette-only allowlisted; `70` Avalonia XAML resource keys = `60` wired + `10` allowlisted, omitting unitless `font.lineHeight.*`):
+The pure-.NET generator `tools/A2Ui.TokenGen` validates both JSON files (type checking, alias resolution, cycle detection, and strict `light`/`dark` mode pairs) and emits four deterministic, UTF-8 (no BOM), LF-terminated artifacts (`71` Blazor CSS custom properties = `69` wired + `2` palette-only allowlisted; `67` Avalonia XAML resource keys = `57` wired + `10` allowlisted, omitting unitless `font.lineHeight.*`; `41` Avalonia Composer XAML keys / `44` Blazor Composer CSS properties):
 
 | Target | Base Output | Composer Overlay Output |
 |--------|-------------|-------------------------|
@@ -37,11 +37,22 @@ Pass `--root <repo-root>` to override repository root discovery (defaults to wal
 
 ## 1a. Visual Verification and Cached Before/After Diff
 
-- **Unused-token invariant (`tests/A2Ui.Core.Tests/UnusedTokenInvariantTests.cs`):** Fails Tier 0 if any emitted Avalonia (`70` keys: `60` wired + `10` allowlisted) or Blazor (`74` keys: `72` wired + `2` allowlisted) token is unused without an explicit allowlist entry or if any allowlist entry goes stale:
+- **Unused-token invariant (`tests/A2Ui.Core.Tests/UnusedTokenInvariantTests.cs`):** Fails Tier 0 if any emitted Avalonia (`67` keys: `57` wired + `10` allowlisted) or Blazor (`71` keys: `69` wired + `2` allowlisted) token is unused without an explicit allowlist entry or if any allowlist entry goes stale:
   - Avalonia allowlisted (`10` keys): `A2UiColorShadowCardBrush`, `A2UiColorShadowModalBrush`, `A2UiColorOverlayBackdropBrush`, `A2UiFontFamilyBase`, `A2UiStrokeWidthFocus`, `A2UiFocusOffset`, `A2UiSpaceXl`, `A2UiColorFgSecondaryBrush`, `A2UiFontWeightMedium`, `A2UiFontWeightRegular`.
   - Blazor palette-only allowlisted (`2` keys): `--a2ui-color-fg-secondary`, `--a2ui-space-xl`.
+- **Two-suite blind behavioral parity (`tests/A2Ui.Renderer.ContractTests/Behaviors/basic-catalog-behaviors.json`):** Single declarative corpus executed blindly across renderers:
+  - **Suite 1 (Layer 4, Node + Playwright):** `tools/verify-behavioral-parity.mjs` compares pinned Upstream Angular (`ng-basic-catalog`) against the published Blazor WASM Composer host (plus `RENDER_SUCCESS`/`SURFACE_RESIZE` checks on Avalonia WASM) for every scenario with `upstreamCompatible: true`.
+  - **Suite 2 (Tier 1/2, pure `.NET`):** `BasicCatalogBehavioralParityContractSuite` executes 100% of scenarios (including `upstreamCompatible: false` `@checks` validation scenarios) identically against both Blazor (bUnit) and Avalonia (`AvaloniaHeadlessTestDriver`). Note: `disabled-controls` disables the button via failing `@checks` because Basic Catalog `v1` has no `disabled` property on input controls.
+- **Expanded 10-scenario visual showcase (`ThemeShowcaseMatrix.cs`):** Covers `kitchen-sink`, `nested-cards`, `button-variants`, `validation-callouts`, `forms`, `icons-dark`, `media-variants`, `markdown`, `tabs-layout-dividers`, and `disabled-controls` = **`120` PNGs** (`80` Avalonia across `FluentTheme`/`Fluent2Theme` × `fluent2`/`composer` × `light`/`dark`, plus `40` Blazor across `fluent2`/`composer` × `light`/`dark`).
 - **Isolated Avalonia Skia visual suite (`tests/A2Ui.Avalonia.VisualTests/`):** Runs real Skia rasterization (`UseSkia()`, `UseHeadlessDrawing = false`, `WithInterFont()`) tagged `[Trait("Category", "Visual")]`, excluded from default Tier 0/1 runs and invoked via `tools/verify.ps1 -Visual` / `bash tools/verify.sh --visual`.
 - **Cached same-OS visual diff (`tools/visual-diff.ps1` / `tools/visual-diff.sh` + `tools/A2Ui.VisualDiff/`):** Pure-.NET SkiaSharp PNG comparator emitting a self-contained HTML report (`.visual-cache/report/index.html`) using a single warm reusable git worktree at `.visual-cache/worktree/`. Supports `--base` / `-Base <ref>`, `--renderer` / `-Renderer auto|avalonia|blazor|all` (auto-scoped by default), `--filter` / `-Filter <pattern>`, `--fail-on-diff` / `-FailOnDiff`, `--refresh-base` / `-RefreshBase`, and `--out` / `-Out <path>`.
+
+### Intentional Cross-Renderer Differences
+
+- **Typography stack:** Avalonia visual tests bundle `Inter` (`WithInterFont()`) for deterministic cross-OS rasterization, while Blazor inherits the browser's `Segoe UI` / `system-ui` stack.
+- **`Text.variant = "caption"`:** Renders upright in muted foreground (`color.fg.muted`) across both renderers.
+- **Emoji fonts:** `Blazejewicz.A2Ui.Avalonia` does not bundle emoji fonts; hosts requiring color emoji rendering supply their own system or bundled emoji font family.
+- **Upstream `@checks` & Markdown image stripping:** Scenarios containing `@checks` and `markdown-strips-links-and-images` are tagged `upstreamCompatible: false` (pinned `a2ui-project/composer` at `00a78e4` does not yet evaluate `@checks` and renders Markdown `![img](...)` URLs as live `<img>` requests rather than stripping them); both remain 100% enforced by Suite 2 (`Blazor ⇔ Avalonia`).
 
 ---
 
@@ -117,9 +128,18 @@ Omit both `a2ui-default.css` and `a2ui-composer.css` and write your own styleshe
 
 - Layout and containers: `.a2ui-surface`, `.a2ui-node`, `.a2ui-flex-item`, `.a2ui-row`, `.a2ui-column`, `.a2ui-card`, `.a2ui-list`, `.a2ui-list-item`, `.a2ui-divider`, `.a2ui-unknown`
 - Typography and feedback: `.a2ui-text`, `.a2ui-icon`, `.a2ui-validation-error`, `.a2ui-media-blocked`
-- Controls and inputs: `.a2ui-button`, `.a2ui-field`, `.a2ui-input`, `.a2ui-textarea`, `.a2ui-checkbox`, `.a2ui-choice-picker`, `.a2ui-chip`, `.a2ui-datetime`, `.a2ui-slider`
+- Controls and inputs: `.a2ui-button`, `.a2ui-button-wrapper`, `.a2ui-field`, `.a2ui-textfield`, `.a2ui-input`, `.a2ui-textarea`, `.a2ui-checkbox`, `.a2ui-checkbox-wrapper`, `.a2ui-choice-picker`, `.a2ui-choice-option`, `.a2ui-choice-picker-chip-list`, `.a2ui-choice-picker-filter`, `.a2ui-chip`, `.a2ui-datetime-pair`, `.a2ui-slider-header`, `.a2ui-slider-value`, `.a2ui-slider`
 - Navigation and overlays: `.a2ui-tabs`, `.a2ui-tablist`, `.a2ui-tab`, `.a2ui-tabpanel`, `dialog.a2ui-modal`, `.a2ui-modal-close`
-- Media: `.a2ui-image`, `.a2ui-audio`, `.a2ui-video`
+- Media: `.a2ui-image`, `.a2ui-audio-player`, `.a2ui-audio-description`, `.a2ui-video`
+
+### Custom `Button.variant` Passthrough (Breaking `0.8.0` Removal of `danger`)
+
+As of `0.8.0`, the non-standard `danger` button variant and its three unused tokens (`color.danger.bg`, `color.danger.bg-hover`, `color.danger.fg`) have been removed from the base theme and both renderers. Validation callout tokens (`color.danger.surface`, `color.danger.text`, `color.danger.border`) remain unchanged for error callouts and `.invalid` input borders.
+
+Both renderers pass any safe ASCII identifier `Button.variant` matching `^[A-Za-z][A-Za-z0-9_-]*$` through as a styling hook with zero C# changes:
+
+- **Blazor:** Emits `typed.Variant` into `data-variant="<variant>"` on `.a2ui-button` (HTML attribute-encoded); style `.a2ui-button[data-variant="secondary"]` in unlayered host CSS (child `.a2ui-text` inherits `color` and `font-weight`).
+- **Avalonia:** Adds the matching class on `Button` when it satisfies `^[A-Za-z][A-Za-z0-9_-]*$`; style `a2ui|A2UiSurface Button.secondary` (and `/template/ ContentPresenter#PART_ContentPresenter`). **Note:** When defining a custom Avalonia button variant with a dark background, also style `a2ui|A2UiSurface Button.secondary TextBlock.Body` so the foreground overrides the default `TextBlock.Body` brush.
 
 ### Light and Dark Theme Hooks
 
@@ -220,14 +240,16 @@ services.AddA2UiAvalonia(options =>
 
 ### Workflow (c): Full Theme Replacement
 
-Set `A2UiAvaloniaOptions.UseDefaultStyles = false` and do not register `<themes:A2UiDefaultStyles />`. All built-in controls remain rendered with their logical classes (`TextBlock.Heading1`–`Heading5`, `TextBlock.Body`, `TextBlock.Caption`, `Border.Card`, `Border.ModalCard`, `Border.ValidationError`, `Border.ValidationWarning`, `Border.ValidationInfo`, `Button.accent`, `Button.borderless`, `Button.danger`, `Button.ModalClose`, `ToggleButton.chip`, `TextBlock.ValidationError`, `TextBlock.ValidationWarning`, `TextBlock.ValidationInfo`) so you can supply a complete custom stylesheet.
+Set `A2UiAvaloniaOptions.UseDefaultStyles = false` and do not register `<themes:A2UiDefaultStyles />`. All built-in controls remain rendered with their logical classes (`TextBlock.Heading1`–`Heading5`, `TextBlock.Body`, `TextBlock.Caption`, `TextBlock.FieldLabel`, `TextBlock.SliderValue`, `Border.Card`, `Border.MediaCard`, `Border.InlineCode`, `Border.ModalCard`, `Border.ValidationError`, `Border.ValidationWarning`, `Border.ValidationInfo`, `Button.accent`, `Button.borderless`, `Button.ModalClose`, `ToggleButton.chip`, `Grid.A2UiWeightedRow`, `Grid.A2UiWeightedColumn`, `Grid.DateTimeComposite`, `StackPanel.ChoiceOptions`, `StackPanel.ChoicePickerBody`, `StackPanel.MarkdownDocument`, `TextBlock.ValidationError`, `TextBlock.ValidationWarning`, `TextBlock.ValidationInfo`) so you can supply a complete custom stylesheet.
+
+Built-in native control styles (`Button`, `TextBox`, `CheckBox`, `RadioButton`, `Slider`, `TabControl`/`TabItem`, `ListBoxItem`, `ComboBox`, `CalendarDatePicker`, `TimePicker`) are scoped strictly under `a2ui|A2UiSurface` so host controls outside the surface are never mutated under either `FluentTheme` or `Fluent2Theme`.
 
 ### Avalonia Token Parity Notes
 
 All 13 cross-renderer spacing, sizing, corner-radius, and validation callout tokens (`A2UiControlDividerSpacing`, `A2UiSpaceXs`, `A2UiSpaceS`, `A2UiSpaceM`, `A2UiSpaceL`, `A2UiRadiusControl`, `A2UiControlMinHeight`, `A2UiColorDangerSurfaceBrush`, `A2UiColorDangerBorderBrush`, `A2UiColorWarningSurfaceBrush`, `A2UiColorWarningBorderBrush`, `A2UiColorInfoSurfaceBrush`, `A2UiColorInfoBorderBrush`) are wired in `A2UiDefaultStyles.axaml`, `A2UiComposerStyles.axaml`, and the catalog entries:
 
 - The first failing validation check wraps its `TextBlock.Validation*` inside a `Border.ValidationError`, `Border.ValidationWarning`, or `Border.ValidationInfo` callout styled with the matching surface/border brushes and `A2UiRadiusControl`.
-- Internal attached-property helper `A2UiSpacing` (`UniformPadding`, `VerticalMargin`, `HorizontalMargin`) applies `x:Double` spacing resources as `Thickness` values at `BindingPriority.Style` (storing/disposing the style handle so consumer `LocalValue` assignments are never cleared).
+- Internal attached-property helper `A2UiSpacing` (`UniformPadding`, `TopPadding`, `VerticalMargin`, `HorizontalMargin`) applies `x:Double` spacing resources as `Thickness` values at `BindingPriority.Style` (storing/disposing the style handle so consumer `LocalValue` assignments are never cleared).
 - Unitless `font.lineHeight.heading` and `font.lineHeight.body` are intentionally omitted from Avalonia XAML emission (CSS-only) because Avalonia `TextBlock.LineHeight` expects device-independent pixels rather than unitless multipliers.
 
 ### Light and Dark Switching
@@ -282,9 +304,9 @@ For `.nvmrc`, Chrome 142+ Local Network Access prompts, and Layer 4 verification
 
 ---
 
-## 5. Complete 74-Token Reference
+## 5. Complete 71-Token Reference
 
-### Color Tokens (35, Mode-Aware `SolidColorBrush`)
+### Color Tokens (32, Mode-Aware `SolidColorBrush`)
 
 All color tokens emit `<SolidColorBrush x:Key="..." Color="..." />` inside the `Light` and `Dark` theme dictionaries in Avalonia and custom properties in Blazor CSS. Opaque hex values emit `#rrggbb` in CSS and `#RRGGBB` in XAML; translucent values emit `rgb(r g b / a)` (or `transparent` for `#00000000`) in CSS and `#AARRGGBB` (or `Transparent` for `#00000000`) in XAML.
 
@@ -310,9 +332,6 @@ All color tokens emit `<SolidColorBrush x:Key="..." Color="..." />` inside the `
 | `color.brand.fg` | `#ffffff` / `#ffffff` | `#ffffff` / `#ffffff` | `--a2ui-color-brand-fg` | `A2UiColorBrandFgBrush` |
 | `color.brand.text` | `#0f6cbd` / `#62abf5` | `#3f51b5` / `#a9b8ff` | `--a2ui-color-brand-text` | `A2UiColorBrandTextBrush` |
 | `color.brand.text-hover` | `#115ea3` / `#77b7f7` | `#35459a` / `#c5d0ff` | `--a2ui-color-brand-text-hover` | `A2UiColorBrandTextHoverBrush` |
-| `color.danger.bg` | `#c50f1f` / `#c50f1f` | `#d32f2f` / `#f28b82` | `--a2ui-color-danger-bg` | `A2UiColorDangerBgBrush` |
-| `color.danger.bg-hover` | `#a4262c` / `#b10e1c` | `#b71c1c` / `#f6a59e` | `--a2ui-color-danger-bg-hover` | `A2UiColorDangerBgHoverBrush` |
-| `color.danger.fg` | `#ffffff` / `#ffffff` | `#ffffff` / `#450a0a` | `--a2ui-color-danger-fg` | `A2UiColorDangerFgBrush` |
 | `color.danger.surface` | `#fdf3f4` / `#3b161a` | *(inherit)* | `--a2ui-color-danger-surface` | `A2UiColorDangerSurfaceBrush` |
 | `color.danger.text` | `#9e0b18` / `#f6b8bc` | *(inherit)* | `--a2ui-color-danger-text` | `A2UiColorDangerTextBrush` |
 | `color.danger.border` | `#c50f1f` / `#f28b82` | `#d32f2f` / `#f28b82` | `--a2ui-color-danger-border` | `A2UiColorDangerBorderBrush` |
@@ -328,7 +347,7 @@ All color tokens emit `<SolidColorBrush x:Key="..." Color="..." />` inside the `
 
 ### Structural, Spacing, Radius, and Typography Tokens (39, Mode-Invariant)
 
-Avalonia XAML resource types emitted by `tools/A2Ui.TokenGen` (70 keys total; unitless `font.lineHeight.*` are CSS-only and omitted from XAML): `CornerRadius` for `A2UiRadius*`; `Thickness` for `A2UiStrokeWidth*`, `A2UiControlCardPadding`, `A2UiControlModalPadding`, and composite `A2UiControlButtonPadding` / `A2UiControlInputPadding` (from `padding-x,padding-y`); `x:Double` for `A2UiSpace*`, `A2UiFontSize*`, `A2UiControlDividerSpacing`, `A2UiControlMinHeight`, and `A2UiFocusOffset`; `FontFamily` for `A2UiFontFamily*`; `FontWeight` for `A2UiFontWeight*`.
+Avalonia XAML resource types emitted by `tools/A2Ui.TokenGen` (67 keys total; unitless `font.lineHeight.*` are CSS-only and omitted from XAML): `CornerRadius` for `A2UiRadius*`; `Thickness` for `A2UiStrokeWidth*`, `A2UiControlCardPadding`, `A2UiControlModalPadding`, and composite `A2UiControlButtonPadding` / `A2UiControlInputPadding` (from `padding-x,padding-y`); `x:Double` for `A2UiSpace*`, `A2UiFontSize*`, `A2UiControlDividerSpacing`, `A2UiControlMinHeight`, and `A2UiFocusOffset`; `FontFamily` for `A2UiFontFamily*`; `FontWeight` for `A2UiFontWeight*`.
 
 | DTCG Path | `$type` | Fluent 2 Value | Composer Override | Blazor CSS Property | Avalonia Resource Key |
 |-----------|---------|----------------|-------------------|---------------------|-----------------------|

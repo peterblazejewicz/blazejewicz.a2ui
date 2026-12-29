@@ -155,7 +155,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         Assert.Contains("--a2ui-color-bg-canvas", css, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface-nested", css, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-brand-bg", css, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-danger-bg", css, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-danger-border", css, StringComparison.Ordinal);
         Assert.DoesNotContain("--a2ui-color-background", css, StringComparison.Ordinal);
         Assert.DoesNotContain("--a2ui-color-primary", css, StringComparison.Ordinal);
         Assert.DoesNotContain("--a2ui-color-error", css, StringComparison.Ordinal);
@@ -176,7 +176,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         Assert.Contains("--a2ui-color-bg-canvas: #f5f5f5;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface-nested: #f0f0f0;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-brand-bg: #0f6cbd;", tokensCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-danger-bg: #c50f1f;", tokensCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-danger-border: #c50f1f;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-canvas: #1f1f1f;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface-nested: #333333;", tokensCss, StringComparison.Ordinal);
         Assert.DoesNotContain("fonts.googleapis.com", tokensCss, StringComparison.OrdinalIgnoreCase);
@@ -194,6 +194,93 @@ public sealed class V04WasmReadinessTests : BunitContext
         Assert.Contains("--a2ui-radius-card: 24px;", composerCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-radius-button: 24px;", composerCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-control-divider-spacing: 0px;", composerCss, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DefaultStylesheet_ReconcilesEmittedClassesAndFullValidationBorders()
+    {
+        string cssPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "A2Ui.Blazor", "wwwroot", "css", "a2ui-default.css")
+        );
+        string css = File.ReadAllText(cssPath);
+
+        Assert.Contains(".a2ui-textfield", css, StringComparison.Ordinal);
+        Assert.Contains("textarea.a2ui-textfield", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-input", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-label", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-field", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-pair", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-choice-option", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-choice-picker-chip-list", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-choice-picker-filter", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-audio-player", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-button-wrapper", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-checkbox-wrapper", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-slider-header", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-slider-value", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-field > .a2ui-slider)", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify=\"spaceBetween\"])", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify=\"spaceAround\"])", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-column > .a2ui-node:has(> .a2ui-row[data-justify=\"spaceEvenly\"])", css, StringComparison.Ordinal);
+        Assert.Contains("align-self: stretch;", css, StringComparison.Ordinal);
+        Assert.Contains("width: fit-content;", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-modal-content", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-button .a2ui-text", css, StringComparison.Ordinal);
+        Assert.Contains("max-height: 400px;", css, StringComparison.Ordinal);
+        Assert.Contains("border: var(--a2ui-stroke-width) solid var(--a2ui-color-danger-border);", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("border-inline-start: 3px solid var(--a2ui-color-danger-border);", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-variant=\"danger\"", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DefaultStylesheet_SetsCurrentColorFillOnDirectSvgIcon()
+    {
+        string cssPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "A2Ui.Blazor", "wwwroot", "css", "a2ui-default.css")
+        );
+        string css = File.ReadAllText(cssPath);
+
+        int layerStart = css.IndexOf("@layer a2ui.base {", StringComparison.Ordinal);
+        Assert.True(layerStart >= 0, "Expected '@layer a2ui.base {' block in a2ui-default.css.");
+
+        int depth = 0;
+        int layerEnd = -1;
+        for (int i = css.IndexOf('{', layerStart); i < css.Length; i++)
+        {
+            if (css[i] == '{')
+            {
+                depth++;
+            }
+            else if (css[i] == '}' && --depth == 0)
+            {
+                layerEnd = i;
+                break;
+            }
+        }
+
+        Assert.True(layerEnd > layerStart, "Expected closing brace for '@layer a2ui.base' block.");
+        string baseLayer = css[layerStart..layerEnd];
+
+        // A2UiIcon emits class="a2ui-icon" directly on <svg>, so fill must not rely on the descendant selector.
+        int directRuleStart = baseLayer.IndexOf("svg.a2ui-icon {", StringComparison.Ordinal);
+        Assert.True(directRuleStart >= 0, "Expected 'svg.a2ui-icon {' rule inside '@layer a2ui.base'.");
+        int directBodyStart = baseLayer.IndexOf('{', directRuleStart) + 1;
+        int directBodyEnd = baseLayer.IndexOf('}', directBodyStart);
+        Assert.True(directBodyEnd > directBodyStart);
+        string directBody = baseLayer[directBodyStart..directBodyEnd];
+
+        Assert.Contains("fill: currentColor;", directBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("width: 100%", directBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("height: 100%", directBody, StringComparison.Ordinal);
+
+        int descendantRuleStart = baseLayer.IndexOf(".a2ui-icon svg {", StringComparison.Ordinal);
+        Assert.True(descendantRuleStart >= 0, "Expected '.a2ui-icon svg {' rule inside '@layer a2ui.base'.");
+        int descendantBodyStart = baseLayer.IndexOf('{', descendantRuleStart) + 1;
+        int descendantBodyEnd = baseLayer.IndexOf('}', descendantBodyStart);
+        Assert.True(descendantBodyEnd > descendantBodyStart);
+        string descendantBody = baseLayer[descendantBodyStart..descendantBodyEnd];
+
+        Assert.Contains("fill: currentColor;", descendantBody, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -18,7 +18,11 @@
         : null;
     string alt = !string.IsNullOrEmpty(description) ? description : fallbackLabel ?? string.Empty;
     string? fit = typed?.Fit;
-    string? variant = typed?.Variant;
+    string variant = typed?.Variant switch
+    {
+        "icon" or "avatar" or "smallFeature" or "mediumFeature" or "largeFeature" or "header" => typed.Variant,
+        _ => "mediumFeature",
+    };
 
     <img class="a2ui-image" src="@safeUrl" alt="@alt" data-fit="@fit" data-variant="@variant" />
 }
