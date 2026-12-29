@@ -1,0 +1,15 @@
+Blazejewicz.A2Ui
+Copyright 2026 Piotr Błażejewicz (Peter Blazejewicz)
+
+This product includes software and specifications derived from or conforming to:
+
+- A2UI (Agent-to-User Interface) Specification, Basic Catalog, and Conformance Suites
+  https://github.com/a2ui-project/a2ui
+  Licensed under the Apache License, Version 2.0.
+
+- A2UI Composer (integration protocol and theme parity reference)
+  https://github.com/a2ui-project/composer
+  Licensed under the Apache License, Version 2.0.
+
+Third-party NuGet dependencies are restored separately under their respective licenses
+(see Directory.Packages.props).

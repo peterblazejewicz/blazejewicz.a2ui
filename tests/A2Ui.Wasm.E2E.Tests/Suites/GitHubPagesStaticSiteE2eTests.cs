@@ -199,6 +199,21 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
             Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/theming.md", hrefs);
             Assert.Contains("https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/composer-dx.md", hrefs);
 
+            JsonElement[] images = await page.Locator("img[src]").EvaluateAllAsync<JsonElement[]>(
+                "els => els.map(e => ({ src: e.getAttribute('src') || '', complete: e.complete, naturalWidth: e.naturalWidth }))"
+            ).ConfigureAwait(true);
+            Assert.True(images.Length >= 4, $"Expected at least 4 showcase img[src] elements on landing page, found {images.Length}.");
+            foreach (JsonElement img in images)
+            {
+                string src = img.GetProperty("src").GetString() ?? string.Empty;
+                bool complete = img.GetProperty("complete").GetBoolean();
+                int naturalWidth = img.GetProperty("naturalWidth").GetInt32();
+                Assert.StartsWith("./images/", src, StringComparison.Ordinal);
+                Assert.True(complete && naturalWidth > 0, $"Showcase image '{src}' failed to decode (complete={complete}, naturalWidth={naturalWidth}).");
+                IAPIResponse imgResp = await context.APIRequest.GetAsync($"{server.LandingPageUrl}{src[2..]}").ConfigureAwait(true);
+                Assert.Equal(200, imgResp.Status);
+            }
+
             string bodyText = await page.Locator("body").InnerTextAsync().ConfigureAwait(true);
             foreach (string expectedToken in new[]
             {

@@ -204,15 +204,19 @@ fi
 
 base_url_encoded="$(encode_uri_component "$base_url")"
 
+[[ -d "site/images" ]] || { echo "assemble-pages: missing site/images directory: site/images" >&2; exit 1; }
+
 rm -rf -- "$output_dir"
 mkdir -p \
   "$output_dir/css" \
+  "$output_dir/images" \
   "$output_dir/blazor-composer" \
   "$output_dir/avalonia-composer" \
   "$output_dir/playground" \
   "$output_dir/catalogs/basic/v1"
 
 cp site/css/site.css "$output_dir/css/site.css"
+cp -R site/images/. "$output_dir/images/"
 
 shopt -u patsub_replacement 2>/dev/null || true
 {
@@ -316,6 +320,8 @@ fail() {
 [[ -f "$output_dir/.nojekyll" ]] || fail "missing .nojekyll"
 [[ -f "$output_dir/index.html" ]] || fail "missing index.html"
 [[ -f "$output_dir/css/site.css" ]] || fail "missing css/site.css"
+png_count="$(find "$output_dir/images" -maxdepth 1 -type f -name '*.png' | wc -l | tr -d '[:space:]')"
+[[ "$png_count" -gt 0 ]] || fail "missing PNG assets in images/"
 if grep -q '{{SITE_BASE_URL' "$output_dir/index.html"; then
   fail "unreplaced {{SITE_BASE_URL placeholder in index.html"
 fi

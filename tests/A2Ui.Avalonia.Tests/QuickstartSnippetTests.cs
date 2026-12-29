@@ -63,7 +63,7 @@ public sealed partial class QuickstartSnippetTests
         string expectedCSharp = NormalizeLineEndings(GalleryHostCodeSamples.AvaloniaQuickstartCSharp);
         string expectedAxaml = NormalizeLineEndings(GalleryHostCodeSamples.AvaloniaQuickstartAxaml);
 
-        foreach (string relativeDoc in new[] { "README.md", "docs/getting-started.md" })
+        foreach (string relativeDoc in new[] { "README.md", "docs/getting-started.md", "src/PackageReadme.md" })
         {
             string markdown = NormalizeLineEndings(File.ReadAllText(Path.Combine(repoRoot, relativeDoc)));
             List<string> csharpBlocks = ExtractFencedBlocks(markdown, "csharp");

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Live Showcase & Interactive Playground
+    url: https://peterblazejewicz.github.io/blazejewicz.a2ui/
+    about: Try Blazor and Avalonia renderers and share minimal #payload= repro links.
+  - name: Upstream A2UI Specification
+    url: https://github.com/a2ui-project/a2ui
+    about: File protocol-level specification proposals upstream.

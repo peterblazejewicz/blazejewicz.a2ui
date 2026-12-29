@@ -10,11 +10,16 @@ public static class Program
 {
     private static readonly UTF8Encoding s_utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>Runs the visual diff CLI.</summary>
-    /// <param name="args">CLI arguments (<c>--before</c>, <c>--after</c>, <c>--out</c>, optional <c>--base-sha</c>, <c>--renderer</c>, <c>--filter</c>, <c>--fail-on-diff</c>).</param>
-    /// <returns><c>0</c> on success, <c>1</c> when <c>--fail-on-diff</c> sees changed pixels, <c>2</c> on usage/input/zero-match error.</returns>
+    /// <summary>Runs the visual diff CLI or the <c>frame</c> subcommand.</summary>
+    /// <param name="args">CLI arguments for diff mode (<c>--before</c>, <c>--after</c>, <c>--out</c>, optional <c>--base-sha</c>, <c>--renderer</c>, <c>--filter</c>, <c>--fail-on-diff</c>) or <c>frame</c> mode (<c>--input</c>, <c>--output</c>, optional <c>--padding</c>, <c>--max-width</c>, <c>--max-bytes</c>, <c>--tolerance</c>).</param>
+    /// <returns><c>0</c> on success, <c>1</c> when <c>--fail-on-diff</c> sees changed pixels or <c>frame</c> exceeds <c>--max-bytes</c>, <c>2</c> on usage/input/decode error.</returns>
     public static int Main(string[] args)
     {
+        if (args.Length > 0 && string.Equals(args[0], "frame", StringComparison.Ordinal))
+        {
+            return RunFrame(args[1..]);
+        }
+
         string? beforeDir = null;
         string? afterDir = null;
         string? outPath = null;
@@ -150,6 +155,137 @@ public static class Program
         );
 
         return failOnDiff && changedCount > 0 ? 1 : 0;
+    }
+
+    private static int RunFrame(string[] args)
+    {
+        string? inputPath = null;
+        string? outputPath = null;
+        int padding = 24;
+        int maxWidth = 0;
+        long maxBytes = 153600;
+        int tolerance = 2;
+
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--input":
+                    if (!TryReadOptionValue(args, ref i, "--input", out inputPath))
+                    {
+                        return 2;
+                    }
+
+                    break;
+                case "--output":
+                    if (!TryReadOptionValue(args, ref i, "--output", out outputPath))
+                    {
+                        return 2;
+                    }
+
+                    break;
+                case "--padding":
+                    if (!TryReadOptionValue(args, ref i, "--padding", out string? rawPadding)
+                        || !int.TryParse(rawPadding, NumberStyles.Integer, CultureInfo.InvariantCulture, out padding)
+                        || padding < 0)
+                    {
+                        Console.Error.WriteLine("visual-diff frame: --padding must be a non-negative integer");
+                        return 2;
+                    }
+
+                    break;
+                case "--max-width":
+                    if (!TryReadOptionValue(args, ref i, "--max-width", out string? rawMaxWidth)
+                        || !int.TryParse(rawMaxWidth, NumberStyles.Integer, CultureInfo.InvariantCulture, out maxWidth)
+                        || maxWidth < 0)
+                    {
+                        Console.Error.WriteLine("visual-diff frame: --max-width must be a non-negative integer");
+                        return 2;
+                    }
+
+                    break;
+                case "--max-bytes":
+                    if (!TryReadOptionValue(args, ref i, "--max-bytes", out string? rawMaxBytes)
+                        || !long.TryParse(rawMaxBytes, NumberStyles.Integer, CultureInfo.InvariantCulture, out maxBytes)
+                        || maxBytes <= 0)
+                    {
+                        Console.Error.WriteLine("visual-diff frame: --max-bytes must be a positive integer");
+                        return 2;
+                    }
+
+                    break;
+                case "--tolerance":
+                    if (!TryReadOptionValue(args, ref i, "--tolerance", out string? rawTolerance)
+                        || !int.TryParse(rawTolerance, NumberStyles.Integer, CultureInfo.InvariantCulture, out tolerance)
+                        || tolerance is < 0 or > 255)
+                    {
+                        Console.Error.WriteLine("visual-diff frame: --tolerance must be an integer between 0 and 255");
+                        return 2;
+                    }
+
+                    break;
+                default:
+                    Console.Error.WriteLine($"visual-diff frame: unknown argument '{args[i]}'");
+                    return 2;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(inputPath) || string.IsNullOrWhiteSpace(outputPath))
+        {
+            Console.Error.WriteLine("visual-diff frame: --input and --output are required");
+            return 2;
+        }
+
+        if (!File.Exists(inputPath))
+        {
+            Console.Error.WriteLine($"visual-diff frame: --input file not found: '{inputPath}'");
+            return 2;
+        }
+
+        PngFramingResult result;
+        try
+        {
+            result = PngFramingEngine.Frame(new PngFramingRequest(
+                InputPath: inputPath,
+                OutputPath: outputPath,
+                Padding: padding,
+                MaxWidth: maxWidth,
+                MaxBytes: maxBytes,
+                Tolerance: tolerance
+            ));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Console.Error.WriteLine($"visual-diff frame: failed to frame '{inputPath}': {ex.Message}");
+            return 2;
+        }
+
+        Console.WriteLine(
+            string.Format(
+                CultureInfo.InvariantCulture,
+                "visual-diff frame: {0} ({1}x{2}, {3} bytes)",
+                outputPath,
+                result.OutputWidth,
+                result.OutputHeight,
+                result.ByteSize
+            )
+        );
+
+        if (result.ByteSize > maxBytes)
+        {
+            Console.Error.WriteLine(
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    "visual-diff frame: output '{0}' ({1} bytes) exceeds --max-bytes ({2})",
+                    outputPath,
+                    result.ByteSize,
+                    maxBytes
+                )
+            );
+            return 1;
+        }
+
+        return 0;
     }
 
     private static bool TryReadOptionValue(string[] args, ref int index, string option, out string value)

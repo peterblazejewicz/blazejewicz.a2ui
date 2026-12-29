@@ -129,17 +129,19 @@ options
     );
 ```
 
-## 6. Cross-Renderer Contract Testing
+## 6. Testing Custom Catalogs
 
-Write renderer-agnostic contract tests in `A2Ui.Renderer.ContractTests` referencing only `A2Ui.Core` and `A2Ui.TestHelpers`, and pass custom catalog registration via test-driver options:
+Test your custom catalog components directly in your own test project using standard renderer test harnesses and the same public registration extensions your app calls:
 
-- Avalonia: `new AvaloniaHeadlessTestDriver(static o => o.AddSampleCustomCatalog())`
-- Blazor: `new BlazorBunitTestDriver(static o => o.AddSampleCustomCatalog())`
+- **Blazor (bUnit):** Register `services.AddA2UiBlazor(o => o.AddSampleCustomCatalog())` in a `BunitContext`, process `createSurface` and `updateComponents` JSON payloads on `SurfaceManager`, and render `<A2UiSurface SurfaceId="..." />`.
+- **Avalonia (`Avalonia.Headless.XUnit`):** Build a `ServiceCollection().AddA2UiAvalonia(o => o.AddSampleCustomCatalog()).BuildServiceProvider()`, attach `HostServices` to `A2UiSurface`, and assert the rendered visual tree.
 
 Always cover negative cases confirming there is zero silent fallback to Basic Catalog:
 1. Unregistered `@catalogId` on a `v1.0` surface.
 2. Unknown component type declared under your registered custom `@catalogId`.
 3. Protocol version mismatch (for example, registering a custom catalog as `"v0.9"` via `A2UiProtocol.Version09` and rendering it on a `"1.0"` surface).
+
+> **Contributors working inside this repository** can also wire cross-renderer contract tests into `tests/A2Ui.Renderer.ContractTests/` using `AvaloniaHeadlessTestDriver(static o => o.AddSampleCustomCatalog())` and `BlazorBunitTestDriver(static o => o.AddSampleCustomCatalog())`.
 
 ## Optional Manual CLI Validation
 

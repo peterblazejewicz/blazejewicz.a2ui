@@ -261,19 +261,27 @@ try {
 
     $baseUrlEncoded = [System.Uri]::EscapeDataString($normalizedBaseUrl)
 
+    $siteImagesDir = Join-Path $repoRoot 'site\images'
+    if (-not (Test-Path -LiteralPath $siteImagesDir -PathType Container)) {
+        [Console]::Error.WriteLine("assemble-pages: missing site/images directory: $siteImagesDir")
+        exit 1
+    }
+
     if (Test-Path -LiteralPath $outputPath) {
         Remove-Item -LiteralPath $outputPath -Recurse -Force
     }
 
     $cssDestDir = Join-Path $outputPath 'css'
+    $imagesDestDir = Join-Path $outputPath 'images'
     $blazorDestDir = Join-Path $outputPath 'blazor-composer'
     $avaloniaDestDir = Join-Path $outputPath 'avalonia-composer'
     $playgroundDestDir = Join-Path $outputPath 'playground'
     $catalogDestDir = Join-Path $outputPath 'catalogs\basic\v1'
 
-    New-Item -ItemType Directory -Path $cssDestDir, $blazorDestDir, $avaloniaDestDir, $playgroundDestDir, $catalogDestDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $cssDestDir, $imagesDestDir, $blazorDestDir, $avaloniaDestDir, $playgroundDestDir, $catalogDestDir -Force | Out-Null
 
     Copy-Item -LiteralPath (Join-Path $repoRoot 'site\css\site.css') -Destination (Join-Path $cssDestDir 'site.css') -Force
+    Copy-Item -Path (Join-Path $siteImagesDir '*') -Destination $imagesDestDir -Force
 
     $template = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'site\index.html'), $utf8NoBom)
     $rendered = $template.Replace('{{SITE_BASE_URL_ENCODED}}', $baseUrlEncoded).Replace('{{SITE_BASE_URL}}', $normalizedBaseUrl).Replace('{{VERSION}}', $versionPrefix)
@@ -340,6 +348,11 @@ try {
 
     if (-not (Test-Path -LiteralPath (Join-Path $cssDestDir 'site.css') -PathType Leaf)) {
         throw 'self-check failed: missing css/site.css'
+    }
+
+    $copiedImages = @(Get-ChildItem -LiteralPath $imagesDestDir -File -Filter '*.png')
+    if ($copiedImages.Count -eq 0) {
+        throw 'self-check failed: missing PNG assets in images/'
     }
 
     $indexText = [System.IO.File]::ReadAllText($indexOut, $utf8NoBom)

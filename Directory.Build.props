@@ -20,13 +20,8 @@
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageTags>a2ui;agent-to-ui;ag-ui;a2a;avalonia;blazor;llm;declarative-ui;json-pointer</PackageTags>
   </PropertyGroup>
-
-  <ItemGroup>
-    <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
-  </ItemGroup>
 
   <!-- Suppress NU1903 (transitive vulnerability) for Tmds.DBus.Protocol referenced via Avalonia. -->
   <ItemGroup>
