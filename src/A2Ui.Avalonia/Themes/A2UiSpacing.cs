@@ -72,19 +72,11 @@ internal static class A2UiSpacing
 
     private static void OnTopPaddingChanged(Control control, AvaloniaPropertyChangedEventArgs args)
     {
-        double value = args.GetNewValue<double>();
-        Thickness? thickness = double.IsNaN(value) ? null : new Thickness(0, value, 0, 0);
-        switch (control)
+        if (control is ContentPresenter presenter)
         {
-            case Border border:
-                ApplyThickness(border, Decorator.PaddingProperty, s_paddingHandleProperty, thickness);
-                break;
-            case TemplatedControl templated:
-                ApplyThickness(templated, TemplatedControl.PaddingProperty, s_paddingHandleProperty, thickness);
-                break;
-            case ContentPresenter presenter:
-                ApplyThickness(presenter, ContentPresenter.PaddingProperty, s_paddingHandleProperty, thickness);
-                break;
+            double value = args.GetNewValue<double>();
+            Thickness? thickness = double.IsNaN(value) ? null : new Thickness(0, value, 0, 0);
+            ApplyThickness(presenter, ContentPresenter.PaddingProperty, s_paddingHandleProperty, thickness);
         }
     }
 

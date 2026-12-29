@@ -189,11 +189,7 @@ public sealed class VideoCatalogEntry(
             return false;
         }
 
-        TextBlock? summary = content.Children.OfType<TextBlock>().FirstOrDefault();
-        if (summary is null)
-        {
-            return false;
-        }
+        TextBlock summary = content.Children.OfType<TextBlock>().First();
 
         string? posterUrl = context.Resolve(typed.PosterUrl);
         summary.Text = this.FormatSummary(context.Resolve(typed.Url), posterUrl);
