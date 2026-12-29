@@ -104,6 +104,13 @@ jobs:
             samples/A2Ui.Blazor.Composer.Host/bin/Release/net10.0/publish/wwwroot \
             samples/A2Ui.Avalonia.Composer.Host/bin/Release/net10.0-browser/publish/wwwroot
 
+      - name: Run Layer 4 Behavioral Parity verification
+        run: |
+          node tools/verify-behavioral-parity.mjs \
+            .composer-src/shell/dist/a2ui-composer/browser \
+            samples/A2Ui.Blazor.Composer.Host/bin/Release/net10.0/publish/wwwroot \
+            samples/A2Ui.Avalonia.Composer.Host/bin/Release/net10.0-browser/publish/wwwroot
+
       - name: Upload Composer nightly screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v4

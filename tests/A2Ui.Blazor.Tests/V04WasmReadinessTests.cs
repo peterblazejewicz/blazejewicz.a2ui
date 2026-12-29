@@ -197,6 +197,35 @@ public sealed class V04WasmReadinessTests : BunitContext
     }
 
     [Fact]
+    public void DefaultStylesheet_ReconcilesEmittedClassesAndFullValidationBorders()
+    {
+        string cssPath = Path.GetFullPath(
+            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "A2Ui.Blazor", "wwwroot", "css", "a2ui-default.css")
+        );
+        string css = File.ReadAllText(cssPath);
+
+        Assert.Contains(".a2ui-textfield", css, StringComparison.Ordinal);
+        Assert.Contains("textarea.a2ui-textfield", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-input", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-label", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-field", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-datetime-pair", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-choice-option", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-choice-picker-chip-list", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-choice-picker-filter", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-audio-player", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-button-wrapper", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-checkbox-wrapper", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-slider-header", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-slider-value", css, StringComparison.Ordinal);
+        Assert.Contains(".a2ui-button .a2ui-text", css, StringComparison.Ordinal);
+        Assert.Contains("max-height: 400px;", css, StringComparison.Ordinal);
+        Assert.Contains("border: var(--a2ui-stroke-width) solid var(--a2ui-color-danger-border);", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("border-inline-start: 3px solid var(--a2ui-color-danger-border);", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("data-variant=\"danger\"", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void DefaultStylesheet_SetsCurrentColorFillOnDirectSvgIcon()
     {
         string cssPath = Path.GetFullPath(

@@ -10,10 +10,13 @@
     bool disabled = !this.Context.IsInteractive;
 
     <div class="a2ui-field">
-        @if (!string.IsNullOrEmpty(this._label))
-        {
-            <label class="a2ui-label" for="@this._inputId">@this._label</label>
-        }
+        <div class="a2ui-slider-header">
+            @if (!string.IsNullOrEmpty(this._label))
+            {
+                <label class="a2ui-label" for="@this._inputId">@this._label</label>
+            }
+            <output class="a2ui-slider-value" for="@this._inputId">@this._currentValue</output>
+        </div>
 
         <input id="@this._inputId"
                type="range"

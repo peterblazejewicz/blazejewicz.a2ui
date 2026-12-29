@@ -8,20 +8,22 @@
     string? ariaInvalid = hasErrorSeverity ? "true" : null;
     bool disabled = !this.Context.IsInteractive;
 
-    <label class="a2ui-checkbox">
-        <input type="checkbox"
-               checked="@this._isChecked"
-               disabled="@disabled"
-               aria-invalid="@ariaInvalid"
-               aria-describedby="@errorId"
-               @onchange="this.OnChanged" />
-        <span>@this._label</span>
-    </label>
+    <div class="a2ui-checkbox-wrapper">
+        <label class="a2ui-checkbox">
+            <input type="checkbox"
+                   checked="@this._isChecked"
+                   disabled="@disabled"
+                   aria-invalid="@ariaInvalid"
+                   aria-describedby="@errorId"
+                   @onchange="this.OnChanged" />
+            <span>@this._label</span>
+        </label>
 
-    @if (this._failingCheck is { } failure)
-    {
-        <span id="@this._errorId" class="a2ui-validation-error" data-severity="@failure.Severity" role="alert">@failure.Message</span>
-    }
+        @if (this._failingCheck is { } failure)
+        {
+            <span id="@this._errorId" class="a2ui-validation-error" data-severity="@failure.Severity" role="alert">@failure.Message</span>
+        }
+    </div>
 }
 
 @code

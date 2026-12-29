@@ -4,23 +4,17 @@
 
 @if (Context.Component is DateTimeInputComponent typed)
 {
-    bool enableDate = typed.EnableDate ?? true;
+    bool enableDate = typed.EnableDate ?? false;
     bool enableTime = typed.EnableTime ?? false;
-    string inputType = (enableDate, enableTime) switch
-    {
-        (true, true) => "datetime-local",
-        (false, true) => "time",
-        _ => "date",
-    };
-
     bool isInteractive = Context.IsInteractive;
     string? label = Context.Resolve(typed.Label);
     string? bindingPath = typed.Value is DynamicValue.PathValue pathValue ? pathValue.DataPath : null;
     string inputId = $"{Context.ScopedComponentId}-input";
+    string labelId = $"{Context.ScopedComponentId}-label";
 
-    string? currentValue = NormalizeIsoValue(Context.Resolve(typed.Value), inputType);
-    string? minValue = NormalizeIsoValue(Context.Resolve(typed.Min), inputType);
-    string? maxValue = NormalizeIsoValue(Context.Resolve(typed.Max), inputType);
+    string? rawValue = Context.Resolve(typed.Value);
+    string? rawMin = Context.Resolve(typed.Min);
+    string? rawMax = Context.Resolve(typed.Max);
 
     CheckEvaluationResult? failingCheck = CheckEvaluator.FirstFailingCheck(Context.Component, Context.EvaluationSession);
     bool hasErrorSeverity = failingCheck is { } check && string.Equals(check.Severity, "error", StringComparison.OrdinalIgnoreCase);
@@ -32,18 +26,79 @@
     <div class="a2ui-datetime-input">
         @if (!string.IsNullOrEmpty(label))
         {
-            <label class="a2ui-datetime-label" for="@inputId">@label</label>
+            if (enableDate != enableTime)
+            {
+                <label id="@labelId" class="a2ui-datetime-label" for="@inputId">@label</label>
+            }
+            else
+            {
+                <span id="@labelId" class="a2ui-datetime-label">@label</span>
+            }
         }
-        <input id="@inputId"
-               class="a2ui-datetime-field"
-               type="@inputType"
-               value="@currentValue"
-               min="@minValue"
-               max="@maxValue"
-               disabled="@(!isInteractive)"
-               aria-invalid="@ariaInvalid"
-               aria-describedby="@errorId"
-               @onchange="@(e => this.OnInputChanged(e, bindingPath, inputType))" />
+
+        @if (enableDate && enableTime)
+        {
+            string? currentDate = ExtractDatePart(rawValue);
+            string? currentTime = ExtractTimePart(rawValue);
+            string? minDate = ExtractDatePart(rawMin);
+            string? maxDate = ExtractDatePart(rawMax);
+            string? suffix = ExtractTimezoneSuffix(rawValue);
+
+            <div class="a2ui-datetime-pair"
+                 role="group"
+                 aria-labelledby="@(!string.IsNullOrEmpty(label) ? labelId : null)"
+                 aria-label="@(string.IsNullOrEmpty(label) ? "Date and time" : null)">
+                <input id="@($"{inputId}-date")"
+                       class="a2ui-datetime-field"
+                       type="date"
+                       aria-label="Date"
+                       value="@currentDate"
+                       min="@minDate"
+                       max="@maxDate"
+                       disabled="@(!isInteractive)"
+                       aria-invalid="@ariaInvalid"
+                       aria-describedby="@errorId"
+                       @onchange="@(e => this.OnDualDateChanged(e, bindingPath, currentTime, suffix))" />
+                <input id="@($"{inputId}-time")"
+                       class="a2ui-datetime-field"
+                       type="time"
+                       step="1"
+                       aria-label="Time"
+                       value="@currentTime"
+                       disabled="@(!isInteractive)"
+                       aria-invalid="@ariaInvalid"
+                       aria-describedby="@errorId"
+                       @onchange="@(e => this.OnDualTimeChanged(e, bindingPath, currentDate, suffix))" />
+            </div>
+        }
+        else if (enableDate)
+        {
+            <input id="@inputId"
+                   class="a2ui-datetime-field"
+                   type="date"
+                   value="@NormalizeDate(rawValue)"
+                   min="@NormalizeDate(rawMin)"
+                   max="@NormalizeDate(rawMax)"
+                   disabled="@(!isInteractive)"
+                   aria-invalid="@ariaInvalid"
+                   aria-describedby="@errorId"
+                   @onchange="@(e => this.OnSingleInputChanged(e, bindingPath, isTime: false))" />
+        }
+        else if (enableTime)
+        {
+            <input id="@inputId"
+                   class="a2ui-datetime-field"
+                   type="time"
+                   step="1"
+                   value="@NormalizeTime(rawValue)"
+                   min="@NormalizeTime(rawMin)"
+                   max="@NormalizeTime(rawMax)"
+                   disabled="@(!isInteractive)"
+                   aria-invalid="@ariaInvalid"
+                   aria-describedby="@errorId"
+                   @onchange="@(e => this.OnSingleInputChanged(e, bindingPath, isTime: true))" />
+        }
+
         @if (failingCheck is not null)
         {
             <span id="@errorId"
@@ -60,19 +115,58 @@
     [EditorRequired]
     public A2UiComponentContext Context { get; set; } = default!;
 
-    private void OnInputChanged(ChangeEventArgs e, string? bindingPath, string inputType)
+    private void OnSingleInputChanged(ChangeEventArgs e, string? bindingPath, bool isTime)
     {
         if (!this.Context.IsInteractive || bindingPath is null)
         {
             return;
         }
 
-        string? normalized = NormalizeIsoValue(e.Value as string, inputType);
-        JsonElement? encoded = InputValueCodec.EncodeString(normalized);
-        this.Context.UpdateDataModel(bindingPath, encoded);
+        string? raw = e.Value as string;
+        string? normalized = isTime ? NormalizeTime(raw) : NormalizeDate(raw);
+        this.Context.UpdateDataModel(bindingPath, InputValueCodec.EncodeString(normalized));
     }
 
-    private static string? NormalizeIsoValue(string? raw, string inputType)
+    private void OnDualDateChanged(ChangeEventArgs e, string? bindingPath, string? existingTime, string? suffix)
+    {
+        if (!this.Context.IsInteractive || bindingPath is null)
+        {
+            return;
+        }
+
+        string? datePart = NormalizeDate(e.Value as string);
+        string? combined = CombineDateAndTime(datePart, existingTime, suffix);
+        this.Context.UpdateDataModel(bindingPath, InputValueCodec.EncodeString(combined));
+    }
+
+    private void OnDualTimeChanged(ChangeEventArgs e, string? bindingPath, string? existingDate, string? suffix)
+    {
+        if (!this.Context.IsInteractive || bindingPath is null)
+        {
+            return;
+        }
+
+        string? timePart = NormalizeTime(e.Value as string);
+        string? combined = CombineDateAndTime(existingDate, timePart, suffix);
+        this.Context.UpdateDataModel(bindingPath, InputValueCodec.EncodeString(combined));
+    }
+
+    private static string? CombineDateAndTime(string? datePart, string? timePart, string? suffix)
+    {
+        if (!string.IsNullOrEmpty(datePart) && !string.IsNullOrEmpty(timePart))
+        {
+            return $"{datePart}T{timePart}{suffix}";
+        }
+
+        if (!string.IsNullOrEmpty(datePart))
+        {
+            return datePart;
+        }
+
+        return string.IsNullOrEmpty(timePart) ? null : timePart;
+    }
+
+    private static string? ExtractDatePart(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))
         {
@@ -80,17 +174,87 @@
         }
 
         string trimmed = raw.Trim();
-
-        return inputType switch
+        int sepIndex = FindDateTimeSeparator(trimmed);
+        if (sepIndex < 0 && trimmed.Contains(':'))
         {
-            "datetime-local" => NormalizeDateTimeLocal(trimmed),
-            "time" => NormalizeTime(trimmed),
-            _ => NormalizeDate(trimmed),
-        };
+            return null;
+        }
+
+        return NormalizeDate(sepIndex >= 0 ? trimmed[..sepIndex] : trimmed);
     }
 
-    private static string NormalizeDate(string value)
+    private static string? ExtractTimePart(string? raw)
     {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        string trimmed = raw.Trim();
+        int sepIndex = FindDateTimeSeparator(trimmed);
+        if (sepIndex < 0)
+        {
+            return trimmed.Contains(':') ? NormalizeTime(trimmed) : null;
+        }
+
+        return NormalizeTime(trimmed[(sepIndex + 1)..]);
+    }
+
+    private static string? ExtractTimezoneSuffix(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        string trimmed = raw.Trim();
+        int sepIndex = FindDateTimeSeparator(trimmed);
+        if (sepIndex < 0)
+        {
+            return null;
+        }
+
+        string timeSegment = trimmed[(sepIndex + 1)..];
+        if (timeSegment.EndsWith('Z') || timeSegment.EndsWith('z'))
+        {
+            return timeSegment[^1..];
+        }
+
+        int plusIndex = timeSegment.LastIndexOf('+');
+        if (plusIndex > 0)
+        {
+            return timeSegment[plusIndex..];
+        }
+
+        int minusIndex = timeSegment.LastIndexOf('-');
+        return minusIndex > 0 ? timeSegment[minusIndex..] : null;
+    }
+
+    private static int FindDateTimeSeparator(string trimmed)
+    {
+        int tIndex = trimmed.IndexOf('T');
+        if (tIndex >= 0)
+        {
+            return tIndex;
+        }
+
+        int lowerTIndex = trimmed.IndexOf('t');
+        if (lowerTIndex >= 0)
+        {
+            return lowerTIndex;
+        }
+
+        return trimmed.IndexOf(' ');
+    }
+
+    private static string? NormalizeDate(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        string value = raw.Trim();
         if (DateOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly dateOnly))
         {
             return dateOnly.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -104,8 +268,14 @@
         return value;
     }
 
-    private static string NormalizeTime(string value)
+    private static string? NormalizeTime(string? raw)
     {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return null;
+        }
+
+        string value = raw.Trim();
         if (TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly timeOnly))
         {
             return timeOnly.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -114,21 +284,6 @@
         if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset dateTimeOffset))
         {
             return dateTimeOffset.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-        }
-
-        return value;
-    }
-
-    private static string NormalizeDateTimeLocal(string value)
-    {
-        if (DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset dateTimeOffset))
-        {
-            return dateTimeOffset.DateTime.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
-        }
-
-        if (DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime dateTime))
-        {
-            return dateTime.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
         }
 
         return value;

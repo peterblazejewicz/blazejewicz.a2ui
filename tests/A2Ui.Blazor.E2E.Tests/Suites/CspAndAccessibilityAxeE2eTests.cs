@@ -1161,6 +1161,188 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         }
     }
 
+    [Theory]
+    [InlineData("fluent2", "light")]
+    [InlineData("fluent2", "dark")]
+    [InlineData("composer", "light")]
+    [InlineData("composer", "dark")]
+    public async Task ReconciledCss_AndCustomSecondaryVariant_VerifyComputedStylesAndStrictCspAsync(
+        string preset,
+        string mode
+    )
+    {
+        string surfaceId = NewSurfaceId($"blz-parity-{preset}-{mode}");
+        const string ComponentsJson = """
+            [
+              { "id": "root", "component": "Card", "child": "col" },
+              { "id": "col", "component": "Column", "children": ["tf", "ta", "dt", "cp", "aud", "vid", "sl", "btnRow", "cb", "mdl"] },
+              { "id": "tf", "component": "TextField", "label": "Name", "placeholder": "Enter name", "variant": "shortText", "value": { "@path": "/name" },
+                "@checks": [{ "condition": { "@path": "/badCheck" }, "message": "Required field." }] },
+              { "id": "ta", "component": "TextField", "label": "Notes", "variant": "longText", "value": { "@path": "/notes" } },
+              { "id": "dt", "component": "DateTimeInput", "label": "When", "enableDate": true, "enableTime": true, "value": { "@path": "/when" } },
+              { "id": "cp", "component": "ChoicePicker", "label": "Pick", "variant": "multipleSelection", "displayStyle": "chips", "filterable": true,
+                "options": [{ "label": "Alpha", "value": "a" }, { "label": "Beta", "value": "b" }], "value": { "@path": "/pick" } },
+              { "id": "aud", "component": "AudioPlayer", "url": "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=", "description": "Audio caption" },
+              { "id": "vid", "component": "Video", "url": "https://example.com/v.mp4" },
+              { "id": "sl", "component": "Slider", "label": "Volume", "min": 0, "max": 100, "value": { "@path": "/vol" } },
+              { "id": "btnRow", "component": "Row", "children": ["btnPrimary", "btnSecondary", "btnBlocked"] },
+              { "id": "btnPrimary", "component": "Button", "variant": "primary", "child": "btnPrimaryLbl", "action": { "event": { "name": "p" } } },
+              { "id": "btnPrimaryLbl", "component": "Text", "text": "Primary", "variant": "body" },
+              { "id": "btnSecondary", "component": "Button", "variant": "secondary", "child": "btnSecondaryLbl", "action": { "event": { "name": "s" } } },
+              { "id": "btnSecondaryLbl", "component": "Text", "text": "Secondary", "variant": "body" },
+              { "id": "btnBlocked", "component": "Button", "child": "btnBlockedLbl", "action": { "event": { "name": "b" } },
+                "@checks": [{ "condition": { "@path": "/badCheck" }, "message": "Fix inputs." }] },
+              { "id": "btnBlockedLbl", "component": "Text", "text": "Blocked" },
+              { "id": "cb", "component": "CheckBox", "label": "Confirm", "value": { "@path": "/agree" },
+                "@checks": [{ "condition": { "@path": "/badCheck" }, "message": "Must accept." }] },
+              { "id": "mdl", "component": "Modal", "trigger": "mdlBtn", "content": "mdlBody" },
+              { "id": "mdlBtn", "component": "Button", "child": "mdlBtnLbl", "action": { "event": { "name": "open_mdl" } } },
+              { "id": "mdlBtnLbl", "component": "Text", "text": "Open modal" },
+              { "id": "mdlBody", "component": "Text", "text": "Modal content" }
+            ]
+            """;
+        const string DataModelJson = """
+            {
+              "name": "",
+              "notes": "Hello",
+              "when": "2026-06-15T14:30:00",
+              "pick": ["a"],
+              "vol": 55,
+              "agree": false,
+              "badCheck": { "valid": false, "severity": "error", "message": "Error" }
+            }
+            """;
+
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync($"ReconciledCss-{preset}-{mode}")
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await AttachCspViolationListenerAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EmulateMediaAsync(new PageEmulateMediaOptions { ReducedMotion = ReducedMotion.Reduce })
+            .ConfigureAwait(true);
+
+        E2eHarnessSession session = await this
+            .MountHarnessAsync(scope, surfaceId, ComponentsJson, DataModelJson)
+            .ConfigureAwait(true);
+        try
+        {
+            await scope.Page.EvaluateAsync("m => { document.documentElement.dataset.a2uiTheme = m; }", mode)
+                .ConfigureAwait(true);
+            if (string.Equals(preset, "composer", StringComparison.Ordinal))
+            {
+                bool loaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(
+                    scope.Page,
+                    PlaywrightRendererTestDriver.ComposerCssHref
+                ).ConfigureAwait(true);
+                Assert.True(loaded);
+            }
+
+            await scope.Page.RouteAsync(
+                "**/a2ui-custom-secondary-test.css",
+                route => route.FulfillAsync(new RouteFulfillOptions
+                {
+                    Status = 200,
+                    ContentType = "text/css",
+                    Body = ":root { --custom-secondary-bg: rgb(114, 46, 209); --custom-secondary-fg: rgb(255, 255, 255); } .a2ui-button[data-variant=\"secondary\"] { background-color: var(--custom-secondary-bg); --_a2ui-text-color: var(--custom-secondary-fg); color: var(--_a2ui-text-color); border-color: var(--custom-secondary-bg); }",
+                })
+            ).ConfigureAwait(true);
+            bool customLoaded = await PlaywrightRendererTestDriver.LoadStylesheetAsync(
+                scope.Page,
+                "/a2ui-custom-secondary-test.css"
+            ).ConfigureAwait(true);
+            Assert.True(customLoaded);
+
+            await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+
+            // Assert zero CSP violations before RunWcag22AaScanAsync, because axe-core injects an inline <style> tag.
+            string[] csp = await GetCspViolationsAsync(scope.Page).ConfigureAwait(true);
+            Assert.Empty(csp);
+
+            string[] failures = await scope.Page.EvaluateAsync<string[]>(
+                """
+                () => {
+                    const errs = [];
+                    const check = (cond, msg) => { if (!cond) errs.push(msg); };
+                    const aud = document.querySelector('figure.a2ui-audio-player');
+                    check(aud && getComputedStyle(aud).marginTop === '0px', 'audio figure marginTop != 0px');
+                    check(aud && aud.firstElementChild?.tagName === 'FIGCAPTION', 'audio figcaption not above audio');
+
+                    const vid = document.querySelector('.a2ui-video');
+                    check(vid && parseFloat(getComputedStyle(vid).maxHeight) <= 400, 'video maxHeight not <= 400px');
+
+                    const valErr = document.querySelector('.a2ui-validation-error');
+                    if (!valErr) {
+                        errs.push('missing .a2ui-validation-error');
+                    } else {
+                        const vs = getComputedStyle(valErr);
+                        check(vs.borderTopWidth === '1px' && vs.borderRightWidth === '1px' && vs.borderBottomWidth === '1px' && vs.borderLeftWidth === '1px',
+                              `validation border widths not all 1px: ${vs.borderTopWidth}/${vs.borderRightWidth}/${vs.borderBottomWidth}/${vs.borderLeftWidth}`);
+                    }
+
+                    const btnPrimary = document.querySelector('button.a2ui-button[data-variant="primary"]');
+                    const btnText = btnPrimary?.querySelector('.a2ui-text');
+                    check(btnPrimary && btnText && getComputedStyle(btnText).fontWeight === getComputedStyle(btnPrimary).fontWeight,
+                          'button child .a2ui-text fontWeight does not match button fontWeight');
+
+                    const btnSecondary = document.querySelector('button.a2ui-button[data-variant="secondary"]');
+                    check(btnSecondary && getComputedStyle(btnSecondary).backgroundColor === 'rgb(114, 46, 209)',
+                          `custom secondary variant bg mismatch: ${btnSecondary ? getComputedStyle(btnSecondary).backgroundColor : 'missing'}`);
+
+                    const btnWrap = document.querySelector('.a2ui-button-wrapper');
+                    check(btnWrap && getComputedStyle(btnWrap).flexDirection === 'column', 'button wrapper not flex column');
+
+                    const cbWrap = document.querySelector('.a2ui-checkbox-wrapper');
+                    check(cbWrap && getComputedStyle(cbWrap).flexDirection === 'column', 'checkbox wrapper not flex column');
+
+                    const dtPair = document.querySelector('.a2ui-datetime-pair');
+                    const dInput = dtPair?.querySelector('input[type="date"]');
+                    const tInput = dtPair?.querySelector('input[type="time"]');
+                    check(dInput && tInput, 'missing dual date/time inputs');
+                    if (dInput && tInput) {
+                        const dr = dInput.getBoundingClientRect();
+                        const tr = tInput.getBoundingClientRect();
+                        check(Math.abs(dr.top - tr.top) <= 2, `dual date/time inputs not side-by-side: ${dr.top} vs ${tr.top}`);
+                        check(Math.abs(dr.width - tr.width) <= 2, `dual date/time inputs not equal width: ${dr.width} vs ${tr.width}`);
+                    }
+
+                    const slOut = document.querySelector('output.a2ui-slider-value');
+                    check(slOut && slOut.textContent?.trim() === '55', `slider output mismatch: ${slOut?.textContent}`);
+
+                    const tf = document.querySelector('input.a2ui-textfield');
+                    check(tf && parseFloat(getComputedStyle(tf).borderTopWidth) >= 1 && parseFloat(getComputedStyle(tf).paddingLeft) > 0,
+                          'textfield missing input token border/padding');
+
+                    const filter = document.querySelector('input.a2ui-choice-picker-filter');
+                    check(filter && parseFloat(getComputedStyle(filter).borderTopWidth) >= 1 && parseFloat(getComputedStyle(filter).paddingLeft) > 0,
+                          'choice-picker filter missing input token border/padding');
+
+                    const chips = document.querySelector('.a2ui-choice-picker-chip-list');
+                    check(chips && getComputedStyle(chips).display === 'flex' && getComputedStyle(chips).flexWrap === 'wrap',
+                          'choice-picker chip list not flex-wrap');
+
+                    const modalClose = document.querySelector('.a2ui-modal-close');
+                    check(modalClose && getComputedStyle(modalClose).display === 'flex',
+                          'modal close button missing flex alignment rule');
+
+                    return errs;
+                }
+                """
+            ).ConfigureAwait(true);
+
+            Assert.True(failures.Length == 0, $"Blazor parity style checks failed ({preset}/{mode}):\n{string.Join('\n', failures)}");
+
+            AxeResult axe = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AssertNoAxeViolations(axe, $"ReconciledCss-{preset}-{mode}");
+
+            scope.MarkPassed();
+        }
+        finally
+        {
+            this._factory.HarnessStore.Remove(session.SessionId);
+        }
+    }
+
     private static Task<IAsyncDisposable> AttachCspViolationListenerAsync(IPage page) =>
         page.AddInitScriptAsync(CspViolationInitScript);
 

@@ -597,10 +597,78 @@ public sealed class BlazorBunitTestDriver(Action<A2UiBlazorOptions>? configureBl
         {
             cancellationToken.ThrowIfCancellationRequested();
             IElement node = this.RequireNodeElement(componentId, templateIndex);
+            IElement? dateInput = node.QuerySelector("input[type='date']");
+            IElement? timeInput = node.QuerySelector("input[type='time']");
+            if (dateInput is not null && timeInput is not null)
+            {
+                (string? datePart, string? timePart) = SplitIsoDateTime(isoValue);
+                if (datePart is not null)
+                {
+                    await dateInput.ChangeAsync(new ChangeEventArgs { Value = datePart }).ConfigureAwait(false);
+                }
+
+                if (timePart is not null)
+                {
+                    IElement currentNode = this.RequireNodeElement(componentId, templateIndex);
+                    IElement currentTime = currentNode.QuerySelector("input[type='time']") ?? timeInput;
+                    await currentTime.ChangeAsync(new ChangeEventArgs { Value = timePart }).ConfigureAwait(false);
+                }
+
+                return;
+            }
+
             IElement input = node.QuerySelector("input")
                 ?? throw new InvalidOperationException($"No date/time input element found inside component '{componentId}'.");
 
             await input.ChangeAsync(new ChangeEventArgs { Value = isoValue }).ConfigureAwait(false);
+        }
+
+        private static (string? DatePart, string? TimePart) SplitIsoDateTime(string isoValue)
+        {
+            string trimmed = isoValue.Trim();
+            int sepIndex = trimmed.IndexOfAny(['T', 't', ' ']);
+            if (sepIndex >= 0)
+            {
+                string rawDate = trimmed[..sepIndex];
+                string rawTime = StripOffset(trimmed[(sepIndex + 1)..]);
+                return (
+                    DateOnly.TryParse(rawDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly d)
+                        ? d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                        : rawDate,
+                    TimeOnly.TryParse(rawTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly t)
+                        ? t.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                        : rawTime
+                );
+            }
+
+            if (trimmed.Contains(':'))
+            {
+                string rawTime = StripOffset(trimmed);
+                return (null, TimeOnly.TryParse(rawTime, CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly t)
+                    ? t.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
+                    : rawTime);
+            }
+
+            return (DateOnly.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly dateOnly)
+                ? dateOnly.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                : trimmed, null);
+        }
+
+        private static string StripOffset(string timeSegment)
+        {
+            if (timeSegment.EndsWith('Z') || timeSegment.EndsWith('z'))
+            {
+                return timeSegment[..^1];
+            }
+
+            int plusIndex = timeSegment.LastIndexOf('+');
+            if (plusIndex > 0)
+            {
+                return timeSegment[..plusIndex];
+            }
+
+            int minusIndex = timeSegment.LastIndexOf('-');
+            return minusIndex > 0 ? timeSegment[..minusIndex] : timeSegment;
         }
 
         public async Task SelectTabAsync(
@@ -773,6 +841,22 @@ public sealed class BlazorBunitTestDriver(Action<A2UiBlazorOptions>? configureBl
             if (primaryInput is IHtmlTextAreaElement textArea && value is null)
             {
                 value = textArea.Value;
+            }
+
+            if (string.Equals(componentType, "DateTimeInput", StringComparison.Ordinal))
+            {
+                IElement? dateEl = node.QuerySelector("input[type='date']");
+                IElement? timeEl = node.QuerySelector("input[type='time']");
+                if (dateEl is not null && timeEl is not null)
+                {
+                    string? dVal = dateEl.GetAttribute("value");
+                    string? tVal = timeEl.GetAttribute("value");
+                    value = !string.IsNullOrEmpty(dVal) && !string.IsNullOrEmpty(tVal)
+                        ? $"{dVal}T{tVal}"
+                        : !string.IsNullOrEmpty(dVal)
+                            ? dVal
+                            : tVal;
+                }
             }
 
             bool? isChecked = null;
