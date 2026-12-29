@@ -65,17 +65,15 @@ public sealed class DualThemeCompatibilityTests
               { "id": "cb1", "component": "CheckBox", "label": "Agree", "value": { "@path": "/checked" } },
               { "id": "cp1", "component": "ChoicePicker", "label": "Pick", "options": [{ "label": "A", "value": "a" }], "value": { "@path": "/choice" } },
               { "id": "cpChips", "component": "ChoicePicker", "label": "Tags", "variant": "multipleSelection", "displayStyle": "chips", "options": [{ "label": "One", "value": "one" }, { "label": "Two", "value": "two" }], "value": { "@path": "/tags" } },
-              { "id": "dt1", "component": "DateTimeInput", "label": "Date", "value": { "@path": "/date" } },
+              { "id": "dt1", "component": "DateTimeInput", "label": "Date", "enableDate": true, "value": { "@path": "/date" } },
               { "id": "sl1", "component": "Slider", "label": "Volume", "min": 0, "max": 100, "value": { "@path": "/slider" } },
-              { "id": "btnRow", "component": "Row", "children": ["btnDefault", "btnPrimary", "btnBorderless", "btnDanger"] },
+              { "id": "btnRow", "component": "Row", "children": ["btnDefault", "btnPrimary", "btnBorderless"] },
               { "id": "btnDefault", "component": "Button", "child": "lblDefault", "action": { "event": { "name": "d" } } },
               { "id": "lblDefault", "component": "Text", "text": "Default" },
               { "id": "btnPrimary", "component": "Button", "variant": "primary", "child": "lblPrimary", "action": { "event": { "name": "p" } } },
               { "id": "lblPrimary", "component": "Text", "text": "Primary" },
               { "id": "btnBorderless", "component": "Button", "variant": "borderless", "child": "lblBorderless", "action": { "event": { "name": "b" } } },
-              { "id": "lblBorderless", "component": "Text", "text": "Borderless" },
-              { "id": "btnDanger", "component": "Button", "variant": "danger", "child": "lblDanger", "action": { "event": { "name": "x" } } },
-              { "id": "lblDanger", "component": "Text", "text": "Danger" }
+              { "id": "lblBorderless", "component": "Text", "text": "Borderless" }
             ]
           }
         }
@@ -217,22 +215,19 @@ public sealed class DualThemeCompatibilityTests
                 Assert.Equal(50d, slider.Value);
                 Assert.NotNull(slider.Foreground);
 
-                // Button variants (default, primary, borderless + local danger extension).
+                // Button variants (default, primary, borderless).
                 List<Button> buttons = GalleryTestHelper.FindAll<Button>(root);
                 Button primaryBtn = Assert.Single(buttons, b => b.Classes.Contains("accent"));
                 Button borderlessBtn = Assert.Single(buttons, b => b.Classes.Contains("borderless"));
-                Button dangerBtn = Assert.Single(buttons, b => b.Classes.Contains("danger"));
                 Button defaultBtn = Assert.Single(
                     buttons,
                     b => !b.Classes.Contains("accent")
                         && !b.Classes.Contains("borderless")
-                        && !b.Classes.Contains("danger")
                         && GalleryTestHelper.FindAll<TextBlock>(b).Any(tb => tb.Text == "Default")
                 );
 
                 Assert.Equal(Color.Parse(tokens.GetHexRgb("color.brand.bg", dark: !lightTheme)), Assert.IsType<SolidColorBrush>(primaryBtn.Background).Color);
                 Assert.Equal(Brushes.Transparent, borderlessBtn.Background);
-                Assert.Equal(Color.Parse(tokens.GetHexRgb("color.danger.bg", dark: !lightTheme)), Assert.IsType<SolidColorBrush>(dangerBtn.Background).Color);
                 Assert.Equal(expectedOuterBg, Assert.IsType<SolidColorBrush>(defaultBtn.Background).Color);
 
                 // Modal (lazy under v1.0): opening renders ModalCard + ModalClose + content; close dismisses.

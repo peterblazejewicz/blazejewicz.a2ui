@@ -191,33 +191,6 @@
       }
     },
     "danger": {
-      "bg": {
-        "$value": "#c50f1f",
-        "$extensions": {
-          "a2ui.modes": {
-            "light": "#c50f1f",
-            "dark": "#c50f1f"
-          }
-        }
-      },
-      "bg-hover": {
-        "$value": "#a4262c",
-        "$extensions": {
-          "a2ui.modes": {
-            "light": "#a4262c",
-            "dark": "#b10e1c"
-          }
-        }
-      },
-      "fg": {
-        "$value": "#ffffff",
-        "$extensions": {
-          "a2ui.modes": {
-            "light": "#ffffff",
-            "dark": "#ffffff"
-          }
-        }
-      },
       "surface": {
         "$value": "#fdf3f4",
         "$extensions": {

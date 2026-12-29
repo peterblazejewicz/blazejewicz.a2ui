@@ -15,7 +15,7 @@ public sealed record DateTimeInputComponent : A2UiComponent
     [JsonPropertyName("value")]
     public DynamicValue? Value { get; init; }
 
-    /// <summary>Whether the date picker is enabled (default true).</summary>
+    /// <summary>Whether the date picker is enabled (default false).</summary>
     [JsonPropertyName("enableDate")]
     public bool? EnableDate { get; init; }
 

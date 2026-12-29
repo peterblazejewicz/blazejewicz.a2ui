@@ -551,6 +551,20 @@ public sealed class PlaywrightRendererTestDriver(
             await this.SettleCircuitAsync().ConfigureAwait(false);
         }
 
+        public async Task FilterChoicesAsync(
+            string componentId,
+            string query,
+            int? templateIndex = 0,
+            CancellationToken cancellationToken = default
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ILocator node = await this.LocateNodeAsync(componentId, templateIndex).ConfigureAwait(false);
+            ILocator filterInput = node.Locator("input.a2ui-choice-picker-filter").First;
+            await filterInput.FillAsync(query).ConfigureAwait(false);
+            await this.SettleCircuitAsync().ConfigureAwait(false);
+        }
+
         public async Task SetSliderAsync(
             string componentId,
             double value,

@@ -556,6 +556,21 @@ public sealed class BlazorBunitTestDriver(Action<A2UiBlazorOptions>? configureBl
             }
         }
 
+        public async Task FilterChoicesAsync(
+            string componentId,
+            string query,
+            int? templateIndex = 0,
+            CancellationToken cancellationToken = default
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            IElement node = this.RequireNodeElement(componentId, templateIndex);
+            IElement filterInput = node.QuerySelector("input.a2ui-choice-picker-filter")
+                ?? throw new InvalidOperationException($"No filter input element found inside ChoicePicker '{componentId}'.");
+
+            await filterInput.InputAsync(new ChangeEventArgs { Value = query }).ConfigureAwait(false);
+        }
+
         public async Task SetSliderAsync(
             string componentId,
             double value,

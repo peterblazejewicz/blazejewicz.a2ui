@@ -408,7 +408,7 @@ public sealed class CspAndAccessibilityAxeE2eTests(
               {
                 "id": "buttonRow",
                 "component": "Row",
-                "children": ["defaultBtn", "primaryBtn", "borderlessBtn", "dangerBtn"]
+                "children": ["defaultBtn", "primaryBtn", "borderlessBtn"]
               },
               {
                 "id": "defaultBtn",
@@ -434,14 +434,6 @@ public sealed class CspAndAccessibilityAxeE2eTests(
                 "action": { "event": { "name": "borderless_action", "context": {} } }
               },
               { "id": "borderlessBtnLabel", "component": "Text", "text": "Borderless" },
-              {
-                "id": "dangerBtn",
-                "component": "Button",
-                "variant": "danger",
-                "child": "dangerBtnLabel",
-                "action": { "event": { "name": "danger_action", "context": {} } }
-              },
-              { "id": "dangerBtnLabel", "component": "Text", "text": "Danger" },
               {
                 "id": "requiredField",
                 "component": "TextField",
@@ -733,15 +725,13 @@ public sealed class CspAndAccessibilityAxeE2eTests(
               { "id": "outerColumn", "component": "Column", "children": ["innerCard", "btnRow", "errorField", "warningField", "infoField"] },
               { "id": "innerCard", "component": "Card", "child": "innerText" },
               { "id": "innerText", "component": "Text", "text": "Nested card content under Composer" },
-              { "id": "btnRow", "component": "Row", "children": ["defaultBtn", "primaryBtn", "borderlessBtn", "dangerBtn"] },
+              { "id": "btnRow", "component": "Row", "children": ["defaultBtn", "primaryBtn", "borderlessBtn"] },
               { "id": "defaultBtn", "component": "Button", "child": "defaultLbl", "action": { "event": { "name": "default_act" } } },
               { "id": "defaultLbl", "component": "Text", "text": "Default" },
               { "id": "primaryBtn", "component": "Button", "variant": "primary", "child": "primaryLbl", "action": { "event": { "name": "primary_act" } } },
               { "id": "primaryLbl", "component": "Text", "text": "Primary" },
               { "id": "borderlessBtn", "component": "Button", "variant": "borderless", "child": "borderlessLbl", "action": { "event": { "name": "borderless_act" } } },
               { "id": "borderlessLbl", "component": "Text", "text": "Borderless" },
-              { "id": "dangerBtn", "component": "Button", "variant": "danger", "child": "dangerLbl", "action": { "event": { "name": "danger_act" } } },
-              { "id": "dangerLbl", "component": "Text", "text": "Danger" },
               {
                 "id": "errorField",
                 "component": "TextField",
@@ -990,7 +980,7 @@ public sealed class CspAndAccessibilityAxeE2eTests(
               { "id": "iconRow", "component": "Row", "children": ["sendIcon", "starIcon"] },
               { "id": "sendIcon", "component": "Icon", "name": "send" },
               { "id": "starIcon", "component": "Icon", "name": "star" },
-              { "id": "btnRow", "component": "Row", "children": ["defaultBtn", "primaryBtn", "borderlessBtn", "dangerBtn"] },
+              { "id": "btnRow", "component": "Row", "children": ["defaultBtn", "primaryBtn", "borderlessBtn"] },
               { "id": "defaultBtn", "component": "Button", "child": "defaultBtnRow", "action": { "event": { "name": "default_act" } } },
               { "id": "defaultBtnRow", "component": "Row", "children": ["defaultBtnIcon", "defaultBtnLbl"] },
               { "id": "defaultBtnIcon", "component": "Icon", "name": "send" },
@@ -1002,11 +992,7 @@ public sealed class CspAndAccessibilityAxeE2eTests(
               { "id": "borderlessBtn", "component": "Button", "variant": "borderless", "child": "borderlessBtnRow", "action": { "event": { "name": "borderless_act" } } },
               { "id": "borderlessBtnRow", "component": "Row", "children": ["borderlessBtnIcon", "borderlessBtnLbl"] },
               { "id": "borderlessBtnIcon", "component": "Icon", "name": "send" },
-              { "id": "borderlessBtnLbl", "component": "Text", "text": "Borderless" },
-              { "id": "dangerBtn", "component": "Button", "variant": "danger", "child": "dangerBtnRow", "action": { "event": { "name": "danger_act" } } },
-              { "id": "dangerBtnRow", "component": "Row", "children": ["dangerBtnIcon", "dangerBtnLbl"] },
-              { "id": "dangerBtnIcon", "component": "Icon", "name": "star" },
-              { "id": "dangerBtnLbl", "component": "Text", "text": "Danger" }
+              { "id": "borderlessBtnLbl", "component": "Text", "text": "Borderless" }
             ]
             """;
 
@@ -1043,7 +1029,6 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             string fgDefault = tokens.GetCssRgb("color.fg.default", dark: true, composer: isComposer);
             string brandFg = tokens.GetCssRgb("color.brand.fg", dark: true, composer: isComposer);
             string brandText = tokens.GetCssRgb("color.brand.text", dark: true, composer: isComposer);
-            string dangerFg = tokens.GetCssRgb("color.danger.fg", dark: true, composer: isComposer);
 
             (string Id, string ExpectedColor)[] expectedIcons =
             [
@@ -1052,7 +1037,6 @@ public sealed class CspAndAccessibilityAxeE2eTests(
                 ("defaultBtnIcon", fgDefault),
                 ("primaryBtnIcon", brandFg),
                 ("borderlessBtnIcon", brandText),
-                ("dangerBtnIcon", dangerFg),
             ];
 
             string[][] actualIcons = await scope.Page.EvaluateAsync<string[][]>(

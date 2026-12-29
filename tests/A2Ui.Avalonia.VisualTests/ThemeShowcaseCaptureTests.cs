@@ -24,7 +24,7 @@ public sealed class ThemeShowcaseCollection
 }
 
 /// <summary>
-/// Renders all 32 Avalonia Theme Showcase Matrix scenarios with real Skia rasterization.
+/// Renders all 80 Avalonia Theme Showcase Matrix scenarios with real Skia rasterization.
 /// Always verifies non-null, non-blank frames; writes PNG files only when
 /// <c>A2UI_VISUAL_CAPTURE_DIR</c> is set (optionally filtered by <c>A2UI_VISUAL_FILTER</c>).
 /// </summary>

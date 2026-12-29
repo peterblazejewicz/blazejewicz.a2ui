@@ -28,9 +28,6 @@
     --a2ui-color-brand-fg: #ffffff;
     --a2ui-color-brand-text: #3f51b5;
     --a2ui-color-brand-text-hover: #35459a;
-    --a2ui-color-danger-bg: #d32f2f;
-    --a2ui-color-danger-bg-hover: #b71c1c;
-    --a2ui-color-danger-fg: #ffffff;
     --a2ui-color-danger-border: #d32f2f;
     --a2ui-color-shadow-card: transparent;
     --a2ui-space-m: 16px;
@@ -80,9 +77,6 @@
       --a2ui-color-brand-fg: #ffffff;
       --a2ui-color-brand-text: #a9b8ff;
       --a2ui-color-brand-text-hover: #c5d0ff;
-      --a2ui-color-danger-bg: #f28b82;
-      --a2ui-color-danger-bg-hover: #f6a59e;
-      --a2ui-color-danger-fg: #450a0a;
       --a2ui-color-danger-border: #f28b82;
       --a2ui-color-shadow-card: transparent;
     }
@@ -113,9 +107,6 @@
     --a2ui-color-brand-fg: #ffffff;
     --a2ui-color-brand-text: #a9b8ff;
     --a2ui-color-brand-text-hover: #c5d0ff;
-    --a2ui-color-danger-bg: #f28b82;
-    --a2ui-color-danger-bg-hover: #f6a59e;
-    --a2ui-color-danger-fg: #450a0a;
     --a2ui-color-danger-border: #f28b82;
     --a2ui-color-shadow-card: transparent;
   }

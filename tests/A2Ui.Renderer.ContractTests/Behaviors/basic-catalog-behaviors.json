@@ -1,0 +1,223 @@
+{
+  "$schema": "basic-catalog-behaviors-v1",
+  "scenarios": [
+    {
+      "scenarioId": "text-body-visible",
+      "component": "Text",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-text", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-text", "components": [
+          { "id": "root", "component": "Text", "text": "Hello parity world", "variant": "body" }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "textVisible", "text": "Hello parity world" }
+      ]
+    },
+    {
+      "scenarioId": "button-emits-action",
+      "component": "Button",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-btn", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-btn", "components": [
+          { "id": "root", "component": "Button", "variant": "primary", "child": "lbl", "action": { "event": { "name": "confirm_parity" } } },
+          { "id": "lbl", "component": "Text", "text": "Confirm" }
+        ] } }
+      ],
+      "steps": [
+        { "action": "click", "componentId": "root", "role": "button", "label": "Confirm" }
+      ],
+      "expectations": [
+        { "kind": "actionEmitted", "name": "confirm_parity" }
+      ]
+    },
+    {
+      "scenarioId": "textfield-updates-model-and-action",
+      "component": "TextField",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-tf", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-tf", "path": "/", "value": { "name": "" } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-tf", "components": [
+          { "id": "root", "component": "Column", "children": ["tf", "btn"] },
+          { "id": "tf", "component": "TextField", "label": "Full name", "value": { "@path": "/name" } },
+          { "id": "btn", "component": "Button", "child": "btnLbl", "action": { "event": { "name": "submit_name", "context": { "name": { "@path": "/name" } } } } },
+          { "id": "btnLbl", "component": "Text", "text": "Submit" }
+        ] } }
+      ],
+      "steps": [
+        { "action": "setText", "componentId": "tf", "role": "textbox", "label": "Full name", "value": "Ada Lovelace" },
+        { "action": "click", "componentId": "btn", "role": "button", "label": "Submit" }
+      ],
+      "expectations": [
+        { "kind": "valueEquals", "path": "/name", "expected": "Ada Lovelace" },
+        { "kind": "actionEmitted", "name": "submit_name" }
+      ]
+    },
+    {
+      "scenarioId": "checkbox-toggles-value",
+      "component": "CheckBox",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cb", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cb", "path": "/", "value": { "accepted": false } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cb", "components": [
+          { "id": "root", "component": "CheckBox", "label": "Accept terms", "value": { "@path": "/accepted" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "setChecked", "componentId": "root", "role": "checkbox", "label": "Accept terms", "checked": true }
+      ],
+      "expectations": [
+        { "kind": "valueEquals", "path": "/accepted", "expected": true }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-chips-multi-select",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp", "path": "/", "value": { "tags": ["a"] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Topics", "variant": "multipleSelection", "displayStyle": "chips", "options": [
+            { "label": "Alpha", "value": "a" },
+            { "label": "Beta", "value": "b" }
+          ], "value": { "@path": "/tags" } }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "textVisible", "text": "Alpha" },
+        { "kind": "textVisible", "text": "Beta" }
+      ]
+    },
+    {
+      "scenarioId": "datetime-date-only-writeback",
+      "component": "DateTimeInput",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-dt", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-dt", "path": "/", "value": { "when": "2026-06-01" } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-dt", "components": [
+          { "id": "root", "component": "DateTimeInput", "label": "Event date", "enableDate": true, "enableTime": false, "value": { "@path": "/when" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "setDateTime", "componentId": "root", "label": "Event date", "value": "2026-07-15" }
+      ],
+      "expectations": [
+        { "kind": "valueEquals", "path": "/when", "expected": "2026-07-15" }
+      ]
+    },
+    {
+      "scenarioId": "slider-updates-value",
+      "component": "Slider",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-sl", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-sl", "path": "/", "value": { "level": 25 } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-sl", "components": [
+          { "id": "root", "component": "Slider", "label": "Volume", "min": 0, "max": 100, "value": { "@path": "/level" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "setSlider", "componentId": "root", "role": "slider", "label": "Volume", "numberValue": 75 }
+      ],
+      "expectations": [
+        { "kind": "valueEquals", "path": "/level", "expected": 75 }
+      ]
+    },
+    {
+      "scenarioId": "tabs-switches-active-panel",
+      "component": "Tabs",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-tabs", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-tabs", "components": [
+          { "id": "root", "component": "Tabs", "tabs": [
+            { "title": "First", "child": "p1" },
+            { "title": "Second", "child": "p2" }
+          ] },
+          { "id": "p1", "component": "Text", "text": "Panel one content" },
+          { "id": "p2", "component": "Text", "text": "Panel two content" }
+        ] } }
+      ],
+      "steps": [
+        { "action": "selectTab", "componentId": "root", "tabIndex": 1, "label": "Second" }
+      ],
+      "expectations": [
+        { "kind": "textVisible", "text": "Panel two content" }
+      ]
+    },
+    {
+      "scenarioId": "modal-opens-and-closes",
+      "component": "Modal",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-modal", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-modal", "components": [
+          { "id": "root", "component": "Modal", "trigger": "openBtn", "content": "dialogBody" },
+          { "id": "openBtn", "component": "Button", "child": "openLbl", "action": { "event": { "name": "open" } } },
+          { "id": "openLbl", "component": "Text", "text": "Open dialog" },
+          { "id": "dialogBody", "component": "Text", "text": "Dialog details" }
+        ] } }
+      ],
+      "steps": [
+        { "action": "click", "componentId": "openBtn", "role": "button", "label": "Open dialog" }
+      ],
+      "expectations": [
+        { "kind": "modalOpen", "componentId": "root", "expected": true },
+        { "kind": "textVisible", "text": "Dialog details" }
+      ]
+    },
+    {
+      "scenarioId": "layout-and-display-all-remaining",
+      "component": "Column",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-layout", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-layout", "components": [
+          { "id": "root", "component": "Card", "child": "col" },
+          { "id": "col", "component": "Column", "children": ["row", "div", "list", "vid", "aud"] },
+          { "id": "row", "component": "Row", "children": ["ic", "img", "rowTxt"] },
+          { "id": "ic", "component": "Icon", "name": "star" },
+          { "id": "img", "component": "Image", "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "description": "Pixel" },
+          { "id": "rowTxt", "component": "Text", "text": "Inside row" },
+          { "id": "div", "component": "Divider" },
+          { "id": "list", "component": "List", "children": ["li1"] },
+          { "id": "li1", "component": "Text", "text": "List row" },
+          { "id": "vid", "component": "Video", "url": "https://example.com/clip.mp4" },
+          { "id": "aud", "component": "AudioPlayer", "url": "https://example.com/sound.mp3", "description": "Audio description text" }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "textVisible", "text": "Inside row" },
+        { "kind": "textVisible", "text": "List row" },
+        { "kind": "textAbsent", "text": "iVBORw0KGgo" }
+      ]
+    },
+    {
+      "scenarioId": "textfield-checks-validation-visible",
+      "component": "TextField",
+      "upstreamCompatible": false,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-check", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-check", "path": "/", "value": { "code": "" } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-check", "components": [
+          { "id": "root", "component": "TextField", "label": "Code", "value": { "@path": "/code" }, "@checks": [
+            { "condition": { "@call": "required", "args": { "value": { "@path": "/code" } } }, "message": "Code is required." }
+          ] }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "validationVisible", "componentId": "root", "text": "Code is required." }
+      ]
+    }
+  ]
+}

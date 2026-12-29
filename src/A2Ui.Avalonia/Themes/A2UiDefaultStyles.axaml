@@ -129,7 +129,7 @@
     <Setter Property="MinHeight" Value="{DynamicResource A2UiControlMinHeight}" />
   </Style>
 
-  <!-- Button variants (Basic Catalog + local danger extension) -->
+  <!-- Button variants (Basic Catalog) -->
   <Style Selector="Button">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSurfaceBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
@@ -161,15 +161,6 @@
   <Style Selector="Button.borderless:pointerover /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandTextHoverBrush}" />
-  </Style>
-
-  <Style Selector="Button.danger">
-    <Setter Property="Background" Value="{DynamicResource A2UiColorDangerBgBrush}" />
-    <Setter Property="Foreground" Value="{DynamicResource A2UiColorDangerFgBrush}" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-  <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource A2UiColorDangerBgHoverBrush}" />
   </Style>
 
   <!-- Modal close button (×) — placed after Button variants so declaration order preserves its overrides -->

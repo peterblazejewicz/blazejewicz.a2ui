@@ -155,7 +155,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         Assert.Contains("--a2ui-color-bg-canvas", css, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface-nested", css, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-brand-bg", css, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-danger-bg", css, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-danger-border", css, StringComparison.Ordinal);
         Assert.DoesNotContain("--a2ui-color-background", css, StringComparison.Ordinal);
         Assert.DoesNotContain("--a2ui-color-primary", css, StringComparison.Ordinal);
         Assert.DoesNotContain("--a2ui-color-error", css, StringComparison.Ordinal);
@@ -176,7 +176,7 @@ public sealed class V04WasmReadinessTests : BunitContext
         Assert.Contains("--a2ui-color-bg-canvas: #f5f5f5;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface-nested: #f0f0f0;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-brand-bg: #0f6cbd;", tokensCss, StringComparison.Ordinal);
-        Assert.Contains("--a2ui-color-danger-bg: #c50f1f;", tokensCss, StringComparison.Ordinal);
+        Assert.Contains("--a2ui-color-danger-border: #c50f1f;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-canvas: #1f1f1f;", tokensCss, StringComparison.Ordinal);
         Assert.Contains("--a2ui-color-bg-surface-nested: #333333;", tokensCss, StringComparison.Ordinal);
         Assert.DoesNotContain("fonts.googleapis.com", tokensCss, StringComparison.OrdinalIgnoreCase);

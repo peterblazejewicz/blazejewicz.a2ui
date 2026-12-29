@@ -309,6 +309,45 @@ public sealed class AvaloniaHeadlessTestDriver(Action<A2UiAvaloniaOptions>? conf
             });
         }
 
+        public Task FilterChoicesAsync(
+            string componentId,
+            string query,
+            int? templateIndex = 0,
+            CancellationToken cancellationToken = default
+        )
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return RunOnUiThreadAsync(() =>
+            {
+                Control control = this.RequireControl(componentId, templateIndex);
+                TextBox? filterBox = FindFirstDescendant<TextBox>(control, static tb => tb.Classes.Contains("choice-filter"));
+                if (filterBox is not null)
+                {
+                    filterBox.Text = query;
+                    Dispatcher.UIThread.RunJobs();
+                    return;
+                }
+
+                if (control is AutoCompleteBox autoComplete)
+                {
+                    autoComplete.Text = query;
+                    Dispatcher.UIThread.RunJobs();
+                    return;
+                }
+
+                AutoCompleteBox? nestedAutoComplete = FindFirstDescendant<AutoCompleteBox>(control);
+                if (nestedAutoComplete is not null)
+                {
+                    nestedAutoComplete.Text = query;
+                    Dispatcher.UIThread.RunJobs();
+                    return;
+                }
+
+                throw new InvalidOperationException($"No filter input found inside ChoicePicker '{componentId}'.");
+            });
+        }
+
         public Task SelectChoicesAsync(
             string componentId,
             IReadOnlyList<string> values,

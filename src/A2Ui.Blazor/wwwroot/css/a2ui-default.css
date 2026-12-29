@@ -785,7 +785,7 @@
   }
 
   /* ----------------------------------------------------------------------
-   * Button (Basic Catalog variants + local danger extension)
+   * Button (Basic Catalog variants)
    * ---------------------------------------------------------------------- */
   .a2ui-button {
     display: inline-flex;
@@ -823,17 +823,6 @@
 
   .a2ui-button[data-variant="primary"]:hover:not(:disabled) {
     background-color: var(--a2ui-color-brand-bg-hover);
-  }
-
-  .a2ui-button[data-variant="danger"] {
-    border: none;
-    background-color: var(--a2ui-color-danger-bg);
-    --_a2ui-text-color: var(--a2ui-color-danger-fg);
-    color: var(--_a2ui-text-color);
-  }
-
-  .a2ui-button[data-variant="danger"]:hover:not(:disabled) {
-    background-color: var(--a2ui-color-danger-bg-hover);
   }
 
   .a2ui-button[data-variant="borderless"] {

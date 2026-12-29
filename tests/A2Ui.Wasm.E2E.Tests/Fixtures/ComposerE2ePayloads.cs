@@ -55,7 +55,7 @@ internal static class ComposerE2ePayloads
               {"id":"tf1","component":"TextField","label":"Text","value":{"@path":"/text"}},
               {"id":"cb1","component":"CheckBox","label":"Agree","value":{"@path":"/checked"}},
               {"id":"cp1","component":"ChoicePicker","label":"Pick","options":[{"label":"A","value":"a"}],"value":{"@path":"/choice"}},
-              {"id":"dt1","component":"DateTimeInput","label":"Date","value":{"@path":"/date"}},
+              {"id":"dt1","component":"DateTimeInput","label":"Date","enableDate":true,"value":{"@path":"/date"}},
               {"id":"sl1","component":"Slider","label":"Volume","min":0,"max":100,"value":{"@path":"/slider"}},
               {"id":"btn1","component":"Button","child":"btn1Label","action":{"event":{"name":"submit"}}},
               {"id":"btn1Label","component":"Text","text":"Submit"}

@@ -46,6 +46,9 @@ public sealed class BlazorContractTests
     public static TheoryData<RendererContractCase> CustomCatalogCases =>
         ToTheoryData(CustomCatalogContractSuite.All);
 
+    public static TheoryData<RendererContractCase> BehavioralParityCases =>
+        ToTheoryData(BasicCatalogBehavioralParityContractSuite.All);
+
     [Theory]
     [MemberData(nameof(BasicControlsCases))]
     public Task BasicControls_SatisfiesContract(RendererContractCase testCase)
@@ -100,6 +103,14 @@ public sealed class BlazorContractTests
     {
         ArgumentNullException.ThrowIfNull(testCase);
         return testCase.Run(s_customCatalogDriver, TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [MemberData(nameof(BehavioralParityCases))]
+    public Task BasicCatalogBehavioralParity_SatisfiesContract(RendererContractCase testCase)
+    {
+        ArgumentNullException.ThrowIfNull(testCase);
+        return testCase.Run(s_driver, TestContext.Current.CancellationToken);
     }
 
     [Fact]

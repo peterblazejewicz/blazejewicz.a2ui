@@ -132,10 +132,6 @@ public sealed class ButtonCatalogEntry : ICatalogEntry
         {
             btn.Classes.Add("accent");
         }
-        else if (variant is "danger")
-        {
-            btn.Classes.Add("danger");
-        }
         else if (variant is "borderless")
         {
             btn.Classes.Add("borderless");
