@@ -810,10 +810,7 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
             CheckHelper.UpdateChecks(wrapper, component, context, body);
         }
 
-        if (!string.IsNullOrEmpty(label))
-        {
-            AutomationProperties.SetName(existing, label);
-        }
+        AutomationProperties.SetName(existing, string.IsNullOrEmpty(label) ? null : label);
 
         return true;
     }
@@ -1440,10 +1437,7 @@ public sealed class SliderCatalogEntry : ICatalogEntry
                 UpdateHeaderLabel(header, label);
             }
 
-            if (!string.IsNullOrEmpty(label))
-            {
-                AutomationProperties.SetName(wrapper, label);
-            }
+            AutomationProperties.SetName(wrapper, string.IsNullOrEmpty(label) ? null : label);
 
             CheckHelper.UpdateChecks(wrapper, component, context, s);
         }

@@ -208,14 +208,14 @@ internal static class AvaloniaMarkdownHelper
         container.Tag = tags.Count > 0 ? string.Join(' ', tags) : null;
     }
 
-    private static FontFamily ResolveMonospaceFont(Control anchor, FontFamily? configured)
+    private static FontFamily ResolveMonospaceFont(TextBlock tb, FontFamily? configured)
     {
         if (configured is not null)
         {
             return configured;
         }
 
-        if (anchor.TryFindResource("A2UiFontFamilyMono", out object? resource) && resource is FontFamily font)
+        if (tb.TryFindResource("A2UiFontFamilyMono", out object? resource) && resource is FontFamily font)
         {
             return font;
         }

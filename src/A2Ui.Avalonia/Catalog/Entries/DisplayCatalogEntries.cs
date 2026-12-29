@@ -145,16 +145,12 @@ public sealed class VideoCatalogEntry(
     private readonly MediaUrlPolicy _policy = options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default;
     private readonly ILogger<VideoCatalogEntry> _logger = logger ?? NullLogger<VideoCatalogEntry>.Instance;
     private readonly A2UiAvaloniaOptions? _options = options;
-    private readonly IA2UiImageLoader? _explicitImageLoader = imageLoader;
-    private IA2UiImageLoader? _lazyImageLoader;
-
-    private IA2UiImageLoader GetImageLoader() =>
-        this._explicitImageLoader
-        ?? (this._lazyImageLoader ??= new HttpA2UiImageLoader(
-            mediaUrlPolicy: this._policy,
-            logger: this._logger,
-            baseUri: this._options?.ImageBaseUri
-        ));
+    private readonly IA2UiImageLoader _imageLoader = imageLoader
+        ?? new HttpA2UiImageLoader(
+            mediaUrlPolicy: options?.GetEffectiveMediaUrlPolicy() ?? MediaUrlPolicy.Default,
+            logger: logger ?? NullLogger<VideoCatalogEntry>.Instance,
+            baseUri: options?.ImageBaseUri
+        );
 
     /// <inheritdoc />
     public string ComponentType => "Video";
@@ -274,7 +270,7 @@ public sealed class VideoCatalogEntry(
                 ? this._options.MaxImageBytes
                 : A2UiAvaloniaOptions.DefaultMaxImageBytes;
 
-            Bitmap? bitmap = await this.GetImageLoader().LoadAsync(safeUri, maxBytes, ct).ConfigureAwait(false);
+            Bitmap? bitmap = await this._imageLoader.LoadAsync(safeUri, maxBytes, ct).ConfigureAwait(false);
             if (bitmap is null)
             {
                 return;
