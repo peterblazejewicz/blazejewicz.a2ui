@@ -241,6 +241,12 @@ public sealed class BlazorControlCompositionTests : BunitContext
         await cut.Find("input[type='range']").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "0.45" });
         Assert.Equal("0.45", cut.Find("output.a2ui-slider-value").TextContent.Trim());
 
+        await cut.Find("input[type='range']").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "10.000000000000002" });
+        Assert.Equal("10", cut.Find("output.a2ui-slider-value").TextContent.Trim());
+
+        await cut.Find("input[type='range']").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "-0.001" });
+        Assert.Equal("0", cut.Find("output.a2ui-slider-value").TextContent.Trim());
+
         await cut.Find("input[type='range']").InputAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = "65" });
         Assert.Equal("65", cut.Find("output.a2ui-slider-value").TextContent.Trim());
     }

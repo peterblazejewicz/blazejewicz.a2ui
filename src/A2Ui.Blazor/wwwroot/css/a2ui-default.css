@@ -688,12 +688,6 @@
     cursor: pointer;
   }
 
-  .a2ui-slider:focus-visible {
-    outline: var(--a2ui-stroke-width-focus) solid var(--a2ui-color-stroke-focus);
-    outline-offset: var(--a2ui-focus-offset);
-    border-radius: var(--a2ui-radius-control);
-  }
-
   .a2ui-slider::-webkit-slider-runnable-track {
     background: var(--a2ui-color-stroke-default);
     height: 4px;

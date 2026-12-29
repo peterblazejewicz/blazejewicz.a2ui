@@ -273,6 +273,8 @@ public sealed class NewCatalogEntryTests
     [AvaloniaTheory]
     [InlineData(0.485840707964602, "0.49")]
     [InlineData(0.45, "0.45")]
+    [InlineData(1e-12, "0")]
+    [InlineData(-0.001, "0")]
     [InlineData(65d, "65")]
     [InlineData(1234.567, "1234.567")]
     public void SliderCatalogEntry_ValueReadout_FormatsFractionalValuesCleanly(double value, string expected)
@@ -284,7 +286,7 @@ public sealed class NewCatalogEntryTests
             Id = "s_fmt",
             Label = DynamicValue.FromString("Progress"),
             Value = DynamicValue.FromNumber(value),
-            Min = DynamicValue.FromNumber(0),
+            Min = DynamicValue.FromNumber(-10),
             Max = DynamicValue.FromNumber(2000),
         };
 

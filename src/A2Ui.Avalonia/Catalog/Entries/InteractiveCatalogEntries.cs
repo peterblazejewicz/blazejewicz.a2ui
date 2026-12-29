@@ -207,7 +207,6 @@ public sealed class ModalCatalogEntry : ICatalogEntry
             {
                 Content = "×",
                 HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
                 Margin = new Thickness(0, -8, -8, 0),
             };
             closeBtn.Classes.Add("ModalClose");

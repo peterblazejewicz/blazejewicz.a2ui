@@ -132,13 +132,20 @@
         this._failingCheck = CheckEvaluator.FirstFailingCheck(this.Context.Component, this.Context.EvaluationSession);
     }
 
-    private static string FormatDisplayValue(string raw) =>
-        double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
-        && double.IsFinite(parsed)
-        && Math.Abs(parsed) < 1000
-        && Math.Abs(parsed % 1) > 1e-9
-            ? Math.Round(parsed, 2, MidpointRounding.AwayFromZero).ToString("0.##", CultureInfo.InvariantCulture)
-            : raw;
+    private static string FormatDisplayValue(string raw)
+    {
+        if (
+            double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed)
+            && double.IsFinite(parsed)
+            && Math.Abs(parsed) < 1000
+        )
+        {
+            double rounded = Math.Round(parsed, 2, MidpointRounding.AwayFromZero);
+            return (rounded == 0 ? 0 : rounded).ToString("0.##", CultureInfo.InvariantCulture);
+        }
+
+        return raw;
+    }
 
     private void OnInput(ChangeEventArgs e)
     {
