@@ -834,7 +834,7 @@ public sealed class DefaultStylesTests
         var surfaceStack = new StackPanel { Classes = { "A2UiSurfaceStack" } };
         var listHorizontal = new StackPanel { Classes = { "A2UiListHorizontal" } };
         var modalContent = new StackPanel { Classes = { "ModalContent" } };
-        var dateTimeComposite = new StackPanel { Classes = { "DateTimeComposite" } };
+        var dateTimeComposite = new Grid { Classes = { "DateTimeComposite" } };
         var combo = new ComboBox();
         var autoComplete = new AutoCompleteBox();
         var datePicker = new CalendarDatePicker();
@@ -865,7 +865,7 @@ public sealed class DefaultStylesTests
             Assert.Equal(expectedSpaceM, surfaceStack.Spacing);
             Assert.Equal(expectedSpaceM, listHorizontal.Spacing);
             Assert.Equal(expectedSpaceS, modalContent.Spacing);
-            Assert.Equal(expectedSpaceS, dateTimeComposite.Spacing);
+            Assert.Equal(expectedSpaceS, dateTimeComposite.ColumnSpacing);
             Assert.Equal(expectedMinHeight, combo.MinHeight);
             Assert.Equal(expectedMinHeight, autoComplete.MinHeight);
             Assert.Equal(expectedMinHeight, datePicker.MinHeight);

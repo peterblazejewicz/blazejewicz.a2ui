@@ -156,7 +156,10 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         var control = renderer.Render(surface);
         var panel = Assert.IsType<Panel>(control);
-        var btn = Assert.IsType<Button>(panel.Children[0]);
+        var btnWrapper = Assert.IsType<StackPanel>(panel.Children[0]);
+        var btn = Assert.IsType<Button>(btnWrapper.Children[0]);
+        var callout = Assert.IsType<Border>(btnWrapper.Children[1]);
+        Assert.Equal("Trigger is blocked", Assert.IsType<TextBlock>(callout.Child).Text);
         var popup = Assert.IsType<Popup>(panel.Children[1]);
 
         Assert.False(btn.IsEnabled);
@@ -510,12 +513,13 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         var control = renderer.Render(surface);
         var wrapper = Assert.IsType<StackPanel>(control);
-        var combo = Assert.IsType<ComboBox>(wrapper.Children[0]);
+        var optionsStack = Assert.IsType<StackPanel>(wrapper.Children[0]);
 
-        Assert.Equal(2, combo.Items.Count);
+        Assert.Equal(2, optionsStack.Children.Count);
+        Assert.All(optionsStack.Children, child => Assert.IsType<RadioButton>(child));
         Assert.Equal(2, wrapper.Children.Count);
 
-        // Update options to C, D, E and clear checks
+        // Update options to G, D, E and clear checks
         UpdateComponents(manager, surface, [
             new ChoicePickerComponent
             {
@@ -531,7 +535,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
 
         var updated = renderer.Render(surface);
         Assert.Same(wrapper, updated);
-        Assert.Equal(3, combo.Items.Count);
+        Assert.Equal(3, optionsStack.Children.Count);
+        Assert.All(optionsStack.Children, child => Assert.IsType<RadioButton>(child));
         Assert.Single(wrapper.Children); // validation error removed
     }
 
@@ -813,7 +818,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var sep = Assert.IsType<Separator>(col.Children[0]);
         Assert.Equal(1, sep.Width); // vertical divider has fixed width
 
-        var slider = Assert.IsType<Slider>(col.Children[1]);
+        var sliderWrapper = Assert.IsType<StackPanel>(col.Children[1]);
+        var slider = Assert.IsType<Slider>(sliderWrapper.Children[1]);
         Assert.Equal(25, slider.Value);
 
         var datePicker = Assert.IsType<CalendarDatePicker>(col.Children[2]);

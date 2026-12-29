@@ -43,9 +43,12 @@ public sealed class CheckValidationTests
         Assert.NotNull(loginBtn);
         Assert.False(loginBtn.IsEnabled);
 
-        // Tooltip should show the failure message
+        // Visible below-button callout and tooltip should show the failure message
         string? tip = ToolTip.GetTip(loginBtn) as string;
         Assert.Equal("Please fix errors before signing in", tip);
+        var wrapper = Assert.IsType<StackPanel>(loginBtn.Parent);
+        var callout = Assert.IsType<Border>(wrapper.Children[1]);
+        Assert.Equal("Please fix errors before signing in", Assert.IsType<TextBlock>(callout.Child).Text);
     }
 
     [AvaloniaFact]

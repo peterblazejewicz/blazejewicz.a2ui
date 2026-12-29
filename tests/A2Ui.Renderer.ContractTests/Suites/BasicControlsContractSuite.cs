@@ -358,6 +358,10 @@ public static class BasicControlsContractSuite
         RenderedNodeSnapshot? updated = await handle.FindNodeAsync("shortField", cancellationToken: ct).ConfigureAwait(false);
         Assert.NotNull(updated);
         Assert.Equal("Updated Name", updated.Value);
+        Assert.Equal("Name", updated.Accessibility.Label);
+        IReadOnlyList<string> visibleAfterType = await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false);
+        Assert.Contains(visibleAfterType, static t => t.Contains("Name", StringComparison.Ordinal));
+        Assert.DoesNotContain(visibleAfterType, static t => t.Contains("Enter name", StringComparison.Ordinal));
     }
 
     private static async Task CheckBoxWriteBackAsync(IA2UiRendererTestDriver driver, CancellationToken ct)
@@ -424,6 +428,12 @@ public static class BasicControlsContractSuite
         JsonElement? val = handle.Surface.DataModel.ResolveJsonElement(DynamicValue.FromPath("/audio/volume"));
         Assert.NotNull(val);
         Assert.Equal(70, val.Value.GetDouble(), precision: 2);
+        Assert.Contains(await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false), static t => t.Contains("70", StringComparison.Ordinal));
+
+        string serverUpdate = "{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"" + surfaceId + "\",\"path\":\"/audio/volume\",\"value\":45}}";
+        await handle.ProcessMessagesAsync([serverUpdate], ct).ConfigureAwait(false);
+        await handle.RefreshAsync(ct).ConfigureAwait(false);
+        Assert.Contains(await handle.GetVisibleTextsAsync(ct).ConfigureAwait(false), static t => t.Contains("45", StringComparison.Ordinal));
     }
 
     private static async Task ChoicePickerWriteBackAsync(IA2UiRendererTestDriver driver, CancellationToken ct)
@@ -528,6 +538,22 @@ public static class BasicControlsContractSuite
         string? stored = handle.Surface.DataModel.Resolve(DynamicValue.FromPath("/booking/date"));
         Assert.NotNull(stored);
         Assert.StartsWith("2026-06-15", stored, StringComparison.Ordinal);
+
+        string emptySurfaceId = NewSurfaceId("datetime-empty");
+        string emptyPayload = CreateSurfaceEnvelope(
+            emptySurfaceId,
+            """
+            [
+              { "id": "emptyDt", "component": "DateTimeInput", "label": "Unconfigured Date" }
+            ]
+            """
+        );
+        IRenderedSurfaceHandle emptyHandle = await driver.MountAsync([emptyPayload], cancellationToken: ct).ConfigureAwait(false);
+        await using var _empty = emptyHandle.ConfigureAwait(false);
+        Assert.Contains(await emptyHandle.GetVisibleTextsAsync(ct).ConfigureAwait(false), static t => t.Contains("Unconfigured Date", StringComparison.Ordinal));
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => emptyHandle.SetDateTimeAsync("emptyDt", "2026-06-15", cancellationToken: ct)
+        ).ConfigureAwait(false);
     }
 
     private static async Task TabsSelectionAsync(IA2UiRendererTestDriver driver, CancellationToken ct)

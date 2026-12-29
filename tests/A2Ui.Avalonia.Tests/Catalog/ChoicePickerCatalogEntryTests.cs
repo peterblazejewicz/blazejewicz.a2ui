@@ -20,14 +20,30 @@ public sealed class ChoicePickerCatalogEntryTests
         return (dm, new MockRenderContext(dm));
     }
 
-    [AvaloniaFact]
-    public void Create_MutuallyExclusive_CreatesComboBox()
+    [AvaloniaTheory]
+    [InlineData("mutuallyExclusive", "checkbox", false)]
+    [InlineData("mutuallyExclusive", "checkbox", true)]
+    [InlineData("multipleSelection", "checkbox", false)]
+    [InlineData("multipleSelection", "checkbox", true)]
+    [InlineData("mutuallyExclusive", "chips", false)]
+    [InlineData("mutuallyExclusive", "chips", true)]
+    [InlineData("multipleSelection", "chips", false)]
+    [InlineData("multipleSelection", "chips", true)]
+    public void Create_OrthogonalEightModeMatrix_RendersExpectedControlsWithoutComboAutoCompleteOrListBox(
+        string variant,
+        string displayStyle,
+        bool filterable
+    )
     {
         var (dm, ctx) = Setup();
         var entry = new ChoicePickerCatalogEntry();
         var component = new ChoicePickerComponent
         {
-            Id = "cp1",
+            Id = $"cp_{variant}_{displayStyle}_{filterable}",
+            Label = DynamicValue.FromString("Color"),
+            Variant = variant,
+            DisplayStyle = displayStyle,
+            Filterable = filterable,
             Options =
             [
                 new ChoiceOption { Label = DynamicValue.FromString("Red"), Value = "red" },
@@ -35,17 +51,59 @@ public sealed class ChoicePickerCatalogEntryTests
             ],
         };
 
-        var control = entry.Create(component, dm, ctx);
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(component, dm, ctx));
+        var label = Assert.IsType<TextBlock>(wrapper.Children[0]);
+        Assert.Equal("Color", label.Text);
+        Assert.Contains("FieldLabel", label.Classes);
 
-        Assert.IsType<ComboBox>(control);
-        var combo = (ComboBox)control;
-        Assert.Equal(2, combo.Items.Count);
+        Control body = wrapper.Children[1];
+        Panel optionsHost;
+        if (filterable)
+        {
+            var bodyStack = Assert.IsType<StackPanel>(body);
+            Assert.Contains("ChoicePickerBody", bodyStack.Classes);
+            var filterBox = Assert.IsType<TextBox>(bodyStack.Children[0]);
+            Assert.Contains("choice-filter", filterBox.Classes);
+            Assert.Equal("Filter options...", filterBox.PlaceholderText);
+            optionsHost = Assert.IsAssignableFrom<Panel>(bodyStack.Children[1]);
+        }
+        else
+        {
+            optionsHost = Assert.IsAssignableFrom<Panel>(body);
+        }
+
+        if (displayStyle == "chips")
+        {
+            var wrap = Assert.IsType<WrapPanel>(optionsHost);
+            Assert.Equal(Orientation.Horizontal, wrap.Orientation);
+            Assert.Equal(2, wrap.Children.Count);
+            Assert.All(wrap.Children, child =>
+            {
+                var chip = Assert.IsType<ToggleButton>(child);
+                Assert.Contains("chip", chip.Classes);
+            });
+        }
+        else if (variant == "multipleSelection")
+        {
+            var stack = Assert.IsType<StackPanel>(optionsHost);
+            Assert.Equal(2, stack.Children.Count);
+            Assert.All(stack.Children, child => Assert.IsType<CheckBox>(child));
+        }
+        else
+        {
+            var stack = Assert.IsType<StackPanel>(optionsHost);
+            Assert.Equal(2, stack.Children.Count);
+            RadioButton[] radios = [.. stack.Children.Cast<RadioButton>()];
+            Assert.NotNull(radios[0].GroupName);
+            Assert.Equal(radios[0].GroupName, radios[1].GroupName);
+        }
     }
 
     [AvaloniaFact]
-    public void Create_MutuallyExclusive_PreSelectsCurrentValue()
+    public void Create_MutuallyExclusive_PreSelectsCurrentValueAndWritesBack()
     {
-        var (dm, ctx) = Setup();
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
         var entry = new ChoicePickerCatalogEntry();
         var component = new ChoicePickerComponent
         {
@@ -56,69 +114,99 @@ public sealed class ChoicePickerCatalogEntryTests
                 new ChoiceOption { Label = DynamicValue.FromString("Blue"), Value = "blue" },
                 new ChoiceOption { Label = DynamicValue.FromString("Green"), Value = "green" },
             ],
-            Value = DynamicValue.FromString("blue"),
+            Value = DynamicValue.FromPath("/color"),
         };
+        dm.Apply("/color", JsonSerializer.SerializeToElement(new[] { "blue" }));
 
-        var control = entry.Create(component, dm, ctx);
+        var stack = Assert.IsType<StackPanel>(entry.Create(component, dm, ctx));
+        RadioButton[] radios = [.. stack.Children.Cast<RadioButton>()];
+        Assert.False(radios[0].IsChecked);
+        Assert.True(radios[1].IsChecked);
+        Assert.False(radios[2].IsChecked);
+        Assert.Empty(ctx.FiredActions);
 
-        Assert.IsType<ComboBox>(control);
-        var combo = (ComboBox)control;
-        Assert.Equal(1, combo.SelectedIndex);
+        radios[2].IsChecked = true;
+        Assert.Equal("[\"green\"]", dm.ResolveJsonElement(DynamicValue.FromPath("/color"))!.Value.GetRawText());
     }
 
     [AvaloniaFact]
-    public void Create_Filterable_CreatesAutoCompleteBox()
+    public void Create_Filterable_FiltersByLabelOrValueCaseInsensitivelyAndPreservesHiddenSelection()
     {
-        var (dm, ctx) = Setup();
+        var dm = new DataModel();
+        dm.Apply("/selected", JsonSerializer.SerializeToElement(new[] { "red" }));
+        var ctx = new DataModelCapturingRenderContext(dm);
         var entry = new ChoicePickerCatalogEntry();
         var component = new ChoicePickerComponent
         {
-            Id = "cp3",
-            Filterable = true,
-            Options =
-            [
-                new ChoiceOption { Label = DynamicValue.FromString("Red"), Value = "red" },
-                new ChoiceOption { Label = DynamicValue.FromString("Blue"), Value = "blue" },
-            ],
-        };
-
-        var control = entry.Create(component, dm, ctx);
-
-        Assert.IsType<AutoCompleteBox>(control);
-    }
-
-    [AvaloniaFact]
-    public void Create_MultipleSelection_CreatesListBox()
-    {
-        var (dm, ctx) = Setup();
-        var entry = new ChoicePickerCatalogEntry();
-        var component = new ChoicePickerComponent
-        {
-            Id = "cp4",
+            Id = "cp_filter",
             Variant = "multipleSelection",
+            Filterable = true,
+            Value = DynamicValue.FromPath("/selected"),
             Options =
             [
-                new ChoiceOption { Label = DynamicValue.FromString("Red"), Value = "red" },
-                new ChoiceOption { Label = DynamicValue.FromString("Blue"), Value = "blue" },
+                new ChoiceOption { Label = DynamicValue.FromString("Crimson"), Value = "red" },
+                new ChoiceOption { Label = DynamicValue.FromString("Azure"), Value = "blue" },
+                new ChoiceOption { Label = DynamicValue.FromString("Emerald"), Value = "green" },
             ],
         };
 
-        var control = entry.Create(component, dm, ctx);
+        var body = Assert.IsType<StackPanel>(entry.Create(component, dm, ctx));
+        var filterBox = Assert.IsType<TextBox>(body.Children[0]);
+        var optionsHost = Assert.IsType<StackPanel>(body.Children[1]);
 
-        Assert.IsType<ListBox>(control);
-        var listBox = (ListBox)control;
-        Assert.Equal(2, listBox.Items.Count);
+        filterBox.Text = "AZU";
+        Assert.Single(optionsHost.Children);
+        var azure = Assert.IsType<CheckBox>(optionsHost.Children[0]);
+        Assert.Equal("Azure", azure.Content);
 
-        // Each item should be a ListBoxItem with a CheckBox as Content
-        var firstItem = listBox.Items[0] as ListBoxItem;
-        Assert.NotNull(firstItem);
-        Assert.IsType<CheckBox>(firstItem.Content);
+        // Selecting Azure while Crimson is filtered out preserves both in the data model.
+        azure.IsChecked = true;
+        Assert.Equal("[\"red\",\"blue\"]", dm.ResolveJsonElement(DynamicValue.FromPath("/selected"))!.Value.GetRawText());
+
+        // Filtering also matches raw option values.
+        filterBox.Text = "green";
+        Assert.Single(optionsHost.Children);
+        Assert.Equal("Emerald", Assert.IsType<CheckBox>(optionsHost.Children[0]).Content);
+    }
+
+    [AvaloniaFact]
+    public void Create_MutuallyExclusive_Chips_EnforcesSingleSelection()
+    {
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
+        var entry = new ChoicePickerCatalogEntry();
+        var component = new ChoicePickerComponent
+        {
+            Id = "cp_single_chip",
+            Variant = "mutuallyExclusive",
+            DisplayStyle = "chips",
+            Value = DynamicValue.FromPath("/chip"),
+            Options =
+            [
+                new ChoiceOption { Label = DynamicValue.FromString("One"), Value = "one" },
+                new ChoiceOption { Label = DynamicValue.FromString("Two"), Value = "two" },
+            ],
+        };
+
+        var panel = Assert.IsType<WrapPanel>(entry.Create(component, dm, ctx));
+        var one = Assert.IsType<ToggleButton>(panel.Children[0]);
+        var two = Assert.IsType<ToggleButton>(panel.Children[1]);
+
+        one.IsChecked = true;
+        Assert.Equal("[\"one\"]", dm.ResolveJsonElement(DynamicValue.FromPath("/chip"))!.Value.GetRawText());
+
+        two.IsChecked = true;
+        Assert.False(one.IsChecked);
+        Assert.True(two.IsChecked);
+        Assert.Equal("[\"two\"]", dm.ResolveJsonElement(DynamicValue.FromPath("/chip"))!.Value.GetRawText());
+
+        two.IsChecked = false;
+        Assert.Equal("[]", dm.ResolveJsonElement(DynamicValue.FromPath("/chip"))!.Value.GetRawText());
     }
 
     [AvaloniaFact]
     public void Create_MultipleSelection_PreSelected_DoesNotFirePhantomValueChanged()
     {
-        // Arrange — pre-load the bound path with two selected values.
         var dm = new DataModel();
         dm.Apply(
             new UpdateDataModel
@@ -143,45 +231,13 @@ public sealed class ChoicePickerCatalogEntryTests
             ],
         };
 
-        // Act
-        var control = entry.Create(component, dm, ctx);
-
-        // Assert — the initial selection application must not synthesize user actions upstream.
-        Assert.IsType<ListBox>(control);
-        var listBox = (ListBox)control;
-        Assert.Equal(2, listBox.SelectedItems!.Count);
+        var stack = Assert.IsType<StackPanel>(entry.Create(component, dm, ctx));
+        Assert.Equal(2, stack.Children.OfType<CheckBox>().Count(cb => cb.IsChecked == true));
         Assert.Empty(ctx.FiredActions);
     }
 
     [AvaloniaFact]
-    public void Create_MultipleSelection_Chips_CreatesWrapPanel()
-    {
-        var (dm, ctx) = Setup();
-        var entry = new ChoicePickerCatalogEntry();
-        var component = new ChoicePickerComponent
-        {
-            Id = "cp5",
-            Variant = "multipleSelection",
-            DisplayStyle = "chips",
-            Options =
-            [
-                new ChoiceOption { Label = DynamicValue.FromString("Red"), Value = "red" },
-                new ChoiceOption { Label = DynamicValue.FromString("Blue"), Value = "blue" },
-                new ChoiceOption { Label = DynamicValue.FromString("Green"), Value = "green" },
-            ],
-        };
-
-        var control = entry.Create(component, dm, ctx);
-
-        Assert.IsType<WrapPanel>(control);
-        var panel = (WrapPanel)control;
-        Assert.Equal(3, panel.Children.Count);
-        Assert.All(panel.Children, child => Assert.IsType<ToggleButton>(child));
-        Assert.Equal(Orientation.Horizontal, panel.Orientation);
-    }
-
-    [AvaloniaFact]
-    public void Update_AllFourVariants_OptionsUnchanged_PreservesItemsAndUpdatesSelectionSilently()
+    public void Update_OptionsUnchanged_PreservesItemsAndUpdatesSelectionSilently()
     {
         var (dm, ctx) = Setup();
         var entry = new ChoicePickerCatalogEntry();
@@ -191,54 +247,38 @@ public sealed class ChoicePickerCatalogEntryTests
             new ChoiceOption { Label = DynamicValue.FromString("Blue"), Value = "blue" },
         ];
 
-        // 1. ComboBox
-        var comboComp = new ChoicePickerComponent
+        // Radio stack
+        var radioComp = new ChoicePickerComponent
         {
-            Id = "cp_combo",
+            Id = "cp_radio",
             Value = DynamicValue.FromPath("/color"),
             Options = options,
         };
-        var combo = Assert.IsType<ComboBox>(entry.Create(comboComp, dm, ctx));
-        object firstComboItem = combo.Items[0]!;
+        var radioStack = Assert.IsType<StackPanel>(entry.Create(radioComp, dm, ctx));
+        Control firstRadio = radioStack.Children[0];
         dm.Apply("/color", JsonSerializer.SerializeToElement(new[] { "blue" }));
-        Assert.True(entry.Update(combo, comboComp, dm, ctx));
-        Assert.Same(firstComboItem, combo.Items[0]);
-        Assert.Equal(1, combo.SelectedIndex);
+        Assert.True(entry.Update(radioStack, radioComp, dm, ctx));
+        Assert.Same(firstRadio, radioStack.Children[0]);
+        Assert.True(((RadioButton)radioStack.Children[1]).IsChecked);
         Assert.Empty(ctx.FiredActions);
 
-        // 2. AutoCompleteBox
-        var autoComp = new ChoicePickerComponent
+        // Checkbox stack
+        var checkComp = new ChoicePickerComponent
         {
-            Id = "cp_auto",
-            Filterable = true,
-            Value = DynamicValue.FromPath("/color"),
-            Options = options,
-        };
-        var autoComplete = Assert.IsType<AutoCompleteBox>(entry.Create(autoComp, dm, ctx));
-        object? initialSource = autoComplete.ItemsSource;
-        dm.Apply("/color", JsonSerializer.SerializeToElement(new[] { "red" }));
-        Assert.True(entry.Update(autoComplete, autoComp, dm, ctx));
-        Assert.Same(initialSource, autoComplete.ItemsSource);
-        Assert.Equal("Red", autoComplete.Text);
-        Assert.Empty(ctx.FiredActions);
-
-        // 3. ListBox (multipleSelection)
-        var listComp = new ChoicePickerComponent
-        {
-            Id = "cp_list",
+            Id = "cp_check",
             Variant = "multipleSelection",
             Value = DynamicValue.FromPath("/multi"),
             Options = options,
         };
-        var listBox = Assert.IsType<ListBox>(entry.Create(listComp, dm, ctx));
-        object firstListItem = listBox.Items[0]!;
+        var checkStack = Assert.IsType<StackPanel>(entry.Create(checkComp, dm, ctx));
+        Control firstCheck = checkStack.Children[0];
         dm.Apply("/multi", JsonSerializer.SerializeToElement(new[] { "red", "blue" }));
-        Assert.True(entry.Update(listBox, listComp, dm, ctx));
-        Assert.Same(firstListItem, listBox.Items[0]);
-        Assert.Equal(2, listBox.SelectedItems!.Count);
+        Assert.True(entry.Update(checkStack, checkComp, dm, ctx));
+        Assert.Same(firstCheck, checkStack.Children[0]);
+        Assert.All(checkStack.Children.OfType<CheckBox>(), cb => Assert.True(cb.IsChecked));
         Assert.Empty(ctx.FiredActions);
 
-        // 4. WrapPanel (multipleSelection + chips)
+        // Chips panel
         var chipsComp = new ChoicePickerComponent
         {
             Id = "cp_chips",
@@ -271,8 +311,8 @@ public sealed class ChoicePickerCatalogEntryTests
             ],
         };
 
-        var combo = Assert.IsType<ComboBox>(entry.Create(initialComp, dm, ctx));
-        Assert.Single(combo.Items);
+        var stack = Assert.IsType<StackPanel>(entry.Create(initialComp, dm, ctx));
+        Assert.Single(stack.Children);
 
         var updatedComp = new ChoicePickerComponent
         {
@@ -283,16 +323,15 @@ public sealed class ChoicePickerCatalogEntryTests
                 new ChoiceOption { Label = DynamicValue.FromString("Green"), Value = "green" },
             ],
         };
-        Assert.True(entry.Update(combo, updatedComp, dm, ctx));
-        Assert.Equal(2, combo.Items.Count);
+        Assert.True(entry.Update(stack, updatedComp, dm, ctx));
+        Assert.Equal(2, stack.Children.Count);
 
-        // Changing variant from ComboBox to multipleSelection ListBox returns false for full recreate
         var multiComp = new ChoicePickerComponent
         {
             Id = "cp_mut",
             Variant = "multipleSelection",
             Options = updatedComp.Options,
         };
-        Assert.False(entry.Update(combo, multiComp, dm, ctx));
+        Assert.False(entry.Update(stack, multiComp, dm, ctx));
     }
 }

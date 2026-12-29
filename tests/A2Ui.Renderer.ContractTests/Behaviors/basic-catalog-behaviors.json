@@ -43,7 +43,7 @@
         { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-tf", "path": "/", "value": { "name": "" } } },
         { "version": "1.0", "updateComponents": { "surfaceId": "bhv-tf", "components": [
           { "id": "root", "component": "Column", "children": ["tf", "btn"] },
-          { "id": "tf", "component": "TextField", "label": "Full name", "value": { "@path": "/name" } },
+          { "id": "tf", "component": "TextField", "label": "Full name", "placeholder": "Enter your full name", "value": { "@path": "/name" } },
           { "id": "btn", "component": "Button", "child": "btnLbl", "action": { "event": { "name": "submit_name", "context": { "name": { "@path": "/name" } } } } },
           { "id": "btnLbl", "component": "Text", "text": "Submit" }
         ] } }
@@ -53,6 +53,7 @@
         { "action": "click", "componentId": "btn", "role": "button", "label": "Submit" }
       ],
       "expectations": [
+        { "kind": "labelVisible", "text": "Full name" },
         { "kind": "valueEquals", "path": "/name", "expected": "Ada Lovelace" },
         { "kind": "actionEmitted", "name": "submit_name" }
       ]
@@ -89,10 +90,14 @@
           ], "value": { "@path": "/tags" } }
         ] } }
       ],
-      "steps": [],
+      "steps": [
+        { "action": "selectChoices", "componentId": "root", "values": ["a", "b"], "labels": ["Alpha", "Beta"] }
+      ],
       "expectations": [
+        { "kind": "labelVisible", "text": "Topics" },
         { "kind": "textVisible", "text": "Alpha" },
-        { "kind": "textVisible", "text": "Beta" }
+        { "kind": "textVisible", "text": "Beta" },
+        { "kind": "valueEquals", "path": "/tags", "expected": ["a", "b"] }
       ]
     },
     {
@@ -128,6 +133,8 @@
         { "action": "setSlider", "componentId": "root", "role": "slider", "label": "Volume", "numberValue": 75 }
       ],
       "expectations": [
+        { "kind": "labelVisible", "text": "Volume" },
+        { "kind": "textVisible", "text": "75" },
         { "kind": "valueEquals", "path": "/level", "expected": 75 }
       ]
     },
@@ -167,11 +174,11 @@
         ] } }
       ],
       "steps": [
-        { "action": "click", "componentId": "openBtn", "role": "button", "label": "Open dialog" }
+        { "action": "click", "componentId": "openBtn", "role": "button", "label": "Open dialog" },
+        { "action": "closeModal", "componentId": "root" }
       ],
       "expectations": [
-        { "kind": "modalOpen", "componentId": "root", "expected": true },
-        { "kind": "textVisible", "text": "Dialog details" }
+        { "kind": "modalOpen", "componentId": "root", "expected": false }
       ]
     },
     {
@@ -216,7 +223,243 @@
       ],
       "steps": [],
       "expectations": [
-        { "kind": "validationVisible", "componentId": "root", "text": "Code is required." }
+        { "kind": "validationVisible", "componentId": "root", "text": "Code is required." },
+        { "kind": "errorBorder", "componentId": "root", "expected": true }
+      ]
+    },
+    {
+      "scenarioId": "button-checks-validation-visible-below",
+      "component": "Button",
+      "upstreamCompatible": false,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-btn-check", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-btn-check", "path": "/", "value": { "ready": false } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-btn-check", "components": [
+          { "id": "root", "component": "Button", "child": "btnLbl", "action": { "event": { "name": "go" } }, "@checks": [
+            { "condition": { "@path": "/ready" }, "message": "Complete all required fields." }
+          ] },
+          { "id": "btnLbl", "component": "Text", "text": "Continue" }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "validationVisible", "componentId": "root", "text": "Complete all required fields." }
+      ]
+    },
+    {
+      "scenarioId": "datetime-default-both-false",
+      "component": "DateTimeInput",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-dt-none", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-dt-none", "path": "/", "value": { "when": "" } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-dt-none", "components": [
+          { "id": "root", "component": "DateTimeInput", "label": "No picker label", "value": { "@path": "/when" } }
+        ] } }
+      ],
+      "steps": [],
+      "expectations": [
+        { "kind": "labelVisible", "text": "No picker label" }
+      ]
+    },
+    {
+      "scenarioId": "datetime-time-only-writeback",
+      "component": "DateTimeInput",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-dt-time", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-dt-time", "path": "/", "value": { "t": "08:00:00" } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-dt-time", "components": [
+          { "id": "root", "component": "DateTimeInput", "label": "Alarm time", "enableDate": false, "enableTime": true, "value": { "@path": "/t" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "setDateTime", "componentId": "root", "label": "Alarm time", "value": "14:30:00" }
+      ],
+      "expectations": [
+        { "kind": "labelVisible", "text": "Alarm time" },
+        { "kind": "valueEquals", "path": "/t", "expected": "14:30:00" }
+      ]
+    },
+    {
+      "scenarioId": "datetime-date-and-time-writeback",
+      "component": "DateTimeInput",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-dt-both", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-dt-both", "path": "/", "value": { "dt": "2026-06-01T09:00:00" } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-dt-both", "components": [
+          { "id": "root", "component": "DateTimeInput", "label": "Meeting time", "enableDate": true, "enableTime": true, "value": { "@path": "/dt" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "setDateTime", "componentId": "root", "label": "Meeting time", "value": "2026-07-15T16:45:00" }
+      ],
+      "expectations": [
+        { "kind": "labelVisible", "text": "Meeting time" },
+        { "kind": "valueEquals", "path": "/dt", "expected": "2026-07-15T16:45:00" }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-radio-single-select",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-radio", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-radio", "path": "/", "value": { "choice": [] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-radio", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Size", "variant": "mutuallyExclusive", "displayStyle": "checkbox", "filterable": false, "options": [
+            { "label": "Small", "value": "s" },
+            { "label": "Large", "value": "l" }
+          ], "value": { "@path": "/choice" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "selectChoices", "componentId": "root", "values": ["l"], "labels": ["Large"] }
+      ],
+      "expectations": [
+        { "kind": "labelVisible", "text": "Size" },
+        { "kind": "valueEquals", "path": "/choice", "expected": ["l"] }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-radio-filterable",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-radio-f", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-radio-f", "path": "/", "value": { "choice": [] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-radio-f", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Fruit", "variant": "mutuallyExclusive", "displayStyle": "checkbox", "filterable": true, "options": [
+            { "label": "Apple", "value": "apple" },
+            { "label": "Banana", "value": "banana" }
+          ], "value": { "@path": "/choice" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "filterChoices", "componentId": "root", "query": "ban" },
+        { "action": "selectChoices", "componentId": "root", "values": ["banana"], "labels": ["Banana"] }
+      ],
+      "expectations": [
+        { "kind": "textAbsent", "text": "Apple" },
+        { "kind": "textVisible", "text": "Banana" },
+        { "kind": "valueEquals", "path": "/choice", "expected": ["banana"] }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-checkbox-multi-select-filterable",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-chk-f", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-chk-f", "path": "/", "value": { "tags": ["red"] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-chk-f", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Colors", "variant": "multipleSelection", "displayStyle": "checkbox", "filterable": true, "options": [
+            { "label": "Crimson", "value": "red" },
+            { "label": "Azure", "value": "blue" }
+          ], "value": { "@path": "/tags" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "filterChoices", "componentId": "root", "query": "azu" },
+        { "action": "selectChoices", "componentId": "root", "values": ["blue"], "labels": ["Azure"] }
+      ],
+      "expectations": [
+        { "kind": "textAbsent", "text": "Crimson" },
+        { "kind": "textVisible", "text": "Azure" },
+        { "kind": "valueEquals", "path": "/tags", "expected": ["red", "blue"] }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-chips-single-select-filterable",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-chip-sf", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-chip-sf", "path": "/", "value": { "plan": [] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-chip-sf", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Plan", "variant": "mutuallyExclusive", "displayStyle": "chips", "filterable": true, "options": [
+            { "label": "Starter", "value": "starter" },
+            { "label": "Enterprise", "value": "ent" }
+          ], "value": { "@path": "/plan" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "filterChoices", "componentId": "root", "query": "ent" },
+        { "action": "selectChoices", "componentId": "root", "values": ["ent"], "labels": ["Enterprise"] }
+      ],
+      "expectations": [
+        { "kind": "textAbsent", "text": "Starter" },
+        { "kind": "textVisible", "text": "Enterprise" },
+        { "kind": "valueEquals", "path": "/plan", "expected": ["ent"] }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-checkbox-multi-select",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-chk", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-chk", "path": "/", "value": { "items": [] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-chk", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Features", "variant": "multipleSelection", "displayStyle": "checkbox", "filterable": false, "options": [
+            { "label": "Dark mode", "value": "dark" },
+            { "label": "Offline", "value": "offline" }
+          ], "value": { "@path": "/items" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "selectChoices", "componentId": "root", "values": ["dark", "offline"], "labels": ["Dark mode", "Offline"] }
+      ],
+      "expectations": [
+        { "kind": "labelVisible", "text": "Features" },
+        { "kind": "valueEquals", "path": "/items", "expected": ["dark", "offline"] }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-chips-single-select",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-chip-s", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-chip-s", "path": "/", "value": { "tier": ["free"] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-chip-s", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Tier", "variant": "mutuallyExclusive", "displayStyle": "chips", "filterable": false, "options": [
+            { "label": "Free", "value": "free" },
+            { "label": "Pro", "value": "pro" }
+          ], "value": { "@path": "/tier" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "selectChoices", "componentId": "root", "values": ["pro"], "labels": ["Pro"] }
+      ],
+      "expectations": [
+        { "kind": "labelVisible", "text": "Tier" },
+        { "kind": "valueEquals", "path": "/tier", "expected": ["pro"] }
+      ]
+    },
+    {
+      "scenarioId": "choicepicker-chips-multi-select-filterable",
+      "component": "ChoicePicker",
+      "upstreamCompatible": true,
+      "messages": [
+        { "version": "1.0", "createSurface": { "surfaceId": "bhv-cp-chip-mf", "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json" } },
+        { "version": "1.0", "updateDataModel": { "surfaceId": "bhv-cp-chip-mf", "path": "/", "value": { "langs": ["cs"] } } },
+        { "version": "1.0", "updateComponents": { "surfaceId": "bhv-cp-chip-mf", "components": [
+          { "id": "root", "component": "ChoicePicker", "label": "Languages", "variant": "multipleSelection", "displayStyle": "chips", "filterable": true, "options": [
+            { "label": "CSharp", "value": "cs" },
+            { "label": "TypeScript", "value": "ts" }
+          ], "value": { "@path": "/langs" } }
+        ] } }
+      ],
+      "steps": [
+        { "action": "filterChoices", "componentId": "root", "query": "type" },
+        { "action": "selectChoices", "componentId": "root", "values": ["ts"], "labels": ["TypeScript"] }
+      ],
+      "expectations": [
+        { "kind": "textAbsent", "text": "CSharp" },
+        { "kind": "textVisible", "text": "TypeScript" },
+        { "kind": "valueEquals", "path": "/langs", "expected": ["cs", "ts"] }
       ]
     }
   ]

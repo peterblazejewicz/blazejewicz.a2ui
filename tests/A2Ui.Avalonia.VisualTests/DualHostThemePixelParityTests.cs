@@ -190,7 +190,7 @@ public sealed class DualHostThemePixelParityTests
         });
     }
 
-    private static void RunWithTheme(bool useFluent2, bool useComposer, bool isDark, Action<A2UiSurface, IServiceProvider> action)
+    internal static void RunWithTheme(bool useFluent2, bool useComposer, bool isDark, Action<A2UiSurface, IServiceProvider> action)
     {
         Application app = Application.Current ?? throw new InvalidOperationException("Avalonia Application.Current must be initialized.");
         List<IStyle> originalStyles = [.. app.Styles];
@@ -229,7 +229,7 @@ public sealed class DualHostThemePixelParityTests
         }
     }
 
-    private static Color SamplePixel(WriteableBitmap bitmap, int x, int y)
+    internal static Color SamplePixel(WriteableBitmap bitmap, int x, int y)
     {
         int cx = Math.Clamp(x, 0, bitmap.PixelSize.Width - 1);
         int cy = Math.Clamp(y, 0, bitmap.PixelSize.Height - 1);
@@ -245,7 +245,7 @@ public sealed class DualHostThemePixelParityTests
             : Color.FromArgb(a, r, g, b);
     }
 
-    private static void AssertColorNear(Color expected, Color actual, int tolerance, string label)
+    internal static void AssertColorNear(Color expected, Color actual, int tolerance, string label)
     {
         int dr = Math.Abs(expected.R - actual.R);
         int dg = Math.Abs(expected.G - actual.G);
@@ -256,7 +256,7 @@ public sealed class DualHostThemePixelParityTests
         );
     }
 
-    private static List<T> FindAll<T>(Control root) where T : Control
+    internal static List<T> FindAll<T>(Control root) where T : Control
     {
         var results = new List<T>();
         Walk(root, results);

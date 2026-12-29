@@ -108,7 +108,8 @@ public sealed class ComposerHostIntegrationTests
                     StackPanel surfacePanel = Assert.IsType<StackPanel>(host.Content);
                     var surfaceHost = Assert.IsType<A2Ui.Avalonia.Controls.A2UiSurface>(surfacePanel.Children[0]);
                     StackPanel column = Assert.IsType<StackPanel>(surfaceHost.Content);
-                    TextBox textBox = Assert.IsType<TextBox>(column.Children[0]);
+                    StackPanel fieldWrapper = Assert.IsType<StackPanel>(column.Children[0]);
+                    TextBox textBox = Assert.IsType<TextBox>(fieldWrapper.Children[1]);
                     Button button = Assert.IsType<Button>(column.Children[1]);
 
                     Assert.Equal("Ada", textBox.Text);

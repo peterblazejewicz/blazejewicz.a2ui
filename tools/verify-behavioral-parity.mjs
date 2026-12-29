@@ -211,8 +211,20 @@ async function executeBlindStep(frame, step) {
       await frame.getByRole("searchbox").first().fill(String(step.query), { timeout: 10000 });
       break;
     case "selectChoices": {
-      for (const val of step.values || []) {
-        await frame.getByRole("button", { name: String(val) }).first().click({ timeout: 10000 });
+      const targets = Array.isArray(step.labels) && step.labels.length > 0 ? step.labels : (step.values || []);
+      for (const target of targets) {
+        const name = String(target);
+        const btn = frame.getByRole("button", { name }).first();
+        if ((await btn.count()) > 0) {
+          await btn.click({ timeout: 10000 });
+          continue;
+        }
+        const radio = frame.getByRole("radio", { name }).first();
+        if ((await radio.count()) > 0) {
+          await radio.check({ timeout: 10000 });
+          continue;
+        }
+        await frame.getByRole("checkbox", { name }).first().check({ timeout: 10000 });
       }
       break;
     }

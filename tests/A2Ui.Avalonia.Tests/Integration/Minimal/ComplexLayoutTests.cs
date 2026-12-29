@@ -28,14 +28,19 @@ public sealed class ComplexLayoutTests
     }
 
     [AvaloniaFact]
-    public void Contains_TwoTextBoxes_WithCorrectPlaceholders()
+    public void Contains_TwoTextBoxes_WithPersistentLabelsAndNullPlaceholders()
     {
         RenderResult result = GalleryTestHelper.ReplayExample("minimal/5_complex_layout.json");
 
+        List<TextBlock> labels = [.. GalleryTestHelper.FindAll<TextBlock>(result.RootControl).Where(tb => tb.Classes.Contains("FieldLabel"))];
+        Assert.Equal(2, labels.Count);
+        Assert.Equal("First Name", labels[0].Text);
+        Assert.Equal("Last Name", labels[1].Text);
+
         List<TextBox> textBoxes = GalleryTestHelper.FindAll<TextBox>(result.RootControl);
         Assert.Equal(2, textBoxes.Count);
-        Assert.Equal("First Name", textBoxes[0].PlaceholderText);
-        Assert.Equal("Last Name", textBoxes[1].PlaceholderText);
+        Assert.Null(textBoxes[0].PlaceholderText);
+        Assert.Null(textBoxes[1].PlaceholderText);
     }
 
     [AvaloniaFact]

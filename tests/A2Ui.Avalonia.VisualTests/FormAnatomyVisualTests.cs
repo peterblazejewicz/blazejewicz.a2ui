@@ -1,0 +1,201 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Blazejewicz.A2Ui.Avalonia.Controls;
+using Blazejewicz.A2Ui.Core;
+using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.TestHelpers;
+using Xunit;
+
+namespace Blazejewicz.A2Ui.Avalonia.VisualTests;
+
+/// <summary>
+/// Real-Skia visual checks verifying unified Avalonia form anatomy, unclipped date picker
+/// icons, muted dark-mode placeholders, and danger-colored invalid borders across both
+/// FluentTheme and Fluent2Theme.
+/// </summary>
+[Collection(ThemeShowcaseCollection.Name)]
+[Trait("Category", "Visual")]
+public sealed class FormAnatomyVisualTests
+{
+    [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void FormAnatomy_LabelsPlaceholderInvalidBorderAndDateIcon_RenderCorrectly(
+        bool useFluent2,
+        bool isDark
+    )
+    {
+        DualHostThemePixelParityTests.RunWithTheme(useFluent2, useComposer: false, isDark, (surface, sp) =>
+        {
+            var manager = new SurfaceManager();
+            manager.Process($$$"""{"version":"1.0","createSurface":{"surfaceId":"px-form","catalogId":"{{{A2UiProtocol.BasicCatalogIdV10}}}"}}""");
+            manager.Process(
+                """
+                {"version":"1.0","updateDataModel":{"surfaceId":"px-form","path":"/","value":{"empty":"","bad":""}}}
+                """
+            );
+            manager.Process(
+                """
+                {"version":"1.0","updateComponents":{"surfaceId":"px-form","components":[
+                  {"id":"root","component":"Card","child":"col"},
+                  {"id":"col","component":"Column","children":["tfPlaceholder","tfInvalid","dtDate"]},
+                  {"id":"tfPlaceholder","component":"TextField","label":"Email address","placeholder":"Enter your email","value":{"@path":"/empty"}},
+                  {"id":"tfInvalid","component":"TextField","label":"Required code","value":{"@path":"/bad"},"@checks":[{"condition":false,"message":"Code is required"}]},
+                  {"id":"dtDate","component":"DateTimeInput","label":"Start date","enableDate":true,"enableTime":false}
+                ]}}
+                """
+            );
+
+            surface.Surface = manager.GetSurface("px-form");
+            A2UiSurface.SetHostServices(surface, sp);
+
+            var window = new Window
+            {
+                Width = 640,
+                Height = 480,
+                RequestedThemeVariant = isDark ? ThemeVariant.Dark : ThemeVariant.Light,
+                Content = surface,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            try
+            {
+                using WriteableBitmap? frame = window.CaptureRenderedFrame();
+                Assert.NotNull(frame);
+
+                DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+                Color expectedMuted = Color.Parse(tokens.GetHexRgb("color.fg.muted", dark: isDark));
+                Color expectedDangerBorder = Color.Parse(tokens.GetHexRgb("color.danger.border", dark: isDark));
+                Color expectedCard = Color.Parse(tokens.GetHexRgb("color.bg.surface", dark: isDark));
+                Color expectedInputBg = Color.Parse(tokens.GetHexRgb("color.bg.input", dark: isDark));
+
+                // 1. Stacked field labels appear above their corresponding inputs and render visible text pixels.
+                List<TextBlock> labels = [.. DualHostThemePixelParityTests.FindAll<TextBlock>(surface).Where(tb => tb.Classes.Contains("FieldLabel"))];
+                Assert.Equal(3, labels.Count);
+
+                List<TextBox> textBoxes = [.. DualHostThemePixelParityTests.FindAll<TextBox>(surface)
+                    .Where(tb => tb.FindAncestorOfType<CalendarDatePicker>() is null)];
+                Assert.Equal(2, textBoxes.Count);
+
+                Point labelTop = labels[0].TranslatePoint(new Point(0, 0), window)!.Value;
+                Point boxTop = textBoxes[0].TranslatePoint(new Point(0, 0), window)!.Value;
+                Assert.True(
+                    labelTop.Y + labels[0].Bounds.Height <= boxTop.Y + 1,
+                    $"Expected stacked label above TextBox (labelBottom={labelTop.Y + labels[0].Bounds.Height}, boxTop={boxTop.Y})."
+                );
+                Assert.True(
+                    RegionHasPixelDistinctFrom(frame, labels[0], window, expectedCard, tolerance: 24),
+                    $"Stacked label text did not render visible pixels ({useFluent2}/{isDark})."
+                );
+
+                // 2. Placeholder uses muted foreground token and renders distinct pixels inside dark/light input.
+                Assert.Equal(expectedMuted, Assert.IsType<SolidColorBrush>(textBoxes[0].PlaceholderForeground).Color);
+                Assert.True(
+                    RegionHasPixelDistinctFrom(frame, textBoxes[0], window, expectedInputBg, tolerance: 20, insetY: 6),
+                    $"TextBox placeholder did not render visible pixels ({useFluent2}/{isDark})."
+                );
+
+                // 3. Invalid TextBox renders the danger border color along its outer border edge.
+                TextBox invalidBox = textBoxes[1];
+                Assert.Contains("invalid", invalidBox.Classes);
+                Assert.True(
+                    BorderHasPixelNear(frame, invalidBox, window, expectedDangerBorder, tolerance: 24),
+                    $"Invalid TextBox did not render danger border color #{expectedDangerBorder.R:X2}{expectedDangerBorder.G:X2}{expectedDangerBorder.B:X2} ({useFluent2}/{isDark})."
+                );
+
+                // 4. CalendarDatePicker button icon is unclipped (>= 20 DIP tall) and renders visible pixels.
+                CalendarDatePicker datePicker = Assert.Single(DualHostThemePixelParityTests.FindAll<CalendarDatePicker>(surface));
+                Button? calendarButton = datePicker.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "PART_Button");
+                Assert.NotNull(calendarButton);
+                Assert.True(
+                    calendarButton.Bounds.Height >= 20 && calendarButton.Bounds.Width >= 20,
+                    $"CalendarDatePicker icon button looks clipped: {calendarButton.Bounds.Width}x{calendarButton.Bounds.Height}."
+                );
+                Assert.True(
+                    RegionHasPixelDistinctFrom(frame, calendarButton, window, expectedInputBg, tolerance: 20),
+                    $"CalendarDatePicker icon did not render visible pixels ({useFluent2}/{isDark})."
+                );
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
+    private static bool RegionHasPixelDistinctFrom(
+        WriteableBitmap frame,
+        Control control,
+        Window window,
+        Color background,
+        int tolerance,
+        int insetY = 2
+    )
+    {
+        Point origin = control.TranslatePoint(new Point(0, 0), window)!.Value;
+        int x0 = (int)Math.Max(0, origin.X + 2);
+        int y0 = (int)Math.Max(0, origin.Y + insetY);
+        int x1 = (int)Math.Min(frame.PixelSize.Width - 1, origin.X + control.Bounds.Width - 2);
+        int y1 = (int)Math.Min(frame.PixelSize.Height - 1, origin.Y + control.Bounds.Height - insetY);
+        for (int y = y0; y <= y1; y++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                Color c = DualHostThemePixelParityTests.SamplePixel(frame, x, y);
+                if (
+                    Math.Abs(c.R - background.R) > tolerance
+                    || Math.Abs(c.G - background.G) > tolerance
+                    || Math.Abs(c.B - background.B) > tolerance
+                )
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool BorderHasPixelNear(
+        WriteableBitmap frame,
+        Control control,
+        Window window,
+        Color expected,
+        int tolerance
+    )
+    {
+        Point origin = control.TranslatePoint(new Point(0, 0), window)!.Value;
+        int xStart = (int)Math.Max(0, origin.X);
+        int xEnd = (int)Math.Min(frame.PixelSize.Width - 1, origin.X + control.Bounds.Width - 1);
+        int yTop = (int)Math.Max(0, origin.Y);
+        int yBottom = (int)Math.Min(frame.PixelSize.Height - 1, origin.Y + control.Bounds.Height - 1);
+        int xMid = (xStart + xEnd) / 2;
+
+        for (int dy = -1; dy <= 3; dy++)
+        {
+            Color top = DualHostThemePixelParityTests.SamplePixel(frame, xMid, yTop + dy);
+            Color bottom = DualHostThemePixelParityTests.SamplePixel(frame, xMid, yBottom - dy);
+            if (IsNear(top, expected, tolerance) || IsNear(bottom, expected, tolerance))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsNear(Color actual, Color expected, int tolerance) =>
+        Math.Abs(actual.R - expected.R) <= tolerance
+        && Math.Abs(actual.G - expected.G) <= tolerance
+        && Math.Abs(actual.B - expected.B) <= tolerance;
+}

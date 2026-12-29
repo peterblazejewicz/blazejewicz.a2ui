@@ -182,8 +182,9 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<ComboBox>(control);
-        Assert.Equal(2, ((ComboBox)control).Items.Count);
+        var stack = Assert.IsType<StackPanel>(control);
+        Assert.Equal(2, stack.Children.Count);
+        Assert.All(stack.Children, child => Assert.IsType<RadioButton>(child));
     }
 
     // ── CheckBox (renamed from Checkbox) ──────────────────────────────────
@@ -242,6 +243,7 @@ public sealed class NewCatalogEntryTests
         var c = new SliderComponent
         {
             Id = "s1",
+            Label = DynamicValue.FromString("Volume"),
             Value = DynamicValue.FromNumber(50),
             Min = DynamicValue.FromNumber(10),
             Max = DynamicValue.FromNumber(200),
@@ -249,10 +251,19 @@ public sealed class NewCatalogEntryTests
 
         var control = entry.Create(c, dm, ctx);
 
-        Assert.IsType<Slider>(control);
-        var slider = (Slider)control;
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var header = Assert.IsType<Grid>(wrapper.Children[0]);
+        var label = header.Children.OfType<TextBlock>().Single(tb => tb.Classes.Contains("FieldLabel"));
+        var readout = header.Children.OfType<TextBlock>().Single(tb => tb.Classes.Contains("SliderValue"));
+        Assert.Equal("Volume", label.Text);
+        Assert.Equal("50", readout.Text);
+
+        var slider = Assert.IsType<Slider>(wrapper.Children[1]);
         Assert.Equal(10, slider.Minimum);
         Assert.Equal(200, slider.Maximum);
+
+        slider.Value = 125;
+        Assert.Equal("125", readout.Text);
     }
 
     // ── Image description ─────────────────────────────────────────────────

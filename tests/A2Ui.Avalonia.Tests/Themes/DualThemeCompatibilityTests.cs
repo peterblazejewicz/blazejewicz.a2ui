@@ -194,11 +194,12 @@ public sealed class DualThemeCompatibilityTests
                 Assert.True(checkBox.IsChecked);
                 Assert.NotNull(checkBox.Foreground);
 
-                ComboBox comboBox = Assert.Single(GalleryTestHelper.FindAll<ComboBox>(root));
-                Assert.Single(comboBox.Items);
-                Assert.NotNull(comboBox.Background);
-                Assert.NotNull(comboBox.Foreground);
-                Assert.NotNull(comboBox.BorderBrush);
+                StackPanel choiceOptions = Assert.Single(
+                    GalleryTestHelper.FindAll<StackPanel>(root),
+                    sp => sp.Classes.Contains("ChoiceOptions")
+                );
+                RadioButton radio = Assert.Single(choiceOptions.Children.OfType<RadioButton>());
+                Assert.NotNull(radio.Foreground);
 
                 List<ToggleButton> chips = [.. GalleryTestHelper.FindAll<ToggleButton>(root).Where(tb => tb.Classes.Contains("chip"))];
                 Assert.Equal(2, chips.Count);

@@ -75,8 +75,11 @@
   <Style Selector=":is(StackPanel).A2UiColumn, :is(StackPanel).A2UiRow, :is(StackPanel).A2UiCardContent, :is(StackPanel).A2UiSurfaceStack, :is(StackPanel).A2UiListHorizontal">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceM}" />
   </Style>
-  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ModalContent, :is(StackPanel).DateTimeComposite">
+  <Style Selector=":is(StackPanel).A2UiListVertical, :is(StackPanel).ModalContent, :is(StackPanel).ChoicePickerBody">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceS}" />
+  </Style>
+  <Style Selector="Grid.DateTimeComposite">
+    <Setter Property="ColumnSpacing" Value="{DynamicResource A2UiSpaceS}" />
   </Style>
   <Style Selector=":is(StackPanel).ValidationField">
     <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
@@ -100,6 +103,20 @@
     <Setter Property="MinWidth" Value="1" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
     <Setter Property="themes:A2UiSpacing.HorizontalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
+  </Style>
+
+  <!-- Form field label and slider live readout -->
+  <Style Selector="TextBlock.FieldLabel">
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+    <Setter Property="FontWeight" Value="{DynamicResource A2UiFontWeightSemibold}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgDefaultBrush}" />
+  </Style>
+  <Style Selector="TextBlock.SliderValue">
+    <Setter Property="FontSize" Value="{DynamicResource A2UiFontSizeS}" />
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorFgMutedBrush}" />
+  </Style>
+  <Style Selector=":is(StackPanel).ChoiceOptions">
+    <Setter Property="Spacing" Value="{DynamicResource A2UiSpaceXs}" />
   </Style>
 
   <!-- Validation callout containers and message text below form controls -->
@@ -318,10 +335,13 @@
   <Style Selector="a2ui|A2UiSurface TextBox:focus /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
   </Style>
+  <Style Selector="a2ui|A2UiSurface TextBox.invalid">
+    <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
+  </Style>
   <Style Selector="a2ui|A2UiSurface TextBox.invalid /template/ Border#PART_BorderElement">
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
   </Style>
-  <Style Selector="a2ui|A2UiSurface CalendarDatePicker.invalid, a2ui|A2UiSurface TimePicker.invalid">
+  <Style Selector="a2ui|A2UiSurface CalendarDatePicker.invalid, a2ui|A2UiSurface TimePicker.invalid, a2ui|A2UiSurface Grid.DateTimeComposite.invalid CalendarDatePicker, a2ui|A2UiSurface Grid.DateTimeComposite.invalid TimePicker">
     <Setter Property="BorderBrush" Value="{DynamicResource A2UiColorDangerBorderBrush}" />
   </Style>
 

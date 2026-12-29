@@ -12,7 +12,7 @@ namespace Blazejewicz.A2Ui.Avalonia.Tests.Catalog;
 public sealed class DateTimeInputCatalogEntryTests
 {
     [AvaloniaFact]
-    public void Create_DateOnly_Default_ReturnsCalendarDatePicker()
+    public void Create_BothFlagsOmitted_DefaultsFalseFalse_RendersNoPicker()
     {
         var entry = new DateTimeInputCatalogEntry();
         var dm = new DataModel();
@@ -21,7 +21,34 @@ public sealed class DateTimeInputCatalogEntryTests
         var component = new DateTimeInputComponent { Id = "dt1", Label = DynamicValue.FromString("Pick a date") };
 
         var control = entry.Create(component, dm, ctx);
-        Assert.IsType<CalendarDatePicker>(control);
+        var wrapper = Assert.IsType<StackPanel>(control);
+        var label = Assert.IsType<TextBlock>(wrapper.Children[0]);
+        Assert.Equal("Pick a date", label.Text);
+        Assert.Contains("FieldLabel", label.Classes);
+        var empty = Assert.IsType<StackPanel>(wrapper.Children[1]);
+        Assert.Contains("DateTimeEmpty", empty.Classes);
+        Assert.Empty(empty.Children.OfType<CalendarDatePicker>());
+        Assert.Empty(empty.Children.OfType<TimePicker>());
+    }
+
+    [AvaloniaFact]
+    public void Update_BothFlagsFalse_AddingLabelToUnwrappedControl_ReturnsFalseForRewrap()
+    {
+        var entry = new DateTimeInputCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
+        var unwrapped = new DateTimeInputComponent { Id = "dt_empty_unwrapped" };
+        var initial = entry.Create(unwrapped, dm, ctx);
+        var emptyPanel = Assert.IsType<StackPanel>(initial);
+        Assert.Contains("DateTimeEmpty", emptyPanel.Classes);
+
+        var withLabel = new DateTimeInputComponent
+        {
+            Id = "dt_empty_unwrapped",
+            Label = DynamicValue.FromString("Now labeled"),
+        };
+
+        Assert.False(entry.Update(initial, withLabel, dm, ctx));
     }
 
     [AvaloniaFact]
@@ -43,7 +70,7 @@ public sealed class DateTimeInputCatalogEntryTests
     }
 
     [AvaloniaFact]
-    public void Create_DateAndTime_ReturnsStackPanelWithBothPickers()
+    public void Create_DateAndTime_ReturnsTwoColumnGridWithBothPickers()
     {
         var entry = new DateTimeInputCatalogEntry();
         var dm = new DataModel();
@@ -57,11 +84,12 @@ public sealed class DateTimeInputCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        Assert.IsType<StackPanel>(control);
-
-        var panel = (StackPanel)control;
-        Assert.Single(panel.Children.OfType<CalendarDatePicker>());
-        Assert.Single(panel.Children.OfType<TimePicker>());
+        var grid = Assert.IsType<Grid>(control);
+        Assert.Equal(2, grid.ColumnDefinitions.Count);
+        Assert.True(grid.ColumnDefinitions[0].Width.IsStar);
+        Assert.True(grid.ColumnDefinitions[1].Width.IsStar);
+        Assert.Single(grid.Children.OfType<CalendarDatePicker>());
+        Assert.Single(grid.Children.OfType<TimePicker>());
     }
 
     [AvaloniaFact]
@@ -98,9 +126,9 @@ public sealed class DateTimeInputCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        var panel = (StackPanel)control;
-        var datePicker = panel.Children.OfType<CalendarDatePicker>().Single();
-        var timePicker = panel.Children.OfType<TimePicker>().Single();
+        var grid = Assert.IsType<Grid>(control);
+        var datePicker = grid.Children.OfType<CalendarDatePicker>().Single();
+        var timePicker = grid.Children.OfType<TimePicker>().Single();
 
         Assert.NotNull(datePicker.SelectedDate);
         Assert.Equal(new DateTime(2026, 4, 10), datePicker.SelectedDate!.Value.Date);
@@ -114,16 +142,26 @@ public sealed class DateTimeInputCatalogEntryTests
         var dm = new DataModel();
         var ctx = new DataModelCapturingRenderContext(dm);
 
-        var comp = new DateTimeInputComponent { Id = "dt6", Value = DynamicValue.FromString("2026-01-01") };
+        var comp = new DateTimeInputComponent
+        {
+            Id = "dt6",
+            EnableDate = true,
+            Value = DynamicValue.FromString("2026-01-01"),
+        };
 
         var control = entry.Create(comp, dm, ctx);
 
-        var comp2 = new DateTimeInputComponent { Id = "dt6", Value = DynamicValue.FromString("2026-12-25") };
+        var comp2 = new DateTimeInputComponent
+        {
+            Id = "dt6",
+            EnableDate = true,
+            Value = DynamicValue.FromString("2026-12-25"),
+        };
 
         bool updated = entry.Update(control, comp2, dm, ctx);
         Assert.True(updated);
 
-        var picker = (CalendarDatePicker)control;
+        var picker = Assert.IsType<CalendarDatePicker>(control);
         Assert.Equal(new DateTime(2026, 12, 25), picker.SelectedDate!.Value.Date);
     }
 
@@ -145,12 +183,10 @@ public sealed class DateTimeInputCatalogEntryTests
         };
 
         var control = entry.Create(comp, dm, ctx);
-        // Create wraps the tagged composite panel inside an outer check-wrapper StackPanel.
-        Assert.IsType<StackPanel>(control);
-        var outerWrapper = (StackPanel)control;
-        var innerPanel = (StackPanel)outerWrapper.Children[0];
-        var datePicker = innerPanel.Children.OfType<CalendarDatePicker>().Single();
-        var timePicker = innerPanel.Children.OfType<TimePicker>().Single();
+        var outerWrapper = Assert.IsType<StackPanel>(control);
+        var innerGrid = Assert.IsType<Grid>(outerWrapper.Children[0]);
+        var datePicker = innerGrid.Children.OfType<CalendarDatePicker>().Single();
+        var timePicker = innerGrid.Children.OfType<TimePicker>().Single();
 
         // Act — update to a new date/time value.
         var comp2 = new DateTimeInputComponent
@@ -163,9 +199,7 @@ public sealed class DateTimeInputCatalogEntryTests
         };
         bool updated = entry.Update(control, comp2, dm, ctx);
 
-        // Assert — Update must hit the composite branch (return true) and mutate the
-        // existing inner pickers rather than fall through, which would force the caller
-        // to rebuild the control and discard focus / in-flight picker state.
+        // Assert — Update hits the composite branch and mutates inner pickers in place.
         Assert.True(updated);
         Assert.Equal(new DateTime(2026, 12, 25), datePicker.SelectedDate!.Value.Date);
         Assert.Equal(new TimeSpan(19, 30, 0), timePicker.SelectedTime);
@@ -187,12 +221,11 @@ public sealed class DateTimeInputCatalogEntryTests
         };
 
         var control = entry.Create(comp, dm, ctx);
-        var outerWrapper = (StackPanel)control;
-        // Create renders the initial error callout beneath the inner composite panel.
+        var outerWrapper = Assert.IsType<StackPanel>(control);
         var initialCallout = Assert.IsType<Border>(outerWrapper.Children[1]);
         Assert.Equal("Initial error", Assert.IsType<TextBlock>(initialCallout.Child).Text);
 
-        // Act — update swaps the check message. In-place Update must refresh the TextBlock.
+        // Act — update swaps the check message.
         var comp2 = new DateTimeInputComponent
         {
             Id = "dt_composite_errors",

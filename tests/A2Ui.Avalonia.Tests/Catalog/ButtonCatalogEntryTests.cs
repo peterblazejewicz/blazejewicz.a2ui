@@ -171,6 +171,52 @@ public sealed class ButtonCatalogEntryTests
     }
 
     [AvaloniaFact]
+    public void ButtonCatalogEntry_CreateAndUpdate_FailingCheck_DisablesButtonAndShowsCalloutBelow()
+    {
+        var entry = new ButtonCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new ActionCapturingRenderContext(dm);
+
+        var failing = new ButtonComponent
+        {
+            Id = "btn_check",
+            Text = DynamicValue.FromString("Submit"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromBool(false),
+                    Message = "Fix validation errors",
+                },
+            ],
+        };
+
+        var wrapper = Assert.IsType<StackPanel>(entry.Create(failing, dm, ctx));
+        var btn = Assert.IsType<Button>(wrapper.Children[0]);
+        var callout = Assert.IsType<Border>(wrapper.Children[1]);
+        Assert.False(btn.IsEnabled);
+        Assert.Equal("Fix validation errors", Assert.IsType<TextBlock>(callout.Child).Text);
+
+        var passing = new ButtonComponent
+        {
+            Id = "btn_check",
+            Text = DynamicValue.FromString("Submit"),
+            Checks =
+            [
+                new Core.Validation.CheckRule
+                {
+                    Condition = DynamicValue.FromBool(true),
+                    Message = "Fix validation errors",
+                },
+            ],
+        };
+
+        Assert.True(entry.Update(wrapper, passing, dm, ctx));
+        Assert.True(btn.IsEnabled);
+        Assert.Single(wrapper.Children);
+    }
+
+    [AvaloniaFact]
     public void ButtonCatalogEntry_Create_PrimaryVariant_HasAccentClass()
     {
         var entry = new ButtonCatalogEntry();
