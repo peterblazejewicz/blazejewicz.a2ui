@@ -47,10 +47,11 @@ public sealed class FormAnatomyVisualTests
                 """
                 {"version":"1.0","updateComponents":{"surfaceId":"px-form","components":[
                   {"id":"root","component":"Card","child":"col"},
-                  {"id":"col","component":"Column","children":["tfPlaceholder","tfInvalid","dtDate"]},
+                  {"id":"col","component":"Column","children":["tfPlaceholder","tfInvalid","dtDate","dtTime"]},
                   {"id":"tfPlaceholder","component":"TextField","label":"Email address","placeholder":"Enter your email","value":{"@path":"/empty"}},
                   {"id":"tfInvalid","component":"TextField","label":"Required code","value":{"@path":"/bad"},"@checks":[{"condition":false,"message":"Code is required"}]},
-                  {"id":"dtDate","component":"DateTimeInput","label":"Start date","enableDate":true,"enableTime":false}
+                  {"id":"dtDate","component":"DateTimeInput","label":"Start date","enableDate":true,"enableTime":false},
+                  {"id":"dtTime","component":"DateTimeInput","label":"Start time","enableDate":false,"enableTime":true}
                 ]}}
                 """
             );
@@ -81,7 +82,7 @@ public sealed class FormAnatomyVisualTests
 
                 // 1. Stacked field labels appear above their corresponding inputs and render visible text pixels.
                 List<TextBlock> labels = [.. DualHostThemePixelParityTests.FindAll<TextBlock>(surface).Where(tb => tb.Classes.Contains("FieldLabel"))];
-                Assert.Equal(3, labels.Count);
+                Assert.Equal(4, labels.Count);
 
                 List<TextBox> textBoxes = [.. DualHostThemePixelParityTests.FindAll<TextBox>(surface)
                     .Where(tb => tb.FindAncestorOfType<CalendarDatePicker>() is null)];
@@ -124,6 +125,19 @@ public sealed class FormAnatomyVisualTests
                 Assert.True(
                     RegionHasPixelDistinctFrom(frame, calendarButton, window, expectedInputBg, tolerance: 20),
                     $"CalendarDatePicker icon did not render visible pixels ({useFluent2}/{isDark})."
+                );
+
+                // 5. Time-only TimePicker stretches full-width matching sibling CalendarDatePicker.
+                TimePicker timePicker = Assert.Single(DualHostThemePixelParityTests.FindAll<TimePicker>(surface));
+                Point dateOrigin = datePicker.TranslatePoint(new Point(0, 0), window)!.Value;
+                Point timeOrigin = timePicker.TranslatePoint(new Point(0, 0), window)!.Value;
+                Assert.True(
+                    Math.Abs(timePicker.Bounds.Width - datePicker.Bounds.Width) <= 2,
+                    $"Expected TimePicker full width matching CalendarDatePicker ({timePicker.Bounds.Width} vs {datePicker.Bounds.Width}, {useFluent2}/{isDark})."
+                );
+                Assert.True(
+                    Math.Abs(timeOrigin.X - dateOrigin.X) <= 2,
+                    $"Expected TimePicker left edge aligned with CalendarDatePicker ({timeOrigin.X} vs {dateOrigin.X}, {useFluent2}/{isDark})."
                 );
             }
             finally

@@ -1,12 +1,14 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Themes.Fluent2;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Tests.Integration;
 using Blazejewicz.A2Ui.Avalonia.Themes;
@@ -397,6 +399,157 @@ public sealed class DualThemeCompatibilityTests
             finally
             {
                 window.Close();
+            }
+        });
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void DefaultStyles_WhenAddedToWindowStyles_DoNotMutateHostControlsOutsideSurface(
+        bool useFluent2,
+        bool lightTheme
+    )
+    {
+        RunWithHostTheme(useFluent2, lightTheme, _ =>
+        {
+            static (
+                Button Btn,
+                TextBox Tb,
+                CheckBox Cb,
+                Slider Sl,
+                RadioButton Rb,
+                TabItem Tab,
+                ComboBox Combo,
+                ListBoxItem Item,
+                StackPanel Host
+            ) CreateControls()
+            {
+                var btn = new Button { Content = "Host", Classes = { "accent" } };
+                var tb = new TextBox { PlaceholderText = "Hint" };
+                var cb = new CheckBox { Content = "Check", IsChecked = true };
+                var sl = new Slider { Minimum = 0, Maximum = 100, Value = 50 };
+                var rb = new RadioButton { Content = "Radio", IsChecked = true };
+                var tab = new TabItem { Header = "Tab", IsSelected = true, Content = new TextBlock { Text = "Body" } };
+                var tabs = new TabControl { Items = { tab } };
+                var combo = new ComboBox { Items = { new ComboBoxItem { Content = "Item 1" } }, SelectedIndex = 0 };
+                var item = new ListBoxItem { Content = "Row", IsSelected = true };
+                var listBox = new ListBox { Items = { item } };
+                var host = new StackPanel { Children = { btn, tb, cb, sl, rb, tabs, combo, listBox } };
+                return (btn, tb, cb, sl, rb, tab, combo, item, host);
+            }
+
+            static Color? BrushColor(IBrush? brush) => (brush as ISolidColorBrush)?.Color;
+
+            var baseline = CreateControls();
+            var baselineWindow = new Window
+            {
+                Width = 640,
+                Height = 640,
+                RequestedThemeVariant = lightTheme ? ThemeVariant.Light : ThemeVariant.Dark,
+                Content = baseline.Host,
+            };
+            baselineWindow.Show();
+            Dispatcher.UIThread.RunJobs();
+            baselineWindow.UpdateLayout();
+
+            static T RequirePart<T>(Control root, string name) where T : Control
+            {
+                T? part = root.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name);
+                Assert.NotNull(part);
+                return part;
+            }
+
+            Color? baseBtnBg = BrushColor(baseline.Btn.Background);
+            Thickness baseBtnPad = baseline.Btn.Padding;
+            CornerRadius baseTbRadius = baseline.Tb.CornerRadius;
+            Color? baseTbPlaceholder = BrushColor(baseline.Tb.PlaceholderForeground);
+            Color? baseCbRectBg = BrushColor(RequirePart<Border>(baseline.Cb, "NormalRectangle").Background);
+            Color? baseSlFg = BrushColor(baseline.Sl.Foreground);
+            Color? baseSlBg = BrushColor(baseline.Sl.Background);
+            Color? baseRbFill = BrushColor(RequirePart<Ellipse>(baseline.Rb, "CheckOuterEllipse").Fill);
+            Color? baseTabFg = BrushColor(baseline.Tab.Foreground);
+            Color? baseComboBg = BrushColor(baseline.Combo.Background);
+            CornerRadius baseComboRadius = baseline.Combo.CornerRadius;
+            Rectangle? baseComboPill = baseline.Combo.GetVisualDescendants().OfType<Rectangle>().FirstOrDefault(r => r.Name == "Pill");
+            Color? baseComboPillFill = BrushColor(baseComboPill?.Fill);
+            Color? baseItemBg = BrushColor(RequirePart<global::Avalonia.Controls.Presenters.ContentPresenter>(baseline.Item, "PART_ContentPresenter").Background);
+            Rectangle? baseItemIndicator = baseline.Item.GetVisualDescendants().OfType<Rectangle>().FirstOrDefault(r => r.Name == "SelectionIndicator");
+            if (useFluent2)
+            {
+                Assert.NotNull(baseItemIndicator);
+            }
+
+            Color? baseItemIndicatorFill = BrushColor(baseItemIndicator?.Fill);
+            baselineWindow.Close();
+
+            var isolated = CreateControls();
+            var scoped = CreateControls();
+            using var surface = new A2UiSurface { Content = scoped.Host };
+            var styledWindow = new Window
+            {
+                Width = 640,
+                Height = 640,
+                RequestedThemeVariant = lightTheme ? ThemeVariant.Light : ThemeVariant.Dark,
+                Content = new StackPanel { Children = { isolated.Host, surface } },
+            };
+            styledWindow.Styles.Add(new A2UiDefaultStyles());
+            styledWindow.Show();
+            Dispatcher.UIThread.RunJobs();
+            styledWindow.UpdateLayout();
+            try
+            {
+                Assert.Equal(baseBtnBg, BrushColor(isolated.Btn.Background));
+                Assert.Equal(baseBtnPad, isolated.Btn.Padding);
+                Assert.Equal(baseTbRadius, isolated.Tb.CornerRadius);
+                Assert.Equal(baseTbPlaceholder, BrushColor(isolated.Tb.PlaceholderForeground));
+                Assert.Equal(baseCbRectBg, BrushColor(RequirePart<Border>(isolated.Cb, "NormalRectangle").Background));
+                Assert.Equal(baseSlFg, BrushColor(isolated.Sl.Foreground));
+                Assert.Equal(baseSlBg, BrushColor(isolated.Sl.Background));
+                Assert.Equal(baseRbFill, BrushColor(RequirePart<Ellipse>(isolated.Rb, "CheckOuterEllipse").Fill));
+                Assert.Equal(baseTabFg, BrushColor(isolated.Tab.Foreground));
+                Assert.Equal(baseComboBg, BrushColor(isolated.Combo.Background));
+                Assert.Equal(baseComboRadius, isolated.Combo.CornerRadius);
+                if (baseComboPill is not null)
+                {
+                    Assert.Equal(baseComboPillFill, BrushColor(RequirePart<Rectangle>(isolated.Combo, "Pill").Fill));
+                }
+
+                Assert.Equal(baseItemBg, BrushColor(RequirePart<global::Avalonia.Controls.Presenters.ContentPresenter>(isolated.Item, "PART_ContentPresenter").Background));
+                if (baseItemIndicator is not null)
+                {
+                    Assert.Equal(baseItemIndicatorFill, BrushColor(RequirePart<Rectangle>(isolated.Item, "SelectionIndicator").Fill));
+                }
+
+                DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+                Color expectedBrand = Color.Parse(tokens.GetHexRgb("color.brand.bg", dark: !lightTheme));
+                Color expectedBrandText = Color.Parse(tokens.GetHexRgb("color.brand.text", dark: !lightTheme));
+                Color expectedInputBg = Color.Parse(tokens.GetHexRgb("color.bg.input", dark: !lightTheme));
+                Color expectedSubtle = Color.Parse(tokens.GetHexRgb("color.bg.subtle", dark: !lightTheme));
+                Color expectedStrokeFocus = Color.Parse(tokens.GetHexRgb("color.stroke.focus", dark: !lightTheme));
+                Assert.Equal(expectedBrand, BrushColor(scoped.Btn.Background));
+                Assert.Equal(expectedBrand, BrushColor(RequirePart<Border>(scoped.Cb, "NormalRectangle").Background));
+                Assert.Equal(expectedBrand, BrushColor(scoped.Sl.Foreground));
+                Assert.Equal(expectedBrand, BrushColor(RequirePart<Ellipse>(scoped.Rb, "CheckOuterEllipse").Fill));
+                Assert.Equal(expectedBrandText, BrushColor(scoped.Tab.Foreground));
+                Assert.Equal(expectedInputBg, BrushColor(scoped.Combo.Background));
+                Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.input")), scoped.Combo.CornerRadius);
+                if (baseComboPill is not null)
+                {
+                    Assert.Equal(expectedStrokeFocus, BrushColor(RequirePart<Rectangle>(scoped.Combo, "Pill").Fill));
+                }
+
+                Assert.Equal(expectedSubtle, BrushColor(RequirePart<global::Avalonia.Controls.Presenters.ContentPresenter>(scoped.Item, "PART_ContentPresenter").Background));
+                if (baseItemIndicator is not null)
+                {
+                    Assert.Equal(expectedBrand, BrushColor(RequirePart<Rectangle>(scoped.Item, "SelectionIndicator").Fill));
+                }
+            }
+            finally
+            {
+                styledWindow.Close();
             }
         });
     }

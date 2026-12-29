@@ -260,35 +260,56 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 dateState.ComponentId = component.Id;
             }
 
-            if (
-                !datePicker.IsFocused
-                && !timePicker.IsFocused
-                && dateState?.IsNotifying != true
-                && raw is not null
-                && DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto)
-            )
+            if (!datePicker.IsFocused && !timePicker.IsFocused && dateState?.IsNotifying != true)
             {
-                if (dateState is not null)
+                if (string.IsNullOrWhiteSpace(raw))
                 {
-                    dateState.IsUpdating = true;
-                }
-
-                try
-                {
-                    DateTime syncedDate = dto.DateTime.Date;
-                    TimeSpan syncedTime = dto.DateTime.TimeOfDay;
-                    datePicker.SelectedDate = syncedDate;
-                    timePicker.SelectedTime = syncedTime;
                     if (dateState is not null)
                     {
-                        dateState.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
+                        dateState.IsUpdating = true;
+                    }
+
+                    try
+                    {
+                        datePicker.SelectedDate = null;
+                        timePicker.SelectedTime = null;
+                        if (dateState is not null)
+                        {
+                            dateState.LastSyncedDateTime = null;
+                        }
+                    }
+                    finally
+                    {
+                        if (dateState is not null)
+                        {
+                            dateState.IsUpdating = false;
+                        }
                     }
                 }
-                finally
+                else if (DateTimeOffset.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dto))
                 {
                     if (dateState is not null)
                     {
-                        dateState.IsUpdating = false;
+                        dateState.IsUpdating = true;
+                    }
+
+                    try
+                    {
+                        DateTime syncedDate = dto.DateTime.Date;
+                        TimeSpan syncedTime = dto.DateTime.TimeOfDay;
+                        datePicker.SelectedDate = syncedDate;
+                        timePicker.SelectedTime = syncedTime;
+                        if (dateState is not null)
+                        {
+                            dateState.LastSyncedDateTime = new DateTime(syncedDate.Ticks + syncedTime.Ticks);
+                        }
+                    }
+                    finally
+                    {
+                        if (dateState is not null)
+                        {
+                            dateState.IsUpdating = false;
+                        }
                     }
                 }
             }
@@ -321,31 +342,52 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
                 tpState.ComponentId = component.Id;
             }
 
-            if (
-                !tp.IsFocused
-                && tpState?.IsNotifying != true
-                && raw is not null
-                && TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts)
-            )
+            if (!tp.IsFocused && tpState?.IsNotifying != true)
             {
-                if (tpState is not null)
+                if (string.IsNullOrWhiteSpace(raw))
                 {
-                    tpState.IsUpdating = true;
-                }
-
-                try
-                {
-                    tp.SelectedTime = ts;
                     if (tpState is not null)
                     {
-                        tpState.LastSyncedTime = ts;
+                        tpState.IsUpdating = true;
+                    }
+
+                    try
+                    {
+                        tp.SelectedTime = null;
+                        if (tpState is not null)
+                        {
+                            tpState.LastSyncedTime = null;
+                        }
+                    }
+                    finally
+                    {
+                        if (tpState is not null)
+                        {
+                            tpState.IsUpdating = false;
+                        }
                     }
                 }
-                finally
+                else if (TimeSpan.TryParse(raw, CultureInfo.InvariantCulture, out var ts))
                 {
                     if (tpState is not null)
                     {
-                        tpState.IsUpdating = false;
+                        tpState.IsUpdating = true;
+                    }
+
+                    try
+                    {
+                        tp.SelectedTime = ts;
+                        if (tpState is not null)
+                        {
+                            tpState.LastSyncedTime = ts;
+                        }
+                    }
+                    finally
+                    {
+                        if (tpState is not null)
+                        {
+                            tpState.IsUpdating = false;
+                        }
                     }
                 }
             }
@@ -583,6 +625,7 @@ public sealed class DateTimeInputCatalogEntry : ICatalogEntry
         var timePicker = new TimePicker
         {
             ClockIdentifier = "24HourClock",
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Tag = state,
         };
 

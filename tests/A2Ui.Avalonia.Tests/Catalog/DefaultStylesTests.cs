@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Avalonia.Themes;
@@ -653,6 +654,8 @@ public sealed class DefaultStylesTests
             double expectedSpaceM = tokens.GetDimensionPx("space.m");
             Assert.Equal(1, hDiv.Height);
             Assert.Equal(1, vDiv.Width);
+            Assert.True(double.IsNaN(vDiv.Height), $"Expected vertical divider Height to be NaN for stretch, got {vDiv.Height}.");
+            Assert.True(vDiv.MinHeight >= 16, $"Expected vertical divider MinHeight >= 16, got {vDiv.MinHeight}.");
             Assert.Equal(expectedSpaceM, wRow.ColumnSpacing);
             Assert.Equal(expectedSpaceM, wCol.RowSpacing);
         }
@@ -876,6 +879,49 @@ public sealed class DefaultStylesTests
             Assert.Equal(tokens.GetDimensionPx("font.size.xs"), errText.FontSize);
             Assert.Equal(tokens.GetDimensionPx("font.size.xs"), warnText.FontSize);
             Assert.Equal(tokens.GetDimensionPx("font.size.xs"), infoText.FontSize);
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ComboBoxAndListBoxItem_InsideSurface_ApplyDtcgInputAndAccentTokens()
+    {
+        var combo = new ComboBox();
+        var item = new ListBoxItem { Content = "Selected item", IsSelected = true };
+        var listBox = new ListBox { Items = { item } };
+        var surface = new A2UiSurface { Content = new StackPanel { Children = { combo, listBox } } };
+        var window = new Window { RequestedThemeVariant = ThemeVariant.Light, Content = surface };
+        window.Styles.Add(new FluentTheme());
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        DesignTokenTestHelper tokens = DesignTokenTestHelper.Default;
+        try
+        {
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.bg.input")), Assert.IsType<SolidColorBrush>(combo.Background).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.fg.input")), Assert.IsType<SolidColorBrush>(combo.Foreground).Color);
+            Assert.Equal(Color.Parse(tokens.GetHexRgb("color.stroke.input")), Assert.IsType<SolidColorBrush>(combo.BorderBrush).Color);
+            Assert.Equal(new Thickness(tokens.GetDimensionPx("stroke.width")), combo.BorderThickness);
+            Assert.Equal(new CornerRadius(tokens.GetDimensionPx("radius.input")), combo.CornerRadius);
+            Assert.Equal(
+                new Thickness(
+                    tokens.GetDimensionPx("control.input.padding-x"),
+                    tokens.GetDimensionPx("control.input.padding-y")
+                ),
+                combo.Padding
+            );
+
+            var presenter = item.GetVisualDescendants()
+                .OfType<global::Avalonia.Controls.Presenters.ContentPresenter>()
+                .FirstOrDefault(cp => cp.Name == "PART_ContentPresenter");
+            Assert.NotNull(presenter);
+            Assert.Equal(
+                Color.Parse(tokens.GetHexRgb("color.bg.subtle")),
+                Assert.IsType<SolidColorBrush>(presenter.Background).Color
+            );
         }
         finally
         {

@@ -114,16 +114,27 @@
 
   <!-- Divider axis sizing and spacing (explicit 1 DIP because A2UiStrokeWidth is Thickness) -->
   <Style Selector="Separator.DividerHorizontal">
+    <Setter Property="Width" Value="NaN" />
     <Setter Property="Height" Value="1" />
     <Setter Property="MinHeight" Value="1" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
     <Setter Property="themes:A2UiSpacing.VerticalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
   </Style>
+  <Style Selector="Separator.DividerHorizontal /template/ Border">
+    <Setter Property="Padding" Value="0" />
+  </Style>
   <Style Selector="Separator.DividerVertical">
     <Setter Property="Width" Value="1" />
     <Setter Property="MinWidth" Value="1" />
+    <Setter Property="Height" Value="NaN" />
+    <Setter Property="MinHeight" Value="16" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorStrokeDefaultBrush}" />
     <Setter Property="themes:A2UiSpacing.HorizontalMargin" Value="{DynamicResource A2UiControlDividerSpacing}" />
+  </Style>
+  <Style Selector="Separator.DividerVertical /template/ Border">
+    <Setter Property="Width" Value="1" />
+    <Setter Property="MinWidth" Value="1" />
+    <Setter Property="Padding" Value="0" />
   </Style>
 
   <!-- Form field label and slider live readout -->
@@ -193,6 +204,9 @@
     <Setter Property="BorderThickness" Value="{DynamicResource A2UiStrokeWidth}" />
     <Setter Property="CornerRadius" Value="{DynamicResource A2UiRadiusInput}" />
     <Setter Property="Padding" Value="{DynamicResource A2UiControlInputPadding}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface TimePicker">
+    <Setter Property="MaxWidth" Value="Infinity" />
   </Style>
   <Style Selector="a2ui|A2UiSurface ComboBox /template/ Rectangle#Pill">
     <Setter Property="Fill" Value="{DynamicResource A2UiColorStrokeFocusBrush}" />
@@ -388,16 +402,20 @@
     <Setter Property="Stroke" Value="{DynamicResource A2UiColorBrandFgBrush}" />
   </Style>
 
-  <Style Selector="a2ui|A2UiSurface Slider /template/ RepeatButton#PART_DecreaseButton">
-    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
-  </Style>
-  <Style Selector="a2ui|A2UiSurface Slider /template/ RepeatButton#PART_IncreaseButton">
+  <Style Selector="a2ui|A2UiSurface Slider">
+    <Setter Property="Foreground" Value="{DynamicResource A2UiColorBrandBgBrush}" />
     <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
   </Style>
-  <Style Selector="a2ui|A2UiSurface Slider /template/ Thumb">
+  <Style Selector="a2ui|A2UiSurface Slider:horizontal /template/ Thumb, a2ui|A2UiSurface Slider:vertical /template/ Thumb">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgBrush}" />
   </Style>
-  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ Thumb">
+  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ RepeatButton#PART_DecreaseButton, a2ui|A2UiSurface Slider:pressed /template/ RepeatButton#PART_DecreaseButton">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ RepeatButton#PART_IncreaseButton, a2ui|A2UiSurface Slider:pressed /template/ RepeatButton#PART_IncreaseButton">
+    <Setter Property="Background" Value="{DynamicResource A2UiColorBgSubtleBrush}" />
+  </Style>
+  <Style Selector="a2ui|A2UiSurface Slider:pointerover /template/ Thumb, a2ui|A2UiSurface Slider:pressed /template/ Thumb">
     <Setter Property="Background" Value="{DynamicResource A2UiColorBrandBgHoverBrush}" />
   </Style>
 

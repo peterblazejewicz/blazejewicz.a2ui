@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Blazejewicz.A2Ui.Avalonia.Catalog.Entries;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
@@ -107,7 +108,73 @@ public sealed class DateTimeInputCatalogEntryTests
         };
 
         var control = entry.Create(component, dm, ctx);
-        Assert.IsType<TimePicker>(control);
+        var timePicker = Assert.IsType<TimePicker>(control);
+        Assert.Equal(HorizontalAlignment.Stretch, timePicker.HorizontalAlignment);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Update_TimeOnly_NullOrEmpty_ClearsSelectedTime(string? clearedValue)
+    {
+        var entry = new DateTimeInputCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
+        DynamicValue path = DynamicValue.FromPath("/time");
+        ctx.UpdateDataModel("/time", "14:30:00");
+        var component = new DateTimeInputComponent
+        {
+            Id = "dt_time_clear",
+            EnableDate = false,
+            EnableTime = true,
+            Value = path,
+        };
+
+        var picker = Assert.IsType<TimePicker>(entry.Create(component, dm, ctx));
+        Assert.Equal(new TimeSpan(14, 30, 0), picker.SelectedTime);
+
+        ctx.UpdateDataModel("/time", clearedValue);
+        Assert.True(entry.Update(picker, component, dm, ctx));
+        Assert.Null(picker.SelectedTime);
+
+        // Re-selecting the previous value must write back to the data model.
+        picker.SelectedTime = new TimeSpan(14, 30, 0);
+        Assert.Equal("14:30:00", dm.Resolve(path));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void Update_DateAndTime_NullOrEmpty_ClearsBothPickers(string? clearedValue)
+    {
+        var entry = new DateTimeInputCatalogEntry();
+        var dm = new DataModel();
+        var ctx = new DataModelCapturingRenderContext(dm);
+        DynamicValue path = DynamicValue.FromPath("/dt");
+        ctx.UpdateDataModel("/dt", "2026-04-10T19:30:00");
+        var component = new DateTimeInputComponent
+        {
+            Id = "dt_both_clear",
+            EnableDate = true,
+            EnableTime = true,
+            Value = path,
+        };
+
+        var grid = Assert.IsType<Grid>(entry.Create(component, dm, ctx));
+        var datePicker = grid.Children.OfType<CalendarDatePicker>().Single();
+        var timePicker = grid.Children.OfType<TimePicker>().Single();
+        Assert.NotNull(datePicker.SelectedDate);
+        Assert.NotNull(timePicker.SelectedTime);
+
+        ctx.UpdateDataModel("/dt", clearedValue);
+        Assert.True(entry.Update(grid, component, dm, ctx));
+        Assert.Null(datePicker.SelectedDate);
+        Assert.Null(timePicker.SelectedTime);
+
+        // Re-selecting the previous date and time must write back to the data model.
+        datePicker.SelectedDate = new DateTime(2026, 4, 10);
+        timePicker.SelectedTime = new TimeSpan(19, 30, 0);
+        Assert.StartsWith("2026-04-10T19:30:00", dm.Resolve(path), StringComparison.Ordinal);
     }
 
     [AvaloniaFact]

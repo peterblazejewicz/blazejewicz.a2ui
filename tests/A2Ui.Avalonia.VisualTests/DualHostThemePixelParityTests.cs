@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -51,7 +53,7 @@ public sealed class DualHostThemePixelParityTests
                 """
                 {"version":"1.0","updateComponents":{"surfaceId":"px-btn","components":[
                   {"id":"root","component":"Card","child":"col"},
-                  {"id":"col","component":"Column","children":["btnP","btnB","btnDft","hdiv","vRow","btnDisabled","cb","sl","tabs"]},
+                  {"id":"col","component":"Column","children":["btnP","btnB","btnDft","hdiv","vRow","btnDisabled","cb","cpRadio","sl","tabs"]},
                   {"id":"btnP","component":"Button","variant":"primary","child":"lblP","action":{"event":{"name":"p"}}},
                   {"id":"lblP","component":"Text","text":"Primary","variant":"body"},
                   {"id":"btnB","component":"Button","variant":"borderless","child":"lblB","action":{"event":{"name":"b"}}},
@@ -66,6 +68,7 @@ public sealed class DualHostThemePixelParityTests
                   {"id":"btnDisabled","component":"Button","variant":"primary","child":"lblD","action":{"event":{"name":"d"}},"@checks":[{"condition":false,"message":"Blocked"}]},
                   {"id":"lblD","component":"Text","text":"Disabled","variant":"body"},
                   {"id":"cb","component":"CheckBox","label":"Check","value":true},
+                  {"id":"cpRadio","component":"ChoicePicker","label":"Choice","variant":"mutuallyExclusive","displayStyle":"checkbox","options":[{"label":"A","value":"a"},{"label":"B","value":"b"}],"value":["a"]},
                   {"id":"sl","component":"Slider","label":"Slider","min":0,"max":100,"value":50},
                   {"id":"tabs","component":"Tabs","tabs":[{"title":"One","child":"t1"},{"title":"Two","child":"t2"}]},
                   {"id":"t1","component":"Text","text":"Tab 1 body"},
@@ -122,12 +125,56 @@ public sealed class DualHostThemePixelParityTests
 
                 List<Separator> separators = FindAll<Separator>(surface);
                 Assert.Equal(2, separators.Count);
+                Assert.NotEqual(expectedCard, expectedStroke);
                 Separator hSep = separators.Single(s => s.Classes.Contains("DividerHorizontal"));
-                Assert.True(hSep.Bounds.Height >= 1, $"Horizontal separator collapsed to height {hSep.Bounds.Height}");
+                Assert.True(hSep.Bounds.Height >= 1 && hSep.Bounds.Width >= 20, $"Horizontal separator collapsed to {hSep.Bounds.Width}x{hSep.Bounds.Height}");
                 Assert.Equal(expectedStroke, Assert.IsType<SolidColorBrush>(hSep.Background).Color);
+                AssertRegionHasPixelNear(frame, hSep, window, expectedStroke, tolerance: 18, padX: 0, padY: 1, $"horizontal separator ({useFluent2}/{useComposer}/{isDark})");
+
                 Separator vSep = separators.Single(s => s.Classes.Contains("DividerVertical"));
-                Assert.True(vSep.Bounds.Width >= 1, $"Vertical separator collapsed to width {vSep.Bounds.Width}");
+                Assert.True(vSep.Bounds.Width >= 1 && vSep.Bounds.Height >= 16, $"Vertical separator collapsed to {vSep.Bounds.Width}x{vSep.Bounds.Height}");
                 Assert.Equal(expectedStroke, Assert.IsType<SolidColorBrush>(vSep.Background).Color);
+                AssertRegionHasPixelNear(frame, vSep, window, expectedStroke, tolerance: 18, padX: 1, padY: 0, $"vertical separator ({useFluent2}/{useComposer}/{isDark})");
+
+                CheckBox checkBox = Assert.Single(FindAll<CheckBox>(surface));
+                Control? checkRect = checkBox.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "NormalRectangle");
+                Assert.NotNull(checkRect);
+                AssertRegionHasPixelNear(frame, checkRect, window, expectedBrand, tolerance: 18, padX: 0, padY: 0, $"checkbox brand fill ({useFluent2}/{useComposer}/{isDark})");
+
+                RadioButton radio = FindAll<RadioButton>(surface).First(r => r.IsChecked == true);
+                Control? radioRing = radio.GetVisualDescendants().OfType<Ellipse>().FirstOrDefault(e => e.Name == "CheckOuterEllipse");
+                Assert.NotNull(radioRing);
+                AssertRegionHasPixelNear(frame, radioRing, window, expectedBrand, tolerance: 18, padX: 0, padY: 0, $"radiobutton brand fill ({useFluent2}/{useComposer}/{isDark})");
+
+                Slider slider = Assert.Single(FindAll<Slider>(surface));
+                RepeatButton? decreaseTrack = slider.GetVisualDescendants().OfType<RepeatButton>().FirstOrDefault(rb => rb.Name == "PART_DecreaseButton");
+                Assert.NotNull(decreaseTrack);
+                Thumb? thumb = slider.GetVisualDescendants().OfType<Thumb>().FirstOrDefault();
+                Assert.NotNull(thumb);
+                Point trackOrigin = decreaseTrack.TranslatePoint(new Point(0, 0), window)!.Value;
+                Point thumbOrigin = thumb.TranslatePoint(new Point(0, 0), window)!.Value;
+                Assert.True(thumbOrigin.X > trackOrigin.X + 8, $"Expected slider decrease track left of thumb (trackX={trackOrigin.X}, thumbX={thumbOrigin.X}).");
+                int sampleX = (int)((trackOrigin.X + thumbOrigin.X) / 2);
+                int y0 = (int)Math.Max(0, Math.Floor(trackOrigin.Y) - 2);
+                int y1 = (int)Math.Min(frame.PixelSize.Height - 1, Math.Ceiling(trackOrigin.Y + decreaseTrack.Bounds.Height) + 2);
+                bool foundTrackBrand = false;
+                for (int y = y0; y <= y1; y++)
+                {
+                    Color actual = SamplePixel(frame, sampleX, y);
+                    if (
+                        Math.Abs(expectedBrand.R - actual.R) <= 18
+                        && Math.Abs(expectedBrand.G - actual.G) <= 18
+                        && Math.Abs(expectedBrand.B - actual.B) <= 18
+                    )
+                    {
+                        foundTrackBrand = true;
+                        break;
+                    }
+                }
+
+                Assert.True(foundTrackBrand, $"slider filled track ({useFluent2}/{useComposer}/{isDark}): no pixel near #{expectedBrand.R:X2}{expectedBrand.G:X2}{expectedBrand.B:X2} at x={sampleX} in y=[{y0}..{y1}].");
+                Assert.Equal(expectedBrand, Assert.IsType<SolidColorBrush>(thumb.Background).Color);
+                AssertRegionHasPixelNear(frame, thumb, window, expectedBrand, tolerance: 18, padX: 0, padY: 0, $"slider thumb ({useFluent2}/{useComposer}/{isDark})");
 
                 TabItem selectedTab = FindAll<TabItem>(surface).First(t => t.IsSelected);
                 Assert.Equal(expectedBrandText, Assert.IsType<SolidColorBrush>(selectedTab.Foreground).Color);
@@ -166,7 +213,7 @@ public sealed class DualHostThemePixelParityTests
             );
             surface.Resources["CustomSecondaryBg"] = new SolidColorBrush(Color.Parse("#722ED1"));
             var style = new Style(x => x.OfType<A2UiSurface>().Descendant().OfType<Button>().Class("secondary"));
-            style.Setters.Add(new Setter(global::Avalonia.Controls.Primitives.TemplatedControl.BackgroundProperty, new DynamicResourceExtension("CustomSecondaryBg")));
+            style.Setters.Add(new Setter(TemplatedControl.BackgroundProperty, new DynamicResourceExtension("CustomSecondaryBg")));
             surface.Styles.Add(style);
             surface.Surface = manager.GetSurface("px-sec");
             A2UiSurface.SetHostServices(surface, sp);
@@ -253,6 +300,45 @@ public sealed class DualHostThemePixelParityTests
         Assert.True(
             dr <= tolerance && dg <= tolerance && db <= tolerance,
             $"{label}: expected #{expected.R:X2}{expected.G:X2}{expected.B:X2}, got #{actual.R:X2}{actual.G:X2}{actual.B:X2}"
+        );
+    }
+
+    internal static void AssertRegionHasPixelNear(
+        WriteableBitmap frame,
+        Control control,
+        Window window,
+        Color expected,
+        int tolerance,
+        int padX,
+        int padY,
+        string label
+    )
+    {
+        Point? origin = control.TranslatePoint(new Point(0, 0), window);
+        Assert.NotNull(origin);
+        int x0 = (int)Math.Max(0, Math.Floor(origin.Value.X) - padX);
+        int y0 = (int)Math.Max(0, Math.Floor(origin.Value.Y) - padY);
+        int x1 = (int)Math.Min(frame.PixelSize.Width - 1, Math.Ceiling(origin.Value.X + control.Bounds.Width) + padX);
+        int y1 = (int)Math.Min(frame.PixelSize.Height - 1, Math.Ceiling(origin.Value.Y + control.Bounds.Height) + padY);
+        for (int y = y0; y <= y1; y++)
+        {
+            for (int x = x0; x <= x1; x++)
+            {
+                Color actual = SamplePixel(frame, x, y);
+                if (
+                    Math.Abs(expected.R - actual.R) <= tolerance
+                    && Math.Abs(expected.G - actual.G) <= tolerance
+                    && Math.Abs(expected.B - actual.B) <= tolerance
+                )
+                {
+                    return;
+                }
+            }
+        }
+
+        Color center = SamplePixel(frame, (x0 + x1) / 2, (y0 + y1) / 2);
+        Assert.Fail(
+            $"{label}: no pixel near #{expected.R:X2}{expected.G:X2}{expected.B:X2} in [{x0},{y0}..{x1},{y1}] (center=#{center.R:X2}{center.G:X2}{center.B:X2})"
         );
     }
 
