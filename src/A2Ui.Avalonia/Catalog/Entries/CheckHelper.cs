@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Components;
@@ -104,6 +105,11 @@ internal static class CheckHelper
                 wrapper.Children.Remove(existingLabel);
             }
 
+            if (FindInteractiveChild(wrapper) is { } target)
+            {
+                target.ClearValue(AutomationProperties.LabeledByProperty);
+            }
+
             return;
         }
 
@@ -129,7 +135,7 @@ internal static class CheckHelper
             return labelBlock;
         }
 
-        AutomationProperties.SetLabeledBy(ResolveFocusTarget(targetContainer) ?? targetContainer, labelBlock);
+        AutomationProperties.SetLabeledBy(targetContainer, labelBlock);
         labelBlock.PointerPressed += (_, args) =>
         {
             if (args.GetCurrentPoint(labelBlock).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
@@ -150,6 +156,16 @@ internal static class CheckHelper
 
     private static Control? ResolveFocusTarget(Control root)
     {
+        if (!root.IsEffectivelyVisible || !root.IsEffectivelyEnabled)
+        {
+            return null;
+        }
+
+        if (root.Focusable)
+        {
+            return root;
+        }
+
         if (root is Panel panel)
         {
             foreach (Control child in panel.Children)
@@ -163,7 +179,9 @@ internal static class CheckHelper
             return null;
         }
 
-        return root.IsEffectivelyEnabled && root.Focusable ? root : null;
+        return root.GetVisualDescendants()
+            .OfType<Control>()
+            .FirstOrDefault(static c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled && c.Focusable);
     }
 
     /// <summary>

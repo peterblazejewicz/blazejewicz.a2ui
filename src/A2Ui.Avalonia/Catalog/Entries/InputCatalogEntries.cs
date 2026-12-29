@@ -1467,6 +1467,8 @@ public sealed class SliderCatalogEntry : ICatalogEntry
                 header.Children.Remove(existing);
             }
 
+            slider.ClearValue(AutomationProperties.LabeledByProperty);
+
             return;
         }
 
