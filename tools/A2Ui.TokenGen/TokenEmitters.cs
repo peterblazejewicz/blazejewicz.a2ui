@@ -231,7 +231,7 @@ public static class TokenEmitters
             ColorValue c when c.Alpha == 0 => $"<SolidColorBrush x:Key=\"{key}\" Color=\"Transparent\" />",
             ColorValue c when c.Alpha == 255 => $"<SolidColorBrush x:Key=\"{key}\" Color=\"#{c.Red:X2}{c.Green:X2}{c.Blue:X2}\" />",
             ColorValue c => $"<SolidColorBrush x:Key=\"{key}\" Color=\"#{c.Alpha:X2}{c.Red:X2}{c.Green:X2}{c.Blue:X2}\" />",
-            DimensionValue d when string.Equals(path, "radius.pill", StringComparison.Ordinal) => $"<CornerRadius x:Key=\"{key}\">{FormatDouble(Math.Min(ToDip(d), 18))}</CornerRadius>",
+            DimensionValue d when string.Equals(path, "radius.pill", StringComparison.Ordinal) => $"<CornerRadius x:Key=\"{key}\">{FormatDouble(Math.Min(ToDip(d), 16))}</CornerRadius>",
             DimensionValue d when path.StartsWith("radius.", StringComparison.Ordinal) => $"<CornerRadius x:Key=\"{key}\">{FormatDouble(ToDip(d))}</CornerRadius>",
             DimensionValue d when path.StartsWith("stroke.width", StringComparison.Ordinal)
                 || path.EndsWith(".padding", StringComparison.Ordinal) => $"<Thickness x:Key=\"{key}\">{FormatDouble(ToDip(d))}</Thickness>",

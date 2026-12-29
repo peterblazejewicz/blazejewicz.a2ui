@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -170,6 +171,8 @@ public sealed class DefaultStylesTests
             Assert.Equal(Brushes.Transparent, closeButton.Background);
             Assert.Equal(new Thickness(0), closeButton.BorderThickness);
             Assert.Equal(new Thickness(DesignTokenTestHelper.Default.GetDimensionPx("space.xs", useComposerTheme)), closeButton.Padding);
+            Assert.Equal(HorizontalAlignment.Center, closeButton.HorizontalContentAlignment);
+            Assert.Equal(VerticalAlignment.Center, closeButton.VerticalContentAlignment);
         }
         finally
         {
@@ -836,7 +839,6 @@ public sealed class DefaultStylesTests
         var cardContent = new StackPanel { Classes = { "A2UiCardContent" } };
         var surfaceStack = new StackPanel { Classes = { "A2UiSurfaceStack" } };
         var listHorizontal = new StackPanel { Classes = { "A2UiListHorizontal" } };
-        var modalContent = new StackPanel { Classes = { "ModalContent" } };
         var dateTimeComposite = new Grid { Classes = { "DateTimeComposite" } };
         var combo = new ComboBox();
         var autoComplete = new AutoCompleteBox();
@@ -850,7 +852,7 @@ public sealed class DefaultStylesTests
         {
             Children =
             {
-                cardContent, surfaceStack, listHorizontal, modalContent, dateTimeComposite,
+                cardContent, surfaceStack, listHorizontal, dateTimeComposite,
                 combo, autoComplete, datePicker, timePicker, errText, warnText, infoText,
             },
         };
@@ -867,7 +869,6 @@ public sealed class DefaultStylesTests
             Assert.Equal(expectedSpaceM, cardContent.Spacing);
             Assert.Equal(expectedSpaceM, surfaceStack.Spacing);
             Assert.Equal(expectedSpaceM, listHorizontal.Spacing);
-            Assert.Equal(expectedSpaceS, modalContent.Spacing);
             Assert.Equal(expectedSpaceS, dateTimeComposite.ColumnSpacing);
             Assert.Equal(expectedMinHeight, combo.MinHeight);
             Assert.Equal(expectedMinHeight, autoComplete.MinHeight);
@@ -941,11 +942,66 @@ public sealed class DefaultStylesTests
         window.UpdateLayout();
         try
         {
-            Assert.Equal(new CornerRadius(18), chip.CornerRadius);
+            Assert.Equal(new CornerRadius(16), chip.CornerRadius);
+            Assert.Equal(HorizontalAlignment.Center, chip.HorizontalContentAlignment);
+            Assert.Equal(VerticalAlignment.Center, chip.VerticalContentAlignment);
+            Assert.Equal(32, chip.MinHeight);
         }
         finally
         {
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public void ModalCatalogEntry_OverlaysCloseButtonBesideContentInGrid()
+    {
+        var dm = new DataModel();
+        var trigger = new Button { Content = "Open" };
+        var body = new TextBlock { Text = "Modal body text" };
+        var ctx = new ChildReturningRenderContext(dm, trigger, body);
+        var entry = new ModalCatalogEntry();
+        var modal = new ModalComponent { Id = "m_grid", Trigger = "t", Content = "c" };
+
+        var container = Assert.IsType<Panel>(entry.Create(modal, dm, ctx));
+        var popup = container.Children.OfType<global::Avalonia.Controls.Primitives.Popup>().Single();
+        var card = Assert.IsType<Border>(popup.Child);
+        var host = Assert.IsType<Grid>(card.Child);
+        Assert.Contains("ModalContent", host.Classes);
+        Assert.Equal(2, host.ColumnDefinitions.Count);
+        var closeBtn = host.Children.OfType<Button>().Single(b => b.Classes.Contains("ModalClose"));
+        Assert.Equal(1, Grid.GetColumn(closeBtn));
+        Assert.Equal(VerticalAlignment.Top, closeBtn.VerticalAlignment);
+        Assert.Equal(HorizontalAlignment.Right, closeBtn.HorizontalAlignment);
+        Assert.Equal(0, Grid.GetColumn(body));
+    }
+
+    [AvaloniaFact]
+    public void ChoicePickerChips_UsesWrapPanelSpacingAndZeroChipMargin()
+    {
+        var dm = new DataModel();
+        var ctx = new MockRenderContext(dm);
+        var entry = new ChoicePickerCatalogEntry();
+        var comp = new ChoicePickerComponent
+        {
+            Id = "cp_chips_spacing",
+            Variant = "mutuallyExclusive",
+            DisplayStyle = "chips",
+            Options =
+            [
+                new ChoiceOption { Label = DynamicValue.FromString("Annual"), Value = "annual" },
+                new ChoiceOption { Label = DynamicValue.FromString("Monthly"), Value = "monthly" },
+            ],
+            Value = DynamicValue.FromString("[\"annual\"]"),
+        };
+
+        var panel = Assert.IsType<WrapPanel>(entry.Create(comp, dm, ctx));
+        Assert.Contains("ChoiceChips", panel.Classes);
+        Assert.Equal(6, panel.ItemSpacing);
+        Assert.Equal(6, panel.LineSpacing);
+        Assert.All(
+            panel.Children.OfType<global::Avalonia.Controls.Primitives.ToggleButton>(),
+            chip => Assert.Equal(new Thickness(0), chip.Margin)
+        );
     }
 }

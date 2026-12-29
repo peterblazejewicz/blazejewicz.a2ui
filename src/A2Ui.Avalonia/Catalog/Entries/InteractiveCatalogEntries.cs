@@ -202,18 +202,24 @@ public sealed class ModalCatalogEntry : ICatalogEntry
                 PlacementTarget = triggerControl ?? container,
             };
 
-            // Close button positioned tightly at the top-right of the popup content
+            // Close button overlaid tightly at the top-right without reserving a full blank row
             var closeBtn = new Button
             {
                 Content = "×",
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, -8, -8, 0),
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -12, -12, 0),
             };
             closeBtn.Classes.Add("ModalClose");
+            Grid.SetColumn(closeBtn, 1);
 
-            // Stack: close button above the rendered content
-            var contentColumn = new StackPanel { Classes = { "ModalContent" } };
-            contentColumn.Children.Add(closeBtn);
+            var contentHost = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                ColumnSpacing = 8,
+                Classes = { "ModalContent" },
+            };
+            contentHost.Children.Add(closeBtn);
 
             bool isLazy = context is RenderContext rc && rc.Surface.Version == A2UiProtocolVersion.V10;
             Control? renderedContent = null;
@@ -223,7 +229,8 @@ public sealed class ModalCatalogEntry : ICatalogEntry
                 if (renderedContent is not null)
                 {
                     RenderContext.DetachFromParent(renderedContent);
-                    contentColumn.Children.Add(renderedContent);
+                    Grid.SetColumn(renderedContent, 0);
+                    contentHost.Children.Add(renderedContent);
                 }
             }
 
@@ -231,7 +238,7 @@ public sealed class ModalCatalogEntry : ICatalogEntry
             var border = new Border
             {
                 Classes = { "ModalCard" },
-                Child = contentColumn,
+                Child = contentHost,
             };
             popup.Child = border;
 
@@ -281,13 +288,15 @@ public sealed class ModalCatalogEntry : ICatalogEntry
                     if (renderedContent is not null)
                     {
                         RenderContext.DetachFromParent(renderedContent);
-                        contentColumn.Children.Add(renderedContent);
+                        Grid.SetColumn(renderedContent, 0);
+                        contentHost.Children.Add(renderedContent);
                     }
                 }
-                else if (!contentColumn.Children.Contains(renderedContent))
+                else if (!contentHost.Children.Contains(renderedContent))
                 {
                     RenderContext.DetachFromParent(renderedContent);
-                    contentColumn.Children.Add(renderedContent);
+                    Grid.SetColumn(renderedContent, 0);
+                    contentHost.Children.Add(renderedContent);
                 }
 
                 popup.IsOpen = true;

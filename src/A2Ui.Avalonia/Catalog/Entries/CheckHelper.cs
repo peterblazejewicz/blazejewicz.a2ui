@@ -1,5 +1,7 @@
 using System.Text.Json;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Media;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Bindings;
@@ -48,7 +50,7 @@ internal static class CheckHelper
         }
         else if (!string.IsNullOrEmpty(label))
         {
-            panel.Children.Add(new TextBlock { Text = label, Classes = { LabelClass } });
+            panel.Children.Add(CreateFieldLabel(label, control));
         }
 
         panel.Children.Add(control);
@@ -111,8 +113,57 @@ internal static class CheckHelper
         }
         else
         {
-            wrapper.Children.Insert(0, new TextBlock { Text = label, Classes = { LabelClass } });
+            wrapper.Children.Insert(0, CreateFieldLabel(label, FindInteractiveChild(wrapper)));
         }
+    }
+
+    /// <summary>
+    /// Creates a stacked field label that transfers keyboard focus to its associated input
+    /// control on left-click and wires <see cref="AutomationProperties.LabeledByProperty"/>.
+    /// </summary>
+    internal static TextBlock CreateFieldLabel(string label, Control? targetContainer)
+    {
+        var labelBlock = new TextBlock { Text = label, Classes = { LabelClass } };
+        if (targetContainer is null)
+        {
+            return labelBlock;
+        }
+
+        AutomationProperties.SetLabeledBy(ResolveFocusTarget(targetContainer) ?? targetContainer, labelBlock);
+        labelBlock.PointerPressed += (_, args) =>
+        {
+            if (args.GetCurrentPoint(labelBlock).Properties.PointerUpdateKind != PointerUpdateKind.LeftButtonPressed)
+            {
+                return;
+            }
+
+            if (ResolveFocusTarget(targetContainer) is { } focusTarget)
+            {
+                // Use parameterless Focus() so CalendarDatePicker forwards focus to its inner TextBox.
+                focusTarget.Focus();
+                args.Handled = true;
+            }
+        };
+
+        return labelBlock;
+    }
+
+    private static Control? ResolveFocusTarget(Control root)
+    {
+        if (root is Panel panel)
+        {
+            foreach (Control child in panel.Children)
+            {
+                if (ResolveFocusTarget(child) is { } match)
+                {
+                    return match;
+                }
+            }
+
+            return null;
+        }
+
+        return root.IsEffectivelyEnabled && root.Focusable ? root : null;
     }
 
     /// <summary>

@@ -254,6 +254,28 @@ public sealed class FormAnatomyVisualTests
                 Assert.True(timeOrigin.X + timePicker.Bounds.Width <= colOrigin.X + columnHost.Bounds.Width + 1.0, $"TimePicker overflows 320px column: timeRight={timeOrigin.X + timePicker.Bounds.Width}, colRight={colOrigin.X + columnHost.Bounds.Width}");
                 Assert.True(Math.Abs(datePicker.Bounds.Height - timePicker.Bounds.Height) <= 2.0, $"DatePicker/TimePicker height mismatch: {datePicker.Bounds.Height} vs {timePicker.Bounds.Height}");
                 Assert.True(timePicker.Bounds.Width >= 96, $"TimePicker squished below 96px minimum: {timePicker.Bounds.Width}");
+
+                Button? flyoutButton = timePicker.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Name == "PART_FlyoutButton");
+                Assert.NotNull(flyoutButton);
+                Point flyoutOrigin = flyoutButton.TranslatePoint(new Point(0, 0), window)!.Value;
+                Assert.True(
+                    Math.Abs(flyoutButton.Bounds.Height - datePicker.Bounds.Height) <= 1.5,
+                    $"TimePicker PART_FlyoutButton height mismatch vs CalendarDatePicker: {flyoutButton.Bounds.Height} vs {datePicker.Bounds.Height} (useFluent2={useFluent2})"
+                );
+                Assert.True(
+                    Math.Abs(flyoutOrigin.Y - dateOrigin.Y) <= 1.5,
+                    $"TimePicker PART_FlyoutButton Y mismatch vs CalendarDatePicker: {flyoutOrigin.Y} vs {dateOrigin.Y} (useFluent2={useFluent2})"
+                );
+                Assert.True(
+                    Math.Abs(flyoutButton.Bounds.Width - timePicker.Bounds.Width) <= 1.0,
+                    $"TimePicker PART_FlyoutButton inset horizontally: {flyoutButton.Bounds.Width} vs {timePicker.Bounds.Width} (useFluent2={useFluent2})"
+                );
+                Assert.Null(flyoutButton.FocusAdorner);
+
+                Color expectedFocus = Color.Parse(DesignTokenTestHelper.Default.GetHexRgb("color.stroke.focus", dark: false, composer: true));
+                flyoutButton.Focus();
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(expectedFocus, Assert.IsType<SolidColorBrush>(timePicker.BorderBrush).Color);
             }
             finally
             {

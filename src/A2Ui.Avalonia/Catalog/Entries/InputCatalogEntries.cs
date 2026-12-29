@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -863,6 +862,8 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
         var panel = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
+            ItemSpacing = 6,
+            LineSpacing = 6,
             Classes = { "ChoiceChips" },
         };
 
@@ -1025,7 +1026,6 @@ public sealed class ChoicePickerCatalogEntry : ICatalogEntry
                         Content = displayLabel,
                         Tag = val,
                         IsChecked = isSelected,
-                        Margin = new Thickness(2),
                     };
                     chip.Classes.Add("chip");
                     optionsHost.Children.Add(chip);
@@ -1329,14 +1329,13 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         Grid.SetColumn(valueReadout, 1);
         header.Children.Add(valueReadout);
 
-        string? label = context.Resolve(typed.Label);
-        UpdateHeaderLabel(header, label);
-
         var state = new SliderBindingState(context, typed.Value.GetBindingPath(), component.Id, valueReadout);
         var slider = new Slider
         {
             Tag = state,
         };
+        string? label = context.Resolve(typed.Label);
+        UpdateHeaderLabel(header, label, slider);
         ApplySliderRangeAndTicks(slider, typed, context);
         slider.Value = val;
         valueReadout.Text = InputValueCodec.FormatSliderValue(slider.Value);
@@ -1445,7 +1444,7 @@ public sealed class SliderCatalogEntry : ICatalogEntry
             string? label = context.Resolve(typed.Label);
             if (CheckHelper.FindInner<Grid>(wrapper, HeaderTag) is { } header)
             {
-                UpdateHeaderLabel(header, label);
+                UpdateHeaderLabel(header, label, s);
             }
 
             AutomationProperties.SetName(wrapper, string.IsNullOrEmpty(label) ? null : label);
@@ -1456,7 +1455,7 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         return true;
     }
 
-    private static void UpdateHeaderLabel(Grid header, string? label)
+    private static void UpdateHeaderLabel(Grid header, string? label, Slider slider)
     {
         TextBlock? existing = header.Children.OfType<TextBlock>().FirstOrDefault(
             static tb => tb.Classes.Contains("FieldLabel")
@@ -1477,12 +1476,8 @@ public sealed class SliderCatalogEntry : ICatalogEntry
         }
         else
         {
-            var labelBlock = new TextBlock
-            {
-                Text = label,
-                Classes = { "FieldLabel" },
-                VerticalAlignment = VerticalAlignment.Center,
-            };
+            TextBlock labelBlock = CheckHelper.CreateFieldLabel(label, slider);
+            labelBlock.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(labelBlock, 0);
             header.Children.Insert(0, labelBlock);
         }

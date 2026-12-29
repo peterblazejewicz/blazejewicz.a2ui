@@ -181,6 +181,11 @@ public sealed class DualHostThemePixelParityTests
                 Control? selectedPipe = selectedTab.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "PART_SelectedPipe");
                 Assert.NotNull(selectedPipe);
                 Assert.Equal(global::Avalonia.Layout.HorizontalAlignment.Stretch, selectedPipe.HorizontalAlignment);
+                double expectedMinPipeWidth = selectedTab.Bounds.Width - selectedTab.Padding.Left - selectedTab.Padding.Right - 2;
+                Assert.True(
+                    selectedPipe.Bounds.Width >= expectedMinPipeWidth && selectedPipe.Bounds.Width > 24,
+                    $"Selected tab underline did not stretch across tab header: pipe={selectedPipe.Bounds.Width}, tab={selectedTab.Bounds.Width}, pad=({selectedTab.Padding.Left},{selectedTab.Padding.Right}) ({useFluent2}/{useComposer}/{isDark})."
+                );
                 TabControl tabControl = Assert.Single(FindAll<TabControl>(surface));
                 Assert.NotNull(tabControl);
                 var contentHost = tabControl.GetVisualDescendants()

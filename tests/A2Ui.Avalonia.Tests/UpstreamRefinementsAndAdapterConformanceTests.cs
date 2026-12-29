@@ -59,20 +59,20 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var btn = Assert.IsType<Button>(panel.Children[0]);
         var popup = Assert.IsType<Popup>(panel.Children[1]);
         var border = Assert.IsType<Border>(popup.Child);
-        var contentColumn = Assert.IsType<StackPanel>(border.Child);
+        var contentHost = Assert.IsType<Grid>(border.Child);
 
-        // Before activation: content is lazy, not mounted in contentColumn
+        // Before activation: content is lazy, not mounted in contentHost
         Assert.False(popup.IsOpen);
-        Assert.Single(contentColumn.Children); // only closeBtn
-        Assert.IsType<Button>(contentColumn.Children[0]);
+        Assert.Single(contentHost.Children); // only closeBtn
+        Assert.IsType<Button>(contentHost.Children[0]);
 
         // Activate trigger via routed Button.ClickEvent
         btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
 
         // After activation: popup opened and modal_body mounted
         Assert.True(popup.IsOpen);
-        Assert.Equal(2, contentColumn.Children.Count);
-        var body = Assert.IsType<TextBlock>(contentColumn.Children[1]);
+        Assert.Equal(2, contentHost.Children.Count);
+        var body = Assert.IsType<TextBlock>(contentHost.Children[1]);
         Assert.Equal("Dialog Content", body.Text);
     }
 
@@ -202,8 +202,8 @@ public sealed class UpstreamRefinementsAndAdapterConformanceTests
         var btn = Assert.IsType<Button>(panel.Children[0]);
         var popup = Assert.IsType<Popup>(panel.Children[1]);
         var border = Assert.IsType<Border>(popup.Child);
-        var contentColumn = Assert.IsType<StackPanel>(border.Child);
-        var closeBtn = Assert.IsType<Button>(contentColumn.Children[0]);
+        var contentHost = Assert.IsType<Grid>(border.Child);
+        var closeBtn = Assert.IsType<Button>(contentHost.Children[0]);
 
         // Open
         btn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, btn));
