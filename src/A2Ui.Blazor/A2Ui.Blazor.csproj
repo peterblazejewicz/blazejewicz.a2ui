@@ -6,7 +6,8 @@
     <RootNamespace>Blazejewicz.A2Ui.Blazor</RootNamespace>
     <PackageId>Blazejewicz.A2Ui.Blazor</PackageId>
     <LockStepTrain>a2ui</LockStepTrain>
-    <Description>A2UI renderer for ASP.NET Core Blazor (Server, WebAssembly, Auto, and Static SSR)</Description>
+    <Description>A2UI renderer for ASP.NET Core Blazor (Server, WebAssembly, Auto, Static SSR) and Blazor Hybrid (MAUI, WPF, WinForms)</Description>
+    <PackageTags>$(PackageTags);blazor-hybrid;maui</PackageTags>
     <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>

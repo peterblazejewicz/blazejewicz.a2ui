@@ -5,8 +5,11 @@ using Microsoft.JSInterop;
 namespace Blazejewicz.A2Ui.Blazor.Services;
 
 /// <summary>
-/// Blazor <see cref="IUrlLauncher"/> implementation that validates user activation, URI scheme,
-/// and <see cref="MediaUrlPolicy"/> before opening URLs via the ES module interop helper.
+/// Default Blazor <see cref="IUrlLauncher"/> implementation that validates user activation, URI scheme,
+/// and <see cref="MediaUrlPolicy"/> before invoking browser <c>window.open</c> via the ES module
+/// interop helper. Blazor Hybrid hosts (MAUI, WPF, WinForms) can override this behavior by registering
+/// a custom <see cref="IUrlLauncher"/> before calling
+/// <see cref="Microsoft.Extensions.DependencyInjection.A2UiBlazorServiceCollectionExtensions.AddA2UiBlazor"/>.
 /// </summary>
 public sealed class BlazorUrlLauncher : IUrlLauncher, IAsyncDisposable
 {

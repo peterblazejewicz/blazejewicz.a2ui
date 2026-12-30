@@ -39,9 +39,12 @@
             <span class="badge badge-a11y">Semantic HTML &middot; WCAG 2.2 AA</span>
           </div>
           <p>
-            Renders the 18 Basic Catalog v1 components as native HTML with strict CSP compliance
+            This live demo runs on WebAssembly. The same <code>Blazejewicz.A2Ui.Blazor</code>
+            package renders the 18 Basic Catalog v1 components as native HTML across ASP.NET Core
+            Blazor (Server, WebAssembly, Auto, Static SSR) and native Blazor Hybrid desktop/mobile
+            apps via <code>BlazorWebView</code> (MAUI, WPF, WinForms), with strict CSP compliance
             (zero <code>MarkupString</code>, zero inline styles) and verified keyboard and screen
-            reader support.
+            reader support on the web renderer.
           </p>
           <div class="action-group">
             <a class="btn btn-primary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F">
@@ -145,12 +148,12 @@
 
       <div class="code-grid">
         <div class="code-panel">
-          <h3>Web UI &mdash; Blazor (<code>Core</code> included transitively)</h3>
+          <h3>Web &amp; Blazor Hybrid &mdash; Blazor (<code>Core</code> included transitively)</h3>
           <pre><code>dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
         </div>
 
         <div class="code-panel">
-          <h3>Desktop UI &mdash; Avalonia (<code>Core</code> included transitively)</h3>
+          <h3>Desktop &amp; WebAssembly &mdash; Avalonia (<code>Core</code> included transitively)</h3>
           <pre><code>dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
         </div>
 

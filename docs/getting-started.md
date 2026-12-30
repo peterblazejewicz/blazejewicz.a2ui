@@ -12,8 +12,8 @@ Packages are **not yet published on nuget.org**. Pre-1.0 (`0.x`) minor updates m
 
 | Goal | Single Package to Install | Transitive Note | Version |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| Web & Blazor Hybrid UI (Server, WASM, Auto, SSR, [MAUI/WPF/WinForms](#24-blazor-hybrid-maui-wpf-winforms)) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| Desktop & WebAssembly UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
 | AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `0.8.0` |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | `0.2.0-preview.1` |
 
@@ -156,6 +156,104 @@ Bind `OnUserAction` and `OnDataModelChanged` on `<A2UiSurface>` over an interact
 }
 ```
 
+### 2.4 Blazor Hybrid (MAUI, WPF, WinForms)
+
+Install the single **`Blazejewicz.A2Ui.Blazor`** package — there is no separate Hybrid or WebAssembly-only package. (By contrast, `Blazejewicz.A2Ui.Composer.Blazor` is a preview iframe bridge for embedding inside A2UI Composer.)
+
+Blazor Hybrid runs natively on the desktop/mobile .NET runtime inside `BlazorWebView` (not WebAssembly), so **`@rendermode` directives are not needed** and `<A2UiSurface>` is interactive out of the box.
+
+#### Keep `HostPage` at the Web Root (`wwwroot/index.html`)
+
+Keep `BlazorWebView.HostPage` set to `wwwroot/index.html` (web root). Subfolder host pages cannot resolve `_content/Blazejewicz.A2Ui.Blazor/...` Razor Class Library static web assets. Link the opt-in stylesheet in `wwwroot/index.html` (add `data-a2ui-theme="light"` on `<html>` to opt out of OS dark mode):
+
+```html
+<!DOCTYPE html>
+<html lang="en" data-a2ui-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link href="_content/Blazejewicz.A2Ui.Blazor/css/a2ui-default.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">Loading...</div>
+  <script src="_framework/blazor.webview.js" autostart="false"></script>
+</body>
+</html>
+```
+
+#### Register Services & Override `IUrlLauncher` (`.NET MAUI`)
+
+The default `BlazorUrlLauncher` invokes browser `window.open(...)` inside the webview. To open external `openUrl` links in the operating system browser instead, register a custom `IUrlLauncher` **before** calling `AddA2UiBlazor()` in `MauiProgram.cs`:
+
+```csharp
+using Blazejewicz.A2Ui.Core.Rendering;
+using Microsoft.Extensions.DependencyInjection;
+
+builder.Services.AddMauiBlazorWebView();
+builder.Services.AddScoped<IUrlLauncher, MauiUrlLauncher>();
+builder.Services.AddA2UiBlazor();
+```
+
+Mirror `BlazorUrlLauncher`'s safety checks (`hasUserActivation`, absolute URI, allowed scheme list, and `MediaUrlPolicy`) before delegating to `Microsoft.Maui.ApplicationModel.Launcher.Default.OpenAsync`:
+
+```csharp
+using System.Collections.Frozen;
+using Blazejewicz.A2Ui.Core.Rendering;
+using Microsoft.Maui.ApplicationModel;
+
+public sealed class MauiUrlLauncher : IUrlLauncher
+{
+    private static readonly FrozenSet<string> s_allowedSchemes = FrozenSet.ToFrozenSet(
+        (string[])["http", "https", "mailto", "tel"],
+        StringComparer.OrdinalIgnoreCase
+    );
+
+    private static readonly MediaUrlPolicy s_policy = new(s_allowedSchemes);
+
+    public async ValueTask OpenAsync(Uri url, bool hasUserActivation, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+
+        if (!hasUserActivation || !url.IsAbsoluteUri || !s_allowedSchemes.Contains(url.Scheme))
+        {
+            return;
+        }
+
+        if (!s_policy.IsAllowed(url.AbsoluteUri, out Uri? safeUri))
+        {
+            return;
+        }
+
+        await Launcher.Default.OpenAsync(safeUri).ConfigureAwait(false);
+    }
+}
+```
+
+#### Push Updates from Native UI Code
+
+When native MAUI code receives an A2UI message outside a Razor component, dispatch onto the `BlazorWebView` scope via `TryDispatchAsync` so mutations run on the owning UI thread and resolve the scoped `SurfaceManager`:
+
+```csharp
+using Blazejewicz.A2Ui.Core.Surfaces;
+using Microsoft.Extensions.DependencyInjection;
+
+await blazorWebView.TryDispatchAsync(sp =>
+{
+    var surfaces = sp.GetRequiredService<SurfaceManager>();
+    surfaces.Process(a2uiJsonMessage);
+});
+```
+
+If pairing with AG-UI streaming, pass `lifetime: ServiceLifetime.Scoped` to `AddA2UiAgUi(...)` to match `AddA2UiBlazor()`'s scoped services under development scope validation — see [§4 Stream UI Updates with AG-UI](#4-stream-ui-updates-with-ag-ui).
+
+#### WPF & WinForms `BlazorWebView` Hosts
+
+WPF and WinForms follow the same `IServiceCollection` and `wwwroot/index.html` pattern: call `AddWpfBlazorWebView()` or `AddWindowsFormsBlazorWebView()` alongside `AddA2UiBlazor()`, keep `HostPage = "wwwroot\\index.html"`, and swap `Launcher.Default.OpenAsync` for your desktop OS browser launcher (for example, `Process.Start(new ProcessStartInfo(safeUri.AbsoluteUri) { UseShellExecute = true })`).
+
+#### Host Verification Scope
+
+Windows MAUI Blazor Hybrid (`net10.0-windows10.0.19041.0`, WebView2) was smoke-tested locally against a packed `Blazejewicz.A2Ui.Blazor` package (CSS tokens, ES module interop, CSSOM weights, `<dialog>` modal open/close, `OnUserAction`, custom `IUrlLauncher` DI precedence, live `openUrl` click dispatch with user activation, and `Launcher.Default.CanOpenAsync`). Execution on macOS MacCatalyst / iOS (`WKWebView`), Android (`android.webkit.WebView`), WPF `BlazorWebView`, WinForms `BlazorWebView`, actually opening an external OS browser window via `Launcher.Default.OpenAsync`, `blazorWebView.TryDispatchAsync(sp => ...)`, and subfolder `HostPage` RCL asset-resolution failure remain manual verification by host adopters.
+
 ---
 
 ## 3. Avalonia Onboarding
@@ -251,7 +349,7 @@ surfaceControl.DataModelChanged += (_, change) =>
 
 ## 4. Stream UI Updates with AG-UI
 
-Install `Blazejewicz.A2Ui.AgUi` alongside your renderer package, register `AddA2UiAgUi()`, and pump events from `SseEventParser` into `AgentEventBridge`. `AgentEventBridge` reads events on a background channel loop and marshals mutations through the renderer's `IUiDispatcher` (`ServiceLifetime.Singleton` for desktop apps; pass `ServiceLifetime.Scoped` for Blazor Server circuits).
+Install `Blazejewicz.A2Ui.AgUi` alongside your renderer package, register `AddA2UiAgUi()`, and pump events from `SseEventParser` into `AgentEventBridge`. `AgentEventBridge` reads events on a background channel loop and marshals mutations through the renderer's `IUiDispatcher`. Pass `ServiceLifetime.Singleton` (the default) for `AddA2UiAvalonia()` desktop apps; pass `ServiceLifetime.Scoped` for all Blazor hosts (`Server`, `WebAssembly`, `Auto`, and `Blazor Hybrid`) to match `AddA2UiBlazor()`'s scoped `SurfaceManager` and `IUiDispatcher` registrations and avoid captive dependencies under development scope validation.
 
 For multi-turn conversations, **start the shared bridge once**, call `await bridge.FlushAsync(ct)` after each SSE stream turn (so all queued events finish dispatching without closing the channel), and call `await bridge.DisposeAsync()` only at application or circuit shutdown:
 
@@ -265,7 +363,7 @@ services.AddA2UiAvalonia(); // Or: services.AddA2UiBlazor();
 services.AddA2UiAgUi(
     // Defaults already include "render_ui" and "update_surface".
     options => options.A2UiToolNames.Add("my_ui_tool"),
-    lifetime: ServiceLifetime.Singleton // Use ServiceLifetime.Scoped for Blazor Server
+    lifetime: ServiceLifetime.Singleton // Use ServiceLifetime.Scoped for Blazor (Server, WASM, Auto, Hybrid)
 );
 
 var bridge = provider.GetRequiredService<AgentEventBridge>();

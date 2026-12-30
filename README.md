@@ -5,7 +5,7 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10%20LTS-512bd4)](https://dotnet.microsoft.com/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[A2UI (Agent-to-User Interface)](https://github.com/a2ui-project/a2ui) is an open protocol where AI agents send user interfaces as declarative JSON data rather than executable code. `Blazejewicz.A2Ui` is an **independent .NET implementation** for **.NET 10** (`net10.0` LTS) / C# 14 with native **ASP.NET Core Blazor** and **Avalonia `12.2.2`** renderers supporting `v0.9`, `v0.9.1`, and `v1.0`.
+[A2UI (Agent-to-User Interface)](https://github.com/a2ui-project/a2ui) is an open protocol where AI agents send user interfaces as declarative JSON data rather than executable code. `Blazejewicz.A2Ui` is an **independent .NET implementation** for **.NET 10** (`net10.0` LTS) / C# 14 with native **Blazor** (Web & Hybrid) and **Avalonia `12.2.2`** (Desktop & WebAssembly) renderers supporting `v0.9`, `v0.9.1`, and `v1.0`.
 
 > **Status:** Pre-1.0 (`0.x`, breaking changes possible on minor versions) and **not yet published on nuget.org**. Follow [`docs/getting-started.md`](docs/getting-started.md) to pack and consume a local feed.
 
@@ -35,8 +35,8 @@ Packages are **not yet published on nuget.org**; install from a local feed per [
 
 | Goal | Single Package to Install | Transitive Note | Version |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| Web & Blazor Hybrid UI (Server, WASM, Auto, SSR, [MAUI/WPF/WinForms](docs/getting-started.md#24-blazor-hybrid-maui-wpf-winforms)) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| Desktop & WebAssembly UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
 | AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `0.8.0` |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | `0.2.0-preview.1` |
 
@@ -115,7 +115,7 @@ Both renderers display a styled surface showing `Hello A2UI!` with Fluent 2 typo
 ## Documentation
 
 **Use**
-* [`docs/getting-started.md`](docs/getting-started.md) — local-feed setup, prerequisites, events, dark-mode opt-out, and AG-UI streaming
+* [`docs/getting-started.md`](docs/getting-started.md) — local-feed setup, Blazor Hybrid, events, dark-mode opt-out, and AG-UI streaming
 * [`docs/architecture.md`](docs/architecture.md) — round-trip flow, threading, 18 components, and 14+12 functions
 * [`TELEMETRY.md`](TELEMETRY.md) — OpenTelemetry quickstart, spans, metrics, and `[LoggerMessage]` reference
 * [`CHANGELOG.md`](CHANGELOG.md) — release notes and breaking changes
