@@ -17,11 +17,15 @@ namespace Microsoft.Extensions.DependencyInjection;
 public static class A2UiBlazorServiceCollectionExtensions
 {
     /// <summary>
-    /// Registers A2UI Core services with <see cref="ServiceLifetime.Scoped"/> <see cref="Blazejewicz.A2Ui.Core.Surfaces.SurfaceManager"/>,
-    /// scoped <see cref="IUiDispatcher"/> (<see cref="BlazorUiDispatcher"/>), scoped <see cref="RpcHandler"/>
-    /// (wired to an optional <see cref="IRendererMessageTransport"/>), scoped <see cref="IUrlLauncher"/>
-    /// (<see cref="BlazorUrlLauncher"/>), and the frozen 18-control Basic Catalog v1 <see cref="CatalogRegistry{TEntry}"/>.
-    /// Scoped lifetimes ensure strict per-circuit state isolation in Blazor Server.
+    /// Registers A2UI Core services for ASP.NET Core Blazor (Server, WebAssembly, Auto, Static SSR)
+    /// and Blazor Hybrid (MAUI, WPF, WinForms), including <see cref="ServiceLifetime.Scoped"/>
+    /// <see cref="Blazejewicz.A2Ui.Core.Surfaces.SurfaceManager"/>, scoped <see cref="IUiDispatcher"/>
+    /// (<see cref="BlazorUiDispatcher"/>), scoped <see cref="RpcHandler"/> (wired to an optional
+    /// <see cref="IRendererMessageTransport"/>), scoped <see cref="IUrlLauncher"/>
+    /// (<see cref="BlazorUrlLauncher"/>), and the frozen 18-control Basic Catalog v1
+    /// <see cref="CatalogRegistry{TEntry}"/>. Scoped lifetimes ensure strict per-circuit state isolation
+    /// in Blazor Server; Blazor Hybrid hosts can register a custom <see cref="IUrlLauncher"/> before
+    /// calling <see cref="AddA2UiBlazor"/> to delegate external URLs to the operating system browser.
     /// </summary>
     /// <param name="services">The DI service collection to register into.</param>
     /// <param name="configure">Optional callback to customize <see cref="A2UiBlazorOptions"/>.</param>

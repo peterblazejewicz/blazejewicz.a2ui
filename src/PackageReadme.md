@@ -1,13 +1,13 @@
 # Blazejewicz.A2Ui
 
-Declarative, streaming [A2UI (Agent-to-User Interface)](https://github.com/a2ui-project/a2ui) client SDK for **.NET 10** (`net10.0` LTS) / C# 14 with native **ASP.NET Core Blazor** and **Avalonia 12** renderers supporting protocol versions `v0.9`, `v0.9.1`, and `v1.0`.
+Declarative, streaming [A2UI (Agent-to-User Interface)](https://github.com/a2ui-project/a2ui) client SDK for **.NET 10** (`net10.0` LTS) / C# 14 with native **Blazor** (Web & Blazor Hybrid) and **Avalonia 12** (Desktop & WebAssembly) renderers supporting protocol versions `v0.9`, `v0.9.1`, and `v1.0`.
 
 ## Packages
 
 | Goal | Package to Install | Transitive Dependencies Included | Status |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
+| Web & Blazor Hybrid UI (MAUI, WPF, WinForms) | `Blazejewicz.A2Ui.Blazor` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
+| Desktop & WebAssembly UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
 | AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | `Blazejewicz.A2Ui.Core`, `Blazejewicz.AgUi.Protocol` | Pre-1.0 |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | `Blazejewicz.A2Ui.Composer`, renderer | Preview |
 
