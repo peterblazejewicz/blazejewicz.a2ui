@@ -18,7 +18,7 @@
      data-a2ui-theme="@(_isDarkTheme ? "dark" : "light")"
      data-a2ui-preset="@(_useComposerPreset ? "composer" : "fluent2")">
     <header class="gallery-header">
-        <h1>A2UI Blazor Gallery</h1>
+        <h1>@(IsStandalonePlayground ? "A2UI Blazor Playground" : "A2UI Blazor Gallery")</h1>
         @if (!IsStandalonePlayground)
         {
             <nav aria-label="Render modes" class="gallery-nav">
@@ -324,9 +324,11 @@
 
             GalleryExampleItem? initial = this._examples.FirstOrDefault(e =>
                 string.Equals(ExampleKey(e), this._selectedKey, StringComparison.Ordinal)
+            ) ?? this._examples.FirstOrDefault(e =>
+                string.Equals(e.Name, "v1_0/basic/login-form.json", StringComparison.OrdinalIgnoreCase)
             ) ?? this._examples.FirstOrDefault();
 
-            if (initial is not null)
+            if (initial is not null && !this._isCustomPayloadActive && this._payloadError is null)
             {
                 this.SelectExample(initial);
             }

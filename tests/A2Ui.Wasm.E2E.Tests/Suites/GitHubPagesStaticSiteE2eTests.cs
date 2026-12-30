@@ -1,5 +1,7 @@
+using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
 using Blazejewicz.A2Ui.Composer;
@@ -281,8 +283,59 @@ public sealed class GitHubPagesStaticSiteE2eTests(WasmPlaywrightFixture fixture)
             IResponse? response = await page.GotoAsync($"{server.LandingPageUrl}playground/", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
             Assert.NotNull(response);
             Assert.Equal(200, response.Status);
-            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Hello, Minimal Catalog!" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30000 }).ConfigureAwait(true);
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "A2UI Blazor Playground" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30000 }).ConfigureAwait(true);
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Login Form" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30000 }).ConfigureAwait(true);
+            await Assertions.Expect(page.GetByRole(AriaRole.Heading, new() { Name = "Welcome back" })).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30000 }).ConfigureAwait(true);
             await Assertions.Expect(page.GetByRole(AriaRole.Option, new() { Name = "All (79)" })).ToBeAttachedAsync().ConfigureAwait(true);
+            Assert.Empty(externalRequests);
+            Assert.Empty(cspViolations);
+            Assert.Empty(pageErrors);
+            Assert.Empty(consoleErrors);
+        }
+
+        IBrowserContext payloadContext = await fixture.Browser.NewContextAsync(
+            new BrowserNewContextOptions { ViewportSize = new ViewportSize { Width = 1280, Height = 900 } }
+        ).ConfigureAwait(true);
+        await using (payloadContext.ConfigureAwait(true))
+        {
+            IPage page = await payloadContext.NewPageAsync().ConfigureAwait(true);
+            var consoleErrors = new List<string>();
+            var pageErrors = new List<string>();
+            var cspViolations = new List<string>();
+            var externalRequests = new List<string>();
+
+            page.Console += (_, msg) =>
+            {
+                if (msg.Type == "error")
+                {
+                    consoleErrors.Add(msg.Text);
+                }
+            };
+            page.PageError += (_, err) => pageErrors.Add(err);
+            page.Request += (_, req) =>
+            {
+                if (!req.Url.StartsWith(server.SiteOrigin + "/", StringComparison.Ordinal)
+                    && !req.Url.StartsWith("data:", StringComparison.Ordinal)
+                    && !req.Url.StartsWith("blob:", StringComparison.Ordinal))
+                {
+                    externalRequests.Add(req.Url);
+                }
+            };
+            await page.ExposeFunctionAsync("__reportCspViolation", (string detail) => cspViolations.Add(detail)).ConfigureAwait(true);
+            await page.AddInitScriptAsync("""
+                document.addEventListener("securitypolicyviolation", (e) => {
+                  window.__reportCspViolation(`${e.violatedDirective}: ${e.blockedURI}`);
+                });
+                """).ConfigureAwait(true);
+
+            const string PayloadJson = """[{"version":"1.0","createSurface":{"surfaceId":"pg-hash","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},{"version":"1.0","updateComponents":{"surfaceId":"pg-hash","components":[{"id":"root","component":"Text","text":"FromHashStaticSite"}]}}]""";
+            string token = Base64Url.EncodeToString(Encoding.UTF8.GetBytes(PayloadJson));
+            IResponse? response = await page.GotoAsync($"{server.LandingPageUrl}playground/#payload={token}", new PageGotoOptions { WaitUntil = WaitUntilState.NetworkIdle }).ConfigureAwait(true);
+            Assert.NotNull(response);
+            Assert.Equal(200, response.Status);
+            await Assertions.Expect(page.GetByRole(AriaRole.Option, new() { Name = "All (79)" })).ToBeAttachedAsync(new LocatorAssertionsToBeAttachedOptions { Timeout = 30000 }).ConfigureAwait(true);
+            await Assertions.Expect(page.GetByText("FromHashStaticSite")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = 30000 }).ConfigureAwait(true);
+            Assert.Equal(0, await page.Locator(".gallery-payload-error").CountAsync().ConfigureAwait(true));
             Assert.Empty(externalRequests);
             Assert.Empty(cspViolations);
             Assert.Empty(pageErrors);

@@ -4,11 +4,11 @@ Declarative, streaming [A2UI (Agent-to-User Interface)](https://github.com/a2ui-
 
 ## Packages
 
-| Goal | Package to Install | Transitive Dependencies Included | Train |
+| Goal | Package to Install | Transitive Dependencies Included | Status |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` |
-| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | `Blazejewicz.A2Ui.Core`, `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` |
+| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
+| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
+| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | `Blazejewicz.A2Ui.Core`, `Blazejewicz.AgUi.Protocol` | Pre-1.0 |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | `Blazejewicz.A2Ui.Composer`, renderer | Preview |
 
 All library packages are NativeAOT-compatible (`<IsAotCompatible>true</IsAotCompatible>`) and browser-portable.
@@ -31,6 +31,8 @@ Render a `v1.0` surface in an interactive Razor component:
 @code {
     protected override void OnInitialized()
     {
+        // The SurfaceManager outlives this page, so create the surface only once.
+        if (Surfaces.GetSurface("hello") is not null) { return; }
         Surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
         Surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
     }
@@ -39,26 +41,38 @@ Render a `v1.0` surface in an interactive Razor component:
 
 ## Quick Start — Avalonia
 
-Register services (with a host theme such as `<Fluent2Theme />` or `<FluentTheme />`) and process `v1.0` messages:
+Requires Avalonia `12.2.2` minimum, `Microsoft.Extensions.DependencyInjection`, and a host theme (`<Fluent2Theme />` or `<FluentTheme />`) in `App.axaml`. Replace `MyApp` with your namespace:
 
 ```csharp
-using Blazejewicz.A2Ui.Avalonia;
+using Avalonia.Controls;
+using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.DependencyInjection;
 
-var hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
-var surfaces = hostServices.GetRequiredService<SurfaceManager>();
-surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
-surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
-var surface = surfaces.GetSurface("hello");
+namespace MyApp;
+
+public partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+        var hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
+        Closed += (_, _) => hostServices.Dispose();
+        A2UiSurface.SetHostServices(this, hostServices);
+        var surfaces = hostServices.GetRequiredService<SurfaceManager>();
+        surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
+        surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
+    }
+}
 ```
 
-Host the surface in AXAML:
-
 ```xml
-<a2ui:A2UiSurface xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
-                  a2ui:A2UiSurface.HostServices="{Binding HostServices}"
-                  Surface="{Binding Surface}" />
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
+        x:Class="MyApp.MainWindow">
+  <a2ui:A2UiSurface SurfaceId="hello" />
+</Window>
 ```
 
 ## Documentation & Links

@@ -1,0 +1,6 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
+        x:Class="MyApp.MainWindow">
+  <a2ui:A2UiSurface SurfaceId="hello" />
+</Window>

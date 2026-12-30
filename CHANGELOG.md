@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.8.0] - 2026-12-29
 
+**Summary:** Breaking change: the non-standard `danger` button variant and its three tokens were removed (use custom `Button.variant` passthrough for destructive styles; validation error callouts are unchanged). This release also brings Blazor and Avalonia closer to visual and behavioral parity with a two-suite blind parity harness, an expanded 10-scenario showcase, unified form anatomy, and Avalonia block-level Markdown and safe media cards.
+
 Lock-step release for `lock-step:a2ui` (`AgUi.Protocol`, `A2Ui.Core`, `A2Ui.AgUi`, `A2Ui.Avalonia`, `A2Ui.Blazor`). Preview Composer packages (`A2Ui.Composer`, `A2Ui.Composer.Blazor`, `A2Ui.Composer.Avalonia`) remain independent at `0.2.0-preview.1` outside `lock-step:a2ui`.
 
 ### Removed (Breaking Pre-`1.0` Change)

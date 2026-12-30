@@ -1,53 +1,21 @@
-using System.Text.RegularExpressions;
-using System.Xml.Linq;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.VisualTree;
-using Blazejewicz.A2Ui.Avalonia.Controls;
-using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Gallery.Shared.Snippets;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Avalonia.Tests;
 
-public sealed partial class QuickstartSnippetTests
+public sealed class QuickstartSnippetTests
 {
     [AvaloniaFact]
-    public void AvaloniaQuickstartSnippet_RendersHelloSurface()
+    public void AvaloniaQuickstartSnippet_CompilesAndRendersHelloSurface()
     {
-        Match surfaceIdMatch = GetSurfaceRegex().Match(GalleryHostCodeSamples.AvaloniaQuickstartCSharp);
-        Assert.True(surfaceIdMatch.Success, "Expected surfaces.GetSurface(\"...\") in AvaloniaQuickstartCSharp.");
-        string surfaceId = surfaceIdMatch.Groups[1].Value;
-
-        MatchCollection processCalls = ProcessJsonRegex().Matches(GalleryHostCodeSamples.AvaloniaQuickstartCSharp);
-        Assert.Equal(2, processCalls.Count);
-
-        XElement axaml = XElement.Parse(GalleryHostCodeSamples.AvaloniaQuickstartAxaml);
-        XNamespace a2uiNs = "using:Blazejewicz.A2Ui.Avalonia.Controls";
-        Assert.Equal(a2uiNs + "A2UiSurface", axaml.Name);
-        Assert.Equal("{Binding HostServices}", axaml.Attribute(a2uiNs + "A2UiSurface.HostServices")?.Value);
-        Assert.Equal("{Binding Surface}", axaml.Attribute("Surface")?.Value);
-
-        using ServiceProvider hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
-        var surfaces = hostServices.GetRequiredService<SurfaceManager>();
-        foreach (Match call in processCalls)
-        {
-            surfaces.Process(call.Groups[1].Value);
-        }
-
-        Surface? surface = surfaces.GetSurface(surfaceId);
-        Assert.NotNull(surface);
-
-        var control = new A2UiSurface();
-        A2UiSurface.SetHostServices(control, hostServices);
-        control.Surface = surface;
-
-        var window = new Window { Content = control, Width = 400, Height = 200 };
+        var window = new MyApp.MainWindow();
         window.Show();
         try
         {
-            string[] texts = [.. control.GetVisualDescendants().OfType<TextBlock>().Select(static tb => tb.Text ?? string.Empty)];
+            string[] texts = [.. window.GetVisualDescendants().OfType<TextBlock>().Select(static tb => tb.Text ?? string.Empty)];
             Assert.Contains("Hello A2UI!", texts);
         }
         finally
@@ -57,11 +25,19 @@ public sealed partial class QuickstartSnippetTests
     }
 
     [Fact]
-    public void AvaloniaQuickstartSnippets_MatchReadmeAndGettingStartedExactly()
+    public void AvaloniaQuickstartSnippets_MatchFixturesAndAllDocs()
     {
         string repoRoot = FindRepoRoot();
         string expectedCSharp = NormalizeLineEndings(GalleryHostCodeSamples.AvaloniaQuickstartCSharp);
         string expectedAxaml = NormalizeLineEndings(GalleryHostCodeSamples.AvaloniaQuickstartAxaml);
+
+        string fixtureAxaml = NormalizeLineEndings(
+            File.ReadAllText(Path.Combine(repoRoot, "tests/A2Ui.Avalonia.Tests/Fixtures/Quickstart/MainWindow.axaml")));
+        string fixtureCSharp = NormalizeLineEndings(
+            File.ReadAllText(Path.Combine(repoRoot, "tests/A2Ui.Avalonia.Tests/Fixtures/Quickstart/MainWindow.axaml.cs")));
+
+        Assert.Equal(fixtureAxaml, expectedAxaml);
+        Assert.Equal(fixtureCSharp, expectedCSharp);
 
         foreach (string relativeDoc in new[] { "README.md", "docs/getting-started.md", "src/PackageReadme.md" })
         {
@@ -113,10 +89,4 @@ public sealed partial class QuickstartSnippetTests
 
         throw new DirectoryNotFoundException("Could not locate repository root containing A2Ui.slnx.");
     }
-
-    [GeneratedRegex("""surfaces\.GetSurface\("([^"]+)"\)""", RegexOptions.CultureInvariant)]
-    private static partial Regex GetSurfaceRegex();
-
-    [GeneratedRegex("""surfaces\.Process\(\"\"\"(.*?)\"\"\"\);""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
-    private static partial Regex ProcessJsonRegex();
 }

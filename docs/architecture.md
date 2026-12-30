@@ -8,6 +8,13 @@ For installation and tutorials, see [`README.md`](../README.md) and [`getting-st
 
 ## 1. Architecture and Rendering Pipeline
 
+An agent sends declarative A2UI JSON messages over a transport such as AG-UI SSE or A2A JSON-RPC, which `IVersionAdapter` normalizes into `SurfaceManager` and its reactive `DataModel`. The Blazor or Avalonia renderer subscribes to that surface state and renders native, validated UI controls without executing agent-supplied code. When the user interacts with a control, input changes write back to `DataModel` and button actions serialize into protocol envelopes sent back to the agent.
+
+Core terms:
+* **Surface** — a named UI region managed by `SurfaceManager` that holds one component tree and its state.
+* **Catalog** — a versioned schema (such as Basic Catalog `v1` or a custom `@catalogId`) defining the allowed component types.
+* **Data model** — the reactive JSON state backing a surface, addressed with RFC 6901 pointers like `/email`.
+
 ```mermaid
 flowchart TD
     subgraph Transport["Agent Transport Layer"]

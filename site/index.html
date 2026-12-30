@@ -13,10 +13,11 @@
       <p class="eyebrow">A2UI v1.0 &middot; .NET 10 LTS &middot; Zero-Install Evaluation</p>
       <h1>Blazejewicz.A2Ui Live Showcase</h1>
       <p class="lead">
-        Launch the trimmed Blazor or Avalonia WebAssembly renderer inside the same-origin
+        A2UI is an open protocol where AI agents send UI as data, not code.
+        <code>Blazejewicz.A2Ui</code> is an independent .NET implementation for Blazor and
+        Avalonia 12. Try either WebAssembly renderer inside
         <a href="./composer/">A2UI Composer</a> or open the interactive
-        <a href="./playground/">Blazor Playground</a>&mdash;no repository clone, no local SDK setup,
-        and no Chrome Local Network Access prompts.
+        <a href="./playground/">A2UI Blazor Playground</a>&mdash;no clone or local SDK needed.
       </p>
     </div>
   </header>
@@ -26,9 +27,9 @@
       <h2 id="launch-heading">Open in A2UI Composer or Playground</h2>
       <p class="section-intro">
         Each renderer ships with two theme presets: the default Fluent 2 semantic token theme and
-        the opt-in A2UI Composer parity overlay. Base URL: <code>{{SITE_BASE_URL}}</code>.
-        Try the standalone <a href="./playground/">Interactive Playground</a> to edit live JSON and
-        share <code>#payload=</code> links.
+        the opt-in A2UI Composer parity overlay. Try the standalone
+        <a href="./playground/">A2UI Blazor Playground</a> to edit live JSON and share
+        <code>#payload=</code> links.
       </p>
 
       <div class="card-grid">
@@ -120,35 +121,47 @@
     <section aria-labelledby="quickstart-heading">
       <h2 id="quickstart-heading">Quick-Start Package Installation</h2>
       <p class="availability-note">
-        <strong>Package availability:</strong> Until public NuGet.org publishing starts, packages
-        are consumed from local feeds or tagged releases. Run <code>tools/pack.sh --local</code>
-        (or <code>tools/pack.ps1 -Local</code>) to pack the 5 <code>lock-step:a2ui</code> packages
-        into <code>./artifacts/local-feed</code> as <code>{{VERSION}}-local.&lt;stamp&gt;</code>
-        (non-local mode emits <code>{{VERSION}}-dev.*</code> into <code>artifacts/packages</code>;
-        plain <code>{{VERSION}}</code> is reserved for tagged releases), and run
+        <strong>Package availability:</strong> Not yet published on nuget.org. Pack from a local
+        checkout using <code>tools/pack.sh --local</code> (or <code>tools/pack.ps1 -Local</code>)
+        to write the 5 core SDK packages into <code>./artifacts/local-feed</code> as
+        <code>{{VERSION}}-local.&lt;stamp&gt;</code>, and run
         <code>dotnet pack -o ./artifacts/local-feed</code> on the 3 preview
         <code>Blazejewicz.A2Ui.Composer*</code> packages (<code>0.2.0-preview.1</code>).
+        Add a <code>nuget.config</code> listing both <code>nuget.org</code> and the local feed
+        so transitive dependencies restore on a clean cache:
       </p>
+
+      <div class="code-panel">
+        <h3><code>nuget.config</code> (two-source local feed)</h3>
+        <pre><code>&lt;?xml version="1.0" encoding="utf-8"?&gt;
+&lt;configuration&gt;
+  &lt;packageSources&gt;
+    &lt;clear /&gt;
+    &lt;add key="nuget.org" value="https://api.nuget.org/v3/index.json" /&gt;
+    &lt;add key="a2ui-local" value="&lt;PATH-TO-REPO&gt;/artifacts/local-feed" /&gt;
+  &lt;/packageSources&gt;
+&lt;/configuration&gt;</code></pre>
+      </div>
 
       <div class="code-grid">
         <div class="code-panel">
           <h3>Web UI &mdash; Blazor (<code>Core</code> included transitively)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}-local.&lt;stamp&gt; --source ./artifacts/local-feed</code></pre>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
         </div>
 
         <div class="code-panel">
           <h3>Desktop UI &mdash; Avalonia (<code>Core</code> included transitively)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}-local.&lt;stamp&gt; --source ./artifacts/local-feed</code></pre>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
         </div>
 
         <div class="code-panel">
           <h3>Composer Bridge &mdash; Blazor (preview 0.2.0-preview.1)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Blazor --version 0.2.0-preview.1 --source ./artifacts/local-feed</code></pre>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Blazor --version 0.2.0-preview.1</code></pre>
         </div>
 
         <div class="code-panel">
           <h3>Composer Bridge &mdash; Avalonia (preview 0.2.0-preview.1)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Avalonia --version 0.2.0-preview.1 --source ./artifacts/local-feed</code></pre>
+          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Avalonia --version 0.2.0-preview.1</code></pre>
         </div>
       </div>
     </section>

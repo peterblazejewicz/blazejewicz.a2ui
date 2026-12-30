@@ -71,7 +71,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 * `site/`: Static GitHub Pages showcase landing page (`site/index.html`, `site/css/site.css`, `site/images/`).
 * `.github/`: CI/Pages workflows plus zero-emoji issue and PR templates (`.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`).
 * `.githooks/pre-commit`: Opt-in staged-copy check blocking commits when a staged build input also has unstaged working-tree edits (enable per clone via `git config core.hooksPath .githooks`).
-* `README.md`, `CONTRIBUTING.md`, `NOTICE`, `src/PackageReadme.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Consumer front door, contributor guide, Apache-2.0 attribution, shared NuGet README, changelog, observability reference, and guides (`docs/getting-started.md`, `docs/architecture.md`, `docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`).
+* `README.md`, `CONTRIBUTING.md`, `NOTICE`, `src/PackageReadme.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Consumer front door, contributor guide, Apache-2.0 attribution, shared NuGet README, changelog, observability reference, and guides (`docs/getting-started.md`, `docs/architecture.md`, `docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`, `docs/visual-qa.md`).
 * `specification/`: Versioned upstream protocol schemas, catalogs, and documentation (`v0_9/`, `v0_9_1/`, `v1_0/`).
 * `catalogs/basic/v1/`: v1.0 Basic Catalog specification and golden example payloads.
 * `conformance/`: Upstream conformance schema and test suites (`core/`, `e2e/`, `adapter/markdown_subset.yaml`).

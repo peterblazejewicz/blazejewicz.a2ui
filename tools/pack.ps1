@@ -362,9 +362,20 @@ Write-Diag "==> 0: $packed package(s) packed at $commit with exact lock-step:$tr
 
 if ($Local) {
     Write-Diag ''
-    Write-Diag '==> To consume this local feed in a .NET 10 project:'
+    Write-Diag '==> Add a nuget.config next to your .NET 10 project combining nuget.org and this local feed:'
+    Write-Diag '    <?xml version="1.0" encoding="utf-8"?>'
+    Write-Diag '    <configuration>'
+    Write-Diag '      <packageSources>'
+    Write-Diag '        <clear />'
+    Write-Diag '        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />'
+    $xmlOutDir = [System.Security.SecurityElement]::Escape($outDir)
+    Write-Diag "        <add key=`"a2ui-local`" value=`"$xmlOutDir`" />"
+    Write-Diag '      </packageSources>'
+    Write-Diag '    </configuration>'
+    Write-Diag ''
+    Write-Diag '==> Then install packages (omit --source so transitive dependencies restore from nuget.org):'
     for ($i = 0; $i -lt $ids.Count; $i++) {
-        Write-Diag "    dotnet add package $($ids[$i]) --version $($versions[$i]) --source `"$outDir`""
+        Write-Diag "    dotnet add package $($ids[$i]) --version $($versions[$i])"
     }
     for ($i = 0; $i -lt $ids.Count; $i++) {
         [Console]::Out.WriteLine("$($ids[$i]) $($versions[$i])")
