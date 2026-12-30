@@ -125,7 +125,7 @@ Both renderers display a styled surface showing `Hello A2UI!` with Fluent 2 typo
 * [`docs/composer-dx.md`](docs/composer-dx.md) — embedding and previewing inside A2UI Composer
 
 **Contribute**
-* [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, first change, verification, and PR expectations
+* [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, first change, verification, and PR expectations (visual QA in [`docs/visual-qa.md`](docs/visual-qa.md))
 
 ## Feedback, Credits & License
 
