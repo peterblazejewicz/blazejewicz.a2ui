@@ -368,7 +368,8 @@ if ($Local) {
     Write-Diag '      <packageSources>'
     Write-Diag '        <clear />'
     Write-Diag '        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />'
-    Write-Diag "        <add key=`"a2ui-local`" value=`"$outDir`" />"
+    $xmlOutDir = [System.Security.SecurityElement]::Escape($outDir)
+    Write-Diag "        <add key=`"a2ui-local`" value=`"$xmlOutDir`" />"
     Write-Diag '      </packageSources>'
     Write-Diag '    </configuration>'
     Write-Diag ''

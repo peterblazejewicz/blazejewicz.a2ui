@@ -317,7 +317,12 @@ if [ "$LOCAL" -eq 1 ]; then
     echo '      <packageSources>'
     echo '        <clear />'
     echo '        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />'
-    echo "        <add key=\"a2ui-local\" value=\"$OUT\" />"
+    xml_out="${OUT//&/&amp;}"
+    xml_out="${xml_out//</&lt;}"
+    xml_out="${xml_out//>/&gt;}"
+    xml_out="${xml_out//\"/&quot;}"
+    xml_out="${xml_out//\'/&apos;}"
+    echo "        <add key=\"a2ui-local\" value=\"$xml_out\" />"
     echo '      </packageSources>'
     echo '    </configuration>'
     echo

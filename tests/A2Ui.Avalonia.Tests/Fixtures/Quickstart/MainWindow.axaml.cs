@@ -11,6 +11,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         var hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
+        Closed += (_, _) => hostServices.Dispose();
         A2UiSurface.SetHostServices(this, hostServices);
         var surfaces = hostServices.GetRequiredService<SurfaceManager>();
         surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
