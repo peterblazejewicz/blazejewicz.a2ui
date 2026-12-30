@@ -2,6 +2,7 @@ using System.Text.Json;
 using AngleSharp.Dom;
 using Blazejewicz.A2Ui.Blazor.Catalog;
 using Blazejewicz.A2Ui.Blazor.Components;
+using Blazejewicz.A2Ui.Blazor.Services;
 using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Rendering;
@@ -10,6 +11,7 @@ using Blazejewicz.A2Ui.Core.Surfaces;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace Blazejewicz.A2Ui.Blazor.Tests;
@@ -41,6 +43,78 @@ public sealed class BlazorSecurityAndDiTests
         Assert.NotSame(rpc1, rpc2);
         Assert.Same(manager1, scope1.ServiceProvider.GetRequiredService<SurfaceManager>());
         Assert.Same(rpc1, scope1.ServiceProvider.GetRequiredService<RpcHandler>());
+    }
+
+    [Fact]
+    public void AddA2UiBlazor_CustomIUrlLauncherRegisteredBefore_TakesPrecedenceOverDefault()
+    {
+        RecordingUrlLauncher customLauncher = new();
+        ServiceCollection services = new();
+        services.AddScoped<IJSRuntime, StubJsRuntime>();
+        services.AddScoped<IUrlLauncher>(_ => customLauncher);
+        services.AddA2UiBlazor();
+
+        using ServiceProvider provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true }
+        );
+        using IServiceScope scope = provider.CreateScope();
+
+        IUrlLauncher resolved = scope.ServiceProvider.GetRequiredService<IUrlLauncher>();
+        Assert.Same(customLauncher, resolved);
+        Assert.IsNotType<BlazorUrlLauncher>(resolved);
+    }
+
+    [Fact]
+    public async Task A2UiSurface_OpenUrlButton_DispatchesToCustomIUrlLauncherInWebViewHostAsync()
+    {
+        const string TargetUrl = "https://github.com/a2ui-project/a2ui";
+        RecordingUrlLauncher customLauncher = new();
+
+        BunitContext bunitContext = new();
+        await using var _ = bunitContext.ConfigureAwait(true);
+        bunitContext.JSInterop.Mode = JSRuntimeMode.Loose;
+        bunitContext.Services.AddScoped<IUrlLauncher>(_ => customLauncher);
+        bunitContext.Services.AddA2UiBlazor();
+
+        SurfaceManager manager = bunitContext.Services.GetRequiredService<SurfaceManager>();
+        manager.Process(
+            $$"""
+            {
+              "version": "1.0",
+              "createSurface": {
+                "surfaceId": "hybrid-open-url-surface",
+                "catalogId": "{{BasicCatalogV1}}",
+                "components": [
+                  {
+                    "id": "root",
+                    "component": "Button",
+                    "child": "label",
+                    "action": {
+                      "functionCall": {
+                        "@call": "openUrl",
+                        "args": {
+                          "url": "{{TargetUrl}}"
+                        }
+                      }
+                    }
+                  },
+                  { "id": "label", "component": "Text", "text": "Open A2UI" }
+                ]
+              }
+            }
+            """
+        );
+
+        bunitContext.Renderer.SetRendererInfo(new RendererInfo("WebView", isInteractive: true));
+        IRenderedComponent<A2UiSurface> cut = bunitContext.Render<A2UiSurface>(p => p
+            .Add(x => x.SurfaceId, "hybrid-open-url-surface")
+        );
+
+        cut.Find("button.a2ui-button").Click();
+
+        (Uri Url, bool HasUserActivation) call = Assert.Single(customLauncher.Calls);
+        Assert.Equal(TargetUrl, call.Url.AbsoluteUri);
+        Assert.True(call.HasUserActivation);
     }
 
     [Fact]
@@ -238,5 +312,25 @@ public sealed class BlazorSecurityAndDiTests
         }
 
         return current.ValueKind == JsonValueKind.String ? current.GetString() : current.GetRawText();
+    }
+
+    private sealed class RecordingUrlLauncher : IUrlLauncher
+    {
+        public List<(Uri Url, bool HasUserActivation)> Calls { get; } = [];
+
+        public ValueTask OpenAsync(Uri url, bool hasUserActivation, CancellationToken cancellationToken = default)
+        {
+            this.Calls.Add((url, hasUserActivation));
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed class StubJsRuntime : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
+            throw new NotSupportedException($"Unexpected JS interop call: {identifier}");
+
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) =>
+            throw new NotSupportedException($"Unexpected JS interop call: {identifier}");
     }
 }
