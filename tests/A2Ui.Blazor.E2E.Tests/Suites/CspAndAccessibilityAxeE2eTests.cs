@@ -158,6 +158,9 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             new PageWaitForFunctionOptions { Timeout = 10_000 }
         ).ConfigureAwait(true);
         await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EvaluateAsync(
+            "() => Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})))"
+        ).ConfigureAwait(true);
         Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
         Assert.Empty(consoleErrors);
         Assert.Empty(pageErrors);
@@ -172,6 +175,9 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             new PageWaitForFunctionOptions { Timeout = 10_000 }
         ).ConfigureAwait(true);
         await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+        await scope.Page.EvaluateAsync(
+            "() => Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})))"
+        ).ConfigureAwait(true);
 
         AxeResult lightResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
         AssertNoAxeViolations(lightResult, $"Gallery {route} Light");

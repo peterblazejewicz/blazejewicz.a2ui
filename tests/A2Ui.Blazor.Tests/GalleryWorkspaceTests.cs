@@ -133,6 +133,121 @@ public sealed class GalleryWorkspaceTests : BunitContext
         Assert.DoesNotContain("P95 Latency", surfaceText, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "A2UI Blazor Playground")]
+    [InlineData(false, "A2UI Blazor Gallery")]
+    public void GalleryWorkspace_Heading_MatchesStandalonePlaygroundParameter(bool isStandalonePlayground, string expectedHeading)
+    {
+        IRenderedComponent<GalleryWorkspace> cut = this.Render<GalleryWorkspace>(
+            p => p.Add(c => c.IsStandalonePlayground, isStandalonePlayground));
+
+        Assert.Equal(expectedHeading, cut.Find("header.gallery-header h1").TextContent.Trim());
+    }
+
+    [Fact]
+    public async Task GalleryWorkspace_DefaultExample_PrefersV10LoginFormOverLegacySimpleTextAsync()
+    {
+        await using BunitContext ctx = CreateContext(new StaticExampleSource(CreateLegacyAndLoginExamples()));
+        IRenderedComponent<GalleryWorkspace> cut = ctx.Render<GalleryWorkspace>();
+
+        Assert.Equal("Login Form", cut.Find(".gallery-preview-header h2").TextContent.Trim());
+        Assert.Contains("Welcome back", cut.Find(".gallery-surface-frame").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task GalleryWorkspace_AsyncCatalogLoad_PreservesValidHashPayloadAsync()
+    {
+        var tcs = new TaskCompletionSource<IReadOnlyList<GalleryExampleItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using BunitContext ctx = CreateContext(new DeferredExampleSource(tcs.Task));
+        IRenderedComponent<GalleryWorkspace> cut = ctx.Render<GalleryWorkspace>(
+            p => p.Add(c => c.IsStandalonePlayground, true));
+
+        const string HashJson = """[{"version":"1.0","createSurface":{"surfaceId":"ws-race-valid","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},{"version":"1.0","updateComponents":{"surfaceId":"ws-race-valid","components":[{"id":"root","component":"Text","text":"DeferredCustomPayload"}]}}]""";
+        string validFragment = GalleryPayloadCodec.FragmentPrefix + GalleryPayloadCodec.Encode(HashJson);
+
+        await cut.InvokeAsync(() => cut.Instance.OnHashChangedAsync(validFragment)).ConfigureAwait(true);
+        Assert.Contains("DeferredCustomPayload", cut.Find(".gallery-surface-frame").TextContent, StringComparison.Ordinal);
+
+        tcs.SetResult(CreateLegacyAndLoginExamples());
+        cut.WaitForAssertion(() =>
+            Assert.Contains("All (2)", cut.Find("#gallery-version-filter").TextContent, StringComparison.Ordinal));
+
+        Assert.Contains("DeferredCustomPayload", cut.Find(".gallery-surface-frame").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll(".gallery-payload-error"));
+    }
+
+    [Fact]
+    public async Task GalleryWorkspace_AsyncCatalogLoad_PreservesInvalidHashPayloadErrorAsync()
+    {
+        var tcs = new TaskCompletionSource<IReadOnlyList<GalleryExampleItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using BunitContext ctx = CreateContext(new DeferredExampleSource(tcs.Task));
+        IRenderedComponent<GalleryWorkspace> cut = ctx.Render<GalleryWorkspace>(
+            p => p.Add(c => c.IsStandalonePlayground, true));
+
+        await cut.InvokeAsync(() => cut.Instance.OnHashChangedAsync("#payload=!!!invalid!!!")).ConfigureAwait(true);
+        Assert.NotEmpty(cut.FindAll(".gallery-payload-error"));
+
+        tcs.SetResult(CreateLegacyAndLoginExamples());
+        cut.WaitForAssertion(() =>
+            Assert.Contains("All (2)", cut.Find("#gallery-version-filter").TextContent, StringComparison.Ordinal));
+
+        Assert.NotEmpty(cut.FindAll(".gallery-payload-error"));
+        Assert.Empty(cut.FindAll(".gallery-surface-frame"));
+    }
+
+    private static BunitContext CreateContext(IGalleryExampleSource source)
+    {
+        var ctx = new BunitContext();
+        ctx.JSInterop.Mode = JSRuntimeMode.Loose;
+        ctx.Services.AddA2UiBlazor(static options => options.AddSampleCustomCatalog());
+        ctx.Services.AddSingleton<GalleryTelemetryCollector>();
+        ctx.Services.AddSingleton(source);
+        ctx.AddBunitPersistentComponentState();
+        ctx.SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("WebAssembly", true));
+        return ctx;
+    }
+
+    private static IReadOnlyList<GalleryExampleItem> CreateLegacyAndLoginExamples() =>
+    [
+        new GalleryExampleItem(
+            Id: "example_1",
+            Name: "minimal/1_simple_text.json",
+            Title: "Simple Text",
+            Filename: "1_simple_text.json",
+            Description: "Legacy minimal text example",
+            ProtocolVersion: "v0.9.1",
+            IsBasic: false,
+            RawJsonMessages:
+            [
+                """{"version":"0.9.1","createSurface":{"surfaceId":"example_1","catalogId":"https://a2ui.org/specification/v0_9_1/minimal_catalog.json"}}""",
+                """{"version":"0.9.1","updateComponents":{"surfaceId":"example_1","components":[{"id":"root","component":"Text","text":"Hello, Minimal Catalog!"}]}}""",
+            ]),
+        new GalleryExampleItem(
+            Id: "gallery-login-form",
+            Name: "v1_0/basic/login-form.json",
+            Title: "Login Form",
+            Filename: "login-form.json",
+            Description: "Example of login form demonstrating validation checks and logic.",
+            ProtocolVersion: "v1.0",
+            IsBasic: true,
+            RawJsonMessages:
+            [
+                """{"version":"1.0","createSurface":{"surfaceId":"gallery-login-form","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""",
+                """{"version":"1.0","updateComponents":{"surfaceId":"gallery-login-form","components":[{"id":"root","component":"Text","text":"## Welcome back"}]}}""",
+            ]),
+    ];
+
+    private sealed class StaticExampleSource(IReadOnlyList<GalleryExampleItem> items) : IGalleryExampleSource
+    {
+        public Task<IReadOnlyList<GalleryExampleItem>> LoadAsync(CancellationToken ct = default) =>
+            Task.FromResult(items);
+    }
+
+    private sealed class DeferredExampleSource(Task<IReadOnlyList<GalleryExampleItem>> task) : IGalleryExampleSource
+    {
+        public Task<IReadOnlyList<GalleryExampleItem>> LoadAsync(CancellationToken ct = default) => task;
+    }
+
     private sealed class FakeExampleSource : IGalleryExampleSource
     {
         public Task<IReadOnlyList<GalleryExampleItem>> LoadAsync(CancellationToken ct = default) =>
