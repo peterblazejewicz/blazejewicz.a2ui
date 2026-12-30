@@ -56,6 +56,15 @@ flowchart TD
     Blazor -- "ActionDispatcher" --> RPC
 ```
 
+### Renderer Host Matrix
+
+Both renderers run on `.NET 10` (`net10.0` LTS) over the shared `Blazejewicz.A2Ui.Core.Rendering` engine:
+
+| Renderer Package | Web Target | Desktop / Mobile Target | Companion Composer Bridge (Preview) |
+|---|---|---|---|
+| `Blazejewicz.A2Ui.Blazor` (`0.8.0`) | ASP.NET Core Blazor (`Server`, `WebAssembly`, `Auto`, `Static SSR`) | Blazor Hybrid via `BlazorWebView` (`.NET MAUI`, `WPF`, `WinForms`; native .NET runtime, not WebAssembly — see [`getting-started.md §2.4`](getting-started.md#24-blazor-hybrid-maui-wpf-winforms)) | `Blazejewicz.A2Ui.Composer.Blazor` (`0.2.0-preview.1`, iframe bridge only) |
+| `Blazejewicz.A2Ui.Avalonia` (`0.8.0`) | `Avalonia.Browser` (`WebAssembly`, `<canvas>`, partial ARIA) | `Avalonia.Desktop` (`Windows`, `macOS`, `Linux`; native UIA / NSAccessibility / AT-SPI2) | `Blazejewicz.A2Ui.Composer.Avalonia` (`0.2.0-preview.1`, iframe bridge only) |
+
 ---
 
 ## 2. Threading, Lifecycle, and Validation Guarantees
