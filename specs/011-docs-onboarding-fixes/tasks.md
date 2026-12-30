@@ -169,11 +169,11 @@ description: "Task list for Documentation Onboarding Fixes and Playground Polish
 
 **Purpose**: Full end-to-end validation across all tiers and final hygiene check.
 
-- [ ] T048 Run all end-to-end validation scenarios in `specs/011-docs-onboarding-fixes/quickstart.md` (Tier 0/1 `tools/verify.ps1`, targeted MTP filter checks, `tools/pack.ps1 -Local -Out artifacts/local-feed`, optional clean-cache `nuget.config` smoke check, and local Pages assembly + `Layer=PagesStaticSite` E2E) and verify zero modifications under `specification/`, `catalogs/basic/v1/`, or `conformance/`
-- [ ] T049 Perform any minor prose/formatting cleanup surfaced during `T048` without changing behavior, keeping `README.md <= 140` lines and zero decorative emojis
-- [ ] T050 Verification gate (Polish): `pwsh -NoProfile -File tools/verify.ps1 -E2E -Wasm` plus local Pages `Layer=PagesStaticSite` E2E passes with zero warnings
-- [ ] T051 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any Polish diff (skip if `T049` made no file changes)
-- [ ] T052 Auto-commit (Polish): if `T049` changed files, stage only those files by explicit path and commit cleanly (skip if no Polish edits were needed)
+- [X] T048 Run all end-to-end validation scenarios in `specs/011-docs-onboarding-fixes/quickstart.md` (Tier 0/1 `tools/verify.ps1`, targeted MTP filter checks, `tools/pack.ps1 -Local -Out artifacts/local-feed`, optional clean-cache `nuget.config` smoke check, and local Pages assembly + `Layer=PagesStaticSite` E2E) and verify zero modifications under `specification/`, `catalogs/basic/v1/`, or `conformance/`
+- [X] T049 Perform any minor prose/formatting cleanup surfaced during `T048` without changing behavior, keeping `README.md <= 140` lines and zero decorative emojis
+- [X] T050 Verification gate (Polish): `pwsh -NoProfile -File tools/verify.ps1 -E2E -Wasm` plus local Pages `Layer=PagesStaticSite` E2E passes with zero warnings
+- [X] T051 Review gate (Polish): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of any Polish diff (skip if `T049` made no file changes)
+- [X] T052 Auto-commit (Polish): if `T049` changed files, stage only those files by explicit path and commit cleanly (skip if no Polish edits were needed)
 
 ---
 
