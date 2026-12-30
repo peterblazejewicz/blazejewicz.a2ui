@@ -33,8 +33,8 @@ description: "Task list for Documentation Onboarding Fixes and Playground Polish
 
 **Purpose**: Baseline verification before editing documentation, fixtures, scripts, or Playground code.
 
-- [ ] T001 Verify clean baseline (`git status --short`) and confirm zero modifications to read-only upstream directories (`specification/`, `catalogs/basic/v1/`, `conformance/`)
-- [ ] T002 [P] Confirm `.specify/feature.json` points to `specs/011-docs-onboarding-fixes` and all design contracts exist under `specs/011-docs-onboarding-fixes/contracts/`
+- [X] T001 Verify clean baseline (`git status --short`) and confirm zero modifications to read-only upstream directories (`specification/`, `catalogs/basic/v1/`, `conformance/`)
+- [X] T002 [P] Confirm `.specify/feature.json` points to `specs/011-docs-onboarding-fixes` and all design contracts exist under `specs/011-docs-onboarding-fixes/contracts/`
 
 ---
 
@@ -44,10 +44,10 @@ description: "Task list for Documentation Onboarding Fixes and Playground Polish
 
 **CRITICAL**: No user story work begins until this foundational guardrail is verified, reviewed, and committed.
 
-- [ ] T003 Add Tier 0 documentation hygiene test `Readme_DoesNotExceedMaximumLineCount` enforcing `README.md <= 140` lines in `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs` per `contracts/docs-and-static-site-invariants.md` §1
-- [ ] T004 Verification gate (Setup + Foundational): `pwsh -NoProfile -File tools/verify.ps1` (or `bash tools/verify.sh`) passes with zero warnings and `ArchitectureInvariantTests` green
-- [ ] T005 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against `T001`–`T004`, `contracts/docs-and-static-site-invariants.md`, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run `T004`
-- [ ] T006 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs` by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
+- [X] T003 Add Tier 0 documentation hygiene test `Readme_DoesNotExceedMaximumLineCount` enforcing `README.md <= 140` lines in `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs` per `contracts/docs-and-static-site-invariants.md` §1
+- [X] T004 Verification gate (Setup + Foundational): `pwsh -NoProfile -File tools/verify.ps1` (or `bash tools/verify.sh`) passes with zero warnings and `ArchitectureInvariantTests` green
+- [X] T005 Review gate (Setup + Foundational): fresh-context read-only review (`code-reviewer` subagent running `code-review-and-quality`) of the phase diff against `T001`–`T004`, `contracts/docs-and-static-site-invariants.md`, and `.specify/memory/constitution.md`; check (a) whether a test fails if each changed argument, constant, or branch changes and (b) whether any new constant, format, or validation check already exists in `src/`; fix blocking findings and re-run `T004`
+- [X] T006 Auto-commit (Setup + Foundational): verify `git status --short` has no unrelated changes, stage only `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs` by explicit path (never `git add -A`, `git add .`, or `git commit -a`), commit with a descriptive vertical-slice message, never use `--no-verify`, never push
 
 **Checkpoint**: Setup and Tier 0 README line-count guardrail are verified, reviewed, and committed.
 

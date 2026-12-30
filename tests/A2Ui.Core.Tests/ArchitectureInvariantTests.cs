@@ -873,6 +873,18 @@ public sealed partial class ArchitectureInvariantTests
             "Package README NuGet CommonMark invariants violated:\n" + string.Join('\n', violations));
     }
 
+    [Fact]
+    public void Readme_DoesNotExceedMaximumLineCount()
+    {
+        const int MaxReadmeLines = 140;
+        string readmePath = Path.Combine(s_repoRoot, "README.md");
+        string[] lines = File.ReadAllLines(readmePath);
+
+        Assert.True(
+            lines.Length <= MaxReadmeLines,
+            $"README.md must stay at or below {MaxReadmeLines} lines (found {lines.Length}).");
+    }
+
     private sealed record MarkdownLink(int LineNumber, string Target, bool IsImage);
 
     private static bool IsDecorativeEmoji(Rune rune)
