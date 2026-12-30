@@ -86,6 +86,8 @@ Add an interactive `@rendermode` (for example `@rendermode InteractiveServer`, `
 @code {
     protected override void OnInitialized()
     {
+        // The SurfaceManager outlives this page, so create the surface only once.
+        if (Surfaces.GetSurface("hello") is not null) { return; }
         Surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
         Surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
     }
@@ -124,9 +126,12 @@ Bind `OnUserAction` and `OnDataModelChanged` on `<A2UiSurface>` to forward user 
 
 ## 3. Avalonia Onboarding
 
-### 3.1 Declare a Host Theme Prerequisite
+### 3.1 Declare Host Theme & Package Prerequisites
 
-`Blazejewicz.A2Ui.Avalonia` ships with **zero** `Avalonia.Themes.*` package dependencies so you can control your host theme. Install either `Avalonia.Themes.Fluent2` or `Avalonia.Themes.Fluent` in your app project and register it inside `App.axaml`:
+`Blazejewicz.A2Ui.Avalonia` targets Avalonia `12.2.2` minimum and ships with **zero** `Avalonia.Themes.*` package dependencies so you control your host theme. In your desktop app project:
+
+1. Install `Microsoft.Extensions.DependencyInjection` (for `ServiceCollection` / `BuildServiceProvider()`).
+2. Install either `Avalonia.Themes.Fluent2` or `Avalonia.Themes.Fluent` and register it inside `App.axaml`:
 
 ```xml
 <Application xmlns="https://github.com/avaloniaui"
@@ -138,30 +143,43 @@ Bind `OnUserAction` and `OnDataModelChanged` on `<A2UiSurface>` to forward user 
 </Application>
 ```
 
-### 3.2 Register Services & Create a Surface
+### 3.2 Window Code-Behind: Register Services & Create a Surface
 
-Configure DI and process `v1.0` A2UI messages:
+Replace `MyApp` with your application's root namespace. `A2UiSurface.SetHostServices(this, hostServices)` attaches the DI container to the window using an inherited Avalonia property so child `<a2ui:A2UiSurface>` controls receive services automatically:
 
 ```csharp
-using Blazejewicz.A2Ui.Avalonia;
+using Avalonia.Controls;
+using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Microsoft.Extensions.DependencyInjection;
 
-var hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
-var surfaces = hostServices.GetRequiredService<SurfaceManager>();
-surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
-surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
-var surface = surfaces.GetSurface("hello");
+namespace MyApp;
+
+public partial class MainWindow : Window
+{
+    public MainWindow()
+    {
+        InitializeComponent();
+        var hostServices = new ServiceCollection().AddA2UiAvalonia().BuildServiceProvider();
+        A2UiSurface.SetHostServices(this, hostServices);
+        var surfaces = hostServices.GetRequiredService<SurfaceManager>();
+        surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"hello","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
+        surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"hello","components":[{"id":"root","component":"Text","text":"Hello A2UI!"}]}}""");
+    }
+}
 ```
 
-### 3.3 Bind `DataContext` and Host `A2UiSurface`
+### 3.3 Host `A2UiSurface` in Window AXAML
 
-Expose `HostServices` and `Surface` on your window/view `DataContext` (for example, `DataContext = new { HostServices = hostServices, Surface = surface };`), then host the surface in AXAML:
+Host the control by `SurfaceId`. Because `HostServices` inherits down the logical tree from `A2UiSurface.SetHostServices(this, hostServices)`, no extra `DataContext` wrapper is required:
 
 ```xml
-<a2ui:A2UiSurface xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
-                  a2ui:A2UiSurface.HostServices="{Binding HostServices}"
-                  Surface="{Binding Surface}" />
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:a2ui="using:Blazejewicz.A2Ui.Avalonia.Controls"
+        x:Class="MyApp.MainWindow">
+  <a2ui:A2UiSurface SurfaceId="hello" />
+</Window>
 ```
 
 ### 3.4 Subscribe to `UserAction` and `DataModelChanged`

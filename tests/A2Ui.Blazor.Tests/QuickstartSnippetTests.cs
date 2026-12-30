@@ -1,6 +1,4 @@
-using System.Text.RegularExpressions;
-using Blazejewicz.A2Ui.Blazor.Components;
-using Blazejewicz.A2Ui.Core.Surfaces;
+using Blazejewicz.A2Ui.Blazor.Tests.Fixtures.Quickstart;
 using Blazejewicz.A2Ui.Gallery.Shared.Snippets;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,40 +6,36 @@ using Xunit;
 
 namespace Blazejewicz.A2Ui.Blazor.Tests;
 
-public sealed partial class QuickstartSnippetTests : BunitContext
+public sealed class QuickstartSnippetTests : BunitContext
 {
     [Fact]
-    public void BlazorQuickstartSnippet_RendersHelloSurface()
+    public void BlazorQuickstartSnippet_RendersAndRevisitsHelloSurface()
     {
         Assert.Contains("AddA2UiBlazor()", GalleryHostCodeSamples.BlazorQuickstartCSharp, StringComparison.Ordinal);
-
-        Match surfaceIdMatch = SurfaceIdAttrRegex().Match(GalleryHostCodeSamples.BlazorQuickstartRazor);
-        Assert.True(surfaceIdMatch.Success, "Expected <A2UiSurface SurfaceId=\"...\" /> in BlazorQuickstartRazor.");
-        string surfaceId = surfaceIdMatch.Groups[1].Value;
-
-        MatchCollection processCalls = ProcessJsonRegex().Matches(GalleryHostCodeSamples.BlazorQuickstartRazor);
-        Assert.Equal(2, processCalls.Count);
 
         this.JSInterop.Mode = JSRuntimeMode.Loose;
         this.Services.AddA2UiBlazor();
         this.Renderer.SetRendererInfo(new("WebAssembly", true));
-        var surfaces = this.Services.GetRequiredService<SurfaceManager>();
 
-        foreach (Match call in processCalls)
-        {
-            surfaces.Process(call.Groups[1].Value);
-        }
+        IRenderedComponent<HelloQuickstartPage> first = this.Render<HelloQuickstartPage>();
+        Assert.Contains("Hello A2UI!", first.Markup, StringComparison.Ordinal);
 
-        IRenderedComponent<A2UiSurface> cut = this.Render<A2UiSurface>(p => p.Add(c => c.SurfaceId, surfaceId));
-        Assert.Contains("Hello A2UI!", cut.Markup, StringComparison.Ordinal);
+        this.Renderer.DisposeComponents();
+
+        IRenderedComponent<HelloQuickstartPage> second = this.Render<HelloQuickstartPage>();
+        Assert.Contains("Hello A2UI!", second.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void BlazorQuickstartSnippets_MatchReadmeAndGettingStartedExactly()
+    public void BlazorQuickstartSnippets_MatchFixtureAndAllDocs()
     {
         string repoRoot = FindRepoRoot();
         string expectedDi = NormalizeLineEndings(GalleryHostCodeSamples.BlazorQuickstartCSharp);
         string expectedRazor = NormalizeLineEndings(GalleryHostCodeSamples.BlazorQuickstartRazor);
+
+        string fixtureRazor = NormalizeLineEndings(
+            File.ReadAllText(Path.Combine(repoRoot, "tests/A2Ui.Blazor.Tests/Fixtures/Quickstart/HelloQuickstartPage.razor")));
+        Assert.Equal(fixtureRazor, expectedRazor);
 
         foreach (string relativeDoc in new[] { "README.md", "docs/getting-started.md", "src/PackageReadme.md" })
         {
@@ -93,10 +87,4 @@ public sealed partial class QuickstartSnippetTests : BunitContext
 
         throw new DirectoryNotFoundException("Could not locate repository root containing A2Ui.slnx.");
     }
-
-    [GeneratedRegex("""<A2UiSurface\s+SurfaceId="([^"]+)"\s*/>""", RegexOptions.CultureInvariant)]
-    private static partial Regex SurfaceIdAttrRegex();
-
-    [GeneratedRegex("""Surfaces\.Process\(\"\"\"(.*?)\"\"\"\);""", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
-    private static partial Regex ProcessJsonRegex();
 }
