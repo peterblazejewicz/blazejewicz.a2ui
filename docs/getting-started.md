@@ -8,12 +8,14 @@ This tutorial walks through installing `Blazejewicz.A2Ui`, setting up host prere
 
 ## 1. Choose & Install Packages
 
-| Goal | Single Package to Install | Transitive Note | Train / Version |
+Packages are **not yet published on nuget.org**. Pre-1.0 (`0.x`) minor updates may include breaking API changes; use the local feed packing steps below until public releases start.
+
+| Goal | Single Package to Install | Transitive Note | Version |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.8.0`) |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` (`0.8.0`) |
-| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` (`0.8.0`) |
-| A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | Preview (`0.2.0-preview.1`) |
+| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `0.8.0` |
+| A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | `0.2.0-preview.1` |
 
 ### Local Feed Packing (Until Public NuGet.org Publishing)
 

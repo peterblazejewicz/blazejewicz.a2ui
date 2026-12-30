@@ -4,11 +4,11 @@ Declarative, streaming [A2UI (Agent-to-User Interface)](https://github.com/a2ui-
 
 ## Packages
 
-| Goal | Package to Install | Transitive Dependencies Included | Train |
+| Goal | Package to Install | Transitive Dependencies Included | Status |
 |---|---|---|---|
-| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` |
-| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | `Blazejewicz.A2Ui.Core` | `lock-step:a2ui` |
-| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | `Blazejewicz.A2Ui.Core`, `Blazejewicz.AgUi.Protocol` | `lock-step:a2ui` |
+| Web UI (ASP.NET Core Blazor) | `Blazejewicz.A2Ui.Blazor` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
+| Desktop UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | `Blazejewicz.A2Ui.Core` | Pre-1.0 |
+| AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | `Blazejewicz.A2Ui.Core`, `Blazejewicz.AgUi.Protocol` | Pre-1.0 |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | `Blazejewicz.A2Ui.Composer`, renderer | Preview |
 
 All library packages are NativeAOT-compatible (`<IsAotCompatible>true</IsAotCompatible>`) and browser-portable.
