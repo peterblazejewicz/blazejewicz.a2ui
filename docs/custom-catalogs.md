@@ -88,6 +88,82 @@ public static A2UiAvaloniaOptions AddSampleCustomCatalog(this A2UiAvaloniaOption
 
 Repeated `RegisterCatalog` calls for the same `catalogId` merge entries additively (throwing on protocol-version mismatch or duplicate component type within that sub-catalog). When reusing a cached child from `context.RenderChild(id)` inside `Update(...)`, detach it from any previous `Panel` parent before re-adding it to a rebuilt container.
 
+Complete `MetricCardCatalogEntry.cs` from `samples/A2Ui.CustomCatalog.Sample.Avalonia/Avalonia/`:
+
+```csharp
+using Avalonia;
+using Avalonia.Controls;
+using Blazejewicz.A2Ui.Avalonia.Catalog;
+using Blazejewicz.A2Ui.Core.Components;
+using Blazejewicz.A2Ui.Core.Surfaces;
+
+namespace Blazejewicz.A2Ui.CustomCatalog.Sample.Avalonia;
+
+/// <summary>Avalonia catalog entry rendering the custom <c>MetricCard</c> component via public APIs only.</summary>
+public sealed class MetricCardCatalogEntry : ICatalogEntry
+{
+    /// <inheritdoc />
+    public string ComponentType => SampleCustomCatalog.MetricCardType;
+
+    /// <inheritdoc />
+    public Control Create(A2UiComponent component, DataModel dataModel, IRenderContext context)
+    {
+        var border = new Border
+        {
+            Padding = new Thickness(12),
+            CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(1),
+            Classes = { "sample-metric-card" },
+        };
+        this.Populate(border, component, context);
+        return border;
+    }
+
+    /// <inheritdoc />
+    public bool Update(Control existing, A2UiComponent component, DataModel dataModel, IRenderContext context)
+    {
+        if (existing is not Border border)
+        {
+            return false;
+        }
+
+        this.Populate(border, component, context);
+        return true;
+    }
+
+    private void Populate(Border border, A2UiComponent component, IRenderContext context)
+    {
+        if (component is not GenericComponent gc)
+        {
+            return;
+        }
+
+        MetricCardModel model = SampleCustomCatalog.ParseMetricCard(gc, context.ProtocolVersion);
+        string title = context.Resolve(model.Title) ?? string.Empty;
+        string value = context.Resolve(model.Value) ?? string.Empty;
+        string? unit = model.Unit is not null ? context.Resolve(model.Unit) : null;
+        string displayValue = string.IsNullOrEmpty(unit) ? value : $"{value} {unit}";
+
+        var panel = new StackPanel { Spacing = 4 };
+        panel.Children.Add(new TextBlock { Text = title, Classes = { "sample-metric-title" } });
+        panel.Children.Add(new TextBlock { Text = displayValue, Classes = { "sample-metric-value" } });
+        panel.Children.Add(new TextBlock { Text = model.Trend, Classes = { "sample-metric-trend", model.Trend } });
+
+        if (!string.IsNullOrEmpty(model.ChildId) && context.RenderChild(model.ChildId) is { } child)
+        {
+            if (child.Parent is Panel previousParent)
+            {
+                previousParent.Children.Remove(child);
+            }
+
+            panel.Children.Add(child);
+        }
+
+        border.Child = panel;
+    }
+}
+```
+
 ## 4. Register on Blazor (Strict CSP)
 
 Keep Razor components strictly CSP-safe:
@@ -111,6 +187,80 @@ public static A2UiBlazorOptions AddSampleCustomCatalog(this A2UiBlazorOptions op
             .Register<RatingBar>(SampleCustomCatalog.RatingBarType),
         A2UiProtocol.Version10
     );
+```
+
+Complete `MetricCard.razor` and `MetricCard.razor.cs` from `samples/A2Ui.CustomCatalog.Sample.Blazor/Blazor/`:
+
+```razor
+@implements Blazejewicz.A2Ui.Blazor.IA2UiComponent
+@using Blazejewicz.A2Ui.Blazor.Components
+@using Blazejewicz.A2Ui.Core.Components
+
+@if (this.Model is { } model)
+{
+    <article class="sample-metric-card" data-trend="@model.Trend">
+        <h3 class="sample-metric-title">@(this.Context.Resolve(model.Title) ?? string.Empty)</h3>
+        <div class="sample-metric-value-row">
+            <span class="sample-metric-value">@(this.Context.Resolve(model.Value) ?? string.Empty)</span>
+            @if (model.Unit is not null && this.Context.Resolve(model.Unit) is { Length: > 0 } unit)
+            {
+                <span class="sample-metric-unit">@unit</span>
+            }
+        </div>
+        <span class="sample-metric-trend sample-metric-trend--@model.Trend">@model.Trend</span>
+        @if (!string.IsNullOrEmpty(model.ChildId) && this.Context.TryGetComponent(model.ChildId, out A2UiComponent? child) && child is not null)
+        {
+            var childCtx = this.Context.WithChild(child);
+            <div class="sample-metric-child">
+                <A2UiNode @key="childCtx.ScopedComponentId" Context="childCtx" />
+            </div>
+        }
+    </article>
+}
+```
+
+```csharp
+using Blazejewicz.A2Ui.Blazor;
+using Blazejewicz.A2Ui.Core.Components;
+using Microsoft.AspNetCore.Components;
+
+namespace Blazejewicz.A2Ui.CustomCatalog.Sample.Blazor;
+
+/// <summary>Strict-CSP Blazor component rendering the custom <c>MetricCard</c> catalog item.</summary>
+public sealed partial class MetricCard : ComponentBase, IA2UiComponent
+{
+    /// <summary>Gets or sets the per-node A2UI rendering context.</summary>
+    [Parameter]
+    [EditorRequired]
+    public A2UiComponentContext Context { get; set; } = default!;
+
+    private MetricCardModel? Model =>
+        this.Context.Component is GenericComponent gc
+            ? SampleCustomCatalog.ParseMetricCard(gc, this.Context.Surface.Version)
+            : null;
+}
+```
+
+### Example `@catalogId` Payload
+
+Mix Basic Catalog `v1` and custom components on the same surface by tagging each custom component with `@catalogId`:
+
+```json
+[
+  {"version":"1.0","createSurface":{"surfaceId":"sample-metrics","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},
+  {"version":"1.0","updateDataModel":{"surfaceId":"sample-metrics","path":"/","value":{"latency":"42","rating":3}}},
+  {
+    "version": "1.0",
+    "updateComponents": {
+      "surfaceId": "sample-metrics",
+      "components": [
+        {"id":"root","component":"Column","children":["card","rating"]},
+        {"id":"card","component":"MetricCard","@catalogId":"https://blazejewicz.dev/a2ui/samples/metrics/v1/catalog.json","title":"Latency","value":{"@path":"/latency"},"unit":"ms","trend":"down"},
+        {"id":"rating","component":"RatingBar","@catalogId":"https://blazejewicz.dev/a2ui/samples/metrics/v1/catalog.json","label":"Satisfaction","value":{"@path":"/rating"},"max":5,"action":{"event":{"name":"rate_demo","context":{"rating":{"@path":"/rating"}}}}}
+      ]
+    }
+  }
+]
 ```
 
 ## 5. Merge into Composer Previews

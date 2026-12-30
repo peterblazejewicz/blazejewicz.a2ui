@@ -56,6 +56,7 @@ Real, deterministically framed captures of the same `forms` scenario show the de
 - **`Text.variant = "caption"`:** Renders upright in muted foreground (`color.fg.muted`) across both renderers.
 - **Emoji fonts:** `Blazejewicz.A2Ui.Avalonia` does not bundle emoji fonts; hosts requiring color emoji rendering supply their own system or bundled emoji font family.
 - **Upstream `@checks` & Markdown image stripping:** Scenarios containing `@checks` and `markdown-strips-links-and-images` are tagged `upstreamCompatible: false` (pinned `a2ui-project/composer` at `00a78e4` does not yet evaluate `@checks` and renders Markdown `![img](...)` URLs as live `<img>` requests rather than stripping them); both remain 100% enforced by Suite 2 (`Blazor ⇔ Avalonia`).
+- **Button width inside stretched columns (`Column(align: "stretch")`):** Known difference — Avalonia stretches buttons to fill the available column width, while Blazor sizes buttons to their content width. The visual parity fix is tracked separately.
 
 ---
 

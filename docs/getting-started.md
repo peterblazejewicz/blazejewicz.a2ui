@@ -43,9 +43,21 @@ bash tools/pack.sh --local
 ==> Blazejewicz.A2Ui.Avalonia: 0.8.0-local.142.g4ca2cd2.1767042000000
 ==> Blazejewicz.A2Ui.Blazor: 0.8.0-local.142.g4ca2cd2.1767042000000
 ...
-==> To consume this local feed in a .NET 10 project:
-    dotnet add package Blazejewicz.A2Ui.Blazor --version 0.8.0-local.142.g4ca2cd2.1767042000000 --source "<repo>/artifacts/local-feed"
+==> Add a nuget.config next to your .NET 10 project combining nuget.org and this local feed:
+    <?xml version="1.0" encoding="utf-8"?>
+    <configuration>
+      <packageSources>
+        <clear />
+        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+        <add key="a2ui-local" value="<PATH-TO-REPO>/artifacts/local-feed" />
+      </packageSources>
+    </configuration>
+
+==> Then install packages (omit --source so transitive dependencies restore from nuget.org):
+    dotnet add package Blazejewicz.A2Ui.Blazor --version 0.8.0-local.142.g4ca2cd2.1767042000000
 ```
+
+Do **not** pass `--source <local-feed>` to `dotnet add package`: that restricts restore to the local folder alone and fails on a clean package cache when external transitive dependencies (`Avalonia`, `AGUI.Abstractions`, `Microsoft.Extensions.*`) need `nuget.org`.
 
 To pack the 3 preview Composer bridge packages into the same feed:
 
@@ -69,6 +81,12 @@ dotnet pack src/A2Ui.Composer.Avalonia/A2Ui.Composer.Avalonia.csproj --configura
 ```
 
 To enable the optional A2UI Composer visual parity preset, append `a2ui-composer.css` right after `a2ui-default.css` (see [`theming.md`](theming.md)).
+
+To keep a light-themed host page in light mode even when the operating system prefers dark mode, set `data-a2ui-theme="light"` on the root `<html>` element (the CSS selector targets `:root`, so placing it on an inner wrapper will not suppress OS dark mode):
+
+```html
+<html lang="en" data-a2ui-theme="light">
+```
 
 ### 2.2 Register Services & Render Your First Surface
 
@@ -98,22 +116,36 @@ Add an interactive `@rendermode` (for example `@rendermode InteractiveServer`, `
 
 ### 2.3 Handle `UserAction` and `DataModel` Updates
 
-Bind `OnUserAction` and `OnDataModelChanged` on `<A2UiSurface>` to forward user interactions to your backend agent and observe two-way bound form edits:
+Bind `OnUserAction` and `OnDataModelChanged` on `<A2UiSurface>` over an interactive `v1.0` Basic Catalog form (column, text field bound to `/name`, primary button emitting `submitted`, and button label text). Serialize actions back to your agent with `A2UiActionSerializer.Serialize(action, surface)` after guarding against a missing surface. Browse more payloads in [`catalogs/basic/v1/examples/`](../catalogs/basic/v1/examples/).
 
 ```razor
 @rendermode InteractiveServer
 @using Blazejewicz.A2Ui.Blazor.Components
 @using Blazejewicz.A2Ui.Core.Actions
 @using Blazejewicz.A2Ui.Core.Rendering
+@using Blazejewicz.A2Ui.Core.Surfaces
+@inject SurfaceManager Surfaces
 
-<A2UiSurface SurfaceId="hello"
+<A2UiSurface SurfaceId="profile-form"
              OnUserAction="HandleActionAsync"
              OnDataModelChanged="HandleDataModelChanged" />
 
 @code {
+    protected override void OnInitialized()
+    {
+        if (Surfaces.GetSurface("profile-form") is not null) { return; }
+        Surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"profile-form","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
+        Surfaces.Process("""{"version":"1.0","updateDataModel":{"surfaceId":"profile-form","path":"/","value":{"name":""}}}""");
+        Surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"profile-form","components":[{"id":"root","component":"Column","children":["name_field","submit_btn"]},{"id":"name_field","component":"TextField","label":"Name","value":{"@path":"/name"}},{"id":"submit_btn","component":"Button","child":"submit_label","variant":"primary","action":{"event":{"name":"submitted","context":{"name":{"@path":"/name"}}}}},{"id":"submit_label","component":"Text","text":"Submit"}]}}""");
+    }
+
     private Task HandleActionAsync(UserActionEventArgs action)
     {
-        // Forward action.ActionName, action.SurfaceId, action.ComponentId, and action.Context to your agent.
+        if (Surfaces.GetSurface(action.SurfaceId) is { } surface)
+        {
+            string jsonEnvelope = A2UiActionSerializer.Serialize(action, surface);
+            // Send jsonEnvelope back to your agent.
+        }
         return Task.CompletedTask;
     }
 
@@ -186,16 +218,26 @@ Host the control by `SurfaceId`. Because `HostServices` inherits down the logica
 
 ### 3.4 Subscribe to `UserAction` and `DataModelChanged`
 
-Attach handlers directly on the `A2UiSurface` control (or bind `UserActionCommand`):
+Populate the same `v1.0` Basic Catalog interactive form (`Column`, `TextField`, `Button`, `Text`), attach handlers directly on `A2UiSurface` (or bind `UserActionCommand`), and serialize actions with `A2UiActionSerializer.Serialize(action, surface)` after guarding against a missing surface. See [`catalogs/basic/v1/examples/`](../catalogs/basic/v1/examples/) for additional examples.
 
 ```csharp
 using Blazejewicz.A2Ui.Avalonia.Controls;
 using Blazejewicz.A2Ui.Core.Actions;
 using Blazejewicz.A2Ui.Core.Rendering;
+using Blazejewicz.A2Ui.Core.Surfaces;
 
+surfaces.Process("""{"version":"1.0","createSurface":{"surfaceId":"profile-form","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}}""");
+surfaces.Process("""{"version":"1.0","updateDataModel":{"surfaceId":"profile-form","path":"/","value":{"name":""}}}""");
+surfaces.Process("""{"version":"1.0","updateComponents":{"surfaceId":"profile-form","components":[{"id":"root","component":"Column","children":["name_field","submit_btn"]},{"id":"name_field","component":"TextField","label":"Name","value":{"@path":"/name"}},{"id":"submit_btn","component":"Button","child":"submit_label","variant":"primary","action":{"event":{"name":"submitted","context":{"name":{"@path":"/name"}}}}},{"id":"submit_label","component":"Text","text":"Submit"}]}}""");
+
+surfaceControl.SurfaceId = "profile-form";
 surfaceControl.UserAction += (_, action) =>
 {
-    // Forward action.ActionName, action.SurfaceId, action.ComponentId, and action.Context to your agent.
+    if (surfaces.GetSurface(action.SurfaceId) is { } surface)
+    {
+        string jsonEnvelope = A2UiActionSerializer.Serialize(action, surface);
+        // Send jsonEnvelope back to your agent.
+    }
 };
 
 surfaceControl.DataModelChanged += (_, change) =>
@@ -208,7 +250,9 @@ surfaceControl.DataModelChanged += (_, change) =>
 
 ## 4. Stream UI Updates with AG-UI
 
-Install `Blazejewicz.A2Ui.AgUi` alongside your renderer package, register `AddA2UiAgUi()`, and pump events from `SseEventParser` into `AgentEventBridge`. `AgentEventBridge` reads events on a background channel loop and marshals mutations through the renderer's `IUiDispatcher` (`ServiceLifetime.Singleton` for desktop apps; pass `ServiceLifetime.Scoped` for Blazor Server circuits):
+Install `Blazejewicz.A2Ui.AgUi` alongside your renderer package, register `AddA2UiAgUi()`, and pump events from `SseEventParser` into `AgentEventBridge`. `AgentEventBridge` reads events on a background channel loop and marshals mutations through the renderer's `IUiDispatcher` (`ServiceLifetime.Singleton` for desktop apps; pass `ServiceLifetime.Scoped` for Blazor Server circuits).
+
+For multi-turn conversations, **start the shared bridge once**, call `await bridge.FlushAsync(ct)` after each SSE stream turn (so all queued events finish dispatching without closing the channel), and call `await bridge.DisposeAsync()` only at application or circuit shutdown:
 
 ```csharp
 using AGUI.Abstractions;
@@ -226,12 +270,36 @@ services.AddA2UiAgUi(
 var bridge = provider.GetRequiredService<AgentEventBridge>();
 bridge.Start();
 
-await foreach (BaseEvent evt in SseEventParser.ParseAsync(sseStream, cancellationToken: ct))
+async Task ProcessTurnAsync(Stream sseStream, CancellationToken ct)
 {
-    await bridge.WriteEventAsync(evt, ct);
+    await foreach (BaseEvent evt in SseEventParser.ParseAsync(sseStream, cancellationToken: ct))
+    {
+        await bridge.WriteEventAsync(evt, ct);
+    }
+
+    await bridge.FlushAsync(ct);
 }
 
+// Call for turn 1, turn 2, ... without disposing between turns.
+await ProcessTurnAsync(turn1Stream, ct);
+await ProcessTurnAsync(turn2Stream, ct);
+
+// Dispose once when shutting down the app or Blazor circuit.
 await bridge.DisposeAsync();
+```
+
+### Expected SSE Tool-Call Wire Format
+
+`AgentEventBridge` accumulates `TOOL_CALL_ARGS` deltas for any tool name listed in `A2UiToolNames` (`"render_ui"` and `"update_surface"` by default) and parses the completed payload as newline-delimited JSON (one A2UI message per line). Because each `delta` value is itself a JSON string, escape embedded double quotes (`\"`) and separate lines with `\n`:
+
+```text
+data: {"type":"TOOL_CALL_START","toolCallId":"call_1","toolCallName":"render_ui"}
+
+data: {"type":"TOOL_CALL_ARGS","toolCallId":"call_1","delta":"{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"s1\",\"catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\"}}\n"}
+
+data: {"type":"TOOL_CALL_ARGS","toolCallId":"call_1","delta":"{\"version\":\"1.0\",\"updateComponents\":{\"surfaceId\":\"s1\",\"components\":[{\"id\":\"root\",\"component\":\"Text\",\"text\":\"Hello from AG-UI\"}]}}"}
+
+data: {"type":"TOOL_CALL_END","toolCallId":"call_1"}
 ```
 
 ---

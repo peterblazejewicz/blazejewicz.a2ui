@@ -19,26 +19,26 @@ Public OpenTelemetry registration constants are exposed per library package:
 
 ### OpenTelemetry Consumer Quickstart
 
-Subscribe to the library activity sources and meter using the public constants exposed by each package:
+Install `OpenTelemetry.Extensions.Hosting` (which provides `AddOpenTelemetry()`), then subscribe to only the activity sources and meter for the packages your app references:
 
 ```csharp
-using Blazejewicz.A2Ui.AgUi;
-using Blazejewicz.A2Ui.Avalonia;
-using Blazejewicz.A2Ui.Blazor;
-using Blazejewicz.A2Ui.Core;
-using Blazejewicz.AgUi.Protocol;
+using Blazejewicz.A2Ui.Core;         // Always referenced transitively
+using Blazejewicz.A2Ui.Blazor;       // Blazor apps only
+using Blazejewicz.A2Ui.Avalonia;     // Avalonia apps only
+using Blazejewicz.A2Ui.AgUi;         // AG-UI bridge apps only
+using Blazejewicz.AgUi.Protocol;     // AG-UI bridge apps only
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 
 builder.Services.AddOpenTelemetry()
     .WithTracing(tracing => tracing
-        .AddSource(A2UiTelemetry.ActivitySourceName)
-        .AddSource(AgUiTelemetry.ActivitySourceName)
-        .AddSource(A2UiAgUiTelemetry.ActivitySourceName)
-        .AddSource(A2UiAvaloniaTelemetry.ActivitySourceName)
-        .AddSource(A2UiBlazorTelemetry.ActivitySourceName))
+        .AddSource(A2UiTelemetry.ActivitySourceName)          // Blazejewicz.A2Ui.Core
+        .AddSource(A2UiBlazorTelemetry.ActivitySourceName)    // Blazejewicz.A2Ui.Blazor
+        .AddSource(A2UiAvaloniaTelemetry.ActivitySourceName)  // Blazejewicz.A2Ui.Avalonia
+        .AddSource(A2UiAgUiTelemetry.ActivitySourceName)      // Blazejewicz.A2Ui.AgUi
+        .AddSource(AgUiTelemetry.ActivitySourceName))         // Blazejewicz.AgUi.Protocol
     .WithMetrics(metrics => metrics
-        .AddMeter(A2UiTelemetry.MeterName));
+        .AddMeter(A2UiTelemetry.MeterName));                  // Blazejewicz.A2Ui.Core
 ```
 
 ## 2. Distributed tracing (`ActivitySource`)

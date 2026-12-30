@@ -311,9 +311,19 @@ echo "==> 0: $PACKED package(s) packed at $COMMIT with exact lock-step:$TRAIN de
 
 if [ "$LOCAL" -eq 1 ]; then
     echo
-    echo "==> To consume this local feed in a .NET 10 project:"
+    echo "==> Add a nuget.config next to your .NET 10 project combining nuget.org and this local feed:"
+    echo '    <?xml version="1.0" encoding="utf-8"?>'
+    echo '    <configuration>'
+    echo '      <packageSources>'
+    echo '        <clear />'
+    echo '        <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />'
+    echo "        <add key=\"a2ui-local\" value=\"$OUT\" />"
+    echo '      </packageSources>'
+    echo '    </configuration>'
+    echo
+    echo "==> Then install packages (omit --source so transitive dependencies restore from nuget.org):"
     for k in "${!IDS[@]}"; do
-        echo "    dotnet add package ${IDS[$k]} --version ${VERSIONS[$k]} --source \"$OUT\""
+        echo "    dotnet add package ${IDS[$k]} --version ${VERSIONS[$k]}"
     done
     for k in "${!IDS[@]}"; do
         printf '%s %s\n' "${IDS[$k]}" "${VERSIONS[$k]}" >&3
