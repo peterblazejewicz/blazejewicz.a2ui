@@ -35,7 +35,7 @@ Packages are **not yet published on nuget.org**; install from a local feed per [
 
 | Goal | Single Package to Install | Transitive Note | Version |
 |---|---|---|---|
-| Web & Blazor Hybrid UI (Server, WASM, Auto, SSR, [MAUI/WPF/WinForms](docs/getting-started.md)) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
+| Web & Blazor Hybrid UI (Server, WASM, Auto, SSR, [MAUI/WPF/WinForms](docs/getting-started.md#24-blazor-hybrid-maui-wpf-winforms)) | `Blazejewicz.A2Ui.Blazor` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
 | Desktop & WebAssembly UI (Avalonia 12) | `Blazejewicz.A2Ui.Avalonia` | Includes `Blazejewicz.A2Ui.Core` | `0.8.0` |
 | AG-UI streaming bridge | `Blazejewicz.A2Ui.AgUi` | Includes `Blazejewicz.A2Ui.Core` & `Blazejewicz.AgUi.Protocol` | `0.8.0` |
 | A2UI Composer iframe bridge | `Blazejewicz.A2Ui.Composer.Blazor` or `Blazejewicz.A2Ui.Composer.Avalonia` | Includes `Blazejewicz.A2Ui.Composer` & renderer | `0.2.0-preview.1` |
