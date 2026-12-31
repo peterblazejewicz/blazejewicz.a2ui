@@ -222,8 +222,7 @@ public sealed class MarkdownAndMediaParityTests
         Assert.True(card.MaxHeight < 500, $"Video card MaxHeight must be < 500, got {card.MaxHeight}.");
 
         tcs.SetResult(bitmap);
-        await Task.Yield();
-        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        await PumpUiUntilAsync(() => FindAll<Image>(card).FirstOrDefault()?.Source is not null).ConfigureAwait(true);
 
         Assert.Single(loader.RequestedUris);
         Image poster = Assert.Single(FindAll<Image>(card));
@@ -329,8 +328,7 @@ public sealed class MarkdownAndMediaParityTests
 
         var failCard = Assert.IsType<Border>(failingEntry.Create(failingComp, dm, ctx));
         failTcs.SetException(new InvalidOperationException("Network error"));
-        await Task.Yield();
-        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        await PumpUiUntilAsync(() => FindAll<Image>(failCard).Count == 0).ConfigureAwait(true);
 
         Assert.Single(failingLoader.RequestedUris);
         Assert.Empty(FindAll<Image>(failCard));

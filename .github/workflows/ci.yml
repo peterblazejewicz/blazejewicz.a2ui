@@ -33,7 +33,7 @@ jobs:
         run: dotnet build A2Ui.slnx --configuration Release --tl:off
 
       - name: Run non-E2E, non-Visual tests
-        run: dotnet test A2Ui.slnx --configuration Release --no-build -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8
+        run: dotnet test A2Ui.slnx --configuration Release --no-build -p:TestingPlatformShowTestsFailure=true -- --filter-not-trait Category=E2E --filter-not-trait Category=Visual --ignore-exit-code 8
 
   tier2-avalonia-visual:
     name: Tier 2 (Avalonia Skia Visual Tests)
