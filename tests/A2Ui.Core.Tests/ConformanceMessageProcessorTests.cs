@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -335,18 +334,20 @@ public sealed class ConformanceMessageProcessorTests
             && argsEl.TryGetProperty("validation_config", out JsonElement vcEl)
             && vcEl.GetString() == "strict";
 
-        // Warm up JIT and allocator once per payload shape before timing.
+        // Run each payload once first so that one-time allocations are not measured.
         RunScalingIteration(msgsSmall, strictMode, compositionSchema);
         RunScalingIteration(msgsLarge, strictMode, compositionSchema);
 
-        const int Runs = 5;
-        long medianSmall = MeasureMedianTicks(msgsSmall, strictMode, compositionSchema, Runs);
-        long medianLarge = MeasureMedianTicks(msgsLarge, strictMode, compositionSchema, Runs);
-        double ratio = (double)medianLarge / Math.Max(medianSmall, 1L);
+        // Upstream compares times, but the ratio of two runs of a few milliseconds is not repeatable while other
+        // tests run in parallel. Allocated bytes are a stable stand-in: they grow with the square of the message
+        // count when each message copies the surface. They do not reveal a walk of the surface that allocates nothing.
+        long bytesSmall = MeasureAllocatedBytes(msgsSmall, strictMode, compositionSchema);
+        long bytesLarge = MeasureAllocatedBytes(msgsLarge, strictMode, compositionSchema);
+        double ratio = (double)bytesLarge / bytesSmall;
 
         Assert.True(
             ratio <= maxRatio,
-            $"Scaling ratio for '{name}' exceeded limit: {sizes[1]}/{sizes[0]} ratio={ratio:F2} > max_ratio={maxRatio} (medianSmallTicks={medianSmall}, medianLargeTicks={medianLarge})."
+            $"Allocation scaling ratio for '{name}' exceeded limit: {sizes[1]}/{sizes[0]} ratio={ratio:F2} > max_ratio={maxRatio} (bytesSmall={bytesSmall}, bytesLarge={bytesLarge})."
         );
     }
 
@@ -985,23 +986,15 @@ public sealed class ConformanceMessageProcessorTests
         return [.. messages];
     }
 
-    private static long MeasureMedianTicks(
+    private static long MeasureAllocatedBytes(
         string[] messages,
         bool strictMode,
-        CatalogSchemaDefinition? compositionSchema,
-        int runs
+        CatalogSchemaDefinition? compositionSchema
     )
     {
-        var samples = new long[runs];
-        for (int i = 0; i < runs; i++)
-        {
-            long start = Stopwatch.GetTimestamp();
-            RunScalingIteration(messages, strictMode, compositionSchema);
-            samples[i] = Stopwatch.GetTimestamp() - start;
-        }
-
-        Array.Sort(samples);
-        return samples[runs / 2];
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        RunScalingIteration(messages, strictMode, compositionSchema);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
     }
 
     private static void RunScalingIteration(
