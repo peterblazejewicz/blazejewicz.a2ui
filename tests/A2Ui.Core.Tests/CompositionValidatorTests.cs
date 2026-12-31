@@ -1,9 +1,12 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using Blazejewicz.A2Ui.Core.Bindings;
 using Blazejewicz.A2Ui.Core.Children;
 using Blazejewicz.A2Ui.Core.Components;
 using Blazejewicz.A2Ui.Core.Messages;
+using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.Core.Validation;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
@@ -266,5 +269,191 @@ public sealed class CompositionValidatorTests
         );
 
         Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void UpdateComponents_ChildChangesTypeUnderParentOutsideTheMessage_IsRejected()
+    {
+        (SurfaceManager manager, Surface surface) = CreateSurface(
+            new() { ["Column"] = new() { AllowedChildren = ["Text"] } }
+        );
+        Assert.Null(
+            Update(
+                manager,
+                new ColumnComponent { Id = "root", Children = ChildList.FromIds("item") },
+                new TextComponent { Id = "item" }
+            )
+        );
+
+        RendererError? error = Update(manager, new CardComponent { Id = "item" });
+
+        Assert.NotNull(error);
+        Assert.Equal(A2UiErrorCodes.UnallowedChild, error.Code);
+        Assert.Equal("/components/0/children/0", error.Path);
+        Assert.IsType<TextComponent>(surface.Components["item"]);
+    }
+
+    [Fact]
+    public void UpdateComponents_AfterConstraintsChange_ChecksComponentsAlreadyOnTheSurface()
+    {
+        (SurfaceManager manager, Surface surface) = CreateSurface(
+            new() { ["Column"] = new() { AllowedChildren = ["Text"] } }
+        );
+        Assert.Null(
+            Update(
+                manager,
+                new ColumnComponent { Id = "root", Children = ChildList.FromIds("item") },
+                new TextComponent { Id = "item" }
+            )
+        );
+
+        surface.ComponentConstraints = new Dictionary<string, CatalogComponentConstraint>
+        {
+            ["Column"] = new() { AllowedChildren = ["Card"] },
+        };
+        RendererError? error = Update(manager, new TextComponent { Id = "unrelated" });
+
+        Assert.NotNull(error);
+        Assert.Equal(A2UiErrorCodes.UnallowedChild, error.Code);
+        Assert.DoesNotContain("unrelated", surface.Components.Keys);
+    }
+
+    // SurfaceManager checks only the edges that an update changes. Its decisions and errors must stay the same as
+    // those of a full validation of the surface that the update would leave behind.
+    [Fact]
+    public void UpdateComponents_RandomUpdates_MatchFullValidation()
+    {
+        int accepted = 0;
+        int rejected = 0;
+        for (int seed = 0; seed < 300; seed++)
+        {
+            var random = new Random(seed);
+            (SurfaceManager manager, Surface surface) = CreateSurface(RandomConstraints(random));
+            for (int step = 0; step < 40; step++)
+            {
+                if (random.Next(20) == 0)
+                {
+                    surface.ComponentConstraints = RandomConstraints(random);
+                }
+
+                A2UiComponent[] update = RandomUpdate(random);
+                var merged = new Dictionary<string, A2UiComponent>(surface.Components);
+                foreach (A2UiComponent component in update)
+                {
+                    merged[component.Id] = component;
+                }
+
+                RendererError? expected = CompositionValidator
+                    .Validate("s1", [.. merged.Values], surface.ComponentConstraints!)
+                    .FirstOrDefault();
+
+                RendererError? actual = Update(manager, update);
+
+                string context = $"seed {seed}, step {step}";
+                Assert.True(expected?.Code == actual?.Code, $"{context}: expected {expected}, got {actual}");
+                Assert.True(expected?.Path == actual?.Path, $"{context}: expected {expected}, got {actual}");
+                Assert.EndsWith(expected?.Message ?? "", actual?.Message ?? "");
+                Assert.All(
+                    update,
+                    c => Assert.Equal(expected is null, ReferenceEquals(c, surface.Components.GetValueOrDefault(c.Id)))
+                );
+
+                if (expected is null)
+                {
+                    accepted++;
+                }
+                else
+                {
+                    rejected++;
+                }
+            }
+        }
+
+        Assert.True(accepted > 1000 && rejected > 1000, $"accepted={accepted}, rejected={rejected}");
+    }
+
+    private static readonly string[] s_randomTypes = ["Column", "Card", "Tabs", "Modal", "Text"];
+    private static readonly string[] s_randomIds = ["root", "a", "b", "c", "d", "e"];
+
+    private static Dictionary<string, CatalogComponentConstraint> RandomConstraints(Random random)
+    {
+        string[]? RandomSubset(string[] names) =>
+            random.Next(2) == 0 ? null : [.. names.Where(_ => random.Next(10) < 8)];
+
+        return s_randomTypes.ToDictionary(
+            static type => type,
+            _ => new CatalogComponentConstraint
+            {
+                AllowedParents = RandomSubset(["Surface", .. s_randomTypes]),
+                AllowedChildren = RandomSubset(s_randomTypes),
+            }
+        );
+    }
+
+    private static A2UiComponent[] RandomUpdate(Random random)
+    {
+        string RandomId() => s_randomIds[random.Next(s_randomIds.Length)];
+
+        A2UiComponent RandomComponent(string id) =>
+            random.Next(6) switch
+            {
+                0 => new ColumnComponent { Id = id, Children = ChildList.FromIds(RandomId(), RandomId()) },
+                1 => new ColumnComponent { Id = id, Children = ChildList.FromTemplate(RandomId(), "/items") },
+                2 => new CardComponent { Id = id, Child = RandomId() },
+                3 => new TabsComponent
+                {
+                    Id = id,
+                    Tabs = [new TabDefinition { Title = DynamicValue.FromString("Tab"), Child = RandomId() }],
+                },
+                4 => new ModalComponent { Id = id, Trigger = RandomId(), Content = RandomId() },
+                _ => new TextComponent { Id = id },
+            };
+
+        string[] ids = [.. s_randomIds];
+        random.Shuffle(ids);
+        return [.. ids.Take(random.Next(1, 4)).Select(RandomComponent)];
+    }
+
+    private static (SurfaceManager Manager, Surface Surface) CreateSurface(
+        Dictionary<string, CatalogComponentConstraint> constraints
+    )
+    {
+        var manager = new SurfaceManager(
+            options: new SurfaceManagerOptions { ErrorHandlingMode = A2UiErrorHandlingMode.ReportOnly }
+        );
+        manager.Process(
+            new AgentToRendererMessage
+            {
+                Version = A2UiProtocol.Version10,
+                CreateSurface = new CreateSurface { SurfaceId = "s1", CatalogId = "custom" },
+            }
+        );
+        Surface surface = manager.GetSurface("s1")!;
+        surface.ComponentConstraints = constraints;
+        return (manager, surface);
+    }
+
+    // Returns the composition error that the update caused, if any.
+    private static RendererError? Update(SurfaceManager manager, params A2UiComponent[] components)
+    {
+        RendererError? compositionError = null;
+        void OnError(object? sender, RendererToAgentMessage message)
+        {
+            if (message.Error?.Code is A2UiErrorCodes.UnallowedParent or A2UiErrorCodes.UnallowedChild)
+            {
+                compositionError = message.Error;
+            }
+        }
+
+        manager.ErrorReported += OnError;
+        manager.Process(
+            new AgentToRendererMessage
+            {
+                Version = A2UiProtocol.Version10,
+                UpdateComponents = new UpdateComponents { SurfaceId = "s1", Components = components },
+            }
+        );
+        manager.ErrorReported -= OnError;
+        return compositionError;
     }
 }

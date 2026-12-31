@@ -881,7 +881,7 @@ public sealed class SurfaceManager(ILoggerFactory? loggerFactory = null, Surface
             }
         }
 
-        if (surface.ComponentConstraints?.Count > 0)
+        if (surface.ComponentConstraints?.Count > 0 && !surface.KeepsValidComposition(uc.Components))
         {
             // Merge existing surface components with incoming batch so cross-batch composition constraints are validated.
             var mergedById = new Dictionary<string, A2UiComponent>(surface.Components, StringComparer.Ordinal);

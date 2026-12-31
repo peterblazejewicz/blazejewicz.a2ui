@@ -83,11 +83,18 @@ public sealed class ConformanceMessageProcessorTests
         "test_v10_update_components_stores_component_metadata",
     };
 
-    // Unsynced upstream fixture: conformance/test_data/catalogs/composition_catalog_v1_0.json.
-    private static readonly HashSet<string> s_scalingMissingFixtures = new(StringComparer.Ordinal)
-    {
-        "test_scaling_process_single_component_messages_composition_v10",
-    };
+    // Upstream's catalog for the composition scaling case. The file is not synced, so the constraints it declares
+    // are repeated here.
+    private const string CompositionCatalogPath = "conformance/test_data/catalogs/composition_catalog_v1_0.json";
+    private const string CompositionCatalogJson = """
+        {
+            "catalogId": "conformance/composition",
+            "components": {
+                "Text": { "allowedParents": ["Column"] },
+                "Column": { "allowedParents": ["Surface", "Column"], "allowedChildren": ["Text", "Column"] }
+            }
+        }
+        """;
 
     public static TheoryData<string, string> MessageProcessorV09ProcessMessagesCases() =>
         LoadYamlTheoryData(
@@ -137,16 +144,7 @@ public sealed class ConformanceMessageProcessorTests
         LoadYamlTheoryData("message_processor_v1_0.yaml", static tc => tc.GetProperty("action").GetString() == "get_renderer_capabilities");
 
     public static TheoryData<string, string> MessageProcessorScalingCases() =>
-        LoadYamlTheoryData(
-            "message_processor_scaling.yaml",
-            static tc => !s_scalingMissingFixtures.Contains(tc.GetProperty("name").GetString()!)
-        );
-
-    public static TheoryData<string, string> MessageProcessorScalingMissingFixtureCases() =>
-        LoadYamlTheoryData(
-            "message_processor_scaling.yaml",
-            static tc => s_scalingMissingFixtures.Contains(tc.GetProperty("name").GetString()!)
-        );
+        LoadYamlTheoryData("message_processor_scaling.yaml", static _ => true);
 
     public static TheoryData<string, string> MessageProcessorV08DeprecatedCases() =>
         LoadYamlTheoryData("message_processor_v0_8.yaml", static _ => true);
@@ -278,22 +276,6 @@ public sealed class ConformanceMessageProcessorTests
     [MemberData(nameof(MessageProcessorScalingCases))]
     public void ConformanceYaml_MessageProcessorScaling_GrowthBound(string name, string testCaseJson)
     {
-        ExecuteScalingCase(name, testCaseJson);
-    }
-
-    // Explicit: missing upstream fixture conformance/test_data/catalogs/composition_catalog_v1_0.json
-    // (also note O(n^2) CompositionValidator.Validate per message in SurfaceManager.HandleUpdateComponents for Phase 2+).
-    [Theory(Explicit = true)]
-    [Trait("Category", "MissingFixture")]
-    [Trait("ProtocolVersion", "1.0")]
-    [MemberData(nameof(MessageProcessorScalingMissingFixtureCases))]
-    public void ConformanceYaml_MessageProcessorScaling_MissingFixtures(string name, string testCaseJson)
-    {
-        ExecuteScalingCase(name, testCaseJson);
-    }
-
-    private static void ExecuteScalingCase(string name, string testCaseJson)
-    {
         using var doc = JsonDocument.Parse(testCaseJson, s_docOptions);
         JsonElement tc = doc.RootElement;
 
@@ -304,15 +286,10 @@ public sealed class ConformanceMessageProcessorTests
             foreach (JsonElement pathEl in catPathsEl.EnumerateArray())
             {
                 string relPath = pathEl.GetString()!;
-                string fullPath = Path.Combine(repoRoot, relPath.Replace('/', Path.DirectorySeparatorChar));
-                if (!File.Exists(fullPath))
-                {
-                    Assert.Fail(
-                        $"Missing upstream conformance fixture '{relPath}' for '{name}' (conformance/test_data/ is not synced in this repository). Note: SurfaceManager.HandleUpdateComponents copies surface.Components and calls CompositionValidator.Validate over all components per message (O(n^2) risk when ComponentConstraints is populated)."
-                    );
-                }
-
-                using var catDoc = JsonDocument.Parse(File.ReadAllText(fullPath), s_docOptions);
+                string catalogJson = relPath == CompositionCatalogPath
+                    ? CompositionCatalogJson
+                    : File.ReadAllText(Path.Combine(repoRoot, relPath.Replace('/', Path.DirectorySeparatorChar)));
+                using var catDoc = JsonDocument.Parse(catalogJson, s_docOptions);
                 CatalogSchemaDefinition parsed = CatalogSchemaDefinition.FromJson(catDoc.RootElement);
                 if (parsed.Components.Count > 0)
                 {

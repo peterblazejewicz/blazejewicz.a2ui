@@ -183,7 +183,7 @@ public static class CompositionValidator
             var parent = components[pIdx];
             constraints.TryGetValue(parent.Component, out var parentConstraint);
 
-            foreach (var edge in ExtractChildEdges(parent, pIdx))
+            foreach (var edge in ExtractChildEdges(parent))
             {
                 if (!compMap.TryGetValue(edge.ChildId, out var childEntry))
                 {
@@ -224,7 +224,7 @@ public static class CompositionValidator
                         {
                             Code = A2UiErrorCodes.UnallowedChild,
                             SurfaceId = surfaceId,
-                            Path = edge.Path,
+                            Path = $"/components/{pIdx}/{edge.RelativePath}",
                             Message = $"Component '{child.Component}' is not allowed inside '{parent.Component}'.",
                         }
                     );
@@ -235,15 +235,29 @@ public static class CompositionValidator
         return errors;
     }
 
-    private sealed record ChildEdge(string ChildId, string Path);
+    /// <summary>
+    /// Whether the constraints allow a component of type <paramref name="childType"/> directly under a parent of type
+    /// <paramref name="parentType"/>.
+    /// </summary>
+    internal static bool IsAllowed(
+        string parentType,
+        string childType,
+        IReadOnlyDictionary<string, CatalogComponentConstraint> constraints
+    ) =>
+        constraints.GetValueOrDefault(childType)?.AllowedParents?.Contains(parentType) != false
+        && constraints.GetValueOrDefault(parentType)?.AllowedChildren?.Contains(childType) != false;
 
-    private static List<ChildEdge> ExtractChildEdges(A2UiComponent parent, int parentIndex)
+    /// <summary>A reference from a component to a child, with its JSON Pointer relative to the component.</summary>
+    internal sealed record ChildEdge(string ChildId, string RelativePath);
+
+    /// <summary>Lists every child that <paramref name="parent"/> references.</summary>
+    internal static List<ChildEdge> ExtractChildEdges(A2UiComponent parent)
     {
         var edges = new List<ChildEdge>();
 
         if (!string.IsNullOrEmpty(parent.Child))
         {
-            edges.Add(new ChildEdge(parent.Child, $"/components/{parentIndex}/child"));
+            edges.Add(new ChildEdge(parent.Child, "child"));
         }
 
         if (parent.Children is { } children)
@@ -252,18 +266,18 @@ public static class CompositionValidator
             {
                 for (int i = 0; i < ids.Length; i++)
                 {
-                    edges.Add(new ChildEdge(ids[i], $"/components/{parentIndex}/children/{i}"));
+                    edges.Add(new ChildEdge(ids[i], $"children/{i}"));
                 }
             }
             else if (children.Template is { } tmpl)
             {
-                edges.Add(new ChildEdge(tmpl.ComponentId, $"/components/{parentIndex}/children/template"));
+                edges.Add(new ChildEdge(tmpl.ComponentId, "children/template"));
             }
         }
 
         foreach (AdditionalChildReference additional in parent.EnumerateAdditionalChildIds())
         {
-            edges.Add(new ChildEdge(additional.ChildId, $"/components/{parentIndex}/{additional.RelativePointerSegment}"));
+            edges.Add(new ChildEdge(additional.ChildId, additional.RelativePointerSegment));
         }
 
         return edges;
