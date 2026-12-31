@@ -506,6 +506,9 @@ public sealed class AgentEventBridgeTests
     public async Task ProcessLoop_EmitsA2UiAgUiTelemetrySpansAsync()
     {
         using var listener = new TestActivityListener(A2UiAgUiTelemetry.ActivitySourceName);
+        // The listener records the spans of the whole process, and a bridge that another test did not wait for
+        // can still start its loop now. The spans of this bridge have the trace id of this activity.
+        using Activity testActivity = new Activity("test").Start();
         var sm = new SurfaceManager();
         var dispatcher = new TestUiDispatcher();
         var bridge = new AgentEventBridge(sm, dispatcher);
@@ -518,7 +521,7 @@ public sealed class AgentEventBridgeTests
 
         Activity dispatchSpan = Assert.Single(
             listener.StoppedActivities,
-            a => a.OperationName == "EventBridge.DispatchEvent"
+            a => a.TraceId == testActivity.TraceId && a.OperationName == "EventBridge.DispatchEvent"
         );
         Assert.Equal(ActivityKind.Internal, dispatchSpan.Kind);
         Assert.Equal(nameof(RunStartedEvent), dispatchSpan.GetTagItem("a2ui.event_type"));
@@ -526,7 +529,7 @@ public sealed class AgentEventBridgeTests
 
         Activity loopSpan = Assert.Single(
             listener.StoppedActivities,
-            a => a.OperationName == "EventBridge.ProcessLoop"
+            a => a.TraceId == testActivity.TraceId && a.OperationName == "EventBridge.ProcessLoop"
         );
         Assert.Equal(ActivityKind.Consumer, loopSpan.Kind);
         Assert.Equal(ActivityStatusCode.Unset, loopSpan.Status);
