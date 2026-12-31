@@ -4,219 +4,258 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
-  <title>Blazejewicz.A2Ui — Live WebAssembly Composer Showcase</title>
+  <title>Blazejewicz.A2Ui overview</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="./css/site-shared.css" />
   <link rel="stylesheet" href="./css/site.css" />
 </head>
 <body>
-  <header class="site-header">
-    <div class="container">
-      <p class="eyebrow">A2UI v1.0 &middot; .NET 10 LTS &middot; Zero-Install Evaluation</p>
-      <h1>Blazejewicz.A2Ui Live Showcase</h1>
-      <p class="lead">
-        A2UI is an open protocol where AI agents send UI as data, not code.
-        <code>Blazejewicz.A2Ui</code> is an independent .NET implementation for Blazor and
-        Avalonia 12. Try either WebAssembly renderer inside
-        <a href="./composer/">A2UI Composer</a> or open the interactive
-        <a href="./playground/">A2UI Blazor Playground</a>&mdash;no clone or local SDK needed.
-      </p>
-    </div>
-  </header>
+  <a class="site-skip-link" href="#main">Skip to content</a>
+  <!-- site-header -->
 
-  <main class="container">
-    <section aria-labelledby="launch-heading">
-      <h2 id="launch-heading">Open in A2UI Composer or Playground</h2>
-      <p class="section-intro">
-        Each renderer ships with two theme presets: the default Fluent 2 semantic token theme and
-        the opt-in A2UI Composer parity overlay. Try the standalone
-        <a href="./playground/">A2UI Blazor Playground</a> to edit live JSON and share
-        <code>#payload=</code> links.
-      </p>
+  <main id="main">
+    <section class="content hero">
+      <div class="hero-text">
+        <h1>Agent-sent UI, native in <span class="accent">Blazor and Avalonia</span></h1>
+        <p class="lead">A2UI is an open protocol where AI agents send UI as data, not code. This .NET library reads the messages and draws real controls.</p>
+        <div class="hero-actions">
+          <a class="site-button site-button-primary" href="./playground/">Open the Playground</a>
+          <a class="site-button" href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/getting-started.md">Get started</a>
+        </div>
+        <p class="note">Pre-1.0 and not on nuget.org yet. <a href="#install">Build it locally</a>.</p>
+      </div>
 
-      <div class="card-grid">
-        <article class="card">
-          <div class="card-header">
-            <h3>Blazor WebAssembly</h3>
-            <span class="badge badge-a11y">Semantic HTML &middot; WCAG 2.2 AA</span>
+      <!-- Messages and values here and in "Three messages, one screen" come from catalogs/basic/v1/examples/flight-status.json. -->
+      <div class="diagram" role="img" aria-label="One updateDataModel message updates the same flight screen in Blazor and Avalonia, in the browser and on the desktop.">
+        <div class="diagram-parts" aria-hidden="true">
+          <pre class="code diagram-message"><code><span class="accent">updateDataModel</span>
+<span class="muted">"flightNumber":</span> "OS 87"
+<span class="muted">"destination":</span> "New York"
+<span class="muted">"status":</span> "On Time"</code></pre>
+          <svg class="diagram-connector" viewBox="0 0 600 52">
+            <path class="diagram-lines" d="M300 0v24M145 24h310M145 24v24M455 24v24" />
+            <path class="diagram-arrowheads" d="M142 45h6l-3 6zM452 45h6l-3 6z" />
+          </svg>
+          <div class="runtime">
+            <div class="runtime-name">Browser</div>
+            <div class="app">
+              <div class="app-title">Blazor <span class="app-address">localhost:5000</span></div>
+              <div class="flight">
+                <div class="flight-heading"><span class="flight-route">Vienna → New York</span> <span class="label">OS 87</span></div>
+                <div class="flight-times">
+                  <div><div class="label">Departs</div>10:15 AM</div>
+                  <div><div class="label">Status</div>On Time</div>
+                  <div><div class="label">Arrives</div>2:30 PM</div>
+                </div>
+              </div>
+            </div>
+            <div class="app">
+              <div class="app-title">Avalonia <span class="app-address">localhost:5001</span></div>
+              <div class="flight">
+                <div class="flight-heading"><span class="flight-route">Vienna → New York</span> <span class="label">OS 87</span></div>
+                <div class="flight-times">
+                  <div><div class="label">Departs</div>10:15 AM</div>
+                  <div><div class="label">Status</div>On Time</div>
+                  <div><div class="label">Arrives</div>2:30 PM</div>
+                </div>
+              </div>
+            </div>
           </div>
+          <div class="runtime">
+            <div class="runtime-name">Desktop</div>
+            <div class="app">
+              <div class="app-title">Blazor Hybrid <svg class="app-window-buttons" viewBox="0 0 58 10"><path d="M0 5.5h9M24.5.5h9v9h-9zM48 .5l9 9M57 .5l-9 9" /></svg></div>
+              <div class="flight">
+                <div class="flight-heading"><span class="flight-route">Vienna → New York</span> <span class="label">OS 87</span></div>
+                <div class="flight-times">
+                  <div><div class="label">Departs</div>10:15 AM</div>
+                  <div><div class="label">Status</div>On Time</div>
+                  <div><div class="label">Arrives</div>2:30 PM</div>
+                </div>
+              </div>
+            </div>
+            <div class="app">
+              <div class="app-title">Avalonia <svg class="app-window-buttons" viewBox="0 0 58 10"><path d="M0 5.5h9M24.5.5h9v9h-9zM48 .5l9 9M57 .5l-9 9" /></svg></div>
+              <div class="flight">
+                <div class="flight-heading"><span class="flight-route">Vienna → New York</span> <span class="label">OS 87</span></div>
+                <div class="flight-times">
+                  <div><div class="label">Departs</div>10:15 AM</div>
+                  <div><div class="label">Status</div>On Time</div>
+                  <div><div class="label">Arrives</div>2:30 PM</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="messages">
+      <div class="content messages">
+        <h2 id="messages">Three messages, one screen</h2>
+        <ol role="list">
+          <li>
+            <div class="message-text">
+              <h3 id="create-surface">1 createSurface</h3>
+              <p>Opens a surface, a named region of UI, and picks the catalog of components it may use.</p>
+            </div>
+            <pre class="code" role="group" aria-labelledby="create-surface" tabindex="0"><code><span class="muted">"surfaceId":</span> "gallery-flight-status",
+<span class="muted">"catalogId":</span> "…/basic/catalog.json",
+<span class="muted">"sendDataModel":</span> true</code></pre>
+            <div class="surface surface-empty" aria-hidden="true">Empty surface</div>
+          </li>
+          <li>
+            <div class="message-text">
+              <h3 id="update-components">2 updateComponents</h3>
+              <p>Sends the layout as a flat list. Components point to each other by id.</p>
+            </div>
+            <pre class="code" role="group" aria-labelledby="update-components" tabindex="0"><code><span class="muted">"id":</span> "flight_number",
+<span class="muted">"component":</span> "Text",
+<span class="muted">"text":</span> { <span class="muted">"@path":</span> "/flightNumber" }
+<span class="muted">…</span></code></pre>
+            <div class="surface" aria-hidden="true">
+              <div class="surface-heading"><svg class="surface-icon" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" /></svg></div>
+              <div class="surface-arrow">→</div>
+              <div class="flight-times">
+                <div class="label">Departs</div>
+                <div class="label">Status</div>
+                <div class="label">Arrives</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="message-text">
+              <h3 id="update-data-model">3 updateDataModel</h3>
+              <p>Fills in the values. Bound components redraw, and user input writes back.</p>
+            </div>
+            <pre class="code" role="group" aria-labelledby="update-data-model" tabindex="0"><code><span class="muted">"flightNumber":</span> "OS 87",
+<span class="muted">"origin":</span> "Vienna",
+<span class="muted">"status":</span> "On Time",
+<span class="muted">…</span></code></pre>
+            <div class="surface flight" aria-hidden="true">
+              <div class="surface-heading"><svg class="surface-icon" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" /></svg> <span>OS 87</span> <span class="label surface-date">Mon, Dec 15</span></div>
+              <div class="flight-route">Vienna → New York</div>
+              <div class="flight-times">
+                <div><div class="label">Departs</div>10:15 AM</div>
+                <div><div class="label">Status</div>On Time</div>
+                <div><div class="label">Arrives</div>2:30 PM</div>
+              </div>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="content renderers" aria-labelledby="renderers">
+      <h2 id="renderers">Same JSON, two renderers</h2>
+      <p class="muted">Each one runs in the browser and on the desktop, and draws all 18 Basic Catalog v1 components.</p>
+      <div class="renderer-list">
+        <article>
+          <div class="captures">
+            <img src="./images/blazor-fluent2-light-forms.png" alt="Blazor form in Fluent 2, light" />
+            <img src="./images/blazor-composer-dark-forms.png" alt="The same Blazor form in the Composer look, dark" />
+          </div>
+          <h3>Blazor</h3>
+          <p class="muted">Semantic HTML that meets WCAG 2.2 AA on the web, so choose it for accessible web apps. First load on WebAssembly is about 2.75 MiB. MAUI, WPF and WinForms apps use the same package through Blazor Hybrid.</p>
           <p>
-            This live demo runs on WebAssembly. The same <code>Blazejewicz.A2Ui.Blazor</code>
-            package renders the 18 Basic Catalog v1 components as native HTML across ASP.NET Core
-            Blazor (Server, WebAssembly, Auto, Static SSR) and native Blazor Hybrid desktop/mobile
-            apps via <code>BlazorWebView</code> (MAUI, WPF, WinForms), with strict CSP compliance
-            (zero <code>MarkupString</code>, zero inline styles) and verified keyboard and screen
-            reader support on the web renderer.
-          </p>
-          <div class="action-group">
-            <a class="btn btn-primary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F">
-              Blazor WASM &mdash; Fluent 2 (default)
-            </a>
-            <a class="btn btn-secondary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F%3Fpreset%3Dcomposer">
-              Blazor WASM &mdash; Composer parity
-            </a>
-          </div>
-          <p class="direct-link">
-            Direct host endpoint: <a href="./blazor-composer/">./blazor-composer/</a>
+            Open in Composer:
+            <a href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F" aria-label="Fluent 2, Blazor in Composer">Fluent 2</a> or
+            <a href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F%3Fpreset%3Dcomposer" aria-label="Composer look, Blazor in Composer">Composer look</a>.
+            <a href="./blazor-composer/" aria-label="Direct host, Blazor">Direct host</a>
           </p>
         </article>
-
-        <article class="card">
-          <div class="card-header">
-            <h3>Avalonia WebAssembly</h3>
-            <span class="badge badge-canvas">Canvas &middot; Partial ARIA</span>
+        <article>
+          <div class="captures">
+            <img src="./images/avalonia-fluent2-light-forms.png" alt="Avalonia form in Fluent 2, light" />
+            <img src="./images/avalonia-composer-dark-forms.png" alt="The same Avalonia form in the Composer look, dark" />
           </div>
+          <h3>Avalonia</h3>
+          <p class="muted">Native controls on Windows, macOS and Linux. In the browser it draws on a canvas, with only partial ARIA support and a first load of about 6.92 MiB.</p>
           <p>
-            Renders the same 18 Basic Catalog v1 components via Avalonia 12 on WebAssembly with
-            <code>AdornerLayer</code> component highlighting and shared Fluent 2 and Composer parity
-            styles.
-          </p>
-          <div class="action-group">
-            <a class="btn btn-primary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F">
-              Avalonia WASM &mdash; Fluent 2 (default)
-            </a>
-            <a class="btn btn-secondary" href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F%3Fpreset%3Dcomposer">
-              Avalonia WASM &mdash; Composer parity
-            </a>
-          </div>
-          <p class="direct-link">
-            Direct host endpoint: <a href="./avalonia-composer/">./avalonia-composer/</a>
+            Open in Composer:
+            <a href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F" aria-label="Fluent 2, Avalonia in Composer">Fluent 2</a> or
+            <a href="./composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Favalonia-composer%2F%3Fpreset%3Dcomposer" aria-label="Composer look, Avalonia in Composer">Composer look</a>.
+            <a href="./avalonia-composer/" aria-label="Direct host, Avalonia">Direct host</a>
           </p>
         </article>
       </div>
     </section>
 
-    <section aria-labelledby="previews-heading">
-      <h2 id="previews-heading">Cross-Renderer Visual Previews</h2>
-      <p class="section-intro">
-        Real, deterministically framed captures of the same <code>forms</code> scenario rendered
-        with Blazor and Avalonia 12 under the Fluent 2 Light and Composer Dark theme presets.
-      </p>
-      <div class="preview-grid">
-        <figure class="preview-figure">
-          <img src="./images/blazor-fluent2-light-forms.png" alt="Blazor WebAssembly rendering the forms scenario in Fluent 2 Light" />
-          <figcaption>Blazor &mdash; Fluent 2 (Light)</figcaption>
-        </figure>
-        <figure class="preview-figure">
-          <img src="./images/avalonia-fluent2-light-forms.png" alt="Avalonia 12 rendering the forms scenario in Fluent 2 Light" />
-          <figcaption>Avalonia &mdash; Fluent 2 (Light)</figcaption>
-        </figure>
-        <figure class="preview-figure">
-          <img src="./images/blazor-composer-dark-forms.png" alt="Blazor WebAssembly rendering the forms scenario in Composer Dark" />
-          <figcaption>Blazor &mdash; Composer (Dark)</figcaption>
-        </figure>
-        <figure class="preview-figure">
-          <img src="./images/avalonia-composer-dark-forms.png" alt="Avalonia 12 rendering the forms scenario in Composer Dark" />
-          <figcaption>Avalonia &mdash; Composer (Dark)</figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <section class="callout" aria-labelledby="a11y-heading">
-      <h2 id="a11y-heading">Accessibility on WebAssembly</h2>
-      <p>
-        <strong>Avalonia WebAssembly</strong> renders onto an HTML <code>&lt;canvas&gt;</code> and
-        currently provides only <strong>partial</strong> ARIA accessibility support (desktop
-        Avalonia on Windows UIA, macOS NSAccessibility, and Linux AT-SPI2 is unaffected).
-        For accessible web deployments, prefer <strong>Blazor</strong>, which renders a semantic
-        HTML DOM with WCAG 2.2 AA verification.
-      </p>
-    </section>
-
-    <section aria-labelledby="quickstart-heading">
-      <h2 id="quickstart-heading">Quick-Start Package Installation</h2>
-      <p class="availability-note">
-        <strong>Package availability:</strong> Not yet published on nuget.org. Pack from a local
-        checkout using <code>tools/pack.sh --local</code> (or <code>tools/pack.ps1 -Local</code>)
-        to write the 5 core SDK packages into <code>./artifacts/local-feed</code> as
-        <code>{{VERSION}}-local.&lt;stamp&gt;</code>, and run
-        <code>dotnet pack -o ./artifacts/local-feed</code> on the 3 preview
-        <code>Blazejewicz.A2Ui.Composer*</code> packages (<code>0.2.0-preview.1</code>).
-        Add a <code>nuget.config</code> listing both <code>nuget.org</code> and the local feed
-        so transitive dependencies restore on a clean cache:
-      </p>
-
-      <div class="code-panel">
-        <h3><code>nuget.config</code> (two-source local feed)</h3>
-        <pre><code>&lt;?xml version="1.0" encoding="utf-8"?&gt;
+    <section class="ruled" aria-labelledby="install">
+      <div class="content install">
+        <div class="install-text">
+          <h2 id="install">Install</h2>
+          <p class="muted">From a checkout of this repository, pack the libraries, list both feeds, then add one package. Core included transitively. <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/getting-started.md">Full setup guide</a></p>
+        </div>
+        <div class="install-steps">
+          <div>
+            <h3 id="pack">1. Pack</h3>
+            <pre class="code" role="group" aria-labelledby="pack" tabindex="0"><code>tools/pack.sh --local
+<span class="muted"># In PowerShell: tools/pack.ps1 -Local</span></code></pre>
+          </div>
+          <div>
+            <h3 id="feeds">2. Add a nuget.config with both feeds</h3>
+            <pre class="code" role="group" aria-labelledby="feeds" tabindex="0"><code><span class="muted">&lt;?xml version="1.0" encoding="utf-8"?&gt;
 &lt;configuration&gt;
   &lt;packageSources&gt;
-    &lt;clear /&gt;
+    &lt;clear /&gt;</span>
     &lt;add key="nuget.org" value="https://api.nuget.org/v3/index.json" /&gt;
     &lt;add key="a2ui-local" value="&lt;PATH-TO-REPO&gt;/artifacts/local-feed" /&gt;
-  &lt;/packageSources&gt;
-&lt;/configuration&gt;</code></pre>
-      </div>
+<span class="muted">  &lt;/packageSources&gt;
+&lt;/configuration&gt;</span></code></pre>
+          </div>
+          <div>
+            <h3 id="package">3. Add one package</h3>
+            <pre class="code" role="group" aria-labelledby="package" tabindex="0"><code><span class="muted"># Blazor, for the web and Blazor Hybrid</span>
+dotnet add package <span class="accent">Blazejewicz.A2Ui.Blazor</span> --version {{VERSION}}-local.&lt;stamp&gt;
 
-      <div class="code-grid">
-        <div class="code-panel">
-          <h3>Web &amp; Blazor Hybrid &mdash; Blazor (<code>Core</code> included transitively)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Blazor --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
-        </div>
-
-        <div class="code-panel">
-          <h3>Desktop &amp; WebAssembly &mdash; Avalonia (<code>Core</code> included transitively)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Avalonia --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
-        </div>
-
-        <div class="code-panel">
-          <h3>Composer Bridge &mdash; Blazor (preview 0.2.0-preview.1)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Blazor --version 0.2.0-preview.1</code></pre>
-        </div>
-
-        <div class="code-panel">
-          <h3>Composer Bridge &mdash; Avalonia (preview 0.2.0-preview.1)</h3>
-          <pre><code>dotnet add package Blazejewicz.A2Ui.Composer.Avalonia --version 0.2.0-preview.1</code></pre>
+<span class="muted"># Avalonia, for the desktop and WebAssembly</span>
+dotnet add package <span class="accent">Blazejewicz.A2Ui.Avalonia</span> --version {{VERSION}}-local.&lt;stamp&gt;</code></pre>
+          </div>
+          <p class="note">Hosting inside Composer? The <code>Blazejewicz.A2Ui.Composer.Blazor</code> and <code>.Avalonia</code> bridges are at <code class="nowrap">{{COMPOSER_VERSION}}</code>. Pack the three <code>src/A2Ui.Composer*</code> projects one by one, for example <code>dotnet pack src/A2Ui.Composer -o ./artifacts/local-feed</code>.</p>
         </div>
       </div>
     </section>
 
-    <section aria-labelledby="resources-heading">
-      <h2 id="resources-heading">Resources &amp; Documentation</h2>
-      <ul class="resource-list">
-        <li>
-          <a href="./catalogs/basic/v1/catalog.json">Basic Catalog v1 Schema (<code>catalog.json</code>)</a>
-          &mdash; verbatim copy of the canonical Basic Catalog v1 JSON schema served from this site.
-        </li>
-        <li>
-          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/getting-started.md">Getting Started (<code>docs/getting-started.md</code>)</a>
-          &mdash; package-selection matrix, compile-checked Blazor &amp; Avalonia Hello World snippets, and local-feed setup.
-        </li>
-        <li>
-          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/custom-catalogs.md">Custom Catalogs Guide (<code>docs/custom-catalogs.md</code>)</a>
-          &mdash; author custom <code>@catalogId</code> components using strictly public, AOT-compatible APIs.
-        </li>
-        <li>
-          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/theming.md">Theming Guide (<code>docs/theming.md</code>)</a>
-          &mdash; Fluent 2 semantic tokens, light/dark modes, Composer parity overlay, and custom theme replacement.
-        </li>
-        <li>
-          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/composer-dx.md">Composer Developer Guide (<code>docs/composer-dx.md</code>)</a>
-          &mdash; local Composer setup, GitHub Pages static-hosting constraints, and measured cold-start payload sizes.
-        </li>
-        <li>
-          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui">Source Repository on GitHub</a>
-          &mdash; Apache 2.0 licensed SDK, samples, and conformance suites.
-        </li>
-        <li>
-          <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/issues">Feedback &amp; Issue Tracker</a>
-          &mdash; report bugs, request features, or share integration notes.
-        </li>
-        <li>
-          <a href="https://github.com/a2ui-project/a2ui">Upstream A2UI Specification</a>
-          &mdash; formal protocol schemas and Basic Catalog v1 maintained by the A2UI project.
-        </li>
-      </ul>
+    <section class="ruled" aria-labelledby="docs">
+      <div class="content docs">
+        <h2 id="docs">Read the docs</h2>
+        <ul role="list">
+          <li><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/getting-started.md">Getting started</a> <span>Local feed, compile-checked quick starts, Blazor Hybrid and streaming</span> <code>docs/getting-started.md</code></li>
+          <li><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/theming.md">Theming</a> <span>Fluent 2 tokens, dark mode and replacing the theme</span> <code>docs/theming.md</code></li>
+          <li><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/custom-catalogs.md">Custom catalogs</a> <span>Adding your own components, AOT-safe</span> <code>docs/custom-catalogs.md</code></li>
+          <li><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/docs/composer-dx.md">Composer</a> <span>Previewing your host inside A2UI Composer</span> <code>docs/composer-dx.md</code></li>
+          <li><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/TELEMETRY.md">Telemetry</a> <span>OpenTelemetry spans, metrics and logs</span> <code>TELEMETRY.md</code></li>
+        </ul>
+      </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <p>
-        Maintained by <a href="https://github.com/peterblazejewicz">Piotr Błażejewicz (Peter Blazejewicz)</a>.
-        Static showcase served with zero inline scripts, zero inline styles, zero third-party
-        trackers, and zero embedded API keys. Licensed under
-        <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/LICENSE">Apache 2.0</a>
-        (<a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/NOTICE">NOTICE</a>).
-      </p>
+  <footer class="band">
+    <div class="content footer">
+      <div class="footer-statement">
+        <p>An independent A2UI implementation by <a class="nowrap" href="https://github.com/peterblazejewicz">Piotr Błażejewicz</a></p>
+        <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/issues">Open an issue</a>
+      </div>
+      <dl>
+        <div>
+          <dt>Version</dt>
+          <dd><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/CHANGELOG.md">{{VERSION}}</a>, pre-1.0</dd>
+        </div>
+        <div>
+          <dt>Protocol</dt>
+          <dd><a href="https://github.com/a2ui-project/a2ui">A2UI</a> v0.9 to v1.0</dd>
+        </div>
+        <div>
+          <dt>Catalog</dt>
+          <dd><a href="./catalogs/basic/v1/catalog.json">Basic v1</a>, unmodified</dd>
+        </div>
+        <div>
+          <dt>License</dt>
+          <dd><a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/LICENSE">Apache 2.0</a> and <a href="https://github.com/peterblazejewicz/blazejewicz.a2ui/blob/main/NOTICE">notice</a></dd>
+        </div>
+      </dl>
+      <p class="footer-note">EU AI Act transparency note: parts of the text on this site were generated with AI tools.</p>
     </div>
   </footer>
 </body>

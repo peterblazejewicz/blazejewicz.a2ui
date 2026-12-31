@@ -57,7 +57,7 @@ public sealed class RenderModeAndHydrationE2eTests(
                 .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
                 .ConfigureAwait(true);
 
-            ILocator exampleButtons = scope.Page.Locator(".gallery-example-list button");
+            ILocator exampleButtons = scope.Page.Locator(".gallery-example-list button:not([data-example])");
             int exampleCount = await exampleButtons.CountAsync().ConfigureAwait(true);
             Assert.True(exampleCount >= 2, $"Expected at least 2 golden example buttons on '{route}', found {exampleCount}.");
 

@@ -184,7 +184,7 @@ jobs:
           fi
           echo "Changed files:"
           echo "$changed"
-          if echo "$changed" | grep -qE '^(src|samples|tests|conformance|catalogs)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|\.github/workflows/ci\.yml)$'; then
+          if echo "$changed" | grep -qE '^(src|samples|tests|conformance|catalogs|site)/|^(Directory\.Build\.(props|targets)|Directory\.Packages\.props|global\.json|\.github/workflows/ci\.yml)$'; then
             echo "run_e2e=true" >> "$GITHUB_OUTPUT"
           else
             echo "No E2E-relevant paths changed; skipping browser E2E tests."

@@ -28,7 +28,16 @@ dotnet run --no-build --configuration Release --project samples/A2Ui.Blazor.Gall
 
 ## Workbench Features & Routes
 
-The workbench includes the **Kitchen Sink**, protocol version filter, search filter, **Fluent 2 / Composer** preset toggle, **Custom Catalog** toggle (`MetricCard`, `RatingBar`), **Light / Dark** toggle, message stepper, and 4 inspector tabs (`Events & DataModel`, `Live JSON & #payload=`, `Telemetry`, and `Host Code`).
+The workbench has three columns. They stack in this order on narrow screens:
+
+- **Examples:** filter the 79 examples by name and protocol version. The Kitchen sink (every Basic Catalog component) and the custom catalog sample (`MetricCard`, `RatingBar`) come first in the list. The workbench opens on the v1.0 Flight Status example.
+- **Surface:** choose a message to show the surface after exactly that many messages, or use **Next message** and **Reset**. A select switches the preset between **Fluent 2** and **Composer look**, and a button switches between light and dark.
+- **Inspector**, with five tabs:
+  - **JSON:** edit the messages and render them, or copy a `#payload=` link that opens them. JSON that cannot be shown leaves your text and the current surface in place.
+  - **Data model:** the live values behind the surface.
+  - **Events:** actions, data changes, and errors, newest first.
+  - **Telemetry:** the recorded spans and counts.
+  - **Host code:** the code that adds a surface to a Blazor app.
 
 | Route | Render Mode | Purpose |
 | :--- | :--- | :--- |

@@ -150,6 +150,69 @@ function Remove-Ga4Scripts {
     [System.IO.File]::WriteAllText($HtmlPath, $cleaned, $utf8NoBom)
 }
 
+function Read-MsBuildProperty {
+    param([string]$RelativePath, [string]$Name)
+
+    $doc = [xml]([System.IO.File]::ReadAllText((Join-Path $repoRoot $RelativePath), $utf8NoBom))
+    $node = $doc.SelectSingleNode("//$Name")
+    if ($null -eq $node -or [string]::IsNullOrWhiteSpace($node.InnerText)) {
+        throw "assemble-pages: could not read <$Name> from $RelativePath"
+    }
+    return $node.InnerText.Trim()
+}
+
+# Writes one page of the site: inserts the shared header, marks the current link and fills in the
+# placeholders. Source and output can be the same file.
+function Write-SitePage {
+    param([string]$Source, [string]$Output, [string]$Root, [string]$CurrentLink)
+
+    $marker = '<!-- site-header -->'
+    $html = [System.IO.File]::ReadAllText($Source, $utf8NoBom).Replace("`r", '').TrimEnd("`n")
+    $markerAt = $html.IndexOf($marker, [System.StringComparison]::Ordinal)
+    if ($markerAt -lt 0 -or $markerAt -ne $html.LastIndexOf($marker, [System.StringComparison]::Ordinal)) {
+        throw "assemble-pages: expected exactly one $marker marker in $Source"
+    }
+
+    $header = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'site\header.html'), $utf8NoBom).Replace("`r", '').TrimEnd("`n")
+    if ($CurrentLink) {
+        $header = $header.Replace("`">$CurrentLink</a>", "`" aria-current=`"page`">$CurrentLink</a>")
+    }
+
+    $html = $html.Replace($marker, $header).
+        Replace('{{ROOT}}', $Root).
+        Replace('{{SITE_BASE_URL_ENCODED}}', $baseUrlEncoded).
+        Replace('{{SITE_BASE_URL}}', $normalizedBaseUrl).
+        Replace('{{VERSION}}', $versionPrefix).
+        Replace('{{COMPOSER_VERSION}}', $composerVersion)
+    [System.IO.File]::WriteAllText($Output, "$html`n", $utf8NoBom)
+
+    # The compressed copies from `dotnet publish` still hold the page without its header.
+    foreach ($compressed in @("$Output.br", "$Output.gz")) {
+        if (Test-Path -LiteralPath $compressed -PathType Leaf) {
+            Remove-Item -LiteralPath $compressed -Force
+        }
+    }
+}
+
+# Puts the site's stylesheets and bar on the Composer page. The bar still holds the header marker.
+function Add-SiteBar {
+    param([string]$HtmlPath)
+
+    $html = [System.IO.File]::ReadAllText($HtmlPath, $utf8NoBom)
+    $bar = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'site\composer-bar.html'), $utf8NoBom).TrimEnd("`r", "`n")
+    $bodyStarts = [regex]::Matches($html, '<body[^>\r\n]*>')
+    if ([regex]::Matches($html, '</head>').Count -ne 1 -or $bodyStarts.Count -ne 1) {
+        [Console]::Error.WriteLine('assemble-pages: cannot insert the site bar: expected one <body> and one </head> in composer/index.html')
+        exit 1
+    }
+
+    $bodyStart = $bodyStarts[0].Value
+    $html = $html.
+        Replace('</head>', "<link rel=`"stylesheet`" href=`"../css/site-shared.css`">`n<link rel=`"stylesheet`" href=`"../css/composer.css`">`n</head>").
+        Replace($bodyStart, "$bodyStart`n$bar")
+    [System.IO.File]::WriteAllText($HtmlPath, $html, $utf8NoBom)
+}
+
 function Clear-HostSidecarsAndStaleWasm {
     param([string]$HostDir, [string]$HostSlug)
 
@@ -192,12 +255,9 @@ function Clear-HostSidecarsAndStaleWasm {
 
 Push-Location $repoRoot
 try {
-    $propsDoc = [xml]([System.IO.File]::ReadAllText((Join-Path $repoRoot 'Directory.Build.props'), $utf8NoBom))
-    $versionPrefix = ($propsDoc.Project.PropertyGroup | ForEach-Object { $_.VersionPrefix } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1)
-    if ([string]::IsNullOrWhiteSpace($versionPrefix)) {
-        throw 'assemble-pages: could not read <VersionPrefix> from Directory.Build.props'
-    }
-    $versionPrefix = $versionPrefix.Trim()
+    $versionPrefix = Read-MsBuildProperty 'Directory.Build.props' 'VersionPrefix'
+    $composerCsproj = 'src/A2Ui.Composer/A2Ui.Composer.csproj'
+    $composerVersion = "$(Read-MsBuildProperty $composerCsproj 'VersionPrefix')-$(Read-MsBuildProperty $composerCsproj 'VersionSuffix')"
 
     $blazorWwwroot = Join-Path $repoRoot 'samples\A2Ui.Blazor.Composer.Host\bin\Release\net10.0\publish\wwwroot'
     $avaloniaWwwroot = Join-Path $repoRoot 'samples\A2Ui.Avalonia.Composer.Host\bin\Release\net10.0-browser\publish\wwwroot'
@@ -272,20 +332,23 @@ try {
     }
 
     $cssDestDir = Join-Path $outputPath 'css'
+    $fontsDestDir = Join-Path $outputPath 'fonts'
     $imagesDestDir = Join-Path $outputPath 'images'
     $blazorDestDir = Join-Path $outputPath 'blazor-composer'
     $avaloniaDestDir = Join-Path $outputPath 'avalonia-composer'
     $playgroundDestDir = Join-Path $outputPath 'playground'
     $catalogDestDir = Join-Path $outputPath 'catalogs\basic\v1'
 
-    New-Item -ItemType Directory -Path $cssDestDir, $imagesDestDir, $blazorDestDir, $avaloniaDestDir, $playgroundDestDir, $catalogDestDir -Force | Out-Null
+    New-Item -ItemType Directory -Path $cssDestDir, $fontsDestDir, $imagesDestDir, $blazorDestDir, $avaloniaDestDir, $playgroundDestDir, $catalogDestDir -Force | Out-Null
 
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'site\css\site.css') -Destination (Join-Path $cssDestDir 'site.css') -Force
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'site\favicon.svg') -Destination $outputPath -Force
+    foreach ($stylesheet in @('site-shared.css', 'site.css')) {
+        Copy-Item -LiteralPath (Join-Path $repoRoot "site\css\$stylesheet") -Destination $cssDestDir -Force
+    }
+    Copy-Item -Path (Join-Path $repoRoot 'site\fonts\*') -Destination $fontsDestDir -Force
     Copy-Item -Path (Join-Path $siteImagesDir '*') -Destination $imagesDestDir -Force
 
-    $template = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'site\index.html'), $utf8NoBom)
-    $rendered = $template.Replace('{{SITE_BASE_URL_ENCODED}}', $baseUrlEncoded).Replace('{{SITE_BASE_URL}}', $normalizedBaseUrl).Replace('{{VERSION}}', $versionPrefix)
-    [System.IO.File]::WriteAllText((Join-Path $outputPath 'index.html'), $rendered, $utf8NoBom)
+    Write-SitePage -Source (Join-Path $repoRoot 'site\index.html') -Output (Join-Path $outputPath 'index.html') -Root './' -CurrentLink 'Overview'
 
     [System.IO.File]::WriteAllBytes((Join-Path $outputPath '.nojekyll'), [byte[]]@())
 
@@ -293,9 +356,13 @@ try {
     Copy-Item -Path (Join-Path $avaloniaWwwroot '*') -Destination $avaloniaDestDir -Recurse -Force
     Copy-Item -Path (Join-Path $playgroundWwwroot '*') -Destination $playgroundDestDir -Recurse -Force
 
-    $playgroundSrcHtml = Join-Path $playgroundDestDir 'playground.html'
-    if (Test-Path -LiteralPath $playgroundSrcHtml -PathType Leaf) {
-        Copy-Item -LiteralPath $playgroundSrcHtml -Destination (Join-Path $playgroundDestDir 'index.html') -Force
+    $playgroundPage = Join-Path $playgroundDestDir 'index.html'
+    Move-Item -LiteralPath (Join-Path $playgroundDestDir 'playground.html') -Destination $playgroundPage -Force
+    Remove-Item -Path (Join-Path $playgroundDestDir 'playground.html.*') -Force
+    Write-SitePage -Source $playgroundPage -Output $playgroundPage -Root '../' -CurrentLink 'Playground'
+    foreach ($hostDest in @($blazorDestDir, $avaloniaDestDir)) {
+        $hostPage = Join-Path $hostDest 'index.html'
+        Write-SitePage -Source $hostPage -Output $hostPage -Root '../' -CurrentLink ''
     }
 
     $examplesOut = Join-Path $playgroundDestDir 'examples.json'
@@ -309,6 +376,10 @@ try {
 
         $composerIndex = Join-Path $composerDestDir 'index.html'
         Remove-Ga4Scripts -HtmlPath $composerIndex
+        $composerCss = [System.IO.File]::ReadAllText((Join-Path $repoRoot 'site\css\composer.css'), $utf8NoBom)
+        [System.IO.File]::WriteAllText((Join-Path $cssDestDir 'composer.css'), $composerCss.Replace('{{SITE_BASE_URL}}', $normalizedBaseUrl), $utf8NoBom)
+        Add-SiteBar -HtmlPath $composerIndex
+        Write-SitePage -Source $composerIndex -Output $composerIndex -Root '../' -CurrentLink 'Composer'
         Copy-Item -LiteralPath $composerIndex -Destination (Join-Path $composerDestDir '404.html') -Force
 
         $composerHtmlCheck = [System.IO.File]::ReadAllText($composerIndex, $utf8NoBom)
@@ -341,13 +412,15 @@ try {
         throw 'self-check failed: missing .nojekyll'
     }
 
-    $indexOut = Join-Path $outputPath 'index.html'
-    if (-not (Test-Path -LiteralPath $indexOut -PathType Leaf)) {
-        throw 'self-check failed: missing index.html'
+    foreach ($stylesheet in @('site-shared.css', 'site.css')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $cssDestDir $stylesheet) -PathType Leaf)) {
+            throw "self-check failed: missing css/$stylesheet"
+        }
     }
 
-    if (-not (Test-Path -LiteralPath (Join-Path $cssDestDir 'site.css') -PathType Leaf)) {
-        throw 'self-check failed: missing css/site.css'
+    $copiedFonts = @(Get-ChildItem -LiteralPath $fontsDestDir -File -Filter '*.woff2')
+    if ($copiedFonts.Count -ne 4) {
+        throw "self-check failed: expected 4 WOFF2 files in fonts/, found $($copiedFonts.Count)"
     }
 
     $copiedImages = @(Get-ChildItem -LiteralPath $imagesDestDir -File -Filter '*.png')
@@ -355,16 +428,36 @@ try {
         throw 'self-check failed: missing PNG assets in images/'
     }
 
-    $indexText = [System.IO.File]::ReadAllText($indexOut, $utf8NoBom)
-    if ($indexText.Contains('{{SITE_BASE_URL')) {
-        throw 'self-check failed: unreplaced {{SITE_BASE_URL placeholder in index.html'
+    $sitePages = @('index.html', 'playground/index.html', 'blazor-composer/index.html', 'avalonia-composer/index.html')
+    if ($resolvedComposerDist) {
+        if (-not (Test-Path -LiteralPath (Join-Path $cssDestDir 'composer.css') -PathType Leaf)) {
+            throw 'self-check failed: missing css/composer.css'
+        }
+        $composerNotFoundHtml = [System.IO.File]::ReadAllText((Join-Path $composerDestDir '404.html'), $utf8NoBom)
+        if ($composerNotFoundHtml -cne [System.IO.File]::ReadAllText($composerIndex, $utf8NoBom)) {
+            throw 'self-check failed: composer/404.html does not match composer/index.html'
+        }
+        $sitePages += 'composer/index.html'
     }
-    if ($indexText.Contains('{{VERSION')) {
-        throw 'self-check failed: unreplaced {{VERSION placeholder in index.html'
+    foreach ($page in $sitePages) {
+        $pagePath = Join-Path $outputPath $page
+        if (-not (Test-Path -LiteralPath $pagePath -PathType Leaf)) {
+            throw "self-check failed: missing $page"
+        }
+        $pageText = [System.IO.File]::ReadAllText($pagePath, $utf8NoBom)
+        if ([regex]::Matches($pageText, 'class="site-header"').Count -ne 1) {
+            throw "self-check failed: expected exactly one site header in $page"
+        }
+        if (-not $pageText.Contains("<code class=`"site-version`">$versionPrefix</code>")) {
+            throw "self-check failed: missing version in $page"
+        }
+        if ($pageText.Contains('{{')) {
+            throw "self-check failed: unreplaced placeholder in $page"
+        }
     }
 
-    if (-not (Test-Path -LiteralPath (Join-Path $playgroundDestDir 'index.html') -PathType Leaf)) {
-        throw 'self-check failed: missing playground/index.html'
+    if (Test-Path -LiteralPath (Join-Path $playgroundDestDir 'playground.html')) {
+        throw 'self-check failed: unexpected playground/playground.html'
     }
 
     if (-not (Test-Path -LiteralPath $examplesOut -PathType Leaf)) {

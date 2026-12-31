@@ -68,7 +68,7 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 * `tools/verify.ps1` & `tools/verify.sh`: Single-command verification gates running format verification, Release build, and Tier 0/1 tests (with optional `-E2E`/`--e2e`, `-Visual`/`--visual`, and `-Wasm`/`--wasm` flags).
 * `tools/composer-dev.mjs`, `tools/assemble-pages.{ps1,sh}`, `tools/verify-real-composer.mjs`, & `tools/verify-behavioral-parity.mjs`: Local single-origin A2UI Composer dev proxy, static GitHub Pages showcase assembler, and Layer 4 Composer/behavioral parity runners.
 * `tokens/`: Canonical W3C DTCG `2025.10` semantic design tokens (`fluent2.tokens.json`, `composer.tokens.json`).
-* `site/`: Static GitHub Pages showcase landing page (`site/index.html`, `site/css/site.css`, `site/images/`).
+* `site/`: Static GitHub Pages showcase: landing page (`site/index.html`), shared header and Composer site bar inserted at assembly (`site/header.html`, `site/composer-bar.html`), stylesheets (`site/css/`, with fonts, colours, and header in `site-shared.css`), self-hosted fonts (`site/fonts/`), the tab icon (`site/favicon.svg`), and captures (`site/images/`).
 * `.github/`: CI/Pages workflows plus zero-emoji issue and PR templates (`.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`).
 * `.githooks/pre-commit`: Opt-in staged-copy check blocking commits when a staged build input also has unstaged working-tree edits (enable per clone via `git config core.hooksPath .githooks`).
 * `README.md`, `CONTRIBUTING.md`, `NOTICE`, `src/PackageReadme.md`, `CHANGELOG.md`, `TELEMETRY.md`, `docs/`: Consumer front door, contributor guide, Apache-2.0 attribution, shared NuGet README, changelog, observability reference, and guides (`docs/getting-started.md`, `docs/architecture.md`, `docs/theming.md`, `docs/composer-dx.md`, `docs/custom-catalogs.md`, `docs/visual-qa.md`).
@@ -77,7 +77,8 @@ The repository is structured around the .NET 11 SDK (`11.0.101` via `global.json
 * `conformance/`: Upstream conformance schema and test suites (`core/`, `e2e/`, `adapter/markdown_subset.yaml`).
 * `.specify/`: SpecKit (`v1.5.0`) configuration, project constitution (`.specify/memory/constitution.md`), agent-executed hooks (`.specify/extensions.yml`), template overrides (`.specify/templates/overrides/`), and bug triage reports (`.specify/bugs/`).
 * `specs/`: Per-feature Spec-Driven Development artifacts (`spec.md`, `plan.md`, `research.md`, `data-model.md`, `contracts/`, `quickstart.md`, `tasks.md`).
-* `.agents/skills/`: Project-scoped agent skills (`build-and-test`, `project-structure`, `review-spec`, `sync-upstream-specs`, `spec-fact-check`, and `speckit-*` workflow skills).
+* `.agents/skills/`: Project-scoped agent skills (`build-and-test`, `project-structure`, `review-spec`, `sync-upstream-specs`, and `spec-fact-check`).
+* `.claude/skills/`: SpecKit-generated `speckit-*` workflow skills, plus thin wrappers that point to each skill in `.agents/skills/` (edit the `.agents/skills/` copy).
 
 ## 4. Engineering standards and tooling
 
@@ -144,7 +145,8 @@ Follow `.specify/memory/constitution.md` ("Human-facing documentation and commun
 * **No decorative emojis** in owned human-facing docs, `site/index.html`, `.github/` templates, or source/XML comments (standard technical/typographic Unicode, author diacritics, upstream trees, and test string literals are excluded).
 * **Audience separation:** Keep root `README.md` concise and consumer-first; place contributor setup, tool tables, and verification workflows in `CONTRIBUTING.md`, and deep architecture/reference tables in `docs/`.
 * **NuGet README hygiene:** Keep the `<PackageReadmeFile>` source (`src/PackageReadme.md`) valid CommonMark for NuGet.org (zero Mermaid diagrams, zero raw HTML, zero relative links or relative images; absolute GitHub or trusted-host URLs only).
-* **Reproducibility, freshness, and real visuals:** State complete prerequisites (CSS, host themes, render modes, explicit shell versions), keep package versions and `https://github.com/a2ui-project/a2ui` URLs synchronized with build truth, verify relative Markdown links resolve, and use only curated, deterministically captured showcase PNGs (`<= 4` PNGs, `<= 150 KiB` each under `site/images/`).
+* **Reproducibility, freshness, and real visuals:** State complete prerequisites (CSS, host themes, render modes, explicit shell versions), keep package versions and `https://github.com/a2ui-project/a2ui` URLs synchronized with build truth, verify relative Markdown links resolve, and use only curated, deterministically captured showcase PNGs (`<= 4` PNGs, `<= 150 KiB` each under `site/images/`) to show the UI, except for landing page illustrations.
+* **Landing page illustrations:** `site/index.html` may use drawn illustrations to explain how A2UI works. Draw them in the page (HTML, CSS, or inline SVG, no image files), take protocol messages and surface data from one example in `catalogs/basic/v1/examples/`, never present them as screenshots or as proof of how a renderer looks, and expose each to assistive technology at most once.
 
 ## 6. Spec-Driven Development (SpecKit)
 

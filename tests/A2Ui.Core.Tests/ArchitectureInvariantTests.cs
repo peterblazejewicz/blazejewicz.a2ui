@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -507,6 +508,57 @@ public sealed partial class ArchitectureInvariantTests
     }
 
     [Fact]
+    public void SiteStylesheets_KeepColoursInSharedFileAndUseNoMotion()
+    {
+        List<string> violations =
+        [
+            .. FindSharedStylesheetViolations(ReadStylesheet("site/css/site-shared.css")),
+            .. FindPageStylesheetViolations(ReadStylesheet("site/css/site.css")),
+            .. FindPageStylesheetViolations(ReadStylesheet("site/css/composer.css")),
+            .. FindPageStylesheetViolations(ReadStylesheet("site/css/host-page.css")),
+            .. FindPageStylesheetViolations(ReadStylesheet("samples/A2Ui.Blazor.Gallery.Client/wwwroot/css/gallery.css")),
+        ];
+
+        Assert.True(
+            violations.Count == 0,
+            "Site stylesheets must keep colours in site-shared.css, stay free of motion, and not leak styles:\n" + string.Join('\n', violations));
+
+        static string ReadStylesheet(string relativePath) => File.ReadAllText(Path.Combine(s_repoRoot, relativePath));
+    }
+
+    [Theory]
+    [InlineData("a { color: #0b736d; }")]
+    [InlineData("a { border: 1px solid rgb(0 0 0 / 50%); }")]
+    [InlineData("a { color: light-dark(var(--a), var(--b)); }")]
+    [InlineData("a { border: 1px solid White; }")]
+    [InlineData("a { color: lightgrey }")]
+    [InlineData("a { b { margin: 0; } color: red; }")]
+    [InlineData("a { transition: color 1s; }")]
+    [InlineData("a { b { margin: 0; } animation-name: fade; }")]
+    [InlineData("html { scroll-behavior: smooth; }")]
+    public void PageStylesheetCheck_FlagsColoursAndMotion(string css) =>
+        Assert.Single(FindPageStylesheetViolations(css));
+
+    [Theory]
+    [InlineData("a { color: transparent; }")]
+    [InlineData("a { fill: currentColor; }")]
+    [InlineData("a { outline: 2px solid Highlight; }")]
+    [InlineData("a { border: 1px solid var(--site-red); }")]
+    [InlineData("a { padding: clamp(16px, 2.2vw, 32px); }")]
+    [InlineData("/* color: red; */ a::before { content: \"color: red;\"; }")]
+    public void PageStylesheetCheck_AllowsThemeColoursAndText(string css) =>
+        Assert.Empty(FindPageStylesheetViolations(css));
+
+    [Theory]
+    [InlineData("body { margin: 0; }")]
+    [InlineData(".site-nav, a { margin: 0; }")]
+    [InlineData("@layer a, b; h1 { margin: 0; }")]
+    [InlineData(":root { color-scheme: light dark; }")]
+    [InlineData(".site-nav { transition: none; }")]
+    public void SharedStylesheetCheck_FlagsLeaksAndMotion(string css) =>
+        Assert.Single(FindSharedStylesheetViolations(css));
+
+    [Fact]
     public void ComposerHostConfigs_RetainLocalLoopbackOrigins()
     {
         string[] requiredOrigins =
@@ -922,6 +974,41 @@ public sealed partial class ArchitectureInvariantTests
         }
     }
 
+    private static IEnumerable<string> FindPageStylesheetViolations(string css) =>
+        FindCssMotion(css).Concat(
+            ReadCssDeclarations(css)
+                .Where(static declaration => ContainsCssColour(declaration.Value))
+                .Select(static declaration => $"colour outside site-shared.css: '{declaration.Property}: {declaration.Value}'"));
+
+    private static IEnumerable<string> FindSharedStylesheetViolations(string css) =>
+        FindCssMotion(css)
+            .Concat(ReadCssDeclarations(css)
+                .Where(static declaration => declaration.Property == "color-scheme")
+                .Select(static declaration => $"each page sets color-scheme itself: '{declaration.Value}'"))
+            .Concat(CssSelectorRegex().Matches(CssCommentOrStringRegex().Replace(css, string.Empty))
+                .SelectMany(static match => match.Groups[1].Value.Split(','))
+                .Select(static selector => selector.Trim())
+                .Where(static selector => selector is not ("@font-face" or ":root") && !selector.StartsWith(".site-", StringComparison.Ordinal))
+                .Select(static selector => $"selector in site-shared.css reaches other apps: '{selector}'"));
+
+    private static IEnumerable<string> FindCssMotion(string css) =>
+        ReadCssDeclarations(css)
+            .Where(static declaration => declaration.Property == "scroll-behavior"
+                || declaration.Property.Contains("transition", StringComparison.Ordinal)
+                || declaration.Property.Contains("animation", StringComparison.Ordinal))
+            .Select(static declaration => $"motion: '{declaration.Property}: {declaration.Value}'");
+
+    private static IEnumerable<(string Property, string Value)> ReadCssDeclarations(string css) =>
+        CssDeclarationRegex().Matches(CssCommentOrStringRegex().Replace(css, string.Empty))
+            .Select(static match => (match.Groups[1].Value, match.Groups[2].Value));
+
+    // .NET knows the CSS colour names, but only with the American spelling of gray.
+    private static bool ContainsCssColour(string value) =>
+        CssColourSyntaxRegex().IsMatch(value)
+        || CssWordRegex().Matches(value).Any(static word =>
+            Color.FromName(word.Value.Replace("grey", "gray", StringComparison.OrdinalIgnoreCase)) is { IsKnownColor: true, IsSystemColor: false } colour
+            && colour != Color.Transparent);
+
     private static IEnumerable<string> EnumerateOwnedHumanFacingFiles()
     {
         foreach (string path in EnumerateOwnedLivingDocs(includeHtml: true))
@@ -963,7 +1050,7 @@ public sealed partial class ArchitectureInvariantTests
 
         if (includeHtml)
         {
-            foreach (string relative in new[] { "NOTICE", "site/index.html" })
+            foreach (string relative in new[] { "NOTICE", "site/index.html", "site/header.html", "site/composer-bar.html" })
             {
                 string full = Path.Combine(s_repoRoot, relative.Replace('/', Path.DirectorySeparatorChar));
                 if (File.Exists(full) && seen.Add(full))
@@ -1954,6 +2041,21 @@ public sealed partial class ArchitectureInvariantTests
 
     [GeneratedRegex(@"(?:LoadYamlTheoryData|LoadConformanceYamlCases|ConformanceYamlLoader\.(?:LoadCoreSuite|LoadCoreTheoryData))\s*\(\s*""([^""]+\.yaml)""")]
     private static partial Regex ConformanceYamlLoaderCallRegex();
+
+    [GeneratedRegex(@"/\*[\s\S]*?\*/|""[^""]*""|'[^']*'")]
+    private static partial Regex CssCommentOrStringRegex();
+
+    [GeneratedRegex(@"(?<=[{};]\s*)([\w-]+)\s*:\s*([^;{}]+)(?=[;}])")]
+    private static partial Regex CssDeclarationRegex();
+
+    [GeneratedRegex(@"(?<=^|[{};])([^{};]+)(?=\{)")]
+    private static partial Regex CssSelectorRegex();
+
+    [GeneratedRegex(@"#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|(?:ok)?lab|(?:ok)?lch|color|color-mix|light-dark)\(", RegexOptions.IgnoreCase)]
+    private static partial Regex CssColourSyntaxRegex();
+
+    [GeneratedRegex(@"(?<![\w-])[a-z]+(?![\w(-])", RegexOptions.IgnoreCase)]
+    private static partial Regex CssWordRegex();
 
     [GeneratedRegex(@"</?[A-Za-z][A-Za-z0-9-]*(?:\s|>|/)", RegexOptions.CultureInvariant)]
     private static partial Regex RawHtmlTagRegex();

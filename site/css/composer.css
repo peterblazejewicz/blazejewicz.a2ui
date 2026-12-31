@@ -1,0 +1,91 @@
+/*
+ * The site bar above A2UI Composer, and the frame round this project's two renderers.
+ *
+ * Composer is another project's app. The colours come from site-shared.css and follow the
+ * color-scheme that Composer sets: light on :root, dark on its .dark-theme class. The
+ * a2ui-composer-* elements are Composer's own: if a new version renames them, the frame disappears.
+ */
+
+/* The bar takes the height it needs. Composer asks for the full height and shrinks to the rest. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.a2ui-site-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 32px;
+  padding: 0 clamp(16px, 1.7vw, 24px);
+  border-bottom: 2px solid var(--site-accent);
+  background: var(--site-selected);
+}
+
+.a2ui-site-bar .site-header {
+  flex: 1 1 auto;
+  border-bottom: 0;
+}
+
+.a2ui-site-bar .site-header-row {
+  max-width: none;
+  padding: 0;
+}
+
+.a2ui-site-bar .site-nav a:last-child {
+  margin-left: 0;
+}
+
+.a2ui-site-bar-note {
+  margin: 0;
+  padding: 8px 0;
+  color: var(--site-text);
+  font: 400 14px/1.6 var(--site-font);
+}
+
+.a2ui-site-bar-note strong {
+  color: var(--site-accent);
+  font-weight: 600;
+}
+
+.a2ui-site-bar-note a {
+  color: var(--site-accent);
+}
+
+.a2ui-site-bar-note a:hover {
+  color: var(--site-text);
+}
+
+.a2ui-site-bar-note a:focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+/*
+ * Only in the workspace: on the Demos page the frame would repeat on every card.
+ * Assembly fills in the full address, because a page on another site can use the same folder names.
+ */
+a2ui-composer-workspace a2ui-composer-guest-frame:has(> iframe:is([src^="{{SITE_BASE_URL}}/blazor-composer/"], [src^="{{SITE_BASE_URL}}/avalonia-composer/"])) {
+  box-sizing: border-box;
+  border: 2px solid var(--site-accent);
+}
+
+a2ui-composer-workspace a2ui-composer-guest-frame > iframe:is([src^="{{SITE_BASE_URL}}/blazor-composer/"], [src^="{{SITE_BASE_URL}}/avalonia-composer/"]) {
+  height: calc(100% - 32px);
+}
+
+a2ui-composer-workspace a2ui-composer-guest-frame:has(> iframe:is([src^="{{SITE_BASE_URL}}/blazor-composer/"], [src^="{{SITE_BASE_URL}}/avalonia-composer/"]))::after {
+  position: absolute;
+  inset: auto 0 0;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 6px 24px;
+  background: var(--site-selected);
+  color: var(--site-text);
+  font: 500 13px/20px var(--site-font);
+  content: "Blazor renderer by Blazejewicz.A2Ui";
+}
+
+a2ui-composer-workspace a2ui-composer-guest-frame:has(> iframe[src^="{{SITE_BASE_URL}}/avalonia-composer/"])::after {
+  content: "Avalonia renderer by Blazejewicz.A2Ui";
+}

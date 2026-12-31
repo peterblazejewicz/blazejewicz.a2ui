@@ -8,7 +8,6 @@ using Blazejewicz.A2Ui.Core;
 using Blazejewicz.A2Ui.Core.Surfaces;
 using Blazejewicz.A2Ui.TestHelpers;
 using Deque.AxeCore.Commons;
-using Deque.AxeCore.Playwright;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -107,6 +106,15 @@ public sealed class CspAndAccessibilityAxeE2eTests(
 
         string[] violations = await GetCspViolationsAsync(scope.Page).ConfigureAwait(true);
 
+        IAPIResponse sharedStylesheet = await scope.Page.Context.APIRequest
+            .GetAsync(new Uri(this._factory.ServerAddress, "css/site-shared.css").ToString())
+            .ConfigureAwait(true);
+        Assert.Equal(200, sharedStylesheet.Status);
+        string siteAccent = await scope.Page
+            .EvaluateAsync<string>("() => getComputedStyle(document.documentElement).getPropertyValue('--site-accent')")
+            .ConfigureAwait(true);
+        Assert.NotEmpty(siteAccent);
+
         Assert.Empty(violations);
         Assert.Empty(consoleErrors);
         Assert.Empty(pageErrors);
@@ -165,8 +173,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         Assert.Empty(consoleErrors);
         Assert.Empty(pageErrors);
 
-        AxeResult darkResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-        AssertNoAxeViolations(darkResult, $"Gallery {route} Dark");
+        AxeResult darkResult = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+        AxeScan.AssertNoAxeViolations(darkResult, $"Gallery {route} Dark");
 
         await scope.Page.Locator(".gallery-theme-toggle").ClickAsync().ConfigureAwait(true);
         await scope.Page.WaitForFunctionAsync(
@@ -179,8 +187,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             "() => Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {})))"
         ).ConfigureAwait(true);
 
-        AxeResult lightResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-        AssertNoAxeViolations(lightResult, $"Gallery {route} Light");
+        AxeResult lightResult = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+        AxeScan.AssertNoAxeViolations(lightResult, $"Gallery {route} Light");
 
         scope.MarkPassed();
     }
@@ -221,6 +229,20 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             .WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 })
             .ConfigureAwait(true);
 
+        string nextJson = PayloadJson.Replace("Loaded from hash payload", "Loaded from the next link", StringComparison.Ordinal);
+        string nextHash = "#payload=" + System.Buffers.Text.Base64Url.EncodeToString(Encoding.UTF8.GetBytes(nextJson));
+        await scope.Page.EvaluateAsync("hash => { location.hash = hash; }", nextHash).ConfigureAwait(true);
+        await Assertions.Expect(scope.Page.Locator(".a2ui-surface")).ToContainTextAsync("Loaded from the next link").ConfigureAwait(true);
+
+        // The editor formats the JSON, so its link differs from the one that opened it.
+        await scope.Page.Locator("button.gallery-share").ClickAsync().ConfigureAwait(true);
+        await scope.Page.WaitForFunctionAsync("opened => location.hash !== opened && location.hash.startsWith('#payload=')", nextHash)
+            .ConfigureAwait(true);
+
+        await scope.Page.Locator(".gallery-preset-select").SelectOptionAsync("composer").ConfigureAwait(true);
+        await scope.Page.WaitForFunctionAsync("() => document.querySelector('link[data-a2ui-preset-css=\"composer\"]')?.sheet")
+            .ConfigureAwait(true);
+
         await scope.Page.Locator("button[data-tab='telemetry']").ClickAsync().ConfigureAwait(true);
         await scope.Page.Locator(".gallery-telemetry-panel")
             .WaitForAsync(new LocatorWaitForOptions { Timeout = 10_000 })
@@ -232,6 +254,136 @@ public sealed class CspAndAccessibilityAxeE2eTests(
         Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
         Assert.Empty(consoleErrors);
         Assert.Empty(pageErrors);
+
+        scope.MarkPassed();
+    }
+
+    [Fact]
+    public async Task Gallery_SkipLink_MovesFocusAndKeepsTheSurfaceAsync()
+    {
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync(nameof(this.Gallery_SkipLink_MovesFocusAndKeepsTheSurfaceAsync))
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        string url = new Uri(this._factory.ServerAddress, "server").ToString();
+        await scope.Page.GotoAsync(url).ConfigureAwait(true);
+        await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+            .ConfigureAwait(true);
+        await scope.Page.Locator(".gallery-message").First.ClickAsync().ConfigureAwait(true);
+        await Assertions.Expect(scope.Page.Locator(".gallery-step-count")).ToHaveTextAsync("1 of 3 messages applied").ConfigureAwait(true);
+
+        await scope.Page.Locator(".site-skip-link").FocusAsync().ConfigureAwait(true);
+        await scope.Page.Keyboard.PressAsync("Enter").ConfigureAwait(true);
+
+        await Assertions.Expect(scope.Page.GetByRole(AriaRole.Main)).ToBeFocusedAsync().ConfigureAwait(true);
+        Assert.Equal($"{url}#main", scope.Page.Url);
+        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+        await Assertions.Expect(scope.Page.Locator(".gallery-step-count")).ToHaveTextAsync("1 of 3 messages applied").ConfigureAwait(true);
+
+        scope.MarkPassed();
+    }
+
+    [Fact]
+    public async Task Gallery_Surface_KeepsTheParagraphSpacingOfTheLibraryAsync()
+    {
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync(nameof(this.Gallery_Surface_KeepsTheParagraphSpacingOfTheLibraryAsync))
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        await scope.Page.GotoAsync(new Uri(this._factory.ServerAddress, "server").ToString()).ConfigureAwait(true);
+        await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+            .ConfigureAwait(true);
+        await scope.Page.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "Markdown Text" }).ClickAsync().ConfigureAwait(true);
+
+        await Assertions.Expect(scope.Page.Locator(".a2ui-text p:not(:last-child)").First).ToHaveCSSAsync("margin-bottom", "8px").ConfigureAwait(true);
+
+        scope.MarkPassed();
+    }
+
+    [Fact]
+    public async Task Gallery_LeavingBeforeTheScriptLoads_CausesNoErrorsAsync()
+    {
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync(nameof(this.Gallery_LeavingBeforeTheScriptLoads_CausesNoErrorsAsync))
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        List<string> errors = [];
+        scope.Page.PageError += (_, error) => errors.Add(error);
+        scope.Page.Console += (_, message) =>
+        {
+            if (string.Equals(message.Type, "error", StringComparison.OrdinalIgnoreCase))
+            {
+                errors.Add(message.Text);
+            }
+        };
+        TaskCompletionSource requested = new();
+        TaskCompletionSource released = new();
+        await scope.Page.RouteAsync("**/js/gallery-theme.js", async route =>
+        {
+            requested.TrySetResult();
+            await released.Task.ConfigureAwait(true);
+            await route.ContinueAsync().ConfigureAwait(true);
+        }).ConfigureAwait(true);
+
+        await scope.Page.GotoAsync(new Uri(this._factory.ServerAddress, "server").ToString()).ConfigureAwait(true);
+        await requested.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken).ConfigureAwait(true);
+        await scope.Page.GetByRole(AriaRole.Link, new PageGetByRoleOptions { Name = "WebAssembly" }).ClickAsync().ConfigureAwait(true);
+        await Assertions.Expect(scope.Page.Locator(".gallery-mode-badge")).ToContainTextAsync("WebAssembly").ConfigureAwait(true);
+        released.SetResult();
+
+        await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+            .ConfigureAwait(true);
+        await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
+        Assert.Empty(errors);
+
+        scope.MarkPassed();
+    }
+
+    [Fact]
+    public async Task Gallery_InspectorTabs_MoveWithArrowHomeAndEndKeysAsync()
+    {
+        PlaywrightPageScope scope = await this._browserFixture
+            .OpenPageAsync(nameof(this.Gallery_InspectorTabs_MoveWithArrowHomeAndEndKeysAsync))
+            .ConfigureAwait(true);
+        await using var _ = scope.ConfigureAwait(true);
+
+        // A low window lets the page scroll, which is what Home and End do without the tabs.
+        await scope.Page.SetViewportSizeAsync(1280, 300).ConfigureAwait(true);
+        await scope.Page.GotoAsync(new Uri(this._factory.ServerAddress, "server").ToString()).ConfigureAwait(true);
+        await scope.Page.Locator(".a2ui-surface[data-a2ui-interactive='true']")
+            .WaitForAsync(new LocatorWaitForOptions { State = WaitForSelectorState.Attached, Timeout = 30_000 })
+            .ConfigureAwait(true);
+        await scope.Page.EvaluateAsync("() => window.scrollTo(0, 20)").ConfigureAwait(true);
+        await scope.Page.Locator("[role='tab'][data-tab='live-json']").FocusAsync().ConfigureAwait(true);
+
+        foreach ((string key, string expectedTab) in new[]
+        {
+            ("ArrowRight", "data-model"),
+            ("ArrowLeft", "live-json"),
+            ("ArrowLeft", "host-code"),
+            ("ArrowRight", "live-json"),
+            ("End", "host-code"),
+            ("Home", "live-json"),
+        })
+        {
+            await scope.Page.Keyboard.PressAsync(key).ConfigureAwait(true);
+            ILocator tab = scope.Page.Locator($"[role='tab'][data-tab='{expectedTab}']");
+            await Assertions.Expect(tab).ToBeFocusedAsync().ConfigureAwait(true);
+            await Assertions.Expect(tab).ToHaveAttributeAsync("aria-selected", "true").ConfigureAwait(true);
+            Assert.Equal(20, await scope.Page.EvaluateAsync<int>("() => window.scrollY").ConfigureAwait(true));
+        }
+
+        foreach (string modifier in new[] { "Alt", "Control", "Meta" })
+        {
+            await scope.Page.Keyboard.PressAsync($"{modifier}+ArrowRight").ConfigureAwait(true);
+            await Assertions.Expect(scope.Page.Locator("[role='tab'][data-tab='live-json']")).ToBeFocusedAsync().ConfigureAwait(true);
+        }
 
         scope.MarkPassed();
     }
@@ -298,8 +450,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             .ConfigureAwait(true);
         try
         {
-            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(result, "Card + Form surface");
+            AxeResult result = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(result, "Card + Form surface");
 
             scope.MarkPassed();
         }
@@ -356,8 +508,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             .ConfigureAwait(true);
         try
         {
-            AxeResult initialResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(initialResult, "Tabs + Modal surface (initial)");
+            AxeResult initialResult = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(initialResult, "Tabs + Modal surface (initial)");
 
             await scope.Page.Locator("[data-a2ui-id='tabsControl'] [role='tab']").Nth(1).ClickAsync().ConfigureAwait(true);
             await scope.Page.Locator("[data-a2ui-id='openModalBtn'] button").First.ClickAsync().ConfigureAwait(true);
@@ -365,8 +517,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
                 "() => { const d = document.querySelector(\"[data-a2ui-id='actionsModal'] dialog.a2ui-modal\"); return Boolean(d && d.open); }"
             ).ConfigureAwait(true);
 
-            AxeResult modalOpenResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(modalOpenResult, "Tabs + Modal surface (dialog open)");
+            AxeResult modalOpenResult = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(modalOpenResult, "Tabs + Modal surface (dialog open)");
 
             scope.MarkPassed();
         }
@@ -549,8 +701,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             Assert.Equal(expectedOuterBg, cardBackgrounds[0]);
             Assert.Equal(expectedInnerBg, cardBackgrounds[1]);
 
-            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(result, $"Nested cards + buttons + validation ({theme})");
+            AxeResult result = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(result, $"Nested cards + buttons + validation ({theme})");
 
             scope.MarkPassed();
         }
@@ -813,8 +965,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             Assert.Equal(1, await scope.Page.Locator("[data-a2ui-id='warningField'] .a2ui-validation-error[data-severity='warning']").CountAsync().ConfigureAwait(true));
             Assert.Equal(1, await scope.Page.Locator("[data-a2ui-id='infoField'] .a2ui-validation-error[data-severity='info']").CountAsync().ConfigureAwait(true));
 
-            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(result, $"Composer overlay nested cards + buttons + validation ({theme})");
+            AxeResult result = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(result, $"Composer overlay nested cards + buttons + validation ({theme})");
 
             scope.MarkPassed();
         }
@@ -945,8 +1097,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             Assert.Equal(1, await scope.Page.Locator("button.a2ui-chip[aria-pressed='false']").CountAsync().ConfigureAwait(true));
             Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
 
-            AxeResult interactiveResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(interactiveResult, $"Interactive states tabs+chips+validation ({preset}/{theme})");
+            AxeResult interactiveResult = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(interactiveResult, $"Interactive states tabs+chips+validation ({preset}/{theme})");
 
             // Clear any style-src-elem violations injected by axe-core itself before verifying modal open CSP.
             await scope.Page.EvaluateAsync("() => { window.__cspViolations = []; }").ConfigureAwait(true);
@@ -961,8 +1113,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             await PlaywrightRendererTestDriver.WaitForRenderSettleAsync(scope.Page).ConfigureAwait(true);
 
             Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
-            AxeResult modalResult = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(modalResult, $"Open modal dialog ({preset}/{theme})");
+            AxeResult modalResult = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(modalResult, $"Open modal dialog ({preset}/{theme})");
 
             scope.MarkPassed();
         }
@@ -1083,8 +1235,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             }
 
             Assert.Empty(await GetCspViolationsAsync(scope.Page).ConfigureAwait(true));
-            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(result, $"Dark mode SVG icons ({preset})");
+            AxeResult result = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(result, $"Dark mode SVG icons ({preset})");
 
             scope.MarkPassed();
         }
@@ -1156,8 +1308,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             Assert.Single(session.Actions);
             Assert.Equal("submit_form", session.Actions[0].ActionName);
 
-            AxeResult result = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(result, "Surface without default stylesheet");
+            AxeResult result = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(result, "Surface without default stylesheet");
 
             scope.MarkPassed();
         }
@@ -1338,8 +1490,8 @@ public sealed class CspAndAccessibilityAxeE2eTests(
 
             Assert.True(failures.Length == 0, $"Blazor parity style checks failed ({preset}/{mode}):\n{string.Join('\n', failures)}");
 
-            AxeResult axe = await RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
-            AssertNoAxeViolations(axe, $"ReconciledCss-{preset}-{mode}");
+            AxeResult axe = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+            AxeScan.AssertNoAxeViolations(axe, $"ReconciledCss-{preset}-{mode}");
 
             scope.MarkPassed();
         }
@@ -1390,36 +1542,6 @@ public sealed class CspAndAccessibilityAxeE2eTests(
             this._factory.HarnessStore.Remove(sessionId);
             throw;
         }
-    }
-
-    private static Task<AxeResult> RunWcag22AaScanAsync(IPage page) =>
-        page.RunAxe(new AxeRunOptions
-        {
-            RunOnly = RunOnlyOptions.Tags("wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"),
-        });
-
-    private static void AssertNoAxeViolations(AxeResult result, string surfaceLabel)
-    {
-        if (result.Violations is not { Length: > 0 })
-        {
-            return;
-        }
-
-        StringBuilder sb = new();
-        sb.Append(CultureInfo.InvariantCulture, $"WCAG 2.2 AA violations on '{surfaceLabel}' ({result.Violations.Length}):");
-        foreach (AxeResultItem violation in result.Violations)
-        {
-            sb.AppendLine();
-            sb.Append(CultureInfo.InvariantCulture, $"- [{violation.Impact ?? "unknown"}] {violation.Id}: {violation.Help}");
-            foreach (AxeResultNode node in violation.Nodes)
-            {
-                string target = node.Target is not null ? node.Target.ToString() : "(unknown target)";
-                sb.AppendLine();
-                sb.Append(CultureInfo.InvariantCulture, $"    target: {target} | html: {node.Html}");
-            }
-        }
-
-        Assert.Fail(sb.ToString());
     }
 
     private static string NewSurfaceId(string slug) => $"{slug}-{Guid.NewGuid():N}";

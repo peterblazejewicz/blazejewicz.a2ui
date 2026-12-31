@@ -19,4 +19,19 @@
     <ProjectReference Include="../A2Ui.CustomCatalog.Sample.Blazor/A2Ui.CustomCatalog.Sample.Blazor.csproj" />
     <ProjectReference Include="../A2Ui.Gallery.Shared/A2Ui.Gallery.Shared.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <A2UiLinkedStaticWebAsset Include="..\..\site\css\site-shared.css"
+                              RelativePath="css\site-shared.css" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\inter-latin-wght-normal.woff2"
+                              RelativePath="fonts\inter-latin-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\inter-latin-ext-wght-normal.woff2"
+                              RelativePath="fonts\inter-latin-ext-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\jetbrains-mono-latin-wght-normal.woff2"
+                              RelativePath="fonts\jetbrains-mono-latin-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\jetbrains-mono-latin-ext-wght-normal.woff2"
+                              RelativePath="fonts\jetbrains-mono-latin-ext-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\favicon.svg"
+                              RelativePath="favicon.svg" />
+  </ItemGroup>
 </Project>

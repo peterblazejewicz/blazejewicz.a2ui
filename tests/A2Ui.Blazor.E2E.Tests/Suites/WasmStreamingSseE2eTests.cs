@@ -1,4 +1,5 @@
 using Blazejewicz.A2Ui.Blazor.E2E.Tests.Fixtures;
+using Deque.AxeCore.Commons;
 using Microsoft.Playwright;
 using Xunit;
 
@@ -86,6 +87,9 @@ public sealed class WasmStreamingSseE2eTests(
                     this._factory.StreamHook.CapturedA2aBodies,
                     body => body.Contains("stream_ping", StringComparison.Ordinal)
                 );
+
+                AxeResult result = await AxeScan.RunWcag22AaScanAsync(scope.Page).ConfigureAwait(true);
+                AxeScan.AssertNoAxeViolations(result, "WASM streaming demo");
 
                 scope.MarkPassed();
             }

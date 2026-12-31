@@ -1,0 +1,5 @@
+/* A captured surface can end in the middle of a pixel, and the last row of the image then shows the page behind it.
+   This page keeps its own colour, so that the colours of the gallery cannot change the images. */
+body {
+  background: light-dark(#f8fafc, #0f172a);
+}

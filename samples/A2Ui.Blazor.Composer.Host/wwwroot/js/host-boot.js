@@ -54,12 +54,24 @@ async function fetchDecompressedGzip(defaultUri) {
   return fetch(defaultUri);
 }
 
+function showStandaloneNotice() {
+  const notice = document.getElementById("a2ui-standalone-notice");
+  // <base href="./"> would drop the query from a plain "#main" link and load the page again.
+  notice.querySelector(".site-skip-link").href = `${globalThis.location.href.split("#")[0]}#main`;
+
+  // Added here and not in the page, so that Composer does not download the styles and fonts.
+  const styles = document.createElement("link");
+  styles.rel = "stylesheet";
+  styles.href = "css/host-page.css";
+  styles.onload = styles.onerror = () => {
+    notice.hidden = false;
+  };
+  document.head.append(styles);
+}
+
 async function boot() {
   if (globalThis.parent === globalThis) {
-    const notice = document.getElementById("a2ui-standalone-notice");
-    if (notice) {
-      notice.hidden = false;
-    }
+    showStandaloneNotice();
     return;
   }
 

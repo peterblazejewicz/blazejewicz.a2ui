@@ -23,7 +23,8 @@ A2UI/                               <- repo root
 +-- .mcp.json                        <- project-scoped MCP server definitions
 +-- .specify/                        <- SpecKit constitution, hooks, overrides, bug triage
 +-- specs/                           <- per-feature SDD specs, plans, and task lists
-+-- .agents/skills/                  <- project-scoped agent skills (incl. spec-fact-check, speckit-*)
++-- .agents/skills/                  <- project-scoped agent skills (incl. spec-fact-check)
++-- .claude/skills/                  <- speckit-* workflow skills and thin wrappers for .agents/skills/
 |
 +-- src/                             <- Library projects (all <IsAotCompatible>true</IsAotCompatible>, browser platform enabled)
 |   +-- A2Ui.Core/                   <- A2UI messages, validation, SurfaceManager, DataModel, FunctionRegistry (14 Basic v1 + 12 opt-in), RpcHandler, Core.Rendering
@@ -54,6 +55,8 @@ A2UI/                               <- repo root
 |   +-- A2Ui.Blazor.Gallery.Client/  <- Blazor WebAssembly client project for A2Ui.Blazor.Gallery
 |   +-- A2Ui.Blazor.Composer.Host/   <- Standalone static Blazor WASM host for A2UI Composer (A2Ui.Wasm.slnx)
 |   +-- A2Ui.Avalonia.Composer.Host/ <- Standalone static Avalonia WASM host (net10.0-browser, A2Ui.Wasm.slnx)
+|
++-- site/                            <- GitHub Pages site: index.html, header.html and composer-bar.html (inserted at assembly), css/ (site-shared.css: fonts, colours, header), fonts/, images/, favicon.svg
 |
 +-- specification/                   <- Protocol specs (read-only reference)
 |   +-- v0_9/                        <- v0.9 specification

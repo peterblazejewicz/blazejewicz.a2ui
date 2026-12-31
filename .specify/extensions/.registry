@@ -8,7 +8,7 @@
       "enabled": true,
       "priority": 10,
       "registered_commands": {
-        "agy": [
+        "claude": [
           "speckit.bug.assess",
           "speckit.bug.fix",
           "speckit.bug.test"

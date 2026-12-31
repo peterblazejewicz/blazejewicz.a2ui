@@ -133,7 +133,7 @@ Live project inventories and counts are owned exclusively by [`A2Ui.slnx`](A2Ui.
 | `tools/verify.{ps1,sh}` | Single-command verification gate (format, Release build, Tier 0/1, optional `-Visual`/`-E2E`/`-Wasm`). |
 | `tools/pack.{ps1,sh}` | Packs the 5 `lock-step:a2ui` packages with `.nuspec` train/pin checks (`-Local`/`--local` for `artifacts/local-feed`). |
 | `tools/visual-diff.{ps1,sh}` | Cached same-OS before/after visual diff wrapper using a warm git worktree under `.visual-cache/`. |
-| `tools/assemble-pages.{ps1,sh}` | Assembles the static GitHub Pages showcase bundle (`_site/`), copying `site/images/` and locking origin allowlists. |
+| `tools/assemble-pages.{ps1,sh}` | Assembles the static GitHub Pages showcase bundle (`_site/`): inserts the shared header (with the build version) and the Composer site bar, copies `site/css/`, `site/fonts/`, `site/images/`, and the tab icon, and locks origin allowlists. |
 | `tools/A2Ui.TokenGen/` | Zero-dependency pure-.NET DTCG `2025.10` token generator (`--check`, `--watch`, `--root`). |
 | `tools/A2Ui.VisualDiff/` | Pure-.NET SkiaSharp PNG pixel-diff CLI, HTML report generator, and `frame` subcommand. |
 | `tools/composer-dev.mjs` | Single-origin local dev proxy for previewing both renderers in pinned `a2ui-project/composer` (Node `24`). |

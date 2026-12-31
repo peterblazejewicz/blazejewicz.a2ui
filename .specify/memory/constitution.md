@@ -164,7 +164,18 @@ without unbounded metric cardinality.
     captured screenshots from the showcase pipeline (`ThemeShowcaseMatrix` /
     `Layer=VisualCapture`), curated to at most 4 committed PNGs (`<= 150 KiB` each) under
     `site/images/` with a documented regeneration command—never the full 120-PNG visual diff
-    corpus or unverified external images.
+    corpus or unverified external images. The only exception is the next rule.
+  - *Landing page illustrations*: `site/index.html` MAY use drawn illustrations, including
+    simplified pictures of a rendered surface, to explain how A2UI works. An illustration:
+    - MUST be drawn in the page with HTML, CSS, or inline SVG. It adds no image file and does not
+      count toward the 4-PNG limit.
+    - MUST take its protocol messages and surface data from one example in
+      `catalogs/basic/v1/examples/`. Shortening and display formatting are allowed; invented
+      data is not. Labels that explain the drawing, such as "Browser", are free text.
+    - MUST NOT be presented as a screenshot. Claims about how a renderer or theme looks still
+      need the captured PNGs.
+    - MUST reach assistive technology at most once: as a single figure with a text alternative,
+      or hidden when the text beside it already says the same.
   - *Scope*: All owned human-facing Markdown files, `site/index.html`, the `<PackageReadmeFile>`
     source, `.github/` issue/PR templates, and code comments under `src/`, `tests/`, `samples/`,
     and `tools/`.
@@ -173,20 +184,24 @@ without unbounded metric cardinality.
     `weather-current.json`), historical version entries in `CHANGELOG.md`, local planning notes
     under `docs/ideas/`, and standard technical/typographic Unicode (`—`, `–`, `→`, `↔`, `⇔`,
     `×`, `·`, `§`, `°`, `∞`, `€£¥¤`, box-drawing `─`, and author diacritics such as
-    `Błażejewicz`).
+    `Błażejewicz`). Diagrams that show no UI, such as the Mermaid diagrams in `docs/`, are not UI
+    visuals, so neither visuals rule applies to them.
   - *Example*: A concise consumer `README.md` with cropped real Blazor/Avalonia showcase
     screenshots from `site/images/`, `src/PackageReadme.md` using absolute GitHub URLs, and
     `CONTRIBUTING.md` documenting `tools/verify.ps1` / `tools/verify.sh` with explicit shell
-    prerequisites.
+    prerequisites. On the landing page, an inline diagram in which one `updateDataModel` message
+    from `flight-status.json` fills the same flight card in Blazor and Avalonia.
   - *Counter-example*: Adding rocket or checkmark emojis (`U+1F680`, `U+2705`) to headings,
     packing a `README.md` containing a `mermaid` fence or relative `docs/` links into `.nupkg`,
-    documenting `0.7.0` while `Directory.Build.props` is `0.8.0`, or dumping contributor
-    Playwright commands into the consumer README.
+    documenting `0.7.0` while `Directory.Build.props` is `0.8.0`, dumping contributor
+    Playwright commands into the consumer README, or using a drawn form with made-up data as
+    proof that both renderers look the same.
   - *Enforcement*: Automated Tier 0 source-scan tests in
     `tests/A2Ui.Core.Tests/ArchitectureInvariantTests.cs` (no-emoji scan, package-table version
     and upstream URL freshness, relative Markdown link integrity, NuGet README hygiene) plus
     `QuickstartSnippetTests` and `GitHubPagesStaticSiteE2eTests`; prose clarity, audience fit,
-    and visual framing enforced by `spec-fact-check` and `code-reviewer` gates.
+    visual framing, and the landing page illustration rule enforced by `spec-fact-check` and
+    `code-reviewer` gates (review only).
 
 ## Development Workflow and Quality Gates
 
@@ -254,4 +269,4 @@ without unbounded metric cardinality.
   `/speckit-plan` Constitution Check, `/speckit-analyze`, per-phase `code-reviewer` gates,
   `cupid` `guard`/`review`, and CI (`.github/workflows/ci.yml`).
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-29
+**Version**: 1.3.0 | **Ratified**: 2026-12-27 | **Last Amended**: 2026-12-30

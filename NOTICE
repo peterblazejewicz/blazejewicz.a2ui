@@ -11,5 +11,17 @@ This product includes software and specifications derived from or conforming to:
   https://github.com/a2ui-project/composer
   Licensed under the Apache License, Version 2.0.
 
+The project website (site/fonts/) includes the Latin and Latin Extended files of these fonts, as
+published in the npm packages @fontsource-variable/inter 6.0.2 and
+@fontsource-variable/jetbrains-mono 6.0.2:
+
+- Inter, Copyright 2020 The Inter Project Authors
+  https://github.com/rsms/inter
+  Licensed under the SIL Open Font License, Version 1.1 (site/fonts/inter-LICENSE.txt).
+
+- JetBrains Mono, Copyright 2020 The JetBrains Mono Project Authors
+  https://github.com/JetBrains/JetBrainsMono
+  Licensed under the SIL Open Font License, Version 1.1 (site/fonts/jetbrains-mono-LICENSE.txt).
+
 Third-party NuGet dependencies are restored separately under their respective licenses
 (see Directory.Packages.props).

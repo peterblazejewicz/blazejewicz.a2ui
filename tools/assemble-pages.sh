@@ -141,11 +141,22 @@ if [[ -z "$resolved_output" || "$resolved_output" == "/" || "$resolved_output" =
 fi
 output_dir="$resolved_output"
 
-version_prefix="$(sed -n 's/.*<VersionPrefix>\([^<]*\)<\/VersionPrefix>.*/\1/p' Directory.Build.props | head -n 1 | tr -d '[:space:]')"
-if [[ -z "$version_prefix" ]]; then
-  echo "assemble-pages: could not read <VersionPrefix> from Directory.Build.props" >&2
-  exit 1
-fi
+read_msbuild_property() {
+  local file="$1"
+  local name="$2"
+  local value
+  value="$(sed -n "s/.*<$name>\([^<]*\)<\/$name>.*/\1/p" "$file" | head -n 1 | tr -d '[:space:]')"
+  if [[ -z "$value" ]]; then
+    echo "assemble-pages: could not read <$name> from $file" >&2
+    exit 1
+  fi
+  printf '%s' "$value"
+}
+
+version_prefix="$(read_msbuild_property Directory.Build.props VersionPrefix)"
+composer_csproj="src/A2Ui.Composer/A2Ui.Composer.csproj"
+composer_version="$(read_msbuild_property "$composer_csproj" VersionPrefix)"
+composer_version+="-$(read_msbuild_property "$composer_csproj" VersionSuffix)"
 
 blazor_wwwroot="samples/A2Ui.Blazor.Composer.Host/bin/Release/net10.0/publish/wwwroot"
 avalonia_wwwroot="samples/A2Ui.Avalonia.Composer.Host/bin/Release/net10.0-browser/publish/wwwroot"
@@ -204,38 +215,96 @@ fi
 
 base_url_encoded="$(encode_uri_component "$base_url")"
 
+# Print a text file without carriage returns, a byte order mark or trailing newlines.
+read_text() {
+  local text
+  text="$(tr -d '\r' < "$1")" || return
+  printf '%s' "${text#$'\xef\xbb\xbf'}"
+}
+
+# Write one page of the site: insert the shared header, mark the current link and fill in the
+# placeholders. Source and output can be the same file.
+render_page() {
+  local source="$1"
+  local output="$2"
+  local root="$3"
+  local current_link="$4"
+  local marker="<!-- site-header -->"
+  local html header
+
+  html="$(read_text "$source")"
+  if [[ "$html" != *"$marker"* || "${html#*"$marker"}" == *"$marker"* ]]; then
+    echo "assemble-pages: expected exactly one $marker marker in $source" >&2
+    exit 1
+  fi
+
+  header="$(read_text site/header.html)"
+  if [[ -n "$current_link" ]]; then
+    # A slash inside the pattern would end it early in the bash 3.2 that macOS ships.
+    local link=">$current_link</a>"
+    header=${header/"\"$link"/"\" aria-current=\"page\"$link"}
+  fi
+
+  html=${html/"$marker"/"$header"}
+  html=${html//"{{ROOT}}"/"$root"}
+  html=${html//"{{SITE_BASE_URL_ENCODED}}"/"$base_url_encoded"}
+  html=${html//"{{SITE_BASE_URL}}"/"$base_url"}
+  html=${html//"{{VERSION}}"/"$version_prefix"}
+  html=${html//"{{COMPOSER_VERSION}}"/"$composer_version"}
+  printf '%s\n' "$html" > "$output"
+
+  # The compressed copies from `dotnet publish` still hold the page without its header.
+  rm -f -- "$output.br" "$output.gz"
+}
+
+# Put the site's stylesheets and bar on the Composer page. The bar still holds the header marker.
+insert_site_bar() {
+  local page="$1"
+  local html bar head_end body_start
+  html="$(read_text "$page")"
+  bar="$(read_text site/composer-bar.html)"
+  head_end="$(grep -o '</head>' <<< "$html" || true)"
+  body_start="$(grep -oE '<body[^>]*>' <<< "$html" || true)"
+  if [[ "$head_end" != "</head>" || -z "$body_start" || "$body_start" == *$'\n'* ]]; then
+    echo "assemble-pages: cannot insert the site bar: expected one <body> and one </head> in composer/index.html" >&2
+    exit 1
+  fi
+
+  html=${html/"$head_end"/"<link rel=\"stylesheet\" href=\"../css/site-shared.css\">"$'\n'"<link rel=\"stylesheet\" href=\"../css/composer.css\">"$'\n'"$head_end"}
+  html=${html/"$body_start"/"$body_start"$'\n'"$bar"}
+  printf '%s\n' "$html" > "$page"
+}
+
 [[ -d "site/images" ]] || { echo "assemble-pages: missing site/images directory: site/images" >&2; exit 1; }
 
 rm -rf -- "$output_dir"
 mkdir -p \
   "$output_dir/css" \
+  "$output_dir/fonts" \
   "$output_dir/images" \
   "$output_dir/blazor-composer" \
   "$output_dir/avalonia-composer" \
   "$output_dir/playground" \
   "$output_dir/catalogs/basic/v1"
 
-cp site/css/site.css "$output_dir/css/site.css"
+cp site/favicon.svg "$output_dir/"
+cp site/css/site-shared.css site/css/site.css "$output_dir/css/"
+cp -R site/fonts/. "$output_dir/fonts/"
 cp -R site/images/. "$output_dir/images/"
 
-shopt -u patsub_replacement 2>/dev/null || true
-{
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    line="${line//\{\{SITE_BASE_URL_ENCODED\}\}/$base_url_encoded}"
-    line="${line//\{\{SITE_BASE_URL\}\}/$base_url}"
-    line="${line//\{\{VERSION\}\}/$version_prefix}"
-    printf '%s\n' "$line"
-  done < site/index.html
-} > "$output_dir/index.html"
+render_page site/index.html "$output_dir/index.html" "./" "Overview"
 
 : > "$output_dir/.nojekyll"
 
 cp -R "$blazor_wwwroot/." "$output_dir/blazor-composer/"
 cp -R "$avalonia_wwwroot/." "$output_dir/avalonia-composer/"
 cp -R "$playground_wwwroot/." "$output_dir/playground/"
-if [[ -f "$output_dir/playground/playground.html" ]]; then
-  cp "$output_dir/playground/playground.html" "$output_dir/playground/index.html"
-fi
+mv "$output_dir/playground/playground.html" "$output_dir/playground/index.html"
+rm -f -- "$output_dir/playground/playground.html.br" "$output_dir/playground/playground.html.gz"
+render_page "$output_dir/playground/index.html" "$output_dir/playground/index.html" "../" "Playground"
+for host_dir in blazor-composer avalonia-composer; do
+  render_page "$output_dir/$host_dir/index.html" "$output_dir/$host_dir/index.html" "../" ""
+done
 
 dotnet run --no-build --configuration Release --project samples/A2Ui.Blazor.Gallery/A2Ui.Blazor.Gallery.csproj -- --export-examples "$output_dir/playground/examples.json"
 
@@ -250,6 +319,9 @@ if [[ -n "$resolved_composer_dist" ]]; then
     html = html.replace(/<script\b(?![^>]*\s+src\s*=)[^>]*>(?:(?!<\/script>)[\s\S])*(?:gtag\s*\(|dataLayer)(?:(?!<\/script>)[\s\S])*<\/script>/gi, "");
     fs.writeFileSync(p, html, "utf8");
   ' "$output_dir/composer/index.html"
+  sed "s|{{SITE_BASE_URL}}|$base_url|g" site/css/composer.css > "$output_dir/css/composer.css"
+  insert_site_bar "$output_dir/composer/index.html"
+  render_page "$output_dir/composer/index.html" "$output_dir/composer/index.html" "../" "Composer"
   cp "$output_dir/composer/index.html" "$output_dir/composer/404.html"
   if grep -Eiq 'googletagmanager\.com|google-analytics\.com|gtag[[:space:]]*\(' "$output_dir/composer/index.html"; then
     echo "assemble-pages: self-check failed: GA4 reference remained in composer/index.html" >&2
@@ -318,17 +390,28 @@ fail() {
 }
 
 [[ -f "$output_dir/.nojekyll" ]] || fail "missing .nojekyll"
-[[ -f "$output_dir/index.html" ]] || fail "missing index.html"
-[[ -f "$output_dir/css/site.css" ]] || fail "missing css/site.css"
+for stylesheet in site-shared.css site.css; do
+  [[ -f "$output_dir/css/$stylesheet" ]] || fail "missing css/$stylesheet"
+done
+font_count="$(find "$output_dir/fonts" -maxdepth 1 -type f -name '*.woff2' | wc -l | tr -d '[:space:]')"
+[[ "$font_count" == "4" ]] || fail "expected 4 WOFF2 files in fonts/, found $font_count"
 png_count="$(find "$output_dir/images" -maxdepth 1 -type f -name '*.png' | wc -l | tr -d '[:space:]')"
 [[ "$png_count" -gt 0 ]] || fail "missing PNG assets in images/"
-if grep -q '{{SITE_BASE_URL' "$output_dir/index.html"; then
-  fail "unreplaced {{SITE_BASE_URL placeholder in index.html"
+site_pages=(index.html playground/index.html blazor-composer/index.html avalonia-composer/index.html)
+if [[ -n "$resolved_composer_dist" ]]; then
+  [[ -f "$output_dir/css/composer.css" ]] || fail "missing css/composer.css"
+  cmp -s "$output_dir/composer/index.html" "$output_dir/composer/404.html" || fail "composer/404.html does not match composer/index.html"
+  site_pages+=(composer/index.html)
 fi
-if grep -q '{{VERSION' "$output_dir/index.html"; then
-  fail "unreplaced {{VERSION placeholder in index.html"
-fi
-[[ -f "$output_dir/playground/index.html" ]] || fail "missing playground/index.html"
+for page in "${site_pages[@]}"; do
+  [[ -f "$output_dir/$page" ]] || fail "missing $page"
+  [[ "$(grep -o 'class="site-header"' "$output_dir/$page" | wc -l)" -eq 1 ]] || fail "expected exactly one site header in $page"
+  grep -qF "<code class=\"site-version\">$version_prefix</code>" "$output_dir/$page" || fail "missing version in $page"
+  if grep -qF '{{' "$output_dir/$page"; then
+    fail "unreplaced placeholder in $page"
+  fi
+done
+[[ ! -e "$output_dir/playground/playground.html" ]] || fail "unexpected playground/playground.html"
 [[ -f "$output_dir/playground/examples.json" ]] || fail "missing playground/examples.json"
 [[ -d "$output_dir/blazor-composer/_framework" ]] || fail "missing blazor-composer/_framework"
 [[ -d "$output_dir/avalonia-composer/_framework" ]] || fail "missing avalonia-composer/_framework"

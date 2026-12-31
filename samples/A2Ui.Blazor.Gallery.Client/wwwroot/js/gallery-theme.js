@@ -1,4 +1,4 @@
-// Standalone CSP-safe ES module syncing gallery theme, preset overlay, payload hash, and clipboard copy.
+// Standalone CSP-safe ES module syncing gallery theme, preset overlay, payload hash, clipboard copy, example list, and tab keys.
 
 export function setGalleryTheme(theme) {
     const normalized = theme === "dark" ? "dark" : "light";
@@ -30,8 +30,7 @@ export function setGalleryPreset(preset) {
 
 export function getLocationInfo() {
     return {
-        hash: window.location.hash || "",
-        baseUrl: `${window.location.origin}${window.location.pathname}`
+        hash: window.location.hash || ""
     };
 }
 
@@ -63,4 +62,38 @@ export function unsubscribeHashChange() {
         window.removeEventListener("hashchange", hashChangeHandler);
         hashChangeHandler = null;
     }
+}
+
+// The element is null in the next two functions if the visitor has already left the page.
+
+// Moves only the list itself, because scrollIntoView can also move the page.
+export function revealSelected(list) {
+    const row = list?.querySelector('[aria-current="true"]');
+    if (row) {
+        const offset = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        list.scrollTop += offset - (list.clientHeight - row.offsetHeight) / 2;
+    }
+}
+
+export function connectTabs(tablist) {
+    tablist?.addEventListener("keydown", (event) => {
+        // These belong to the browser: Alt+Left goes back.
+        if (event.altKey || event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        const tabs = [...tablist.querySelectorAll('[role="tab"]')];
+        const current = tabs.indexOf(event.target);
+        const target = {
+            ArrowLeft: tabs.at(current - 1),
+            ArrowRight: tabs[(current + 1) % tabs.length],
+            Home: tabs[0],
+            End: tabs.at(-1)
+        }[event.key];
+        if (target) {
+            event.preventDefault();
+            target.focus();
+            target.click();
+        }
+    });
 }

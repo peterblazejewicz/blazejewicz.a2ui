@@ -6,6 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' https: data:; media-src 'self' https: data:; connect-src 'self' https:" />
   <title>A2UI Blazor Composer Host</title>
   <base href="./" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="stylesheet" href="_content/Blazejewicz.A2Ui.Blazor/css/a2ui-default.css" />
   <link rel="stylesheet" href="_content/Blazejewicz.A2Ui.Composer.Blazor/css/a2ui-composer-host.css" />
   <link rel="stylesheet" href="css/host.css" />
@@ -13,17 +14,32 @@
 </head>
 <body>
   <div id="app"></div>
-  <main id="a2ui-standalone-notice" class="a2ui-standalone-notice" hidden>
-    <h1>A2UI Blazor Composer Host</h1>
-    <p>
-      This endpoint renders inside an iframe hosted by A2UI Composer and does not boot the
-      WebAssembly runtime when opened directly.
-    </p>
-    <p class="a2ui-standalone-links">
-      <a href="../composer/">Open A2UI Composer</a>
-      <a href="../playground/">Open Interactive Playground</a>
-    </p>
-  </main>
+  <div id="a2ui-standalone-notice" hidden>
+    <a class="site-skip-link" href="#main">Skip to content</a>
+    <!-- site-header -->
+    <main id="main">
+      <code class="host-path">/blazor-composer/</code>
+      <h1>This page runs inside A2UI Composer</h1>
+      <p>It is the Blazor renderer that Composer loads in a frame. Opened on its own, it has no messages to draw, so it does not start.</p>
+      <div class="host-links">
+        <a class="site-button site-button-primary" href="../composer/?renderer={{SITE_BASE_URL_ENCODED}}%2Fblazor-composer%2F">Open it in Composer</a>
+        <a href="../playground/">Try the Playground instead</a>
+      </div>
+      <div class="host-options">
+        <h2>Options in the address</h2>
+        <table>
+          <thead>
+            <tr><th scope="col">Query</th><th scope="col">Result</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row"><code>?preset=fluent2</code></th><td>Fluent 2 theme, used by default</td></tr>
+            <tr><th scope="row"><code>?preset=composer</code></th><td>Matches the look of A2UI Composer</td></tr>
+            <tr><th scope="row"><code>?catalog=sample</code></th><td>Adds the MetricCard and RatingBar custom components</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
   <script src="_framework/blazor.webassembly.js" autostart="false"></script>
   <script type="module" src="js/host-boot.js"></script>
 </body>

@@ -4,6 +4,14 @@ All notable changes to `Blazejewicz.A2Ui` are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While in pre-`1.0` (`0.x`), minor version bumps may contain intentional breaking API changes.
 
+## [Unreleased]
+
+The website redesign changes no packages.
+
+### Changed
+- **Redesigned website:** The landing page, Playground, and renderer host pages share one look in light and dark, with self-hosted fonts and a tab icon. Every page, including Composer, has the same header. In Composer, a labelled teal frame marks this project's renderers. The host pages explain themselves when opened directly.
+- **Blazor gallery and Playground:** Examples, surface, and inspector stand side by side, and choosing a message shows the surface after that message. Both open with the v1.0 Flight Status example instead of Login Form.
+
 ## [0.8.0] - 2026-12-29
 
 **Summary:** Breaking change: the non-standard `danger` button variant and its three tokens were removed (use custom `Button.variant` passthrough for destructive styles; validation error callouts are unchanged). This release also brings Blazor and Avalonia closer to visual and behavioral parity with a two-suite blind parity harness, an expanded 10-scenario showcase, unified form anatomy, and Avalonia block-level Markdown and safe media cards.

@@ -34,5 +34,19 @@
                               RelativePath="js\a2ui-composer-bridge.js" />
     <A2UiLinkedStaticWebAsset Include="..\..\catalogs\basic\v1\catalog.json"
                               RelativePath="catalog\v1_0.json" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\css\host-page.css"
+                              RelativePath="css\host-page.css" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\css\site-shared.css"
+                              RelativePath="css\site-shared.css" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\inter-latin-wght-normal.woff2"
+                              RelativePath="fonts\inter-latin-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\inter-latin-ext-wght-normal.woff2"
+                              RelativePath="fonts\inter-latin-ext-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\jetbrains-mono-latin-wght-normal.woff2"
+                              RelativePath="fonts\jetbrains-mono-latin-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\fonts\jetbrains-mono-latin-ext-wght-normal.woff2"
+                              RelativePath="fonts\jetbrains-mono-latin-ext-wght-normal.woff2" />
+    <A2UiLinkedStaticWebAsset Include="..\..\site\favicon.svg"
+                              RelativePath="favicon.svg" />
   </ItemGroup>
 </Project>
