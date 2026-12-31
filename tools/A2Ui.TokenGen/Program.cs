@@ -264,8 +264,9 @@ public static class Program
                 stdout.WriteLine($"tokengen: wrote {artifacts.Count} generated files.");
                 return;
             }
-            catch (IOException) when (attempt < MaxAttempts)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < MaxAttempts)
             {
+                // Windows reports a file that another program has open as either exception.
                 Thread.Sleep(30);
             }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or JsonException)

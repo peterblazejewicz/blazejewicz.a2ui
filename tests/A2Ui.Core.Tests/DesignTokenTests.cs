@@ -512,7 +512,7 @@ public sealed class DesignTokenTests
                 SpinWait.SpinUntil(() => File.Exists(blazorCssPath) && stdout.Snapshot().Contains("wrote", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
                 "Initial watch emit did not complete."
             );
-            string initialCss = await File.ReadAllTextAsync(blazorCssPath, testCt);
+            string initialCss = ReadSharedText(blazorCssPath);
 
             // Act 1 — valid edit triggers atomic regeneration
             string originalBrandBg = DesignTokenTestHelper.Default.GetCssValue("color.brand.bg");
@@ -521,10 +521,10 @@ public sealed class DesignTokenTests
             Assert.NotEqual(originalJson, updatedJson);
             await File.WriteAllTextAsync(basePath, updatedJson, testCt);
             Assert.True(
-                SpinWait.SpinUntil(() => File.ReadAllText(blazorCssPath).Contains("#0a5ca8", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
+                SpinWait.SpinUntil(() => ReadSharedText(blazorCssPath).Contains("#0a5ca8", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
                 "Watch mode did not regenerate after valid edit."
             );
-            string lastValidCss = await File.ReadAllTextAsync(blazorCssPath, testCt);
+            string lastValidCss = ReadSharedText(blazorCssPath);
             Assert.NotEqual(initialCss, lastValidCss);
 
             // Act 2 — malformed JSON logs error, keeps prior valid output, leaves 0 .tmp files
@@ -533,14 +533,14 @@ public sealed class DesignTokenTests
                 SpinWait.SpinUntil(() => stderr.Snapshot().Length > 0, TimeSpan.FromSeconds(5)),
                 "Watch mode did not log malformed JSON error to stderr."
             );
-            Assert.Equal(lastValidCss, await File.ReadAllTextAsync(blazorCssPath, testCt));
+            Assert.Equal(lastValidCss, ReadSharedText(blazorCssPath));
             Assert.Empty(Directory.GetFiles(tempRoot, "*.tmp", SearchOption.AllDirectories));
 
             // Act 2b — subsequent valid edit recovers and regenerates cleanly
             string recoveredJson = originalJson.Replace(originalBrandBg, "#0b4f8c", StringComparison.OrdinalIgnoreCase);
             await File.WriteAllTextAsync(basePath, recoveredJson, testCt);
             Assert.True(
-                SpinWait.SpinUntil(() => File.ReadAllText(blazorCssPath).Contains("#0b4f8c", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
+                SpinWait.SpinUntil(() => ReadSharedText(blazorCssPath).Contains("#0b4f8c", StringComparison.Ordinal), TimeSpan.FromSeconds(5)),
                 "Watch mode did not recover after malformed JSON."
             );
 
@@ -561,6 +561,61 @@ public sealed class DesignTokenTests
                 // Ignored during test teardown.
             }
 
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void RunWatch_OutputFileIsOpen_TriesReplacementAgain()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Skip("Only Windows refuses to replace a file that is open.");
+        }
+
+        // Arrange
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"a2ui-tokengen-open-{Guid.NewGuid():N}");
+        string tokensDir = Path.Combine(tempRoot, "tokens");
+        string cssDir = Path.Combine(tempRoot, "src", "A2Ui.Blazor", "wwwroot", "css");
+
+        try
+        {
+            Directory.CreateDirectory(tokensDir);
+            Directory.CreateDirectory(cssDir);
+            File.Copy(
+                Path.Combine(s_repoRoot, "tokens", "fluent2.tokens.json"),
+                Path.Combine(tokensDir, "fluent2.tokens.json")
+            );
+            File.Copy(
+                Path.Combine(s_repoRoot, "tokens", "composer.tokens.json"),
+                Path.Combine(tokensDir, "composer.tokens.json")
+            );
+
+            using FileStream openCss = File.Create(Path.Combine(cssDir, "a2ui-tokens.css"));
+            using var stderr = new StringWriter();
+
+            // Each attempt writes a new temporary file before it replaces the CSS file.
+            int attempts = 0;
+            using var tempFileWatcher = new FileSystemWatcher(cssDir, "a2ui-tokens.css.*.tmp");
+            tempFileWatcher.Created += (_, _) => Interlocked.Increment(ref attempts);
+            tempFileWatcher.EnableRaisingEvents = true;
+
+            // Act: with a cancelled token, watch mode generates once and returns.
+            int exitCode = Program.RunWatch(tempRoot, new CancellationToken(canceled: true), stdout: TextWriter.Null, stderr: stderr);
+
+            // Assert
+            Assert.Equal(0, exitCode);
+            Assert.NotEmpty(stderr.ToString());
+            Assert.True(
+                SpinWait.SpinUntil(() => Volatile.Read(ref attempts) > 1, TimeSpan.FromSeconds(5)),
+                "Watch mode did not try to replace the open file again."
+            );
+        }
+        finally
+        {
             if (Directory.Exists(tempRoot))
             {
                 Directory.Delete(tempRoot, recursive: true);
@@ -619,6 +674,15 @@ public sealed class DesignTokenTests
             "Retired 0.4.0 token keys must not appear in src/, samples/, tests/, or docs/theming.md:\n"
                 + string.Join('\n', violations)
         );
+    }
+
+    // File.ReadAllText does not share deletion, so Windows refuses it while the watcher replaces the file.
+    private static string ReadSharedText(string path)
+    {
+        using var reader = new StreamReader(
+            File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)
+        );
+        return reader.ReadToEnd();
     }
 
     private static IEnumerable<string> EnumerateScannedFiles(string rootPath)
