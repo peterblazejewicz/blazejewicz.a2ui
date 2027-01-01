@@ -16,6 +16,14 @@ using Blazejewicz.A2Ui.Gallery.Shared.Telemetry;
 
 namespace Blazejewicz.A2Ui.Core.Tests;
 
+// The telemetry collector records the whole process, so no other test may run at the same time.
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class GallerySharedServicesCollection
+{
+    public const string Name = "GallerySharedServices";
+}
+
+[Collection(GallerySharedServicesCollection.Name)]
 public sealed class GallerySharedServicesTests
 {
     [Fact]
@@ -274,21 +282,20 @@ public sealed class GallerySharedServicesTests
 
         GalleryTelemetrySnapshot snapshot = collector.GetSnapshot();
 
-        // Assert (allow >= because parallel tests in the same process share A2Ui.Core Meter)
+        // Assert
         Assert.Equal(GalleryTelemetryCollector.MaxEntries, snapshot.Entries.Count);
         Assert.Contains(snapshot.Entries, e => e.Name == $"Span.{runId}.104");
         Assert.DoesNotContain(snapshot.Entries, e => e.Name == $"Span.{runId}.0");
-        Assert.True(snapshot.ErrorCount >= 3);
-        Assert.True(snapshot.SurfaceOperationCount >= 7);
-        Assert.True(snapshot.ActiveSurfaces >= 1);
+        Assert.Equal(3, snapshot.ErrorCount);
+        Assert.Equal(7, snapshot.SurfaceOperationCount);
+        Assert.Equal(1, snapshot.ActiveSurfaces);
 
         collector.Clear();
         GalleryTelemetrySnapshot cleared = collector.GetSnapshot();
         Assert.DoesNotContain(cleared.Entries, e => e.Name == $"Span.{runId}.104");
-        // Parallel tests in the same process may emit events between Clear() and GetSnapshot(), so assert counters dropped.
-        Assert.True(cleared.ErrorCount < snapshot.ErrorCount);
-        Assert.True(cleared.SurfaceOperationCount < snapshot.SurfaceOperationCount);
-        Assert.True(cleared.ActiveSurfaces < snapshot.ActiveSurfaces || snapshot.ActiveSurfaces == 0);
+        Assert.Equal(0, cleared.ErrorCount);
+        Assert.Equal(0, cleared.SurfaceOperationCount);
+        Assert.Equal(0, cleared.ActiveSurfaces);
     }
 
     [Fact]
