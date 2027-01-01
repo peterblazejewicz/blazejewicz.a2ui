@@ -524,9 +524,6 @@ public sealed class SurfaceEvaluationSessionTests
         // Cancelling surfaceCancellation triggers OperationCanceledException inside ObserveRpcTaskAsync;
         // verify zero new EventId 10 warnings and that a retry dispatches a fresh RPC call.
         await cancelCts.CancelAsync().ConfigureAwait(true);
-        await Task.Delay(50, TestContext.Current.CancellationToken).ConfigureAwait(true);
-
-        Assert.Equal(warningCountBeforeCancel, logProvider.Entries.Count);
 
         SurfaceEvaluationSession retrySession = new(
             cancelSurface,
@@ -535,8 +532,17 @@ public sealed class SurfaceEvaluationSessionTests
             rpcCache: cancelCache,
             logger: logger
         );
-        Assert.Null(retrySession.Resolve(cancelCallDv));
+
+        // The in-flight key is cleared on another thread after CancelAsync returns, and a wrong warning
+        // would be logged after that, so retry until a call is sent and wait once more after it.
+        for (int i = 0; i < 500 && cancelCalls.Count < 2; i++)
+        {
+            Assert.Null(retrySession.Resolve(cancelCallDv));
+            await Task.Delay(10, TestContext.Current.CancellationToken).ConfigureAwait(true);
+        }
+
         Assert.Equal(2, cancelCalls.Count);
+        Assert.Equal(warningCountBeforeCancel, logProvider.Entries.Count);
     }
 
     private sealed class CallbackLogger(ILogger inner, Action<(EventId EventId, LogLevel Level)> onLog) : ILogger
